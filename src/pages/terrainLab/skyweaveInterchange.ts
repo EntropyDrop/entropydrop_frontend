@@ -1,6 +1,6 @@
 /** Skyweave Interchange · 云织立交
  *
- * An infinite, coordinate-addressed sunlit eco-metropolis built around a logically
+ * A coordinate-addressed sunlit eco-metropolis on the Space torus, built around a logically
  * consistent multi-level road network, using Space's three voxel materials:
  *   - normal       (materialId = 0)
  *   - translucent  (materialId = 2..101,   transparency = 1..100%)
@@ -26,6 +26,9 @@
  * centre; Y is the cube bottom. */
 
 export const SKYWEAVE_SUN = { x: -0.58, y: 0.46, z: -0.67 };
+// Match space-engine/torus/TorusWorld.ts. Keep the standalone TS export self-contained.
+export const SKYWEAVE_WORLD_X = 16384;
+export const SKYWEAVE_WORLD_Z = 2048;
 
 export const SPACE_MATERIAL_IDS = {
   DEFAULT: 0,
@@ -57,6 +60,8 @@ export interface WeaveConfig {
   weaveGlass: number;
   weaveLights: number;
   weaveGlow: number;
+  /** False keeps the original layout for existing standalone planar exports. */
+  weaveWrap?: boolean;
 }
 
 export const WEAVE_DEFAULTS = {
@@ -72,6 +77,7 @@ export const WEAVE_DEFAULTS = {
   weaveGlass: 0.7,
   weaveLights: 0.75,
   weaveGlow: 0.2,
+  weaveWrap: true,
 };
 
 export const WEAVE_FAMILIES = [
@@ -129,7 +135,14 @@ export interface WeaveDeck {
   to?: string;
 }
 
-export interface WeaveGantry { x: number; z: number; tx: number; tz: number; h: number }
+interface WeaveExitApproach {
+  roadId: string;
+  rampId: string;
+  exitS: number;
+  travel: 1 | -1;
+}
+
+export interface WeaveGantry extends WeaveRoadPoint, WeaveExitApproach {}
 
 export interface WeaveCrossing { s: number; ga: number; cos: number; id: string }
 
@@ -189,11 +202,18 @@ export interface WeavePark { id: string; x: number; z: number; r: number; base: 
 export interface WeavePylon { id: string; kind: 'tube' | 'track'; x: number; z: number; y: number; tx: number; tz: number }
 
 const M = 0.125;
+const DETAIL_FACES = [
+  [-1, 0, 0], [1, 0, 0], [0, 0, -1], [0, 0, 1], [0, 1, 0],
+] as const;
 const WATER = 8;
 const EXP_SX = 600;
 const EXP_SZ = 560;
 const EXP_JIT = 0.09;
 const ART = 128;
+const TORUS_EXP_X = 32, TORUS_EXP_Z = 4;
+const TORUS_CHAIN_STEP = 256;
+const TORUS_CHAIN_SLOPES = [0.5, -0.375] as const;
+const TORUS_CHAIN_COUNTS = [2, 4] as const;
 const ART_JIT = 12;
 const LS = 150;
 const EXP_HW = 10;
@@ -212,6 +232,9 @@ const TRACK_ANG = -0.37;
 const TRACK_P = 260;
 const TRACK_Q = 610;
 const SPAN_GRADE = 0.05;
+const GANTRY_LEADS = [42, 52, 32, 62, 24, 72];
+const GANTRY_MEDIAN_POST = 0.375;
+const GANTRY_VERGE_POST = EXP_HW - 0.5;
 
 export const WEAVE_MODE = { GRADE: 0, ELEVATED: 1, CUT: 2, TUNNEL: 3 } as const;
 const MODE_GRADE = 0;
@@ -225,6 +248,26 @@ const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const smooth = (v: number) => { const t = clamp(v); return t * t * (3 - 2 * t); };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const mod = (v: number, m: number) => ((v % m) + m) % m;
+const centered = (v: number, period: number) => v >= -period / 2 && v < period / 2 ? v : mod(v + period / 2, period) - period / 2;
+export const wrapSkyweaveX = (x: number) => mod(x, SKYWEAVE_WORLD_X);
+export const wrapSkyweaveZ = (z: number) => mod(z, SKYWEAVE_WORLD_Z);
+
+// Smoothly join two translated samples across the edge of the internal coordinate
+// chart. This keeps the existing noise spectrum and joins slopes as well as heights.
+function torusField(x: number, z: number, sample: (x: number, z: number, a: number, b: number) => number, a = 0, b = 0) {
+  const margin = 150;
+  x = centered(x, SKYWEAVE_WORLD_X);
+  z = centered(z, SKYWEAVE_WORLD_Z);
+  const tx = smooth((Math.abs(x) - (SKYWEAVE_WORLD_X / 2 - margin)) / (2 * margin));
+  const tz = smooth((Math.abs(z) - (SKYWEAVE_WORLD_Z / 2 - margin)) / (2 * margin));
+  if (!tx && !tz) return sample(x, z, a, b);
+  const sampleRow = (zz: number) => {
+    const v = sample(x, zz, a, b);
+    return tx ? lerp(v, sample(x - Math.sign(x) * SKYWEAVE_WORLD_X, zz, a, b), tx) : v;
+  };
+  const v = sampleRow(z);
+  return tz ? lerp(v, sampleRow(z - Math.sign(z) * SKYWEAVE_WORLD_Z), tz) : v;
+}
 
 function hash(x: number, z: number, salt: number, seed: number): number {
   let h = Math.imul(x ^ seed ^ 0x517cc1b7, 0x85ebca6b);
@@ -310,6 +353,19 @@ function resample(raw: P2[], ds = 1): WeaveRoadPoint[] {
     out[k].tz = dz / l;
   }
   return out;
+}
+
+function gantrySite(road: WeaveDeck, approach: WeaveExitApproach, lead: number): WeaveGantry | null {
+  const pts = road.pts;
+  const last = pts.length - 1;
+  const s = approach.exitS - lead * approach.travel;
+  const k = Math.round(s * last / pts[last].s);
+  if (k < 3 || k > last - 3) return null;
+  for (let i = k - 2; i <= k + 2; i++) if (road.mode?.[i] === MODE_TUNNEL) return null;
+  const p = pts[k];
+  // Keep the truss clear of the expressway's regularly spaced median lamps.
+  if (Math.abs(mod(p.s, 42) - 21) < 2) return null;
+  return { ...approach, ...p, tx: p.tx * approach.travel, tz: p.tz * approach.travel };
 }
 
 /** Turtle in an interchange's local frame: u along the low mainline, v to its right. */
@@ -542,6 +598,9 @@ interface ExpGeom {
 
 class WeaveWorld {
   readonly seed: number;
+  readonly wrapped: boolean;
+  private readonly expSX: number;
+  private readonly expSZ: number;
   readonly relief: number;
   readonly water: number;
   readonly expP: number;
@@ -565,6 +624,9 @@ class WeaveWorld {
 
   constructor(cfg: WeaveConfig) {
     this.seed = Math.floor(cfg.seed);
+    this.wrapped = cfg.weaveWrap !== false;
+    this.expSX = this.wrapped ? SKYWEAVE_WORLD_X / TORUS_EXP_X : EXP_SX;
+    this.expSZ = this.wrapped ? SKYWEAVE_WORLD_Z / TORUS_EXP_Z : EXP_SZ;
     this.relief = clamp(cfg.weaveRelief, 0.3, 1.6);
     this.water = clamp(cfg.weaveWater);
     this.expP = clamp(cfg.weaveExpressways);
@@ -574,9 +636,27 @@ class WeaveWorld {
     this.density = clamp(cfg.weaveDensity, 0.2, 1);
   }
 
+  xKey(x: number) { return this.wrapped ? centered(x, SKYWEAVE_WORLD_X) : x; }
+  zKey(z: number) { return this.wrapped ? centered(z, SKYWEAVE_WORLD_Z) : z; }
+  artXKey(a: number) { return this.wrapped ? centered(a, SKYWEAVE_WORLD_X / ART) : a; }
+  artZKey(b: number) { return this.wrapped ? centered(b, SKYWEAVE_WORLD_Z / ART) : b; }
+
+  private expXKey(i: number) { return this.wrapped ? centered(i, TORUS_EXP_X) : i; }
+  private expZKey(j: number) { return this.wrapped ? centered(j, TORUS_EXP_Z) : j; }
+
+  private detailAt = (x: number, z: number, scale: number, salt: number) => noise2(x / scale, z / scale, this.seed, salt);
+
+  detail(x: number, z: number, scale: number, salt: number) {
+    return this.wrapped ? torusField(x, z, this.detailAt, scale, salt) : this.detailAt(x, z, scale, salt);
+  }
+
   // ---- terrain ----------------------------------------------------------
 
   raw(x: number, z: number): number {
+    return this.wrapped ? torusField(x, z, this.rawAt) : this.rawAt(x, z);
+  }
+
+  private rawAt = (x: number, z: number): number => {
     const s = this.seed;
     const wx = x + (fbm(x / 430, z / 430, s, 3, 3) - 0.5) * 180;
     const wz = z + (fbm(x / 430 + 7.7, z / 430 - 3.1, s, 5, 3) - 0.5) * 180;
@@ -599,14 +679,14 @@ class WeaveWorld {
       h = lerp(h, terraced, amt);
     }
     return h;
-  }
+  };
 
   private flatCacheKey = NaN;
   private flatCache: ExpNode[] = [];
 
   terrain(x: number, z: number): number {
     let h = this.raw(x, z);
-    const i0 = Math.round(x / EXP_SX), j0 = Math.round(z / EXP_SZ);
+    const i0 = Math.round(x / this.expSX), j0 = Math.round(z / this.expSZ);
     const ck = key2(i0, j0);
     if (ck !== this.flatCacheKey) {
       this.flatCacheKey = ck;
@@ -623,27 +703,28 @@ class WeaveWorld {
         const dx = x - n.x, dz = z - n.z;
         const d2 = dx * dx + dz * dz;
         if (d2 > (FLAT_R2 + 30) ** 2) continue;
-        const d = Math.sqrt(d2) + (noise2(x / 60, z / 60, this.seed, 29) - 0.5) * 50;
+        const d = Math.sqrt(d2) + (this.detail(x, z, 60, 29) - 0.5) * 50;
         if (d < FLAT_R2) h = lerp(h, n.plateau, smooth((FLAT_R2 - d) / (FLAT_R2 - FLAT_R1)));
       }
     }
-    if (this.water > 0.02) {
-      const s = this.seed;
-      const lk = fbm(x / 540 + 3.3, z / 540 - 8.1, s, 47, 3);
-      h -= smooth((0.22 + 0.06 * this.water - lk) / 0.06) * smooth((24 - h) / 10) * 14;
-      const rx = x + (fbm(x / 300, z / 300, s, 43, 2) - 0.5) * 240;
-      const rz = z + (fbm(x / 300 - 5.1, z / 300 + 2.2, s, 44, 2) - 0.5) * 240;
-      const rv = fbm(rx / 900, rz / 900, s, 41, 3);
-      const d = Math.abs(rv - 0.5) * 1800;
-      const rw = 7 + 12 * this.water;
-      const bank = 22 + Math.max(0, h - 18) * 1.3;
-      if (d < rw + bank) {
-        if (d < rw) h = Math.min(h, WATER - 1.2 - 3.2 * (1 - (d / rw) ** 2));
-        else h = Math.min(h, lerp(WATER + 0.7, h, smooth((d - rw) / bank)));
-      }
-    }
-    return h;
+    if (this.water <= 0.02) return h;
+    return this.wrapped ? torusField(x, z, this.waterAt, h) : this.waterAt(x, z, h);
   }
+
+  private waterAt = (x: number, z: number, h: number) => {
+    const s = this.seed;
+    const lk = fbm(x / 540 + 3.3, z / 540 - 8.1, s, 47, 3);
+    h -= smooth((0.22 + 0.06 * this.water - lk) / 0.06) * smooth((24 - h) / 10) * 14;
+    const rx = x + (fbm(x / 300, z / 300, s, 43, 2) - 0.5) * 240;
+    const rz = z + (fbm(x / 300 - 5.1, z / 300 + 2.2, s, 44, 2) - 0.5) * 240;
+    const rv = fbm(rx / 900, rz / 900, s, 41, 3);
+    const d = Math.abs(rv - 0.5) * 1800;
+    const rw = 7 + 12 * this.water;
+    const bank = 22 + Math.max(0, h - 18) * 1.3;
+    if (d < rw) return Math.min(h, WATER - 1.2 - 3.2 * (1 - (d / rw) ** 2));
+    if (d < rw + bank) return Math.min(h, lerp(WATER + 0.7, h, smooth((d - rw) / bank)));
+    return h;
+  };
 
   sampleTerrain(pts: WeaveRoadPoint[]): Float32Array {
     const out = new Float32Array(pts.length);
@@ -653,23 +734,28 @@ class WeaveWorld {
 
   /** 0 = forest park, 1 = garden quarter, 2 = eco-residential, 3 = downtown core. */
   district(x: number, z: number): number {
-    const d = fbm(x / 700 + 11.3, z / 700 - 4.7, this.seed, 61, 3);
+    const d = this.wrapped ? torusField(x, z, this.districtAt) : this.districtAt(x, z);
     const hm = this.raw(x, z);
     const v = d + (this.density - 0.8) * 0.3 - smooth((hm - 30) / 25) * 0.22;
     return v > 0.54 ? 3 : v > 0.45 ? 2 : v > 0.37 ? 1 : 0;
   }
 
+  private districtAt = (x: number, z: number) => fbm(x / 700 + 11.3, z / 700 - 4.7, this.seed, 61, 3);
+
   // ---- expressway lattice -------------------------------------------------
 
   nodePos(i: number, j: number): P2 {
+    const a = this.expXKey(i), b = this.expZKey(j);
     return {
-      x: (i + (hash(i, j, 101, this.seed) - 0.5) * 2 * EXP_JIT) * EXP_SX,
-      z: (j + (hash(i, j, 102, this.seed) - 0.5) * 2 * EXP_JIT) * EXP_SZ,
+      x: (a + (hash(a, b, 101, this.seed) - 0.5) * 2 * EXP_JIT) * this.expSX + (i - a) * this.expSX,
+      z: (b + (hash(a, b, 102, this.seed) - 0.5) * 2 * EXP_JIT) * this.expSZ + (j - b) * this.expSZ,
     };
   }
 
   bSeg(i: number, j: number): boolean {
     if (this.expP <= 0.02) return false;
+    i = this.expXKey(i);
+    j = this.expZKey(j);
     if (i === 0 && (j === 0 || j === -1)) return true;
     return hash(i, j, 103, this.seed) < this.expP;
   }
@@ -764,14 +850,15 @@ class WeaveWorld {
     const key = key2(a, b);
     const old = this.artPosMemo.get(key);
     if (old) return old;
+    const ax = this.artXKey(a), bz = this.artZKey(b);
     const p = {
-      x: a * ART + (hash(a, b, 201, this.seed) - 0.5) * 2 * ART_JIT,
-      z: b * ART + (hash(a, b, 202, this.seed) - 0.5) * 2 * ART_JIT,
+      x: a * ART + (hash(ax, bz, 201, this.seed) - 0.5) * 2 * ART_JIT,
+      z: b * ART + (hash(ax, bz, 202, this.seed) - 0.5) * 2 * ART_JIT,
     };
     // Avenues never run inside an expressway corridor: nodes are pushed out to a frontage
     // line 50 m from the mainline centre, so viaduct piers always stand clear of streets.
     for (let pass = 0; pass < 2; pass++) {
-      const i0 = Math.round(p.x / EXP_SX), j0 = Math.round(p.z / EXP_SZ);
+      const i0 = Math.round(p.x / this.expSX), j0 = Math.round(p.z / this.expSZ);
       for (let i = i0 - 1; i <= i0; i++) {
         for (let j = j0 - 1; j <= j0; j++) {
           for (const axis of [0, 1] as const) {
@@ -791,7 +878,7 @@ class WeaveWorld {
             const q = g.pts[bk];
             let nx = -q.tz, nz = q.tx;
             const side = (p.x - q.x) * nx + (p.z - q.z) * nz;
-            if (Math.abs(side) < 1e-3 ? hash(a, b, 204, this.seed) < 0.5 : side < 0) { nx = -nx; nz = -nz; }
+            if (Math.abs(side) < 1e-3 ? hash(ax, bz, 204, this.seed) < 0.5 : side < 0) { nx = -nx; nz = -nz; }
             p.x = q.x + nx * 50;
             p.z = q.z + nz * 50;
           }
@@ -855,7 +942,7 @@ class WeaveWorld {
   artXPresent(a: number, b: number): boolean {
     const p = this.artPos(a, b), q = this.artPos(a + 1, b);
     const hm = this.raw((p.x + q.x) / 2, (p.z + q.z) / 2);
-    return hash(a, b, 203, this.seed) >= 0.06 + 0.42 * smooth((hm - 28) / 22);
+    return hash(this.artXKey(a), this.artZKey(b), 203, this.seed) >= 0.06 + 0.42 * smooth((hm - 28) / 22);
   }
 
   artSeg(dir: 0 | 1, a: number, b: number): WeaveDeck | null {
@@ -1005,10 +1092,11 @@ class WeaveWorld {
     let diamond: (WeaveCrossing & { deck: WeaveDeck; kb: number }) | null = null;
     let dipped: Float32Array | null = null;
     let halves: [boolean, boolean] = [false, false];
-    if (hash(i, j, 330 + axis, this.seed) < this.diamondP) {
+    const ix = this.expXKey(i), jz = this.expZKey(j);
+    if (hash(ix, jz, 330 + axis, this.seed) < this.diamondP) {
       const cands = crossings
         .filter(c => c.cos < 0.42 && c.s - fixed0 >= 24 && fixed1 - c.s >= 24)
-        .sort((p, q) => hash(Math.round(p.s), i * 13 + j, 311 + axis, this.seed) - hash(Math.round(q.s), i * 13 + j, 311 + axis, this.seed));
+        .sort((p, q) => hash(Math.round(p.s), ix * 13 + jz, 311 + axis, this.seed) - hash(Math.round(q.s), ix * 13 + jz, 311 + axis, this.seed));
       search: for (const c of cands) {
         const west = c.s - fixed0 >= 168, east = fixed1 - c.s >= 168;
         const options: [boolean, boolean][] = [];
@@ -1066,7 +1154,7 @@ class WeaveWorld {
     for (let q = 0; q < pts.length; q++) {
       const p = pts[q];
       if (p.h - terr[q] < 6) continue;
-      if (hash(Math.floor(p.s / 90), i * 31 + j, 320 + axis, this.seed) > 0.55) continue;
+      if (hash(Math.floor(p.s / 90), ix * 31 + jz, 320 + axis, this.seed) > 0.55) continue;
       if (this.district(p.x, p.z) >= 2) barrier[q] = 1;
     }
     deck.barrier = barrier;
@@ -1090,24 +1178,47 @@ class WeaveWorld {
   /** Diamond interchange where an avenue passes one level beneath a free expressway span. */
   private buildDiamond(seg: WeaveExpSegment, c: WeaveCrossing & { deck: WeaveDeck; kb: number }, halves: [boolean, boolean]) {
     const pts = seg.deck.pts;
-    const n = pts.length;
     const drop = pts[Math.round(c.s)].h - c.ga;
     const far = Math.round(clamp(60 + drop * 9.5, 150, 205));
     const ramps: WeaveDeck[] = [];
+    const exits: WeaveDeck[] = [];
     for (const [dir, side] of [[-1, 1], [1, 1], [1, -1], [-1, -1]] as const) {
       if (!(dir < 0 ? halves[0] : halves[1])) continue;
       const r = this.diamondRamp(seg, c, c.s + dir * far, side);
       if (!r) return;
       ramps.push(r);
+      if (dir * side < 0) exits.push(r);
     }
     seg.diamonds = ramps;
     seg.diamondAt = { s: c.s, ga: c.ga, cos: c.cos, id: c.id };
-    for (const [s, side] of [[c.s - far - 40, 1], [c.s + far + 40, -1]] as const) {
-      if (!(side > 0 ? halves[0] : halves[1])) continue;
-      const k = Math.round(clamp(s, 0, n - 1));
-      const p = pts[k];
-      seg.gantries.push({ x: p.x, z: p.z, tx: p.tx * side, tz: p.tz * side, h: p.h });
+    for (const ramp of exits) {
+      const gantry = this.exitGantry(seg.deck, ramp);
+      if (gantry) seg.gantries.push(gantry);
     }
+  }
+
+  /** Match the ramp mouth to its host centerline before stepping upstream. */
+  private exitGantry(road: WeaveDeck, ramp: WeaveDeck): WeaveGantry | null {
+    const mouth = ramp.pts[0];
+    let approach: WeaveExitApproach | null = null;
+    let nearest = Infinity;
+    for (const p of road.pts) {
+      const dx = mouth.x - p.x, dz = mouth.z - p.z;
+      const heading = p.tx * mouth.tx + p.tz * mouth.tz;
+      const travel = heading > 0 ? 1 : -1;
+      const right = (-p.tz * dx + p.tx * dz) * travel;
+      const dist = dx * dx + dz * dz;
+      if (Math.abs(heading) < 0.95 || right < 5 || right > road.hw || Math.abs(mouth.h - p.h) > 0.75 || dist >= nearest) continue;
+      nearest = dist;
+      approach = { roadId: road.id, rampId: ramp.id, exitS: p.s, travel };
+    }
+    if (!approach) return null;
+    this.deckMode(road);
+    for (const lead of GANTRY_LEADS) {
+      const g = gantrySite(road, approach, lead);
+      if (g) return g;
+    }
+    return null;
   }
 
   private diamondRamp(seg: WeaveExpSegment, c: WeaveCrossing & { deck: WeaveDeck; kb: number }, sFar: number, side: 1 | -1): WeaveDeck | null {
@@ -1189,6 +1300,7 @@ class WeaveWorld {
     const id = `ic:${i}:${j}`;
     const ramps: WeaveDeck[] = [];
     const gantries: WeaveGantry[] = [];
+    const dirs = ['EB', 'SB', 'WB', 'NB'];
     const add = (
       name: string, t: Turtle, rot: number, h0: number, h1: number, hold0: number, hold1: number,
       from: string, to: string, gantry: boolean,
@@ -1206,11 +1318,13 @@ class WeaveWorld {
       ramps.push(deck);
       this.decksById.set(deck.id, deck);
       if (gantry) {
-        const p0 = pts[0];
-        gantries.push({ x: p0.x - p0.tx * 42, z: p0.z - p0.tz * 42, tx: p0.tx, tz: p0.tz, h: h0 });
+        const direction = dirs.indexOf(from);
+        const axis = direction % 2 === 0 ? 0 : 1;
+        const road = this.expSeg(axis, i - (direction === 0 ? 1 : 0), j - (direction === 1 ? 1 : 0))?.deck;
+        const sign = road && this.exitGantry(road, deck);
+        if (sign) gantries.push(sign);
       }
     };
-    const dirs = ['EB', 'SB', 'WB', 'NB'];
     if (n.kind === 'X') {
       for (let k = 0; k < 4; k++) {
         const even = k % 2 === 0;
@@ -1240,8 +1354,8 @@ class WeaveWorld {
   expDecksNear(x0: number, x1: number, z0: number, z1: number): WeaveDeck[] {
     const out: WeaveDeck[] = [];
     const ov = (d: WeaveDeck) => d.maxX >= x0 && d.minX <= x1 && d.maxZ >= z0 && d.minZ <= z1;
-    for (let i = Math.floor(x0 / EXP_SX) - 1; i <= Math.ceil(x1 / EXP_SX) + 1; i++) {
-      for (let j = Math.floor(z0 / EXP_SZ) - 1; j <= Math.ceil(z1 / EXP_SZ) + 1; j++) {
+    for (let i = Math.floor(x0 / this.expSX) - 1; i <= Math.ceil(x1 / this.expSX) + 1; i++) {
+      for (let j = Math.floor(z0 / this.expSZ) - 1; j <= Math.ceil(z1 / this.expSZ) + 1; j++) {
         for (const axis of [0, 1] as const) {
           const seg = this.expSeg(axis, i, j);
           if (!seg) continue;
@@ -1263,11 +1377,12 @@ class WeaveWorld {
     this.laneMemo.set(key, null);
     const c0 = this.artPos(a, b), c1 = this.artPos(a + 1, b + 1);
     const cx = (c0.x + c1.x) / 2, cz = (c0.z + c1.z) / 2;
-    if (this.district(cx, cz) === 0 || hash(a, b, 211, this.seed) > 0.25 + 0.5 * this.density) return null;
+    const ax = this.artXKey(a), bz = this.artZKey(b);
+    if (this.district(cx, cz) === 0 || hash(ax, bz, 211, this.seed) > 0.25 + 0.5 * this.density) return null;
     const top = this.artSeg(0, a, b), bot = this.artSeg(0, a, b + 1);
     const left = this.artSeg(1, a, b), right = this.artSeg(1, a + 1, b);
     let A: WeaveDeck | null = null, B: WeaveDeck | null = null, ori = 0;
-    if (top && bot && (hash(a, b, 212, this.seed) < 0.5 || !left || !right)) { A = top; B = bot; ori = 0; }
+    if (top && bot && (hash(ax, bz, 212, this.seed) < 0.5 || !left || !right)) { A = top; B = bot; ori = 0; }
     else if (left && right) { A = left; B = right; ori = 1; }
     if (!A || !B) return null;
     const ma = A.pts.length >> 1, mb = B.pts.length >> 1;
@@ -1353,6 +1468,16 @@ class WeaveWorld {
   // ---- sky-tubes & guideways ---------------------------------------------------------
 
   private chainNode(kind: 0 | 1, j: number, k: number): P2 {
+    if (this.wrapped) {
+      // Each run around X winds an integer number of times around Z. Translating
+      // to another copy changes only the chain/span indices, never its jitter.
+      const a = centered(j, TORUS_CHAIN_COUNTS[kind]);
+      const b = centered(k, SKYWEAVE_WORLD_X / TORUS_CHAIN_STEP);
+      const spacing = SKYWEAVE_WORLD_Z / TORUS_CHAIN_COUNTS[kind];
+      const x = (k + (hash(a, b, 501 + kind, this.seed) - 0.5) * 0.5) * TORUS_CHAIN_STEP;
+      const z = x * TORUS_CHAIN_SLOPES[kind] + (j + (kind === 0 ? 0 : 0.22) + (hash(a, b, 503 + kind, this.seed) - 0.5) * 0.16) * spacing;
+      return { x, z };
+    }
     const ang = kind === 0 ? TUBE_ANG : TRACK_ANG;
     const P = kind === 0 ? TUBE_P : TRACK_P, Q = kind === 0 ? TUBE_Q : TRACK_Q;
     const q0 = kind === 0 ? 0 : 0.22;
@@ -1365,6 +1490,7 @@ class WeaveWorld {
   chainPresent(kind: 0 | 1, j: number): boolean {
     const p = kind === 0 ? this.tubeP : this.trackP;
     if (p <= 0.02) return false;
+    if (this.wrapped) j = centered(j, TORUS_CHAIN_COUNTS[kind]);
     return j === 0 || hash(j, 0, 505 + kind, this.seed) < p;
   }
 
@@ -1378,7 +1504,7 @@ class WeaveWorld {
       if (t > mx) mx = t;
     }
     let req = kind === 0 ? Math.max(sum / 9 + 47, mx + 33) : Math.max(sum / 9 + 27, mx + 21);
-    const i0 = Math.round(x / EXP_SX), j0 = Math.round(z / EXP_SZ);
+    const i0 = Math.round(x / this.expSX), j0 = Math.round(z / this.expSZ);
     for (let i = i0 - 1; i <= i0 + 1; i++) {
       for (let j = j0 - 1; j <= j0 + 1; j++) {
         const n = this.node(i, j);
@@ -1493,11 +1619,13 @@ class WeaveWorld {
 
   spansIn(kind: 0 | 1, x0: number, x1: number, z0: number, z1: number): WeaveSpan[] {
     const ang = kind === 0 ? TUBE_ANG : TRACK_ANG;
-    const P = kind === 0 ? TUBE_P : TRACK_P, Q = kind === 0 ? TUBE_Q : TRACK_Q;
+    const P = this.wrapped ? TORUS_CHAIN_STEP : kind === 0 ? TUBE_P : TRACK_P;
+    const Q = this.wrapped ? SKYWEAVE_WORLD_Z / TORUS_CHAIN_COUNTS[kind] : kind === 0 ? TUBE_Q : TRACK_Q;
     const c = Math.cos(ang), s = Math.sin(ang);
     let pMin = Infinity, pMax = -Infinity, qMin = Infinity, qMax = -Infinity;
     for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) {
-      const p = x * c + z * s, q = -x * s + z * c;
+      const p = this.wrapped ? x : x * c + z * s;
+      const q = this.wrapped ? z - x * TORUS_CHAIN_SLOPES[kind] : -x * s + z * c;
       pMin = Math.min(pMin, p); pMax = Math.max(pMax, p); qMin = Math.min(qMin, q); qMax = Math.max(qMax, q);
     }
     const out: WeaveSpan[] = [];
@@ -1524,8 +1652,8 @@ class WeaveWorld {
     const interchanges: WeaveInterchange[] = [];
     const segments: WeaveExpSegment[] = [];
     const ov = (d: WeaveDeck) => d.maxX >= x0 && d.minX <= x1 && d.maxZ >= z0 && d.minZ <= z1;
-    for (let i = Math.floor(x0 / EXP_SX) - 1; i <= Math.ceil(x1 / EXP_SX) + 1; i++) {
-      for (let j = Math.floor(z0 / EXP_SZ) - 1; j <= Math.ceil(z1 / EXP_SZ) + 1; j++) {
+    for (let i = Math.floor(x0 / this.expSX) - 1; i <= Math.ceil(x1 / this.expSX) + 1; i++) {
+      for (let j = Math.floor(z0 / this.expSZ) - 1; j <= Math.ceil(z1 / this.expSZ) + 1; j++) {
         for (const axis of [0, 1] as const) {
           const seg = this.expSeg(axis, i, j);
           if (!seg) continue;
@@ -1564,7 +1692,7 @@ class WeaveWorld {
 let worldCache: { key: string; world: WeaveWorld } | null = null;
 
 function getWorld(cfg: WeaveConfig): WeaveWorld {
-  const key = [cfg.seed, cfg.weaveRelief, cfg.weaveWater, cfg.weaveExpressways, cfg.weaveDiamonds, cfg.weaveTubes, cfg.weaveTracks, cfg.weaveDensity].join('|');
+  const key = [cfg.seed, cfg.weaveRelief, cfg.weaveWater, cfg.weaveExpressways, cfg.weaveDiamonds, cfg.weaveTubes, cfg.weaveTracks, cfg.weaveDensity, cfg.weaveWrap !== false].join('|');
   if (!worldCache || worldCache.key !== key) worldCache = { key, world: new WeaveWorld(cfg) };
   return worldCache.world;
 }
@@ -1617,21 +1745,17 @@ const C = {
   cliffMid: 0xa9b0ad,
   cliffDark: 0x7c8784,
   embank: 0x8a8676,
-  trunk: 0x5a4330,
   leafDeep: 0x1f4519,
   leafMid: 0x2d5d23,
   leafBright: 0x447a2c,
   leafSun: 0x5f9338,
-  conifer: 0x1f4423,
-  coniferLight: 0x2b5a2e,
-  blossom: 0xd9a2b6,
-  autumn: 0xb98a3c,
   asphalt: 0x3a3f46,
   asphaltArt: 0x43474d,
   asphaltLane: 0x4c4f54,
   sidewalk: 0xbab4a8,
   paving: 0xccc6b8,
   paint: 0xeef0ea,
+  crosswalk: 0xe9ede8,
   paintYellow: 0xe8c547,
   concrete: 0xc6cacb,
   concreteShade: 0x9ea6ab,
@@ -1706,16 +1830,21 @@ function walkDeck(
 export function generateSkyweaveInterchange(config: WeaveConfig) {
   const world = getWorld(config);
   const seed = world.seed;
-  const width = Math.max(1, Math.floor(config.sizeX));
-  const depth = Math.max(1, Math.floor(config.sizeZ));
+  const viewWidth = Math.max(1, Math.floor(config.sizeX));
+  const viewDepth = Math.max(1, Math.floor(config.sizeZ));
+  // Rasterize a neighbor halo before cropping. It keeps overhanging geometry
+  // and face occlusion identical when adjoining Space chunks are built separately.
+  const halo = world.wrapped ? 8 : 0;
+  const width = viewWidth + 2 * halo, depth = viewDepth + 2 * halo;
   const ceiling = Math.max(1, Math.floor(Math.min(config.sizeY, config.yCutoff)));
-  const ox = Math.floor(config.offsetX - width / 2);
-  const oz = Math.floor(config.offsetZ - depth / 2);
+  const cxw = world.xKey(config.offsetX), czw = world.zKey(config.offsetZ);
+  const ox = Math.floor(cxw - width / 2);
+  const oz = Math.floor(czw - depth / 2);
   const layer = width * depth;
   const X1 = ox + width, Z1 = oz + depth;
 
   const cells = new Uint16Array(layer * ceiling);
-  const heights = new Float32Array(layer);
+  const heights = new Float32Array(viewWidth * viewDepth);
   const palette: PaletteEntry[] = [{
     color: 0, material: 'normal', materialId: 0, transparency: 0, emission: 0, emissive: false, intensity: 0,
   }];
@@ -1734,6 +1863,9 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
 
   const inCrop = (x: number, z: number) => x >= ox && x < X1 && z >= oz && z < Z1;
   const near = (x: number, z: number, rx: number, rz = rx) => x + rx >= ox && x - rx < X1 && z + rz >= oz && z - rz < Z1;
+  const nearView = (x: number, z: number, r: number) =>
+    x + r >= ox + halo && x - r < X1 - halo && z + r >= oz + halo && z - r < Z1 - halo;
+  const positionHash = (x: number, z: number, salt: number, scale = 1) => hash(world.xKey(x) * scale, world.zKey(z) * scale, salt, seed);
 
   const normalMat = (color: number, terrain = false) => {
     const key = color * 256;
@@ -1842,6 +1974,18 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
     microRaw(ix, iy, iz, packMicroVal(color, kind === 'normal' ? 0 : encodeSpaceMaterialId(kind, level)));
   };
 
+  // (u, v) are tangential micro-grid coordinates on the outside of a 1 m cell.
+  const microFace = (x: number, y: number, z: number, face: number, u: number, v: number, val: number, depth = 0) => {
+    const [dx, dy, dz] = DETAIL_FACES[face];
+    const edge = 8 + depth;
+    microRawIfEmpty(
+      (x - ox) * 8 + (dx < 0 ? -1 - depth : dx > 0 ? edge : u),
+      y * 8 + (dy ? edge : v),
+      (z - oz) * 8 + (dz < 0 ? -1 - depth : dz > 0 ? edge : dx ? u : v),
+      val,
+    );
+  };
+
   const microLine = (
     a: WeavePoint, b: WeavePoint, color: number, kind: WeaveMaterialKind = 'normal', level = 0, thick = 1,
   ) => {
@@ -1851,17 +1995,6 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
       const t = n ? i / n : 0;
       const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, z = a.z + (b.z - a.z) * t;
       for (let dx = 0; dx < thick; dx++) for (let dy = 0; dy < thick; dy++) micro(x + dx * M, y + dy * M, z, color, kind, level);
-    }
-  };
-
-  const blobId = (cx: number, cy: number, cz: number, rx: number, ry: number, id: number) => {
-    if (!near(cx, cz, rx + 1)) return;
-    for (let y = Math.floor(cy - ry); y <= cy + ry; y++) {
-      for (let z = Math.floor(cz - rx); z <= cz + rx; z++) {
-        for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
-          if (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 + ((z + 0.5 - cz) / rx) ** 2 <= 1) putIfAir(x, y, z, id);
-        }
-      }
     }
   };
 
@@ -1982,7 +2115,8 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
         });
         const lane = world.lane(a, b);
         const laneNS = !!lane && lane.id.startsWith('ln0');
-        const rb = (s: number) => hash(a, b, s, seed);
+        const ax = world.artXKey(a), bz = world.artZKey(b);
+        const rb = (s: number) => hash(ax, bz, s, seed);
         const blockAng = Math.atan2(c10.z - c00.z, c10.x - c00.x);
         let lots: { p: number; q: number; R: number; big?: boolean }[];
         const blockDistrict = world.district(bil(0.5, 0.5).x, bil(0.5, 0.5).z);
@@ -2003,7 +2137,7 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
           const c = bil(lot.p, lot.q);
           const cx = Math.round(c.x), cz = Math.round(c.z);
           if (cx < bx0 || cx > bx1 || cz < bz0 || cz > bz1) return;
-          const r = (s: number) => hash(a * 7 + li, b * 5 - li, s, seed);
+          const r = (s: number) => hash(ax * 7 + li, bz * 5 - li, s, seed);
           const district = world.district(cx, cz);
           const base = Math.round(world.terrain(cx, cz));
           if (base < WATER + 1) return;
@@ -2093,7 +2227,9 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
   const terrainAt = (x: number, z: number) => {
     const lx = Math.floor(x) - ox, lz = Math.floor(z) - oz;
     if (lx >= 0 && lz >= 0 && lx < width && lz < depth) return tmap[lx + lz * width];
-    return Math.round(world.terrain(x, z));
+    return world.wrapped
+      ? Math.max(1, Math.round(world.terrain(Math.floor(x) + 0.5, Math.floor(z) + 0.5)))
+      : Math.round(world.terrain(x, z));
   };
   {
     const grassA = normalMat(C.grassA, true), grassB = normalMat(C.grassB, true), grassDeep = normalMat(C.grassDeep, true);
@@ -2111,17 +2247,17 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
         const wx = lx + ox, wz = lz + oz;
         const gx = tf[ti + 1] - tf[ti - 1], gz = tf[ti + TW] - tf[ti - TW];
         const slope = Math.hypot(gx, gz) * 0.5;
-        const isCliff = slope > 0.95 || (h > 24 && slope > 0.55 && noise2(wx * 0.05, wz * 0.05, seed, 41) > 0.42);
+        const isCliff = slope > 0.95 || (h > 24 && slope > 0.55 && world.detail(wx, wz, 20, 41) > 0.42);
         const top = Math.min(ceiling - 1, h);
         const col = lx + lz * width;
-        const gh = hash(wx, wz, 44, seed);
-        const lush = noise2(wx / 24, wz / 24, seed, 45);
+        const gh = positionHash(wx, wz, 44);
+        const lush = world.detail(wx, wz, 24, 45);
         for (let y = 0; y <= top; y++) {
           let id: number;
           if (h < WATER) id = y >= h - 1 ? bed : y % 3 === 0 ? cliffD : cliffM;
           else if (h <= WATER + 1 && y >= h - 1) id = sand;
           else if (isCliff && y >= h - 9) {
-            const band = (y + Math.floor(noise2(wx * 0.08, wz * 0.08, seed, 43) * 4)) % 5;
+            const band = (y + Math.floor(world.detail(wx, wz, 12.5, 43) * 4)) % 5;
             id = band === 0 ? cliffD : band <= 2 ? cliffM : cliffL;
           } else if (y === h) id = lush > 0.62 ? meadow : gh < 0.34 ? grassDeep : gh < 0.72 ? grassA : grassB;
           else if (y >= h - 2) id = soil;
@@ -2256,13 +2392,26 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
     });
   });
 
-  // 4b-micro. Exact integer micro-grid rasterization for pinhole-free 0.125 m sloped road decks,
-  //           sleek cantilevered concrete fascia wings on elevated viaducts & beveled avenue kerbs.
+  // 4b-micro. Rasterize sloped decks, fascia wings, kerbs and flush road paint on one 0.125 m grid.
   const valConcrete = packMicroVal(C.concrete, 0);
   const valConcreteShade = packMicroVal(C.concreteShade, 0);
   const valGirder = packMicroVal(C.girder, 0);
   const valGirderShade = packMicroVal(C.girderShade, 0);
   const valSidewalk = packMicroVal(C.sidewalk, 0);
+  const valCrosswalk = packMicroVal(C.crosswalk, 0);
+  const valWhiteLine = packMicroVal(C.paint, 0);
+  const valYellowLine = packMicroVal(C.paintYellow, 0);
+  const laneBands = {
+    exp: [
+      { w: 1.45, dash: false, val: valYellowLine },
+      { w: 5.3, dash: true, val: valWhiteLine },
+      { w: 9, dash: false, val: valWhiteLine },
+    ],
+    ramp: [{ w: 2.55, dash: false, val: valWhiteLine }],
+    art: [{ w: 0.25, dash: false, val: valYellowLine }, { w: 3.5, dash: true, val: valWhiteLine }],
+    lane: [{ w: 0, dash: true, val: valYellowLine }],
+  };
+  const paintedDeckCells = new Set<number>();
   decks.forEach((d, di) => {
     const mode = modes[di];
     const pts = d.pts;
@@ -2270,6 +2419,8 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
     const roadVal = packMicroVal(d.kind === 'art' ? C.asphaltArt : d.kind === 'lane' ? C.asphaltLane : C.asphalt, 0);
     const isArt = d.kind === 'art';
     const isHighway = d.kind === 'exp' || d.kind === 'ramp';
+    const end = pts[n - 1].s;
+    const bands = laneBands[d.kind];
     for (let k = 0; k + 1 < n; k++) {
       const p = pts[k], q = pts[k + 1];
       if (!near((p.x + q.x) * 0.5, (p.z + q.z) * 0.5, d.hw + 2.5)) continue;
@@ -2278,8 +2429,11 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
       const inIntersect = isArt && (p.s < d.trim0 || p.s > d.trim1);
       const isElev = mode[k] === MODE_ELEV || mode[k + 1] === MODE_ELEV;
       const needWing = isHighway && isElev;
+      const nearApproach = isArt && mode[k] !== MODE_TUNNEL
+        && ((q.s >= 10.5 && p.s <= 15.575) || (q.s >= end - 15.575 && p.s <= end - 10.5));
+      const nearLaneBands = q.s >= d.trim0 && p.s <= d.trim1;
 
-      if (hasSlope || needWing) {
+      if (hasSlope || needWing || nearApproach || nearLaneBands) {
         const dx = q.x - p.x, dz = q.z - p.z;
         const len2 = dx * dx + dz * dz || 1;
         const len = Math.sqrt(len2);
@@ -2308,23 +2462,46 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
             if (aw > d.hw + 0.02) continue;
 
             const tc = t < 0 ? 0 : t > 1 ? 1 : t;
-            const h = p.h + dh * tc;
-            const h8 = slopeH8(h, d.kind);
-            const yB = h8 >> 3;
-            const sub = h8 & 7;
-            const onWing = needWing && aw > d.hw - 1.35;
-            if (sub === 0 && !onWing) continue;
+            const s = lerp(p.s, q.s, tc);
+            let paint = 0;
+            if (nearApproach) {
+              const approach = Math.min(s, end - s);
+              const inboundW = s <= end / 2 ? -w : w;
+              if (approach >= 10.5 && approach <= 14.2 && aw <= ART_ROAD - 0.5 && mod(w + 0.25, 1) < 0.5) paint = valCrosswalk;
+              else if (approach >= 15.2 && approach < 15.575 && inboundW >= 0.6 && inboundW <= 6.6) paint = valWhiteLine;
+            }
+            if (!paint && s >= d.trim0 && s <= d.trim1) {
+              for (const band of bands) {
+                if (Math.abs(aw - band.w) > 0.085 || (band.dash && Math.floor(s / 6) % 2 !== 0)) continue;
+                paint = band.val;
+                break;
+              }
+            }
 
+            const onWing = needWing && aw > d.hw - 1.35;
+            const h8 = hasSlope ? slopeH8(p.h + dh * tc, d.kind) : h8a;
+            const sub = h8 & 7;
+            if (!sub && !onWing && !paint) continue;
             const onSidewalk = isArt && aw > ART_ROAD;
             if (onSidewalk && inIntersect) continue;
             const mergedEdge = w < 0 ? openL : openR;
             const isFasciaRim = !mergedEdge && aw > d.hw - 0.30;
-            const topVal = onSidewalk ? valSidewalk : isFasciaRim ? valConcrete : roadVal;
+            const surfaceVal = onSidewalk ? valSidewalk : isFasciaRim ? valConcrete : roadVal;
             const iyTop = h8 + 7;
+            let paintOnBase = false;
+            if (paint && sub === 0 && iyTop >= 0 && iyTop < mh) {
+              const key = (ix >> 3) + (iz >> 3) * width + (iyTop >> 3) * layer;
+              if (isAsphalt(cells[key])) {
+                paintedDeckCells.add(key);
+                paintOnBase = true;
+              }
+            }
+            if (sub === 0 && !onWing && !paintOnBase) continue;
+            microRaw(ix, iyTop, iz, paint || surfaceVal);
+            if (sub === 0 && !onWing) continue;
 
             if (onWing) {
               // Cantilevered curved precast concrete wing + fascia soffit (hollow core saves hidden micros).
-              microRaw(ix, iyTop, iz, topVal);
               const depthMicros = aw > d.hw - 0.35 ? 4 : aw > d.hw - 0.8 ? 5 : 6;
               if (aw > d.hw - 0.28) {
                 for (let d2 = 1; d2 < depthMicros; d2++) {
@@ -2336,18 +2513,17 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
                 if (sub >= 2 && isSloping) {
                   const hPrev = slopeH8(p.h + dh * (tc - 0.18), d.kind);
                   const hNext = slopeH8(p.h + dh * (tc + 0.18), d.kind);
-                  if (hPrev < h8 || hNext < h8) microRawIfEmpty(ix, iyTop - 1, iz, topVal);
+                  if (hPrev < h8 || hNext < h8) microRawIfEmpty(ix, iyTop - 1, iz, surfaceVal);
                 }
               }
             } else {
-              microRaw(ix, iyTop, iz, topVal);
               if (isFasciaRim) {
-                const iyFloor = (yB << 3) + 8;
+                const iyFloor = (h8 & ~7) + 8;
                 for (let yy = iyFloor; yy < iyTop; yy++) microRaw(ix, yy, iz, isElev ? valGirder : valConcreteShade);
               } else if (sub >= 2 && isSloping) {
                 const hPrev = slopeH8(p.h + dh * (tc - 0.18), d.kind);
                 const hNext = slopeH8(p.h + dh * (tc + 0.18), d.kind);
-                if (hPrev < h8 || hNext < h8) microRawIfEmpty(ix, iyTop - 1, iz, topVal);
+                if (hPrev < h8 || hNext < h8) microRawIfEmpty(ix, iyTop - 1, iz, surfaceVal);
               }
             }
           }
@@ -2374,35 +2550,7 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
     }
   });
 
-  // 4c. Crisp 0.125 m micro-voxel zebra crosswalks at every avenue intersection approach.
-  decks.forEach(d => {
-    if (d.kind !== 'art') return;
-    const pts = d.pts;
-    const n = pts.length;
-    const L = pts[n - 1].s;
-    for (let k = 0; k + 1 < n; k++) {
-      const p = pts[k], q = pts[k + 1];
-      if (!((p.s >= 10.5 && p.s <= 14.2) || (p.s >= L - 14.2 && p.s <= L - 10.5))) continue;
-      if (!near(p.x, p.z, ART_ROAD + 2)) continue;
-      for (let st = 0; st < 8; st++) {
-        const t = (st + 0.5) / 8;
-        const h = lerp(p.h, q.h, t);
-        const h8 = slopeH8(h, d.kind);
-        const yB = Math.floor(h8 / 8), sub = h8 - yB * 8;
-        const paintY = sub === 0 ? yB + 1 : yB + 1 + (sub - 1) * M;
-        const cx = lerp(p.x, q.x, t), cz = lerp(p.z, q.z, t);
-        const rx = -lerp(p.tz, q.tz, t), rz = lerp(p.tx, q.tx, t);
-        for (let w = -(ART_ROAD - 0.5); w <= ART_ROAD - 0.5; w += M) {
-          // Crisp 0.5 m wide zebra bars separated by 0.5 m asphalt gaps.
-          if (mod(w + 0.25, 1.0) >= 0.5) continue;
-          const wx = cx + rx * w, wz = cz + rz * w;
-          if (inCrop(wx, wz)) micro(wx, paintY, wz, C.paint);
-        }
-      }
-    }
-  });
-
-  // 4d. Silky-smooth 0.125 m curved & sloped Jersey barriers, center medians, brushed titanium
+  // 4c. Silky-smooth 0.125 m curved & sloped Jersey barriers, center medians, brushed titanium
   //     handrails, thin translucent glass acoustic noise walls & bridge balustrades.
   decks.forEach((d, di) => {
     const mode = modes[di];
@@ -2653,41 +2801,148 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
   // -------------------------------------------------------------------------
   // 5. Trees (broadleaf, conifer, blossom) used by forests, streets and roof gardens.
   // -------------------------------------------------------------------------
-  const leafIds = [normalMat(C.leafDeep), normalMat(C.leafMid), normalMat(C.leafBright), normalMat(C.leafSun)];
-  const coniferIds = [normalMat(C.conifer), normalMat(C.coniferLight)];
-  const accentIds = [normalMat(C.blossom), normalMat(C.autumn)];
-  const trunkId = normalMat(C.trunk);
+  const shrubIds = [normalMat(C.leafDeep), normalMat(C.leafMid), normalMat(C.leafBright), normalMat(C.leafSun)];
+  const bark = [0x514035, 0x674d39, 0x86654a].map(color => packMicroVal(color, 0));
+  const leafColors = [
+    [0x294b29, 0x416a35, 0x638344], // broadleaf
+    [0x324c24, 0x527337, 0x7a954b], // warmer broadleaf
+    [0x7c534d, 0xb7767c, 0xe0a6a7], // blossom
+    [0x794a22, 0xb47731, 0xd29f4d], // autumn
+    [0x1e4438, 0x335e47, 0x4e7755], // conifer
+  ].map(colors => colors.map(color => packMicroVal(color, 0)));
 
-  const tree = (x: number, y: number, z: number, size: number, salt: number) => {
-    const tone = hash(x, z, salt, seed);
-    if (tone < 0.035) {
-      const acc = accentIds[tone < 0.02 ? 0 : 1];
-      boxId(x, y, z, 1, Math.max(1, Math.round(size * 0.8)), 1, trunkId);
-      blobId(x + 0.5, y + size * 0.8 + size * 0.5, z + 0.5, size, size * 0.8, acc);
-      return;
-    }
-    const leaf = leafIds[Math.floor(tone * leafIds.length)];
-    const crown = leafIds[Math.min(leafIds.length - 1, Math.floor(tone * leafIds.length) + 1)];
-    const trunkH = Math.max(1, Math.round(size * 0.85));
-    boxId(x, y, z, 1, trunkH, 1, trunkId);
-    blobId(x + 0.5, y + trunkH + size * 0.55, z + 0.5, size, size * 0.82, leaf);
-    if (size >= 1.8) {
-      blobId(x + 0.5 + (tone - 0.5) * 1.4, y + trunkH + size * 1.12, z + 0.5 + (hash(z, x, salt + 1, seed) - 0.5) * 1.4, size * 0.64, size * 0.58, crown);
+  // A tapered branch is sampled across its dominant axis so steep trunks and low
+  // limbs stay connected on the same grid. The cap at each end joins the next limb.
+  const wood = (a: WeavePoint, b: WeavePoint, r0: number, r1: number, phase: number) => {
+    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+    const axis = Math.abs(dy) >= Math.max(Math.abs(dx), Math.abs(dz)) ? 1 : Math.abs(dx) >= Math.abs(dz) ? 0 : 2;
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)) / M));
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const ix = Math.floor((a.x + dx * t - ox) / M);
+      const iy = Math.floor((a.y + dy * t) / M);
+      const iz = Math.floor((a.z + dz * t - oz) / M);
+      const radius = lerp(r0, r1, t) / M;
+      const span = Math.floor(radius);
+      for (let u = -span; u <= span; u++) for (let v = -span; v <= span; v++) {
+        const d2 = u * u + v * v;
+        if (d2 > radius * radius) continue;
+        if (s > 0 && s < steps && Math.sqrt(d2) < radius - 1) continue;
+        microRawIfEmpty(ix + (axis === 0 ? 0 : u), iy + (axis === 1 ? 0 : axis === 0 ? u : v),
+          iz + (axis === 2 ? 0 : v), bark[mod(u * 2 + v + phase, 3)]);
+      }
+      // Bridge diagonal steps along thin branches without doubling the whole stem.
+      if (s > 0 && span === 0) {
+        const before = (s - 1) / steps;
+        const px = Math.floor((a.x + dx * before - ox) / M);
+        const py = Math.floor((a.y + dy * before) / M);
+        const pz = Math.floor((a.z + dz * before - oz) / M);
+        if (px !== ix) microRawIfEmpty(ix, py, pz, bark[phase]);
+        if (pz !== iz && py !== iy) microRawIfEmpty(ix, py, iz, bark[phase]);
+      }
     }
   };
-  const conifer = (x: number, y: number, z: number, size: number, salt: number) => {
-    const id = coniferIds[hash(x, z, salt, seed) < 0.5 ? 0 : 1];
-    const h = Math.round(size * 3.2);
-    boxId(x, y, z, 1, 2, 1, trunkId);
-    for (let k = 0; k < h; k++) {
-      const r = (1 - k / h) * size * 1.15 + 0.3;
-      const rr = Math.ceil(r);
-      for (let dz = -rr; dz <= rr; dz++) {
-        for (let dx = -rr; dx <= rr; dx++) {
-          if ((dx * dx + dz * dz) <= r * r) putIfAir(x + dx, y + 2 + k, z + dz, id);
+
+  const foliage = (p: WeavePoint, length: number, width: number, height: number, angle: number, colors: number[], salt: number) => {
+    const ca = Math.cos(angle), sa = Math.sin(angle);
+    const span = Math.max(length, width);
+    const x0 = Math.max(0, Math.floor((p.x - span - ox) / M)), x1 = Math.min(mw - 1, Math.floor((p.x + span - ox) / M));
+    const z0 = Math.max(0, Math.floor((p.z - span - oz) / M)), z1 = Math.min(md - 1, Math.floor((p.z + span - oz) / M));
+    const y0 = Math.max(0, Math.floor((p.y - height) / M)), y1 = Math.min(mh - 1, Math.floor((p.y + height) / M));
+    for (let iy = y0; iy <= y1; iy++) {
+      const v = ((iy + 0.5) * M - p.y) / height;
+      for (let iz = z0; iz <= z1; iz++) {
+        const dz = oz + (iz + 0.5) * M - p.z;
+        for (let ix = x0; ix <= x1; ix++) {
+          const dx = ox + (ix + 0.5) * M - p.x;
+          const u = (dx * ca + dz * sa) / length, w = (dz * ca - dx * sa) / width;
+          const d2 = u * u + v * v + w * w;
+          if (d2 > 1.06) continue;
+          const grain = positionHash(ox + (ix >> 1) / 4, oz + (iz >> 1) / 4, salt + (iy >> 1), 4);
+          if (d2 > 0.77 + grain * 0.29) continue;
+          const light = v * 0.56 - (dx + dz) * 0.38 + (grain - 0.5) * 0.42;
+          const tone = light < -0.23 ? 0 : light > 0.36 ? 2 : 1;
+          microRawIfEmpty(ix, iy, iz, colors[tone]);
         }
       }
     }
+  };
+
+  const plantTree = (x: number, y: number, z: number, size: number, salt: number, needle = false, garden = true) => {
+    if (y >= ceiling || !near(x + 0.5, z + 0.5, size + 1)) return;
+    const r = (s: number) => positionHash(x, z, salt + s);
+    const h = size * (needle ? 2.7 + r(2) * 0.26 : 1.85 + r(2) * 0.32);
+    const azimuth = r(3) * Math.PI * 2;
+    const lean = size * (needle ? 0.055 : 0.14) * r(4);
+    const root = { x: x + 0.5, y: y + M / 2, z: z + 0.5 };
+    const stem = (t: number): WeavePoint => ({
+      x: root.x + Math.cos(azimuth) * lean * t * t,
+      y: root.y + h * t,
+      z: root.z + Math.sin(azimuth) * lean * t * t,
+    });
+    const phase = Math.floor(r(5) * 3);
+    const baseRadius = clamp(size * (needle ? 0.09 : 0.105), 0.14, 0.30);
+    wood(root, stem(0.52), baseRadius, baseRadius * 0.68, phase);
+    wood(stem(0.52), stem(0.97), baseRadius * 0.68, 0.04, phase);
+    for (let a = 0; a < 3; a++) {
+      const angle = azimuth + a * 2.0944 + r(20 + a) * 0.48;
+      const span = baseRadius * (1.3 + r(24 + a) * 0.8) + M;
+      wood({ ...root, y: root.y + baseRadius * 0.65 },
+        { x: root.x + Math.cos(angle) * span, y: root.y, z: root.z + Math.sin(angle) * span }, baseRadius * 0.58, 0.035, phase);
+    }
+
+    const species = r(0);
+    const colors = leafColors[needle ? 4 : species < 0.02 ? 2 : species < 0.04 ? 3 : species < 0.50 ? 0 : 1];
+    const lobes: { p: WeavePoint; along: number; across: number; height: number; angle: number; salt: number }[] = [];
+    if (needle) {
+      const whorls = 4 + Math.floor(r(6) * 2);
+      for (let level = 0; level < whorls; level++) {
+        const t = level / whorls;
+        const from = stem(0.32 + t * 0.58);
+        for (let arm = 0; arm < 4; arm++) {
+          const id = 40 + level * 19 + arm * 4;
+          const angle = azimuth + level * 0.84 + arm * Math.PI / 2 + (r(id) - 0.5) * 0.6;
+          const reach = size * (0.79 - t * 0.58) * (0.78 + r(id + 1) * 0.4);
+          const at = (along: number): WeavePoint => ({
+            x: from.x + Math.cos(angle) * reach * along,
+            y: from.y + reach * (along * along * 0.30 - along * 0.16),
+            z: from.z + Math.sin(angle) * reach * along,
+          });
+          wood(from, at(1), 0.09, 0.035, phase);
+          const breadth = clamp(reach * 0.27, 0.14, 0.32);
+          lobes.push({ p: at(0.48), along: Math.max(0.20, reach * 0.36), across: breadth, height: 0.18, angle, salt: salt + id });
+          lobes.push({ p: at(0.87), along: Math.max(0.18, reach * 0.30), across: breadth * 0.76, height: 0.15, angle: angle + 0.14, salt: salt + id + 1 });
+        }
+      }
+      lobes.push({ p: stem(0.97), along: 0.18, across: 0.18, height: 0.36, angle: azimuth, salt: salt + 140 });
+    } else {
+      const arms = (garden ? 6 : 5) + Math.floor(r(6) * 2);
+      for (let arm = 0; arm < arms; arm++) {
+        const id = 40 + arm * 11;
+        const t = arm / arms;
+        const from = stem(0.43 + t * 0.42);
+        const angle = azimuth + arm * 2.39996 + (r(id) - 0.5) * 0.55;
+        const reach = size * (0.83 - t * 0.48) * (0.78 + r(id + 1) * 0.43);
+        const lift = size * (0.23 + r(id + 2) * 0.18);
+        const elbow = { x: from.x + Math.cos(angle) * reach * 0.56, y: from.y + lift * 0.37, z: from.z + Math.sin(angle) * reach * 0.56 };
+        const tip = { x: from.x + Math.cos(angle) * reach, y: from.y + lift, z: from.z + Math.sin(angle) * reach };
+        const forkAngle = angle + (arm % 2 ? -0.8 : 0.8);
+        const fork = { x: elbow.x + Math.cos(forkAngle) * reach * 0.49, y: elbow.y + lift * 0.75, z: elbow.z + Math.sin(forkAngle) * reach * 0.49 };
+        wood(from, elbow, baseRadius * (0.51 - t * 0.21), 0.085, phase);
+        wood(elbow, tip, 0.085, 0.035, phase);
+        wood(elbow, fork, 0.075, 0.035, phase);
+        const pad = clamp(size * (0.19 + r(id + 3) * 0.065), 0.27, garden ? 0.58 : 0.45);
+        lobes.push({ p: tip, along: pad * 1.26, across: pad * 0.91, height: pad * 0.73, angle, salt: salt + id });
+        lobes.push({ p: fork, along: pad, across: pad * 0.83, height: pad * 0.67, angle: forkAngle, salt: salt + id + 1 });
+        if (garden || arm % 2 === 0) {
+          const shoot = { x: lerp(elbow.x, tip.x, 0.45), y: lerp(elbow.y, tip.y, 0.45) + pad * 0.88, z: lerp(elbow.z, tip.z, 0.45) };
+          lobes.push({ p: shoot, along: pad * 0.98, across: pad * 0.81, height: pad * 0.74, angle: angle - 0.52, salt: salt + id + 2 });
+        }
+      }
+      const pad = clamp(size * 0.24, 0.32, garden ? 0.57 : 0.47);
+      lobes.push({ p: stem(0.98), along: pad * 1.25, across: pad * 0.9, height: pad * 0.92, angle: azimuth, salt: salt + 140 });
+    }
+    for (const lobe of lobes) foliage(lobe.p, lobe.along, lobe.across, lobe.height, lobe.angle, colors, lobe.salt);
   };
 
   // -------------------------------------------------------------------------
@@ -2704,7 +2959,6 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
   const solarId = normalMat(C.solar);
   const hvacId = normalMat(C.hvac);
   const darkGlassId = glassMat(C.darkGlass, Math.round(30 + glassBase * 16));
-  const railGlassBld = glassMat(C.railingGlass, Math.round(54 + glassBase * 20));
   const domeGlassId = glassMat(C.domeGlass, Math.round(54 + glassBase * 22));
   const poolId = glassMat(C.waterGlass, 48);
   const bridgeGlassId = glassMat(0xc8e8fa, Math.round(58 + glassBase * 18));
@@ -2714,6 +2968,91 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
   const holoFrameId = normalMat(C.steelDark);
   const holoRimId = normalMat(C.titanium);
   const holoGlassId = glassMat(0xaeeeff, 78);
+
+  const trimLight = packMicroVal(C.white, 0);
+  const trimMetal = packMicroVal(C.titanium, 0);
+  const trimShadow = packMicroVal(C.titaniumMid, 0);
+  const trimTimber = packMicroVal(0xb18b64, 0);
+  const terraceGlass = packMicroVal(C.railingGlass, encodeSpaceMaterialId('translucent', railingGlassTrans));
+
+  // Attach thin cladding to exposed faces of the original 1 m envelopes. Each style
+  // keeps its own bay spacing, with narrow mullions and projecting sills at floor level.
+  const detailFacade = (b: WeaveBuilding, glazing: number[]) => {
+    const louver = b.family === 1;
+    const pavilion = b.family === 7;
+    const floorHeight = louver || pavilion ? 3 : b.family === 2 ? 5 : 4;
+    const bayWidth = louver || pavilion ? 2 : b.family === 6 ? 4 : 3;
+    const frame = pavilion ? trimTimber : b.family === 2 ? trimShadow : trimMetal;
+    const ext = Math.ceil(b.radius + 6);
+    for (let y = b.base; y <= Math.min(ceiling - 1, b.base + b.height); y++) {
+      const floor = (y - b.base) % floorHeight;
+      for (let z = Math.max(oz, b.z - ext); z <= b.z + ext && z < Z1; z++) {
+        for (let x = Math.max(ox, b.x - ext); x <= b.x + ext && x < X1; x++) {
+          const lx = x - ox, lz = z - oz;
+          const id = get(lx, y, lz);
+          if (!id) continue;
+          if ((id === solarId || id === hvacId) && !get(lx, y + 1, lz)) {
+            for (let u = 0; u < 8; u++) {
+              microFace(x, y, z, 4, u, 0, trimMetal);
+              microFace(x, y, z, 4, u, 7, trimShadow);
+              for (const v of [2, 5]) microFace(x, y, z, 4, u, v, id === solarId ? trimShadow : trimMetal);
+            }
+          }
+          if (!glazing.includes(id)) continue;
+          for (let face = 0; face < 4; face++) {
+            const [dx, , dz] = DETAIL_FACES[face];
+            if (!inCrop(x + dx, z + dz) || get(lx + dx, y, lz + dz)) continue;
+            const bay = mod(dx ? z - b.z : x - b.x, bayWidth);
+            if (floor === 1) {
+              for (let u = 0; u < 8; u++) {
+                microFace(x, y, z, face, u, 0, frame);
+                if (louver) microFace(x, y, z, face, u, 0, trimLight, 1);
+              }
+            }
+            if (bay === 0) {
+              const mullion = dx + dz > 0 ? 2 : 5;
+              for (let v = 0; v < 8; v++) {
+                microFace(x, y, z, face, mullion, v, frame);
+                if (pavilion) microFace(x, y, z, face, mullion, v, trimTimber, 1);
+              }
+            }
+          }
+        }
+      }
+    }
+  };
+
+  const detailDome = (b: WeaveBuilding, rx: number, ry: number, rz: number, ca: number, sa: number) => {
+    const trace = (steps: number, sample: (t: number) => [number, number], color: number) => {
+      let last: WeavePoint | undefined;
+      for (let i = 0; i <= steps; i++) {
+        const [u, v] = sample(i / steps);
+        const x = Math.round((b.x + 0.5 + u * ca - v * sa) * 8) * M;
+        const z = Math.round((b.z + 0.5 + u * sa + v * ca) * 8) * M;
+        const lx = Math.floor(x) - ox, lz = Math.floor(z) - oz;
+        let y = Math.min(ceiling - 1, b.base + 1 + Math.floor(ry));
+        while (y > b.base + 1) {
+          const id = get(lx, y, lz);
+          if (id === domeGlassId || id === titaniumId) break;
+          y--;
+        }
+        if (y <= b.base + 1) { last = undefined; continue; }
+        const point = { x, y: y + 1, z };
+        if (last && last.y !== point.y) microLine(last, point, color);
+        else micro(x, point.y, z, color);
+        last = point;
+      }
+    };
+    for (const f of [0.24, 0.54, 0.8]) {
+      const r = Math.sqrt(1 - f * f);
+      trace(Math.ceil(2 * Math.PI * rx * r / M), t => [rx * r * Math.cos(t * 2 * Math.PI), rz * r * Math.sin(t * 2 * Math.PI)], C.white);
+    }
+    for (let a = 0; a < 8; a++) {
+      const angle = a * Math.PI / 4;
+      const u = rx * Math.cos(angle), v = rz * Math.sin(angle);
+      trace(Math.ceil(rx / M), t => [u * t * 0.97, v * t * 0.97], C.titanium);
+    }
+  };
 
   const drawBillboard = (
     cx: number, y0: number, cz: number, angle: number, bw: number, bh: number, scheme: number, mast?: boolean,
@@ -2770,7 +3109,7 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
 
   for (const b of buildings) {
     if (!near(b.x, b.z, b.radius + 10)) continue;
-    const r = (s: number) => hash(Math.round(b.x), Math.round(b.z), s, seed);
+    const r = (s: number) => positionHash(b.x, b.z, s);
     const pal = TOWER_PALETTES[b.palette];
     const frameId = normalMat(pal.frame);
     const slabId = normalMat(pal.slab);
@@ -2801,7 +3140,7 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
               else if (isSlab) put(wx, y, wz, d > rad - 0.5 ? whiteId : concreteId);
               else if (d > rad - 1.15) put(wx, y, wz, darkGlassId);
               else if (d > rad - 2.3) {
-                const lit = hash(Math.floor(dx / 2) + b.x * 7, Math.floor(dz / 2) + y * 13, 61, seed) < 0.22;
+                const lit = hash(Math.floor(dx / 2) + world.xKey(b.x) * 7, Math.floor(dz / 2) + y * 13, 61, seed) < 0.22;
                 put(wx, y, wz, lit ? warmGlowSoft : shadeId);
               } else put(wx, y, wz, concreteId);
             }
@@ -2809,8 +3148,8 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
           if (k > 2 && k % 4 === 1 && forest > 0.1) {
             for (let a = 0; a < 28; a++) {
               const ang = (a / 28) * Math.PI * 2 + tier * 0.4;
-              if (hash(a + b.x * 17, k + b.z * 13, 62, seed) > forest * 0.62) continue;
-              put(Math.round(b.x + Math.cos(ang) * (rad + 0.4)), y, Math.round(b.z + Math.sin(ang) * (rad + 0.4)), leafIds[(a + k) % leafIds.length]);
+              if (hash(a + world.xKey(b.x) * 17, k + world.zKey(b.z) * 13, 62, seed) > forest * 0.62) continue;
+              put(Math.round(b.x + Math.cos(ang) * (rad + 0.4)), y, Math.round(b.z + Math.sin(ang) * (rad + 0.4)), shrubIds[(a + k) % shrubIds.length]);
             }
           }
           // Delicate 0.125 m translucent glass balcony balustrades + titanium handrail on cantilevered rings.
@@ -2835,10 +3174,11 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
           for (let t = 0; t < treeCount; t++) {
             const ang = (t / treeCount) * Math.PI * 2 + r(64 + t) * 0.4;
             const rr = Math.max(4.4, (0.52 + r(74 + t) * 0.34) * (rad - 1.5));
-            tree(Math.round(b.x + Math.cos(ang) * rr), y1, Math.round(b.z + Math.sin(ang) * rr), 1.4 + r(84 + t) * 1.2, 90 + t);
+            plantTree(Math.round(b.x + Math.cos(ang) * rr), y1, Math.round(b.z + Math.sin(ang) * rr), 1.4 + r(84 + t) * 1.2, 90 + t);
           }
         }
       }
+      detailFacade(b, [darkGlassId]);
       continue;
     }
 
@@ -2873,22 +3213,11 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
         }
       }
       const indoorY = b.base + 2;
-      // Fine 0.125 m titanium geodesic purlin rings & crown skylight collar on the biodome exterior.
-      for (const fH of [0.28, 0.72]) {
-        const yy = b.base + 1 + ry * fH;
-        const rScale = Math.sqrt(Math.max(0.05, 1 - fH * fH));
-        const segs = Math.ceil(rx * rScale * Math.PI * 2 / 0.16);
-        for (let a = 0; a < segs; a++) {
-          const ang = (a / segs) * Math.PI * 2;
-          const lx = Math.cos(ang) * (rx * rScale + 0.2), lz = Math.sin(ang) * (rz * rScale + 0.2);
-          micro(b.x + 0.5 + lx * cA - lz * sA, yy, b.z + 0.5 + lx * sA + lz * cA, C.titanium);
-          micro(b.x + 0.5 + lx * cA - lz * sA, yy + M, b.z + 0.5 + lx * sA + lz * cA, C.white);
-        }
-      }
-      tree(b.x, indoorY, b.z, Math.min(2.6, ry * 0.26), 95);
+      detailDome(b, rx, ry, rz, cA, sA);
+      plantTree(b.x, indoorY, b.z, Math.min(2.6, ry * 0.26), 95);
       for (let t = 0; t < 5; t++) {
         const ang = b.angle + (t * Math.PI * 2) / 5 + 0.4;
-        tree(Math.round(b.x + Math.cos(ang) * rx * 0.52), indoorY, Math.round(b.z + Math.sin(ang) * rz * 0.52), 1.4 + r(96 + t) * 0.5, 96 + t);
+        plantTree(Math.round(b.x + Math.cos(ang) * rx * 0.52), indoorY, Math.round(b.z + Math.sin(ang) * rz * 0.52), 1.4 + r(96 + t) * 0.5, 96 + t);
         put(Math.round(b.x + Math.cos(ang) * rx * 0.3), indoorY, Math.round(b.z + Math.sin(ang) * rz * 0.3), warmGlowMid);
       }
       continue;
@@ -2906,9 +3235,8 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
         const yStart = k === 0 ? yFloor : curY;
         const yEnd = Math.min(ceiling, curY + th);
         const ext = Math.ceil(Math.hypot(hw, hd)) + 1;
-        for (let y = yStart; y < yEnd + 1 && y < ceiling; y++) {
+        for (let y = yStart; y < yEnd; y++) {
           const isTop = y === yEnd - 1;
-          const isRail = y === yEnd;
           const isSlab = isTop || (y - b.base) % 4 === 0 || y < b.base;
           for (let dz = -ext; dz <= ext; dz++) {
             for (let dx = -ext; dx <= ext; dx++) {
@@ -2917,12 +3245,25 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
               if (au > hw + 0.5 || av > hd + 0.5) continue;
               const edge = au > hw - 0.5 || av > hd - 0.5;
               const wx = b.x + dx, wz = b.z + dz;
-              if (isRail) { if (edge) putIfAir(wx, y, wz, railGlassBld); continue; }
-              if (isTop) put(wx, y, wz, edge ? whiteId : Math.hypot(u, v) < 2.6 ? pavingId : grassTopId);
+              if (isTop) {
+                put(wx, y, wz, edge ? whiteId : Math.hypot(u, v) < 2.6 ? pavingId : grassTopId);
+                if (!edge || yEnd >= ceiling || !inCrop(wx, wz)) continue;
+                for (let face = 0; face < 4; face++) {
+                  const [sx, , sz] = DETAIL_FACES[face];
+                  if (Math.abs(u + sx * cA + sz * sA) <= hw + 0.5 && Math.abs(v + sz * cA - sx * sA) <= hd + 0.5) continue;
+                  const post = mod(sx ? dz : dx, 3) === 0;
+                  for (let s = 0; s < 8; s++) {
+                    const ix = (wx - ox) * 8 + (sx ? (sx > 0 ? 7 : 0) : s);
+                    const iz = (wz - oz) * 8 + (sz ? (sz > 0 ? 7 : 0) : s);
+                    for (let h = 0; h < 5; h++) microRaw(ix, yEnd * 8 + h, iz, post && s === 3 ? trimMetal : terraceGlass);
+                    microRaw(ix, yEnd * 8 + 5, iz, trimLight);
+                  }
+                }
+              }
               else if (isSlab) put(wx, y, wz, edge ? whiteId : concreteId);
               else if (edge) put(wx, y, wz, darkGlassId);
               else if (au > hw - 1.6 || av > hd - 1.6) {
-                const lit = hash(wx >> 1, (wz >> 1) + y * 31, 66, seed) < 0.22;
+                const lit = hash(world.xKey(wx) >> 1, (world.zKey(wz) >> 1) + y * 31, 66, seed) < 0.22;
                 put(wx, y, wz, lit ? warmGlowSoft : shadeId);
               } else put(wx, y, wz, concreteId);
             }
@@ -2931,11 +3272,12 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
         if (k === tiers - 1 && forest > 0.1 && yEnd < ceiling - 3 && hw >= 5) {
           for (const [su, sv] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
             const u = su * Math.max(3, hw - 2), v = sv * Math.max(3, hd - 2);
-            tree(Math.round(b.x + u * cA - v * sA), yEnd, Math.round(b.z + u * sA + v * cA), 1.4, 110 + su + sv * 3);
+            plantTree(Math.round(b.x + u * cA - v * sA), yEnd, Math.round(b.z + u * sA + v * cA), 1.4, 110 + su + sv * 3);
           }
         }
         curY = yEnd;
       }
+      detailFacade(b, [darkGlassId]);
       continue;
     }
 
@@ -2967,8 +3309,9 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
       for (let t = 0; t < 3; t++) {
         const u = (t - 1) * hw * 0.5;
         put(Math.round(b.x + u * cA), b.base + 2, Math.round(b.z + u * sA), warmGlowMid);
-        if (forest > 0.1 && top + 3 < ceiling) tree(Math.round(b.x + u * cA - hd * 0.55 * sA), top + 1, Math.round(b.z + u * sA + hd * 0.55 * cA), 1.2, 130 + t);
+        if (forest > 0.1 && top + 3 < ceiling) plantTree(Math.round(b.x + u * cA - hd * 0.55 * sA), top + 1, Math.round(b.z + u * sA + hd * 0.55 * cA), 1.2, 130 + t);
       }
+      detailFacade(b, [darkGlassId]);
       continue;
     }
 
@@ -3000,7 +3343,7 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
               else if (outer) put(wx, y, wz, ((wx + wz + (k >> 2)) & 1) ? spireGlassA : spireGlassB);
               else if (k % 4 === 0) put(wx, y, wz, slabId);
               else {
-                const lit = hash(wx >> 1, (wz >> 1) + (k >> 2) * 53, 141, seed) < 0.22;
+                const lit = hash(world.xKey(wx) >> 1, (world.zKey(wz) >> 1) + (k >> 2) * 53, 141, seed) < 0.22;
                 put(wx, y, wz, lit ? warmGlowSoft : steelDarkId);
               }
             }
@@ -3027,6 +3370,7 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
         const off = offs[1] + tr + 1.5;
         drawBillboard(b.x + off * cA, b.base + Math.round(b.height * 0.3), b.z + off * sA, b.angle, 7, 18, b.palette % 3);
       }
+      detailFacade(b, [spireGlassA, spireGlassB, bridgeGlassId]);
       continue;
     }
 
@@ -3062,7 +3406,7 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
             else if (isOuter) put(wx, y, wz, spireGlassA);
             else if (k % 5 === 0) put(wx, y, wz, slabId);
             else if (q > 0.56) {
-              const lit = hash(wx >> 1, (wz >> 1) + (k >> 2) * 71, 68, seed) < 0.26;
+              const lit = hash(world.xKey(wx) >> 1, (world.zKey(wz) >> 1) + (k >> 2) * 71, 68, seed) < 0.26;
               put(wx, y, wz, lit ? warmGlowSoft : steelDarkId);
             } else put(wx, y, wz, steelDarkId);
           }
@@ -3074,6 +3418,7 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
         const off = b.radius * 0.92 + 1.5;
         drawBillboard(b.x + Math.cos(sideDir) * off, b.base + Math.round(b.height * 0.34), b.z + Math.sin(sideDir) * off, sideDir, 7, 20, b.palette % 3);
       }
+      detailFacade(b, [spireGlassA]);
       continue;
     }
 
@@ -3104,14 +3449,14 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
             const isOuter = shapeVal > 0.74;
             const isCornerRib = (nu > 0.76 && nv > 0.45) || (isCrystal && Math.abs(u) < 0.85 && isOuter);
             if (y < b.base) put(wx, y, wz, concreteId);
-            else if (isSkyGarden && isOuter && !isCornerRib) put(wx, y, wz, leafIds[(wx + wz) & 3]);
+            else if (isSkyGarden && isOuter && !isCornerRib) put(wx, y, wz, shrubIds[(wx + wz) & 3]);
             else if (isCornerRib) put(wx, y, wz, frameId);
             else if (!isCrystal && k % 4 === 0 && isOuter && nv < 0.55) put(wx, y, wz, whiteId);
             else if (isOuter) put(wx, y, wz, ((wx + wz + (k >> 2)) & 1) ? spireGlassA : spireGlassB);
             else if (isSkyLobby) put(wx, y, wz, shapeVal > 0.45 ? coolLobbyGlow : whiteId);
             else if (k % 5 === 0) put(wx, y, wz, slabId);
             else if (shapeVal > 0.46) {
-              const lit = hash(wx >> 1, (wz >> 1) + (k >> 2) * 89, 72, seed) < 0.24;
+              const lit = hash(world.xKey(wx) >> 1, (world.zKey(wz) >> 1) + (k >> 2) * 89, 72, seed) < 0.24;
               put(wx, y, wz, lit ? warmGlowSoft : steelDarkId);
             } else put(wx, y, wz, steelDarkId);
           }
@@ -3157,15 +3502,34 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
         const off = b.radius * 0.94 + 1.5;
         drawBillboard(b.x + Math.cos(dirAng) * off, b.base + Math.round(b.height * 0.36), b.z + Math.sin(dirAng) * off, dirAng, 7, 19, (b.palette + 1) % 3);
       }
+      detailFacade(b, [spireGlassA, spireGlassB]);
     }
   }
 
   // Parks & plazas: paths, ponds, benches and freestanding LED pylons in the core.
+  const drawBench = (x: number, y: number, z: number, angle: number) => {
+    const ca = Math.cos(angle), sa = Math.sin(angle);
+    const at = (along: number, height: number, depth: number) => ({
+      x: x - sa * along + ca * depth, y: y + height, z: z + ca * along + sa * depth,
+    });
+    for (const depth of [-0.25, 0, 0.25]) {
+      microLine(at(-0.875, 0.5, depth), at(0.875, 0.5, depth), depth === 0 ? 0xb18b64 : 0x997350);
+    }
+    for (const height of [0.875, 1.125]) {
+      microLine(at(-0.875, height, 0.375), at(0.875, height, 0.375), 0xb18b64);
+    }
+    for (const along of [-0.625, 0.625]) {
+      microLine(at(along, 0, -0.25), at(along, 0.5, -0.25), C.steelDark);
+      microLine(at(along, 0, 0.25), at(along, 1.125, 0.375), C.steelDark);
+      microLine(at(along, 0.375, -0.25), at(along, 0.375, 0.25), C.steelDark);
+      microLine(at(along - M, 0, -0.25), at(along + M, 0, -0.25), C.titaniumMid);
+    }
+  };
   for (const pk of parks) {
     if (!near(pk.x, pk.z, pk.r + 2)) continue;
     const rp = pk.pond ? Math.min(9, pk.r * 0.45) : 0;
     const rr = Math.ceil(pk.r);
-    const ang = hash(pk.x, pk.z, 150, seed) * Math.PI;
+    const ang = positionHash(pk.x, pk.z, 150) * Math.PI;
     const ca = Math.cos(ang), sa = Math.sin(ang);
     for (let dz = -rr; dz <= rr; dz++) {
       for (let dx = -rr; dx <= rr; dx++) {
@@ -3186,21 +3550,16 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
         else if (Math.abs(u) < 1 || Math.abs(v) < 1 || Math.abs(d - pk.r * 0.72) < 0.7) put(x, t, z, pavingId);
       }
     }
-    if (pk.id.endsWith(':plaza') || (world.district(pk.x, pk.z) === 3 && hash(pk.x, pk.z, 151, seed) < 0.4 * lights + 0.1)) {
+    if (pk.id.endsWith(':plaza') || (world.district(pk.x, pk.z) === 3 && positionHash(pk.x, pk.z, 151) < 0.4 * lights + 0.1)) {
       const bx = pk.x + Math.round(ca * pk.r * 0.5), bz = pk.z + Math.round(sa * pk.r * 0.5);
       const by = terrainAt(bx, bz);
-      drawBillboard(bx, by + 7, bz, Math.atan2(-SKYWEAVE_SUN.z, -SKYWEAVE_SUN.x) + (hash(pk.x, pk.z, 152, seed) - 0.5), 6 + Math.floor(hash(pk.x, pk.z, 153, seed) * 3), 15 + Math.floor(hash(pk.x, pk.z, 154, seed) * 8), Math.floor(hash(pk.x, pk.z, 155, seed) * 3), true);
+      drawBillboard(bx, by + 7, bz, Math.atan2(-SKYWEAVE_SUN.z, -SKYWEAVE_SUN.x) + (positionHash(pk.x, pk.z, 152) - 0.5), 6 + Math.floor(positionHash(pk.x, pk.z, 153) * 3), 15 + Math.floor(positionHash(pk.x, pk.z, 154) * 8), Math.floor(positionHash(pk.x, pk.z, 155) * 3), true);
     }
     for (let q = 0; q < 4; q++) {
       const a2 = ang + q * Math.PI / 2 + 0.6;
       const bx = pk.x + Math.cos(a2) * pk.r * 0.6, bz = pk.z + Math.sin(a2) * pk.r * 0.6;
       if (!inCrop(bx, bz)) continue;
-      const by = terrainAt(bx, bz) + 1;
-      for (let s = -0.75; s <= 0.75; s += M) {
-        micro(bx + Math.cos(a2 + Math.PI / 2) * s, by + 0.375, bz + Math.sin(a2 + Math.PI / 2) * s, 0x8a6a4a);
-        micro(bx + Math.cos(a2 + Math.PI / 2) * s + Math.cos(a2) * 0.125, by + 0.375, bz + Math.sin(a2 + Math.PI / 2) * s + Math.sin(a2) * 0.125, 0x8a6a4a);
-      }
-      for (const s of [-0.625, 0.625]) microLine({ x: bx + Math.cos(a2 + Math.PI / 2) * s, y: by, z: bz + Math.sin(a2 + Math.PI / 2) * s }, { x: bx + Math.cos(a2 + Math.PI / 2) * s, y: by + 0.25, z: bz + Math.sin(a2 + Math.PI / 2) * s }, C.steelDark);
+      drawBench(bx, terrainAt(bx, bz) + 1, bz, a2);
     }
   }
 
@@ -3208,16 +3567,18 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
   // 7. Forests, meadows and street trees.
   // -------------------------------------------------------------------------
   if (forest > 0.04) {
-    const CELL = 5;
+    const CELL = world.wrapped ? 4 : 5;
+    const densityScale = CELL * CELL / 25;
     const sandId = normalMat(C.sand, true), bedId = normalMat(C.riverbed, true);
     for (let gx = Math.floor((ox - 6) / CELL); gx <= Math.ceil((X1 + 6) / CELL); gx++) {
       for (let gz = Math.floor((oz - 6) / CELL); gz <= Math.ceil((Z1 + 6) / CELL); gz++) {
-        const r = (s: number) => hash(gx, gz, s, seed);
+        const ax = world.xKey(gx * CELL) / CELL, bz = world.zKey(gz * CELL) / CELL;
+        const r = (s: number) => hash(ax, bz, s, seed);
         const tx = Math.floor((gx + 0.15 + r(50) * 0.7) * CELL);
         const tz = Math.floor((gz + 0.15 + r(52) * 0.7) * CELL);
         if (!near(tx, tz, 4)) continue;
         const district = world.district(tx, tz);
-        const dens = [0.92, 0.6, 0.44, 0.24][district] * forest;
+        const dens = [0.92, 0.6, 0.44, 0.24][district] * forest * densityScale;
         if (r(51) > dens) continue;
         const i = rIdx(tx, tz);
         if (i >= 0 && rmask[i] & (BIT_EXP | BIT_ART | BIT_BUFFER | BIT_BUILD | BIT_PYLON)) continue;
@@ -3228,11 +3589,10 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
           if (!terrainId[top] || top === sandId || top === bedId) continue;
           const ti = (tx - ox + 1) + (tz - oz + 1) * TW;
           if (Math.hypot(tf[ti + 1] - tf[ti - 1], tf[ti + TW] - tf[ti - TW]) * 0.5 > 1.1) continue;
-        }
-        const coni = h > 30 || noise2(tx / 70, tz / 70, seed, 53) > 0.66;
+        } else if (world.wrapped) continue; // The halo supplies all trees that can reach the output.
+        const coni = h > 30 || world.detail(tx, tz, 70, 53) > 0.66;
         const size = 1.6 + r(53) * 1.9;
-        if (coni) conifer(tx, h + 1, tz, size * 0.9, 54);
-        else tree(tx, h + 1, tz, size, 54);
+        plantTree(tx, h + 1, tz, coni ? size * 0.9 : size, 54, coni, false);
       }
     }
   }
@@ -3254,7 +3614,13 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
         const y = deckY(p.h, 'art');
         if (cells[(x - ox) + (z - oz) * width + y * layer] !== sidewalkId) continue;
         put(x, y, z, grassTopId);
-        tree(x, y + 1, z, 1.3 + hash(x, z, 160, seed) * 0.5, 161);
+        plantTree(x, y + 1, z, 1.3 + positionHash(x, z, 160) * 0.5, 161);
+        for (let s = 0; s < 8; s++) {
+          for (const edge of [0, 7]) {
+            microFace(x, y, z, 4, s, edge, trimMetal);
+            microFace(x, y, z, 4, edge, s, trimMetal);
+          }
+        }
       }
     }
   }
@@ -3314,7 +3680,9 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
         for (let st = 0; st < axialSteps; st++) {
           const t = (st + 0.5) / axialSteps;
           const cx = prev.x + dx * t, cy = prev.h + dy * t, cz = prev.z + dz * t;
-          const sCoord = sp.base + prev.s + segLen * t;
+          // 18,240 m is close to the diagonal winding length and is a multiple of
+          // every hoop/light period, so these details also join after a full turn.
+          const sCoord = world.wrapped ? cx * (18240 / SKYWEAVE_WORLD_X) : sp.base + prev.s + segLen * t;
           const ringPhase = mod(sCoord, 16);
           const isMajor = ringPhase < 1.5;
           const isSecHoop = !isMajor && (Math.abs(ringPhase - 5.33) < 0.13 || Math.abs(ringPhase - 10.67) < 0.13);
@@ -3654,7 +4022,7 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
         microLine({ x, y, z }, { x, y: y + 5.5, z }, C.pole, 'normal', 0, 2);
         const ex = x - rx * sg * 5.2, ez = z - rz * sg * 5.2;
         microLine({ x, y: y + 5.5, z }, { x: ex, y: y + 5.5, z: ez }, C.pole, 'normal', 0, 2);
-        const phase = hash(Math.round(p.x), Math.round(p.z), 170, seed) < 0.5;
+        const phase = positionHash(Math.round(p.x), Math.round(p.z), 170) < 0.5;
         const lit = [phase ? 0xff3b30 : 0x3b0c0c, 0x3a2a08, phase ? 0x0c2a12 : 0x2cff6a];
         for (let q = 0; q < 3; q++) {
           for (let a = 0; a < 2; a++) {
@@ -3666,18 +4034,55 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
     }
   }
 
-  // Overhead 0.125 m open-web titanium truss sign gantries ahead of every diverge.
-  for (const g of plan.gantries) {
-    if (!near(g.x, g.z, 14)) continue;
-    const h8 = slopeH8(g.h, 'exp');
-    const y = Math.floor(h8 / 8) + 1 + (h8 & 7) * M;
-    if (terrainAt(g.x, g.z) > y + 1) continue;
+  const gantries: WeaveGantry[] = [];
+  const clearGantry = (g: WeaveGantry) => {
+    const y = (slopeH8(g.h, 'exp') + 8) * M;
+    if (world.terrain(g.x, g.z) > y + 3
+      || world.terrain(g.x - g.tz * GANTRY_VERGE_POST, g.z + g.tx * GANTRY_VERGE_POST) > y + 4) return false;
+    const overlaps = (p: WeaveRoadPoint, halfWidth: number) => {
+      const dx = p.x - g.x, dz = p.z - g.z;
+      const along = dx * g.tx + dz * g.tz;
+      const right = -dx * g.tz + dz * g.tx;
+      return Math.hypot(along - clamp(along, -0.75, 1), right - clamp(right, 0, EXP_HW)) <= halfWidth + 0.5;
+    };
+    for (const d of decks) {
+      if (d.id === g.roadId || g.x < d.minX - d.hw - 12 || g.x > d.maxX + d.hw + 12
+        || g.z < d.minZ - d.hw - 12 || g.z > d.maxZ + d.hw + 12) continue;
+      // Include the deck's underside and roadside barriers, not just its driving surface.
+      if (d.pts.some(p => p.h - 2.5 < y + 8.125 && p.h + 3.5 > y && overlaps(p, d.hw))) return false;
+    }
+    for (const span of spans) {
+      const tube = span.kind === 'tube';
+      if (span.pts.some(p => p.h - (tube ? TUBE_R + 1 : 3) < y + 8.125
+        && p.h + (tube ? TUBE_R + 1 : 2) > y && overlaps(p, tube ? TUBE_R + 1 : 4.5))) return false;
+    }
+    return true;
+  };
+
+  // Try nearby upstream stations when another span or the terrain blocks a gantry.
+  for (const approach of plan.gantries) {
+    if (!near(approach.x, approach.z, 64)) continue;
+    const road = world.deckById(approach.roadId);
+    if (!road) continue;
+    for (const lead of GANTRY_LEADS) {
+      const g = gantrySite(road, approach, lead);
+      if (!g || !clearGantry(g)) continue;
+      if (near(g.x, g.z, 12)) gantries.push(g);
+      break;
+    }
+  }
+
+  // The centerline and heading come from the approach road. Only the exiting side
+  // of that road is spanned, with the arrow above the outside lane.
+  for (const g of gantries) {
+    const y = (slopeH8(g.h, 'exp') + 8) * M;
     const rx = -g.tz, rz = g.tx;
     // Twin open-lattice support legs on median and outer verge.
-    for (const pw of [0.35, 9.7]) {
+    for (const pw of [GANTRY_MEDIAN_POST, GANTRY_VERGE_POST]) {
       const px = g.x + rx * pw, pz = g.z + rz * pw;
-      microLine({ x: px, y, z: pz }, { x: px, y: y + 7.25, z: pz }, C.titanium, 'normal', 0, 2);
-      microLine({ x: px + g.tx * 0.5, y, z: pz + g.tz * 0.5 }, { x: px + g.tx * 0.5, y: y + 7.25, z: pz + g.tz * 0.5 }, C.titanium, 'normal', 0, 2);
+      // Seat the steel feet in the deck so quantised slopes cannot leave a gap.
+      microLine({ x: px, y: y - M, z: pz }, { x: px, y: y + 7.25, z: pz }, C.titanium, 'normal', 0, 2);
+      microLine({ x: px + g.tx * 0.5, y: y - M, z: pz + g.tz * 0.5 }, { x: px + g.tx * 0.5, y: y + 7.25, z: pz + g.tz * 0.5 }, C.titanium, 'normal', 0, 2);
       for (let yy = 0.75; yy < 7; yy += 1.25) {
         microLine({ x: px, y: y + yy, z: pz }, { x: px + g.tx * 0.5, y: y + yy + 1.1, z: pz + g.tz * 0.5 }, C.titaniumMid, 'normal', 0, 1);
       }
@@ -3686,8 +4091,8 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
     for (const dy of [6.375, 7.25]) {
       for (const dt of [0, 0.5]) {
         microLine(
-          { x: g.x + rx * 0.35 + g.tx * dt, y: y + dy, z: g.z + rz * 0.35 + g.tz * dt },
-          { x: g.x + rx * 9.7 + g.tx * dt, y: y + dy, z: g.z + rz * 9.7 + g.tz * dt },
+          { x: g.x + rx * GANTRY_MEDIAN_POST + g.tx * dt, y: y + dy, z: g.z + rz * GANTRY_MEDIAN_POST + g.tz * dt },
+          { x: g.x + rx * GANTRY_VERGE_POST + g.tx * dt, y: y + dy, z: g.z + rz * GANTRY_VERGE_POST + g.tz * dt },
           C.titanium, 'normal', 0, 1,
         );
       }
@@ -3730,74 +4135,43 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
   }
 
   // -------------------------------------------------------------------------
-  // 10. Continuous sloped lane markings (crisp 0.125 m paint embedded flush on all decks & ramps).
-  // -------------------------------------------------------------------------
-  for (let di = 0; di < decks.length; di++) {
-    const d = decks[di];
-    const pts = d.pts;
-    const n = pts.length;
-    const L = pts[n - 1].s;
-    const lines: { w: number; dash: boolean; col: number }[] =
-      d.kind === 'exp' ? [
-        { w: 1.45, dash: false, col: C.paintYellow }, { w: -1.45, dash: false, col: C.paintYellow },
-        { w: 9.0, dash: false, col: C.paint }, { w: -9.0, dash: false, col: C.paint },
-        { w: 5.3, dash: true, col: C.paint }, { w: -5.3, dash: true, col: C.paint },
-      ]
-      : d.kind === 'ramp' ? [{ w: 2.55, dash: false, col: C.paint }, { w: -2.55, dash: false, col: C.paint }]
-      : d.kind === 'art' ? [
-        { w: 0.25, dash: false, col: C.paintYellow }, { w: -0.25, dash: false, col: C.paintYellow },
-        { w: 3.5, dash: true, col: C.paint }, { w: -3.5, dash: true, col: C.paint },
-      ]
-      : [{ w: 0, dash: true, col: C.paintYellow }];
-    for (let k = 0; k + 1 < n; k++) {
-      const p = pts[k], q = pts[k + 1];
-      if (!near(p.x, p.z, d.hw + 2)) continue;
-      if (p.s < d.trim0 || p.s > d.trim1) continue;
-      for (const ln of lines) {
-        if (ln.dash && mod(Math.floor(p.s / 6), 2) === 1) continue;
-        for (let t = 0; t < 1; t += M) {
-          const h = lerp(p.h, q.h, t);
-          const h8 = slopeH8(h, d.kind);
-          const yB = Math.floor(h8 / 8), sub = h8 - yB * 8;
-          const paintY = sub === 0 ? yB + 1 : yB + 1 + (sub - 1) * M;
-          const x = lerp(p.x, q.x, t), z = lerp(p.z, q.z, t);
-          const tx = lerp(p.tx, q.tx, t), tz = lerp(p.tz, q.tz, t);
-          const wx = x - tz * ln.w, wz = z + tx * ln.w;
-          micro(wx, paintY, wz, ln.col);
-        }
-      }
-    }
-    if (d.kind === 'art') {
-      for (const e of [0, 1] as const) {
-        const s = e === 0 ? 15.2 : L - 15.2;
-        const k = Math.round(s);
-        const p = pts[Math.min(n - 1, k)];
-        if (!near(p.x, p.z, 10)) continue;
-        const h8 = slopeH8(p.h, d.kind);
-        const yB = Math.floor(h8 / 8), sub = h8 - yB * 8;
-        const paintY = sub === 0 ? yB + 1 : yB + 1 + (sub - 1) * M;
-        const sg = e === 0 ? -1 : 1;
-        for (let w = 0.6; w <= 6.6; w += M) {
-          for (let a = 0; a < 3; a++) micro(p.x - p.tz * sg * w + p.tx * a * M, paintY, p.z + p.tx * sg * w + p.tz * a * M, C.paint);
-        }
-      }
-    }
-  }
-
-  // -------------------------------------------------------------------------
-  // 11. Emit visible voxels (never culling opaque voxels behind translucent glass) + micro cubes.
+  // 10. Emit visible voxels (never culling opaque voxels behind translucent glass) + micro cubes.
   // -------------------------------------------------------------------------
   const isOpaque = (id: number) => id !== 0 && palette[id].material !== 'translucent';
   const opq = new Uint8Array(palette.length);
   for (let q = 1; q < palette.length; q++) opq[q] = palette[q].material !== 'translucent' ? 1 : 0;
+
+  // A flat 1 m road block touched by paint becomes an equal-height micro surface.
+  // Keep its exposed sides and underside so bridges, cuts and crop edges stay closed.
+  for (const key of paintedDeckCells) {
+    if (!isAsphalt(cells[key])) continue;
+    const asphalt = packMicroVal(palette[cells[key]].color, 0);
+    const y = Math.floor(key / layer);
+    const z = Math.floor((key % layer) / width);
+    const x = key % width;
+    const left = !opq[get(x - 1, y, z)], right = !opq[get(x + 1, y, z)];
+    const front = !opq[get(x, y, z - 1)], back = !opq[get(x, y, z + 1)];
+    const bottom = !opq[get(x, y - 1, z)];
+    const brick = mBricks.get(key)!;
+    for (let dy = 0; dy < 8; dy++) for (let dz = 0; dz < 8; dz++) for (let dx = 0; dx < 8; dx++) {
+      const slot = (dy << 6) | (dz << 3) | dx;
+      const val = brick[slot];
+      if (dy === 7 && (val === valWhiteLine || val === valYellowLine || val === valCrosswalk)) continue;
+      const exposed = dy === 7 || (dy === 0 && bottom)
+        || (dx === 0 && left) || (dx === 7 && right) || (dz === 0 && front) || (dz === 7 && back);
+      brick[slot] = exposed ? asphalt : 0;
+    }
+  }
+  for (const key of paintedDeckCells) if (isAsphalt(cells[key])) cells[key] = 0;
+
   let standardCount = 0, translucentCount = 0, emissiveCount = 0;
   const hx = width / 2, hz = depth / 2;
   for (let y = 0; y < ceiling; y++) {
     const yInner = y > 0 && y < ceiling - 1;
-    for (let z = 0; z < depth; z++) {
+    for (let z = halo; z < depth - halo; z++) {
       const zInner = yInner && z > 0 && z < depth - 1;
-      let i = z * width + y * layer;
-      for (let x = 0; x < width; x++, i++) {
+      let i = halo + z * width + y * layer;
+      for (let x = halo; x < width - halo; x++, i++) {
         const id = cells[i];
         if (!id) continue;
         if (
@@ -3812,7 +4186,7 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
           color: p.color, material: p.material, materialId: p.materialId,
           transparency: p.transparency, emission: p.emission, emissive: p.emissive, intensity: p.intensity,
         });
-        const hi = x + z * width;
+        const hi = x - halo + (z - halo) * viewWidth;
         if (y + 1 > heights[hi]) heights[hi] = y + 1;
         if (p.material === 'translucent') translucentCount++;
         else if (p.material === 'emissive') emissiveCount++;
@@ -3828,7 +4202,8 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
     const rem = bKey - by * layer;
     const bz = Math.floor(rem / width);
     const bx = rem - bz * width;
-    const hi = bx + bz * width;
+    if (bx < halo || bx >= width - halo || bz < halo || bz >= depth - halo) continue;
+    const hi = bx - halo + (bz - halo) * viewWidth;
     const baseIx = bx << 3, baseIy = by << 3, baseIz = bz << 3;
     for (let slot = 0; slot < 512; slot++) {
       const val = brick[slot];
@@ -3871,19 +4246,18 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
   }
 
   // -------------------------------------------------------------------------
-  // 12. Cameras: hero overview of the nearest interchange, landmark tour, rooftop deck view.
+  // 11. Cameras: hero overview of the nearest interchange, landmark tour, rooftop deck view.
   // -------------------------------------------------------------------------
   const local = (p: WeavePoint): WeavePoint => ({ x: p.x - ox - width / 2, y: p.y, z: p.z - oz - depth / 2 });
-  const inside = (x: number, z: number, m: number) => x > ox + m && x < X1 - m && z > oz + m && z < Z1 - m;
-  const cxw = config.offsetX, czw = config.offsetZ;
+  const inside = (x: number, z: number, m: number) => x > ox + halo + m && x < X1 - halo - m && z > oz + halo + m && z < Z1 - halo - m;
   const ics = plan.interchanges
-    .filter(ic => inside(ic.x, ic.z, Math.min(width, depth) * 0.16))
+    .filter(ic => inside(ic.x, ic.z, Math.min(viewWidth, viewDepth) * 0.16))
     .sort((a, b) => Math.hypot(a.x - cxw, a.z - czw) - Math.hypot(b.x - cxw, b.z - czw));
   const hero = ics[0] ?? null;
   const sunLen = Math.hypot(SKYWEAVE_SUN.x, SKYWEAVE_SUN.z) || 1;
   const sunX = SKYWEAVE_SUN.x / sunLen, sunZ = SKYWEAVE_SUN.z / sunLen;
   const clampIn = (p: WeavePoint): WeavePoint => ({
-    x: clamp(p.x, ox + 8, X1 - 8), y: p.y, z: clamp(p.z, oz + 8, Z1 - 8),
+    x: clamp(p.x, ox + halo + 8, X1 - halo - 8), y: p.y, z: clamp(p.z, oz + halo + 8, Z1 - halo - 8),
   });
   let overviewView: WeaveView;
   {
@@ -3891,8 +4265,8 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
     const focus = hero
       ? { x: lerp(hero.x, cxw, 0.3), z: lerp(hero.z, czw, 0.3), levelHigh: hero.levelHigh }
       : { x: cxw, z: czw, levelHigh: Math.round(world.terrain(cxw, czw)) + 18 };
-    const dist = Math.min(width, depth) * 0.42;
-    const pos = clampIn({ x: focus.x - sunX * dist * 0.9 + sunZ * dist * 0.35, y: focus.levelHigh + Math.min(width, depth) * 0.2 + 24, z: focus.z - sunZ * dist * 0.9 - sunX * dist * 0.35 });
+    const dist = Math.min(viewWidth, viewDepth) * 0.42;
+    const pos = clampIn({ x: focus.x - sunX * dist * 0.9 + sunZ * dist * 0.35, y: focus.levelHigh + Math.min(viewWidth, viewDepth) * 0.2 + 24, z: focus.z - sunZ * dist * 0.9 - sunX * dist * 0.35 });
     overviewView = {
       position: local(pos),
       target: local({ x: focus.x + sunX * 30, y: focus.levelHigh - 6, z: focus.z + sunZ * 30 }),
@@ -4012,7 +4386,7 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
   const tunnelPortals = decks.reduce((acc, d, di) => {
     const mode = modes[di];
     for (let k = 1; k < d.pts.length; k++) {
-      if ((mode[k] === MODE_TUNNEL) !== (mode[k - 1] === MODE_TUNNEL) && near(d.pts[k].x, d.pts[k].z, 0)) acc++;
+      if ((mode[k] === MODE_TUNNEL) !== (mode[k - 1] === MODE_TUNNEL) && nearView(d.pts[k].x, d.pts[k].z, 0)) acc++;
     }
     return acc;
   }, 0);
@@ -4020,17 +4394,19 @@ export function generateSkyweaveInterchange(config: WeaveConfig) {
   return {
     voxels,
     heights,
-    width,
-    depth,
+    width: viewWidth,
+    depth: viewDepth,
+    origin: { x: ox + hx, z: oz + hz },
     standardCount,
     translucentCount,
     emissiveCount,
-    decks: decks.filter(d => d.maxX >= ox && d.minX <= X1 && d.maxZ >= oz && d.minZ <= Z1),
-    interchanges: plan.interchanges.filter(ic => near(ic.x, ic.z, 160)),
-    spans: spans.filter(sp => sp.pts.some(p => near(p.x, p.z, 8))),
-    pylons: pylons.filter(p => near(p.x, p.z, 10)),
-    buildings: buildings.filter(b => near(b.x, b.z, b.radius)),
-    parks: parks.filter(p => near(p.x, p.z, p.r)),
+    decks: decks.filter(d => d.maxX >= ox + halo && d.minX <= X1 - halo && d.maxZ >= oz + halo && d.minZ <= Z1 - halo),
+    gantries: gantries.filter(g => nearView(g.x, g.z, 12)),
+    interchanges: plan.interchanges.filter(ic => nearView(ic.x, ic.z, 160)),
+    spans: spans.filter(sp => sp.pts.some(p => nearView(p.x, p.z, 8))),
+    pylons: pylons.filter(p => nearView(p.x, p.z, 10)),
+    buildings: buildings.filter(b => nearView(b.x, b.z, b.radius)),
+    parks: parks.filter(p => nearView(p.x, p.z, p.r)),
     tunnelPortals,
     overviewView,
     landmarkViews,

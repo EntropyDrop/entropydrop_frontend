@@ -54,7 +54,7 @@ import {
   createAeroglassEmissiveMaterial,
   createAeroglassSky,
 } from './terrainLab/aeroglassLook';
-import { generateSkyweaveInterchange, WEAVE_DEFAULTS, SKYWEAVE_SUN } from './terrainLab/skyweaveInterchange';
+import { generateSkyweaveInterchange, WEAVE_DEFAULTS, SKYWEAVE_SUN, SKYWEAVE_WORLD_X, SKYWEAVE_WORLD_Z, wrapSkyweaveX, wrapSkyweaveZ } from './terrainLab/skyweaveInterchange';
 import type { WeaveConfig } from './terrainLab/skyweaveInterchange';
 import skyweaveSource from './terrainLab/skyweaveInterchange.ts?raw';
 import { createSkyweaveNormalMaterial, createSkyweaveSky } from './terrainLab/skyweaveLook';
@@ -99,6 +99,74 @@ const CUBE_FACES: ReadonlyArray<{
 interface SolidMicroBrickIndex {
   brickMap: Map<number, number>;
   bricks: Uint16Array[];
+}
+
+/** Writes quad vertices directly into GPU-ready arrays to limit peak rebuild memory. */
+class VoxelMeshData {
+  private count = 0;
+  private positions = new Float32Array(4096 * 3);
+  private normals = new Int8Array(4096 * 3);
+  private colors = new Float32Array(4096 * 3);
+  private opacities: Float32Array | null;
+
+  constructor(translucent: boolean) {
+    this.opacities = translucent ? new Float32Array(4096) : null;
+  }
+
+  vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, r: number, g: number, b: number, opacity = 1) {
+    const i = this.count * 3;
+    if (i === this.positions.length) this.grow();
+    this.positions[i] = x;
+    this.positions[i + 1] = y;
+    this.positions[i + 2] = z;
+    this.normals[i] = nx * 127;
+    this.normals[i + 1] = ny * 127;
+    this.normals[i + 2] = nz * 127;
+    this.colors[i] = r;
+    this.colors[i + 1] = g;
+    this.colors[i + 2] = b;
+    if (this.opacities) this.opacities[this.count] = opacity;
+    this.count++;
+  }
+
+  private grow() {
+    const capacity = Math.ceil(this.count * 1.5);
+    const positions = new Float32Array(capacity * 3);
+    positions.set(this.positions);
+    this.positions = positions;
+    const normals = new Int8Array(capacity * 3);
+    normals.set(this.normals);
+    this.normals = normals;
+    const colors = new Float32Array(capacity * 3);
+    colors.set(this.colors);
+    this.colors = colors;
+    if (this.opacities) {
+      const opacities = new Float32Array(capacity);
+      opacities.set(this.opacities);
+      this.opacities = opacities;
+    }
+  }
+
+  geometry() {
+    if (this.count === 0) return null;
+    const size = this.count * 3;
+    const indices = this.count <= 65535 ? new Uint16Array(this.count * 1.5) : new Uint32Array(this.count * 1.5);
+    for (let v = 0, i = 0; v < this.count; v += 4, i += 6) {
+      indices[i] = v;
+      indices[i + 1] = v + 1;
+      indices[i + 2] = v + 2;
+      indices[i + 3] = v;
+      indices[i + 4] = v + 2;
+      indices[i + 5] = v + 3;
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(this.positions.subarray(0, size), 3));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(this.normals.subarray(0, size), 3, true));
+    geometry.setAttribute('color', new THREE.BufferAttribute(this.colors.subarray(0, size), 3));
+    if (this.opacities) geometry.setAttribute('aOpacity', new THREE.BufferAttribute(this.opacities.subarray(0, this.count), 1));
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    return geometry;
+  }
 }
 
 /** Builds a face-culled, 2D-greedy-merged BufferGeometry for translucent voxels (1m and 0.125m)
@@ -225,12 +293,7 @@ function buildTranslucentVoxelGeometry(
     return idx !== undefined ? solidBricks[idx] : null;
   };
 
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const colors: number[] = [];
-  const opacities: number[] = [];
-  const indices: number[] = [];
-  let vertCount = 0;
+  const mesh = new VoxelMeshData(true);
 
   // 1. Emit 1m / custom translucent blocks.
   for (let i = 0; i < unitGlass.length; i++) {
@@ -254,13 +317,8 @@ function buildTranslucentVoxelGeometry(
       const [dx, dy, dz] = face.dir;
       if (isUnit && occupied1.has(pack1(gx + dx, gy + dy, gz + dz))) continue;
       for (const [cx, cy, cz] of face.corners) {
-        positions.push(x0 + cx * sx, y0 + cy * sy, z0 + cz * sz);
-        normals.push(dx, dy, dz);
-        colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
-        opacities.push(opacity);
+        mesh.vertex(x0 + cx * sx, y0 + cy * sy, z0 + cz * sz, dx, dy, dz, tmpColor.r, tmpColor.g, tmpColor.b, opacity);
       }
-      indices.push(vertCount, vertCount + 1, vertCount + 2, vertCount, vertCount + 2, vertCount + 3);
-      vertCount += 4;
     }
   }
 
@@ -277,12 +335,10 @@ function buildTranslucentVoxelGeometry(
       mid: number,
     ) => {
       const r = matR[mid], g = matG[mid], b = matB[mid], a = matA[mid];
-      positions.push(x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3);
-      normals.push(nx, ny, nz, nx, ny, nz, nx, ny, nz, nx, ny, nz);
-      colors.push(r, g, b, r, g, b, r, g, b, r, g, b);
-      opacities.push(a, a, a, a);
-      indices.push(vertCount, vertCount + 1, vertCount + 2, vertCount, vertCount + 2, vertCount + 3);
-      vertCount += 4;
+      mesh.vertex(x0, y0, z0, nx, ny, nz, r, g, b, a);
+      mesh.vertex(x1, y1, z1, nx, ny, nz, r, g, b, a);
+      mesh.vertex(x2, y2, z2, nx, ny, nz, r, g, b, a);
+      mesh.vertex(x3, y3, z3, nx, ny, nz, r, g, b, a);
     };
 
     for (let bi = 0; bi < bricks.length; bi++) {
@@ -481,14 +537,7 @@ function buildTranslucentVoxelGeometry(
     }
   }
 
-  if (vertCount === 0) return null;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setAttribute('aOpacity', new THREE.Float32BufferAttribute(opacities, 1));
-  geometry.setIndex(indices);
-  return geometry;
+  return mesh.geometry();
 }
 
 /** Builds a face-culled, 2D-greedy-merged BufferGeometry for 0.125m opaque micro-voxels.
@@ -558,13 +607,9 @@ function buildSolidMicroVoxelGeometry(
     brick[((gy & 7) << 6) | ((gz & 7) << 3) | (gx & 7)] = cid;
   }
 
-  const positions: number[] = [];
-  const normals: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
+  const mesh = new VoxelMeshData(false);
   const mask = new Uint16Array(64);
   const M = 0.125;
-  let vertCount = 0;
 
   const pushQuad = (
     x0: number, y0: number, z0: number,
@@ -575,11 +620,10 @@ function buildSolidMicroVoxelGeometry(
     cid: number,
   ) => {
     const r = colR[cid], g = colG[cid], b = colB[cid];
-    positions.push(x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3);
-    normals.push(nx, ny, nz, nx, ny, nz, nx, ny, nz, nx, ny, nz);
-    colors.push(r, g, b, r, g, b, r, g, b, r, g, b);
-    indices.push(vertCount, vertCount + 1, vertCount + 2, vertCount, vertCount + 2, vertCount + 3);
-    vertCount += 4;
+    mesh.vertex(x0, y0, z0, nx, ny, nz, r, g, b);
+    mesh.vertex(x1, y1, z1, nx, ny, nz, r, g, b);
+    mesh.vertex(x2, y2, z2, nx, ny, nz, r, g, b);
+    mesh.vertex(x3, y3, z3, nx, ny, nz, r, g, b);
   };
 
   for (let bi = 0; bi < bricks.length; bi++) {
@@ -755,13 +799,8 @@ function buildSolidMicroVoxelGeometry(
     }
   }
 
-  if (vertCount === 0) return null;
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geometry.setIndex(indices);
-  return { geometry, index: { brickMap, bricks } };
+  const geometry = mesh.geometry();
+  return geometry ? { geometry, index: { brickMap, bricks } } : null;
 }
 
 // ============================================================================
@@ -896,8 +935,8 @@ class FastSimplexNoise {
 // 2. TORUS CONSTANTS & ALGORITHMS
 // ============================================================================
 
-const TORUS_SIZE_X = 16384;
-const TORUS_SIZE_Z = 2048;
+const TORUS_SIZE_X = SKYWEAVE_WORLD_X;
+const TORUS_SIZE_Z = SKYWEAVE_WORLD_Z;
 const TORUS_R = 2607.59;
 const TORUS_RHO = 325.95;
 const TORUS_SPAWN_X = 8192;
@@ -2349,6 +2388,8 @@ export function TerrainLabPage() {
         }
       }
     }
+    // Drop Three's references to the removed meshes before allocating a new crop.
+    rendererRef.current?.renderLists.dispose();
 
     const t0 = performance.now();
 
@@ -2693,7 +2734,7 @@ export function TerrainLabPage() {
 
         const makeSolidMaterial = () =>
           algorithm === 'skyweave_interchange'
-            ? createSkyweaveNormalMaterial(offsetX, offsetZ)
+            ? createSkyweaveNormalMaterial(skyweave?.origin.x ?? offsetX, skyweave?.origin.z ?? offsetZ, config.weaveWrap !== false)
             : algorithm === 'aeroglass_valley'
             ? createAeroglassNormalMaterial(offsetX, offsetZ)
             : algorithm === 'sunset_conduit'
@@ -3043,9 +3084,9 @@ export function TerrainLabPage() {
   const generatedCode = useMemo(() => {
     if (config.algorithm === 'skyweave_interchange') {
       const { sizeX, sizeY, sizeZ, offsetX, offsetZ, yCutoff, seed, weaveRelief, weaveSkyline, weaveDensity, weaveExpressways,
-        weaveDiamonds, weaveTubes, weaveTracks, weaveForest, weaveWater, weaveGlass, weaveLights, weaveGlow } = config;
+        weaveDiamonds, weaveTubes, weaveTracks, weaveForest, weaveWater, weaveGlass, weaveLights, weaveGlow, weaveWrap } = config;
       return {
-        ts: `${skyweaveSource}\n\n// Coordinate-addressed Skyweave Interchange: crops tile seamlessly; Space materials normal (0), translucent 1-100% (2..101), emissive 1-100% (102..201).\nconst result = generateSkyweaveInterchange(${JSON.stringify({ sizeX, sizeY, sizeZ, offsetX, offsetZ, yCutoff, seed, weaveRelief, weaveSkyline, weaveDensity, weaveExpressways, weaveDiamonds, weaveTubes, weaveTracks, weaveForest, weaveWater, weaveGlass, weaveLights, weaveGlow }, null, 2)});\n`,
+        ts: `${skyweaveSource}\n\n// Skyweave Interchange wraps on the 16384 x 2048 Space torus by default; Space materials normal (0), translucent 1-100% (2..101), emissive 1-100% (102..201).\nconst result = generateSkyweaveInterchange(${JSON.stringify({ sizeX, sizeY, sizeZ, offsetX, offsetZ, yCutoff, seed, weaveRelief, weaveSkyline, weaveDensity, weaveExpressways, weaveDiamonds, weaveTubes, weaveTracks, weaveForest, weaveWater, weaveGlass, weaveLights, weaveGlow, weaveWrap }, null, 2)});\n`,
         py: '',
       };
     }
@@ -3401,7 +3442,7 @@ def sample_height(self, world_x: int, world_z: int) -> int:
           <button
             onClick={() => { setConfig(c => ({ ...c, ...SKYWEAVE_PRESET })); setActiveTab('algorithm'); }}
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded border transition-all ${config.algorithm === 'skyweave_interchange' ? 'border-emerald-300/60 bg-emerald-300/20 text-emerald-100' : 'border-transparent text-white/60 hover:bg-white/5 hover:text-white'}`}
-            title="云织立交：无限延展的生态山城路网；苜蓿叶 / 喇叭形 / 菱形立交、匝道合流、隧道与路堑、透明玻璃管廊与磁浮轨道（不生成飞行器与列车）"
+            title="云织立交：沿 Space 地图回绕的生态山城路网，包含立交、隧道、玻璃管廊与磁浮轨道"
           >
             <Icon icon="mdi:highway" className="text-emerald-300" />
             <span>Skyweave · 云织立交</span>
@@ -3920,17 +3961,17 @@ def sample_height(self, world_x: int, world_z: int) -> int:
                   <>
                     <div className="rounded border border-emerald-300/30 bg-[#16302a] p-3 leading-relaxed">
                       <div className="mb-1 text-xs tracking-wider text-emerald-100">SKYWEAVE INTERCHANGE / 云织立交</div>
-                      <p className="text-[11px] text-slate-300">无限延展、坐标寻址的生态山城：抖动宏观网格上的高架快速路在交叉点生成苜蓿叶立交，T 形节点生成喇叭形立交，主线与大道相交处生成菱形 / 半菱形立交。所有匝道都从右侧外车道渐变分流、在目标车道同一高程渐变合流；两条快速路只在节点相交且恒定相差一层（9 m）。</p>
-                      <p className="mt-2 text-[11px] text-emerald-200/80">纵断面随平滑地形与坡度限制：山体高于路面时生成带挡土墙的路堑，覆土超过 8 m 时生成带衬砌、灯带与洞门的隧道；跨越河谷时上桥。透明玻璃管廊（内含磁浮轨道）与双线磁浮高架始终高于路网，不生成飞行器与列车。相邻区块可无缝拼接。</p>
+                      <p className="text-[11px] text-slate-300">沿 Space 环形地图回绕的生态山城：抖动宏观网格上的高架快速路在交叉点生成苜蓿叶立交，T 形节点生成喇叭形立交，主线与大道相交处生成菱形 / 半菱形立交。所有匝道都从右侧外车道渐变分流、在目标车道同一高程渐变合流；两条快速路只在节点相交且恒定相差一层（9 m）。</p>
+                      <p className="mt-2 text-[11px] text-emerald-200/80">纵断面随平滑地形与坡度限制：山体高于路面时生成带挡土墙的路堑，覆土超过 8 m 时生成带衬砌、灯带与洞门的隧道；跨越河谷时上桥。透明玻璃管廊（内含磁浮轨道）与双线磁浮高架始终高于路网，不生成飞行器与列车。道路、轨道和场景物体在地图两端连续。</p>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      <button onClick={() => setConfig(c => ({ ...c, offsetX: c.offsetX + 384 }))} className="rounded border border-emerald-200/25 px-2 py-1 text-emerald-200 hover:bg-white/10">向东 384m</button>
-                      <button onClick={() => setConfig(c => ({ ...c, offsetX: c.offsetX - 384 }))} className="rounded border border-emerald-200/25 px-2 py-1 text-emerald-200 hover:bg-white/10">向西 384m</button>
-                      <button onClick={() => setConfig(c => ({ ...c, offsetZ: c.offsetZ - 384 }))} className="rounded border border-emerald-200/25 px-2 py-1 text-emerald-200 hover:bg-white/10">向北 384m</button>
-                      <button onClick={() => setConfig(c => ({ ...c, offsetZ: c.offsetZ + 384 }))} className="rounded border border-emerald-200/25 px-2 py-1 text-emerald-200 hover:bg-white/10">向南 384m</button>
+                      <button onClick={() => setConfig(c => ({ ...c, offsetX: wrapSkyweaveX(c.offsetX + 384) }))} className="rounded border border-emerald-200/25 px-2 py-1 text-emerald-200 hover:bg-white/10">向东 384m</button>
+                      <button onClick={() => setConfig(c => ({ ...c, offsetX: wrapSkyweaveX(c.offsetX - 384) }))} className="rounded border border-emerald-200/25 px-2 py-1 text-emerald-200 hover:bg-white/10">向西 384m</button>
+                      <button onClick={() => setConfig(c => ({ ...c, offsetZ: wrapSkyweaveZ(c.offsetZ - 384) }))} className="rounded border border-emerald-200/25 px-2 py-1 text-emerald-200 hover:bg-white/10">向北 384m</button>
+                      <button onClick={() => setConfig(c => ({ ...c, offsetZ: wrapSkyweaveZ(c.offsetZ + 384) }))} className="rounded border border-emerald-200/25 px-2 py-1 text-emerald-200 hover:bg-white/10">向南 384m</button>
                       <button onClick={() => setConfig(c => ({ ...c, offsetX: 0, offsetZ: 0 }))} className="rounded border border-white/15 px-2 py-1 text-white/60 hover:bg-white/10">回到原点</button>
                     </div>
-                    <p className="text-[10px] text-slate-400">当前世界位置：X {config.offsetX}m / Z {config.offsetZ}m · 区块尺寸最大 640m</p>
+                    <p className="text-[10px] text-slate-400">世界位置 X {wrapSkyweaveX(config.offsetX)} m / Z {wrapSkyweaveZ(config.offsetZ)} m · X {SKYWEAVE_WORLD_X} m × Z {SKYWEAVE_WORLD_Z} m 回绕</p>
                     {([
                       { key: 'weaveRelief', label: '山体起伏', min: 0.3, max: 1.6, step: 0.05, unit: '×' },
                       { key: 'weaveSkyline', label: '天际线高度', min: 100, max: 186, step: 2, unit: 'm' },
@@ -3955,7 +3996,7 @@ def sample_height(self, world_x: int, world_z: int) -> int:
                           className="w-full accent-emerald-300" />
                       </label>
                     ))}
-                    <p className="text-[10px] leading-relaxed text-slate-500">仅 1m / 0.125m 方块；完整使用 Space 普通（0）、半透明 1-100（2–101）、发光 1-100（102–201）三类材质。车道线、路灯、信号灯与磁浮钢轨为 0.125m 细节。</p>
+                    <p className="text-[10px] leading-relaxed text-slate-500">楼体以 1 m 粗体素塑形。树木、窗框、栏杆和磁浮钢轨使用 0.125 m 微体素。车道线、停止线和斑马线与路面齐平。支持 Space 的普通（0）、半透明（2–101）和发光（102–201）材质编码。</p>
                   </>
                 ) : config.algorithm === 'aeroglass_valley' ? (
                   <>

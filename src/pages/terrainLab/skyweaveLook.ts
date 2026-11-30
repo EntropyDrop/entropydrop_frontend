@@ -1,13 +1,14 @@
 import * as THREE from 'three';
-import { SKYWEAVE_SUN } from './skyweaveInterchange';
+import { SKYWEAVE_SUN, SKYWEAVE_WORLD_X, SKYWEAVE_WORLD_Z } from './skyweaveInterchange';
 
 /** Daytime PBR material for normal (opaque, materialId = 0) Skyweave voxels.
  * Infers foliage, rough asphalt, painted lane lines, satin concrete, brushed titanium and
  * stratified limestone from the voxel's linear RGB, with world-space micro variation. */
-export function createSkyweaveNormalMaterial(offsetX: number, offsetZ: number) {
+export function createSkyweaveNormalMaterial(offsetX: number, offsetZ: number, wrapped: boolean) {
   const material = new THREE.MeshStandardMaterial({ roughness: 0.74, metalness: 0.06, envMapIntensity: 0.9 });
   material.onBeforeCompile = shader => {
     shader.uniforms.swOrigin = { value: new THREE.Vector3(offsetX, 0, offsetZ) };
+    shader.uniforms.swPeriod = { value: new THREE.Vector2(wrapped ? SKYWEAVE_WORLD_X : 0, wrapped ? SKYWEAVE_WORLD_Z : 0) };
     shader.vertexShader =
       'varying vec3 swWorldPos;\nuniform vec3 swOrigin;\n' + shader.vertexShader;
     shader.vertexShader = shader.vertexShader.replace(
@@ -24,6 +25,7 @@ export function createSkyweaveNormalMaterial(offsetX: number, offsetZ: number) {
     shader.fragmentShader =
       `
       varying vec3 swWorldPos;
+      uniform vec2 swPeriod;
       float swHash(vec3 p) {
         p = fract(p * vec3(0.1031, 0.1030, 0.0973));
         p += dot(p, p.yxz + 33.33);
@@ -44,11 +46,13 @@ export function createSkyweaveNormalMaterial(offsetX: number, offsetZ: number) {
       float swMetal = smoothstep(0.3, 0.42, swMin) * (1.0 - smoothstep(0.14, 0.22, swSat))
         * smoothstep(0.09, 0.13, diffuseColor.b - diffuseColor.r) * (1.0 - swWhite) * (1.0 - swFoliage);
       float swGlass = smoothstep(0.06, 0.14, diffuseColor.b - diffuseColor.r) * (1.0 - smoothstep(0.25, 0.4, swMin)) * (1.0 - swFoliage);
-      float swLeaf = swHash(floor(swWorldPos * 3.8));
-      float swGrain = swHash(floor(swWorldPos * 14.0));
-      float swStrata = swHash(floor(swWorldPos * vec3(0.35, 1.6, 0.35)));
-      float swPanel = swHash(floor(swWorldPos * vec3(0.5, 0.25, 0.5)));
-      float swPatch = swHash(floor(swWorldPos * vec3(0.18, 1.0, 0.18)));
+      vec3 swPoint = swWorldPos;
+      if (swPeriod.x > 0.0) swPoint.xz = mod(swPoint.xz, swPeriod);
+      float swLeaf = swHash(floor(swPoint * 3.8));
+      float swGrain = swHash(floor(swPoint * 14.0));
+      float swStrata = swHash(floor(swPoint * vec3(0.35, 1.6, 0.35)));
+      float swPanel = swHash(floor(swPoint * vec3(0.5, 0.25, 0.5)));
+      float swPatch = swHash(floor(swPoint * vec3(0.18, 1.0, 0.18)));
       float swRock = (1.0 - swFoliage) * (1.0 - swWhite) * (1.0 - swMetal) * (1.0 - swGlass) * (1.0 - swAsphalt);
       diffuseColor.rgb *= 1.0
         + (swLeaf - 0.5) * 0.24 * swFoliage
