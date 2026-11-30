@@ -53,15 +53,18 @@ function spaceDevMount(): Plugin {
         const requestUrl = request.url || '/'
         const url = new URL(requestUrl, 'http://vite.local')
 
-        if (url.pathname === '/space/app') {
-          response.statusCode = 307
-          response.setHeader('Location', `/space/app/${url.search}`)
-          response.end()
+        if (url.pathname !== '/space/app' && url.pathname !== '/space/app/' && url.pathname !== '/space/app/index.html') {
+          next()
           return
         }
 
-        if (url.pathname !== '/space/app/' && url.pathname !== '/space/app/index.html') {
-          next()
+        const skyweaveAlias = url.searchParams.get('world') === 'skyweaver'
+        if (skyweaveAlias) url.searchParams.set('world', 'skyweave')
+
+        if (url.pathname === '/space/app' || skyweaveAlias) {
+          response.statusCode = 307
+          response.setHeader('Location', `/space/app/${url.search}`)
+          response.end()
           return
         }
 
