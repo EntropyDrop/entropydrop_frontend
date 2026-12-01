@@ -1398,7 +1398,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
                                         <div className="aspect-square bg-white/5 border border-white/10 group-hover:bg-white/10 group-hover:border-green-500/30 transition-all flex items-center justify-center relative overflow-hidden">
                                             <div onClick={() => setSelectedItem(item)} className="w-[80%] h-[80%] flex items-center justify-center cursor-pointer group-hover:scale-110 transition-transform">
                                                 <Skin2DImg
-                                                    src={item.data.result_render_2d || item.data.result || item.data.url || item.data.preview || ''}
+                                                    src={item.data.result || item.data.url || item.data.result_render_2d || item.data.preview || ''}
                                                     className="w-full h-full object-contain drop-shadow-lg"
                                                 />
                                             </div>

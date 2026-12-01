@@ -50,7 +50,12 @@ export function useCurrentUser() {
                     window.dispatchEvent(new CustomEvent('payment-status-updated', { detail: user.payment_enabled }))
                 }
             }
-        } catch (error) { if (ticket.isCurrent()) console.error('Failed to load current user', error) }
+        } catch (error) {
+            if (ticket.isCurrent() && expected === getAuthSessionKey()) {
+                console.error('Failed to load current user', error)
+                setSnapshot(previous => previous.session === expected ? previous : { session: expected, user: null })
+            }
+        }
     }, [requests])
     useEffect(() => {
         const scope = requests
@@ -64,5 +69,8 @@ export function useCurrentUser() {
         const session = getAuthSessionKey()
         setSnapshot(previous => ({ session, user: typeof value === 'function' ? value(previous.session === session ? previous.user : null) : value }))
     }, [])
-    return { user: snapshot.session === session ? snapshot.user : null, setUser, refresh }
+    const user = snapshot.session === session ? snapshot.user : null
+    const isLoading = !ready || (session !== null && snapshot.session !== session)
+    const profileUnavailable = !isLoading && session !== null && !user
+    return { user, setUser, refresh, isLoading, profileUnavailable }
 }

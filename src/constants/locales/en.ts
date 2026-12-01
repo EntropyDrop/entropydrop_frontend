@@ -767,6 +767,8 @@ export default {
         activatePro: 'Activate PRO',
         language: 'Language',
         login: 'Login',
+        menuLoading: 'Loading account menu…',
+        retryProfile: 'Retry profile loading',
         googleSignInUnavailable: 'Google sign-in unavailable',
         googleSignInLoading: 'Loading Google sign-in…',
         notifications: {

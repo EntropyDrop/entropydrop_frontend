@@ -90,7 +90,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
         } catch (e) {
             console.error(e);
         }
-        return 'plane';
+        return 'cute';
     });
     const setMode = useCallback((m: 'voxel' | 'plane' | 'cute') => {
         setModeState(m);
@@ -1022,7 +1022,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                                         <button
                                                                             onClick={async () => {
                                                                                 try {
-                                                                                    const canvas = await Skin2D(textureUrl);
+                                                                                    const canvas = await Skin2D(textureUrl, { cuteMode: false });
                                                                                     handleEditImage(canvas.toDataURL());
                                                                                 } catch (e) {
                                                                                     console.error("Failed to render 2D image for edit", e);

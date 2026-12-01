@@ -58,7 +58,7 @@ async function fixture(check, options = {}) {
                 }
                 return { ok: true, json: async () => ({ items: [order], total_pages: 1 }) };
             } };
-            if (name.endsWith('/components/Skin2DImg')) return { Skin2DImg: ({ src, cuteMode }) => React.createElement('img', { src, 'data-cute': String(!!cuteMode) }) };
+            if (name.endsWith('/components/Skin2DImg')) return { Skin2DImg: ({ src, cuteMode = true }) => React.createElement('img', { src, 'data-cute': String(cuteMode) }) };
             if (name.endsWith('/components/Skin3DModal')) return { Skin3DModal: ({ isOpen, textureUrl }) => isOpen ? React.createElement('div', { 'data-preview': 'legacy' }, textureUrl) : null };
             if (name.endsWith('/print/FigureOrderPreviewModal')) return { FigureOrderPreviewModal: ({ textureUrl, modelType, onClose }) => React.createElement('div', { 'data-preview': 'figure', 'data-model': modelType }, textureUrl, React.createElement('button', { onClick: onClose }, 'Close preview')) };
             if (name === 'react-router-dom') return { useNavigate: () => navigate, useSearchParams: () => [new URLSearchParams()], Link: ({ to, children, ...props }) => React.createElement('a', { href: to, ...props }, children) };
@@ -366,15 +366,19 @@ test('a global discount alone locks items after a PayPal voucher is issued', asy
     assert.ok(buttons.length > 0 && buttons.every(button => button.disabled));
 }, { order: { global_discount_bps: 5000, global_discount_amount: 90, discount_amount: 90, total_price: 90, paypal_order_id: 'PAYPAL-GLOBAL' } }));
 
-for (const [name, item, expected] of [
-    ['CUTE-10cm purchase specifications', { kit_specifications_snapshot: kitSpecifications }, true],
-    ['CUTE-10cm sticker snapshot', { sticker_snapshot: { model_name: 'CUTE-10cm' } }, true],
-    ['historical CUTE-7cm sticker overrides current specifications', { sticker_snapshot: { model_name: 'CUTE-7cm' }, kit_specifications_snapshot: kitSpecifications }, false],
-    ['historical CUTE-7cm kit', { kit_specifications_snapshot: { ...kitSpecifications, product_name: 'CUTE-7cm' } }, false],
-    ['unknown old kit with only current catalog metadata', { kit_specifications_current: kitSpecifications }, false],
-    ['non-Cute 10cm model', { model_type: 'Figure10cm', kit_specifications_snapshot: kitSpecifications }, false],
-]) test(`${name} selects the correct 2D thumbnail`, async () => fixture(async () => {
+for (const [name, item, model] of [
+    ['CUTE-10cm purchase specifications', { kit_specifications_snapshot: kitSpecifications }, 'cute10'],
+    ['CUTE-10cm sticker snapshot', { sticker_snapshot: { model_name: 'CUTE-10cm' } }, 'cute10'],
+    ['historical CUTE-7cm sticker overrides current specifications', { sticker_snapshot: { model_name: 'CUTE-7cm' }, kit_specifications_snapshot: kitSpecifications }, 'cute7'],
+    ['historical CUTE-7cm kit', { kit_specifications_snapshot: { ...kitSpecifications, product_name: 'CUTE-7cm' } }, 'cute7'],
+    ['unknown old kit with only current catalog metadata', { kit_specifications_current: kitSpecifications }, 'cute7'],
+    ['non-Cute 10cm model', { model_type: 'Figure10cm', kit_specifications_snapshot: kitSpecifications }, null],
+]) test(`${name} uses a Cute thumbnail and opens its saved model`, async () => fixture(async e => {
     const image = document.querySelector('img');
-    assert.equal(image.dataset.cute, String(expected));
+    assert.equal(image.dataset.cute, 'true');
     assert.equal(image.getAttribute('src'), '/saved-order-skin.png');
+    await e.click(image.closest('button'));
+    const preview = document.querySelector(`[data-preview="${model ? 'figure' : 'legacy'}"]`);
+    assert.ok(preview.textContent.includes('/saved-order-skin.png'));
+    if (model) assert.equal(preview.dataset.model, model);
 }, { order: { items: [{ id: 'preview-kit', model_type: 'Cute DIY Kit', price: 30, skin_url: '/saved-order-skin.png', ...item }] } }));

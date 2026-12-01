@@ -467,7 +467,6 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                                                 className="cursor-pointer shrink-0 w-14 h-14"
                                                             >
                                                                 <Skin2DImg src={item.skin_url}
-                                                                    cuteMode={item.model_type === 'Cute DIY Kit' && getOrderPrintModel(item.sticker_snapshot?.model_name || item.kit_specifications_snapshot?.product_name) === 'cute10'}
                                                                     className="w-14 h-14 object-contain bg-black/40 border border-white/5 shrink-0" />
                                                             </button>
                                                         )}

@@ -3,35 +3,7 @@ import { Icon } from '@iconify/react'
 import { motion, AnimatePresence } from 'framer-motion'
 import type { GenerationLogItem } from '../types/log'
 import type { Collection, CollectionItem } from './MCModal'
-import { useEffect, useRef } from 'react'
-import { Skin2D } from './utils'
-
-function Skin2DAvatar({ src }: { src: string }) {
-    const canvasRef = useRef<HTMLCanvasElement>(null);
-
-    useEffect(() => {
-        let isMounted = true;
-        Skin2D(src).then(canvas => {
-            if (!isMounted || !canvasRef.current) return;
-            const targetCanvas = canvasRef.current;
-            targetCanvas.width = canvas.width;
-            targetCanvas.height = canvas.height;
-            const ctx = targetCanvas.getContext('2d');
-            ctx?.drawImage(canvas, 0, 0);
-        }).catch(err => {
-            console.warn("Failed to render Skin2D:", err);
-        });
-        return () => { isMounted = false; };
-    }, [src]);
-
-    return (
-        <canvas
-            ref={canvasRef}
-            className="w-full h-full object-contain"
-            style={{ imageRendering: 'pixelated' }}
-        />
-    );
-}
+import { Skin2DImg } from './Skin2DImg'
 
 interface MCModalSidebarProps {
     sidebarType: 'author' | 'containing' | 'derived';
@@ -105,7 +77,7 @@ export function MCModalSidebar({
                                 >
                                     <div className="w-5 h-5 bg-black/40 flex items-center justify-center overflow-hidden border border-white/5 shrink-0">
                                         {parentItem.result && (
-                                            <Skin2DAvatar src={parentItem.result} />
+                                            <Skin2DImg src={parentItem.result} className="w-full h-full object-contain" />
                                         )}
                                     </div>
                                     <div className="flex flex-col flex-1 truncate">
@@ -160,7 +132,7 @@ export function MCModalSidebar({
                                                     >
                                                         <div className="w-5 h-5 bg-black/40 flex items-center justify-center overflow-hidden border border-white/5 shrink-0">
                                                             {subItem.data && subItem.data.result && (
-                                                                <Skin2DAvatar src={subItem.data.result} />
+                                                                <Skin2DImg src={subItem.data.result} className="w-full h-full object-contain" />
                                                             )}
                                                         </div>
                                                         <span className="font-pixel-hans text-[11px] text-white/60 truncate flex-1 hover:text-white transition-colors">

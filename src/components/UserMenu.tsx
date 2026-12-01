@@ -2,15 +2,16 @@ import { googleLoginPayload } from '../utils/creatorReferral'
 import { FigureOrderNotification } from './FigureOrderNotification'
 import { NotificationActionLink } from './NotificationActionLink'
 import { useCurrentUser } from '../hooks/useCurrentUser'
+import { useSkinAvatar } from '../hooks/useSkinAvatar'
 import { Icon } from '@iconify/react'
-import { useState, useRef, useEffect, lazy, Suspense, useCallback } from 'react'
+import { useState, useRef, useEffect, lazy, Suspense, useCallback, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { type LangData, type LangKey } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
 import { revokeAuthSession } from '../utils/authClient'
 import { SPACE_NAV_ITEMS, SKIN_NAV_ITEMS, FIGURE_NAV_ITEMS } from "../constants/nav"
-import { SkinAvatarImage } from './SkinAvatarImage'
+import { SkinAvatarDisplay, SkinAvatarImage } from './SkinAvatarImage'
 
 const GoogleSignInButton = lazy(() => import('./GoogleSignInButton').then(m => ({ default: m.GoogleSignInButton })))
 const ProfileSkinPreview = lazy(() => import('./ProfileSkinPreview').then(m => ({ default: m.ProfileSkinPreview })))
@@ -63,9 +64,12 @@ function getNotificationActionLabel(current: LangData, type: string) {
 }
 
 export function UserMenu({ current }: UserMenuProps) {
-    const [isOpen, setIsOpen] = useState(false)
-
-    const { user, setUser } = useCurrentUser()
+    const [menuOpen, setIsOpen] = useState(false)
+    const [isRetryingProfile, startProfileRetry] = useTransition()
+    const { user, setUser, refresh, isLoading: isUserLoading, profileUnavailable } = useCurrentUser()
+    const avatar = useSkinAvatar(user?.skin_url, user?.picture, user?.id)
+    const isMenuLoading = isUserLoading || avatar.isLoading || isRetryingProfile
+    const isOpen = menuOpen && !isMenuLoading && !profileUnavailable
     const menuRef = useRef<HTMLDivElement>(null)
     const navigate = useNavigate()
 
@@ -306,7 +310,17 @@ export function UserMenu({ current }: UserMenuProps) {
 
     return (
         <div className="relative z-[100000] pointer-events-auto flex items-center gap-2" ref={menuRef}>
-            {user ? (
+            {isMenuLoading ? (
+                <UserMenuPlaceholder current={current} />
+            ) : profileUnavailable ? (
+                <button
+                    type="button"
+                    onClick={() => startProfileRetry(async () => { await refresh() })}
+                    className={`h-10 shrink-0 px-3 border border-white/10 bg-black/40 hover:bg-white/10 text-white/80 text-xs cursor-pointer ${current.fontClass}`}
+                >
+                    {current.user.retryProfile}
+                </button>
+            ) : user ? (
                 <div className="flex items-center h-10 bg-black/40 border border-white/10 shrink-0">
                     <button
                         onClick={() => navigate('/credits')}
@@ -449,9 +463,9 @@ export function UserMenu({ current }: UserMenuProps) {
                         }}
                         className="flex items-center hover:bg-black/30 h-10 w-10 sm:w-auto sm:px-2 sm:gap-2.5 transition-colors cursor-pointer group shrink-0 overflow-hidden justify-center sm:justify-start"
                     >
-                        <SkinAvatarImage
-                            textureUrl={user.skin_url}
-                            fallbackSrc={user.picture}
+                        <SkinAvatarDisplay
+                            canvas={avatar.canvas}
+                            fallbackSrc={avatar.pictureSrc}
                             alt="avatar"
                             className="w-10 h-10 min-w-[2.5rem] max-w-[2.5rem] min-h-[2.5rem] max-h-[2.5rem] flex-none p-1"
                             framed={false}
@@ -469,7 +483,7 @@ export function UserMenu({ current }: UserMenuProps) {
                     </button>
                 </div>
             ) : (
-                <>
+                <Suspense fallback={<UserMenuPlaceholder current={current} />}>
                     {/* Mobile Nav Toggle when not logged in */}
                     <button aria-label={current.nav.menu} aria-expanded={isOpen}
                         onClick={() => setIsOpen(!isOpen)}
@@ -477,16 +491,14 @@ export function UserMenu({ current }: UserMenuProps) {
                     >
                         <Icon icon={isOpen ? "pixelarticons:close" : "pixelarticons:menu"} className="text-white text-xl" />
                     </button>
-                    <Suspense fallback={<LoginTrigger current={current} disabled />}>
-                        <GoogleSignInButton
-                            onSuccess={handleGoogleSuccess}
-                            onError={() => console.error('Google login error')}
-                            locale={current.lang === 'en' ? 'en' : 'zh-CN'}
-                            configErrorText={current.user.googleSignInUnavailable}
-                            loadingText={current.user.googleSignInLoading}
-                        />
-                    </Suspense>
-                </>
+                    <GoogleSignInButton
+                        onSuccess={handleGoogleSuccess}
+                        onError={() => console.error('Google login error')}
+                        locale={current.lang === 'en' ? 'en' : 'zh-CN'}
+                        configErrorText={current.user.googleSignInUnavailable}
+                        loadingText={current.user.googleSignInLoading}
+                    />
+                </Suspense>
             )}
 
             {isOpen && (
@@ -877,20 +889,12 @@ function ProfileSkinPreviewFallback({ textureUrl }: { textureUrl: string }) {
     )
 }
 
-function LoginTrigger({
-    current,
-    disabled = false
-}: {
-    current: LangData
-    disabled?: boolean
-}) {
+function UserMenuPlaceholder({ current }: { current: LangData }) {
     return (
-        <button
-            disabled={disabled}
-            className={`flex items-center justify-center gap-2 bg-black/40 hover:bg-black/60 border border-white/10 h-10 px-3 text-white/80 transition-all cursor-pointer disabled:cursor-wait disabled:opacity-60 ${current.fontClass}`}
-        >
-            <Icon icon="pixelarticons:user" className="text-lg" />
-            <span className="hidden sm:inline text-xs">{current.user.login}</span>
-        </button>
+        <div
+            role="status"
+            aria-label={current.user.menuLoading}
+            className="skeleton-shimmer pointer-events-none shrink-0 h-10 w-32 sm:w-44 border border-white/10"
+        />
     )
 }

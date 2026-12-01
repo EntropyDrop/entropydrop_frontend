@@ -17,7 +17,7 @@ const compiled = build({
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
     external: ['react', 'react-dom', 'react/jsx-runtime', 'react-router-dom', '@react-oauth/google', '@iconify/react', 'recharts', 'framer-motion'],
     plugins: [{ name: 'campaign-boundaries', setup(build) {
-        build.onResolve({ filter: /\/utils\/(api|httpClient|authClient|creatorReferral)$|\/hooks\/(useCurrentUser|useAuthSession|usePaymentStatus)$|\/(SkinAvatarImage|GoogleSignInButton|ProfileSkinPreview)$/ }, args => ({ path: args.path, external: true }));
+        build.onResolve({ filter: /\/utils\/(api|httpClient|authClient|creatorReferral|skinPreview)$|\/hooks\/(useCurrentUser|useAuthSession|usePaymentStatus)$|\/(SkinAvatarImage|GoogleSignInButton|ProfileSkinPreview)$/ }, args => ({ path: args.path, external: true }));
     } }],
 }).then(result => result.outputFiles[0].text);
 
@@ -69,7 +69,7 @@ async function fixture(check, notifications = [], history = []) {
                 motion: { div: ({ children, initial, animate, exit, transition, ...props }) => React.createElement('div', props, children) },
             };
             if (/\/utils\/(api|httpClient)$/.test(name)) return api;
-            if (/\/utils\/(authClient|creatorReferral)$/.test(name)) return {};
+            if (/\/utils\/(authClient|creatorReferral|skinPreview)$/.test(name)) return {};
             if (name.endsWith('/hooks/useCurrentUser')) return { useCurrentUser: () => ({ user, setUser }) };
             if (name.endsWith('/hooks/useAuthSession')) return { useAuthSession: () => 'test-session' };
             if (name.endsWith('/hooks/usePaymentStatus')) return { usePaymentStatus: () => ({ isPaymentUnderMaintenance: false }) };

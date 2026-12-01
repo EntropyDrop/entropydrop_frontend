@@ -7,7 +7,7 @@ export function Skin2DImg({
     className,
     style,
     scale = 8,
-    cuteMode = false,
+    cuteMode = true,
     showRawFallback = false
 }: {
     className?: string
@@ -76,7 +76,7 @@ export function Skin2DImg({
     if (!src) return null
     if (!visible) return <canvas ref={placeholder} width={1} height={1} aria-hidden
         className={className} style={{ ...style, opacity: 0 }} />
-    if (canvas) return <CanvasImage source={canvas} className={className} style={style} />
+    if (canvas) return <CanvasImage source={canvas} className={className} style={{ imageRendering: 'pixelated', ...style }} />
     if (!error && !showRawFallback) return null
     return <img src={src} crossOrigin="anonymous" alt="" className={className} style={style} decoding="async" loading="lazy" />
 }

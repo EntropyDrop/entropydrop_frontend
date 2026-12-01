@@ -233,7 +233,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                             // Check if it is a Minecraft skin layout file (64x64 or 64x32)
                             if (img.width === 64 && (img.height === 64 || img.height === 32)) {
                                 try {
-                                    const skinCanvas = await Skin2D(url);
+                                    const skinCanvas = await Skin2D(url, { cuteMode: false });
                                     const canvas = document.createElement('canvas');
                                     canvas.width = GENERATION_IMAGE_SIZE;
                                     canvas.height = GENERATION_IMAGE_SIZE;
@@ -1059,7 +1059,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                                                         // Check if it is a Minecraft skin layout file (64x64 or 64x32)
                                                                         if (img.width === 64 && (img.height === 64 || img.height === 32)) {
                                                                             try {
-                                                                                const skinCanvas = await Skin2D(ev.target?.result as string);
+                                                                                const skinCanvas = await Skin2D(ev.target?.result as string, { cuteMode: false });
                                                                                 const canvas = document.createElement('canvas');
                                                                                 canvas.width = GENERATION_IMAGE_SIZE;
                                                                                 canvas.height = GENERATION_IMAGE_SIZE;

@@ -767,6 +767,8 @@ export default {
         activatePro: '开通 PRO',
         language: '语言',
         login: '登录',
+        menuLoading: '正在加载账户菜单…',
+        retryProfile: '重试加载账户资料',
         googleSignInUnavailable: 'Google 登录暂时不可用',
         googleSignInLoading: '正在加载 Google 登录…',
         notifications: {
