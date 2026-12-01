@@ -193,20 +193,33 @@ export function FigurePrintPage({ current }: { current: LangData }) {
         }
     }, [pendingDownload, output, busy, printModelType, t.generatingFull, t.generating])
 
-    if (production.active && !production.data) return <PageContainer className={current.fontClass}><p role={production.failed ? 'alert' : 'status'} className="text-sm text-white/65">{production.failed ? t.productionSourceFailed : t.productionSourceLoading}</p>{production.failed && <button type="button" className={buttonClass} onClick={production.retry}>{t.retry}</button>}<Link to="/figure/manage" className="text-xs text-[#a6df7a] underline">{t.backToManagement}</Link><div className="mt-auto shrink-0"><Footer current={current} /></div></PageContainer>
+    if (production.active && !production.data) return (
+        <PageContainer outerClassName="max-h-dvh" className={current.fontClass}>
+            <div className="flex min-h-full shrink-0 flex-col gap-6">
+                <p role={production.failed ? 'alert' : 'status'} className="text-sm text-white/65">
+                    {production.failed ? t.productionSourceFailed : t.productionSourceLoading}
+                </p>
+                {production.failed && <button type="button" className={buttonClass} onClick={production.retry}>{t.retry}</button>}
+                <Link to="/figure/manage" className="text-xs text-[#a6df7a] underline">{t.backToManagement}</Link>
+            </div>
+            <div className="shrink-0"><Footer current={current} /></div>
+        </PageContainer>
+    )
 
-    if (linkedSource.active && !linkedSource.data) return <PageContainer className={current.fontClass}>
+    if (linkedSource.active && !linkedSource.data) return <PageContainer outerClassName="max-h-dvh" className={current.fontClass}>
         <SEO title={t.title} description={t.description} />
-        <p role={linkedSource.error ? 'alert' : 'status'} className="text-sm text-white/65">{linkedSource.error === 'unavailable' ? t.sharedSourceUnavailable : linkedSource.error ? t.loadFailed : t.sharedSourceLoading}</p>
-        <div className="flex flex-wrap gap-3">
-            {linkedSource.error === 'loadFailed' && <button type="button" className={buttonClass} onClick={linkedSource.retry}>{t.retry}</button>}
-            <Link to="/skin/" className={buttonClass}>{t.discoverSkins}</Link>
+        <div className="flex min-h-full shrink-0 flex-col gap-6">
+            <p role={linkedSource.error ? 'alert' : 'status'} className="text-sm text-white/65">{linkedSource.error === 'unavailable' ? t.sharedSourceUnavailable : linkedSource.error ? t.loadFailed : t.sharedSourceLoading}</p>
+            <div className="flex flex-wrap gap-3">
+                {linkedSource.error === 'loadFailed' && <button type="button" className={buttonClass} onClick={linkedSource.retry}>{t.retry}</button>}
+                <Link to="/skin/" className={buttonClass}>{t.discoverSkins}</Link>
+            </div>
         </div>
-        <div className="mt-auto shrink-0"><Footer current={current} /></div>
+        <div className="shrink-0"><Footer current={current} /></div>
     </PageContainer>
 
     if (!textureUrl) return (
-        <div className={`absolute inset-0 z-10 flex flex-col overflow-x-hidden overflow-y-auto custom-scrollbar ${current.fontClass}`}>
+        <div className={`absolute inset-0 z-10 flex max-h-dvh flex-col overflow-x-hidden overflow-y-auto custom-scrollbar ${current.fontClass}`}>
             <SEO title={t.title} description={t.description} />
             {/* Background Physical Figure Showcase spanning entire screen from behind nav down */}
             <div className="fixed inset-0 pointer-events-none select-none overflow-hidden" aria-hidden="true">
@@ -273,83 +286,85 @@ export function FigurePrintPage({ current }: { current: LangData }) {
     )
 
     const partLabel = (id: string) => t.parts[id as PrintPartId] || id
-    return <PageContainer gap="gap-4" className={current.fontClass}>
+    return <PageContainer gap="gap-3 sm:gap-6" outerClassName="max-h-dvh" className={current.fontClass}>
         <SEO title={t.title} description={t.description} />
-        <header className="flex flex-wrap items-center justify-between gap-3 shrink-0 border-b border-white/10 pb-4">
-            <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                    <div className="flex items-center gap-3"><Icon icon="pixelarticons:box" className="text-[#71bc56] text-2xl" /><h2 className="text-xl sm:text-2xl m-0">{t.title}</h2></div>
-                    <div className="flex flex-wrap items-center gap-3">
-                        <label className="flex items-center gap-2 text-xs text-white/60">{t.modelType}<span className="relative inline-flex"><select aria-label={t.modelType} value={printModelType} disabled={production.active} onChange={event => {
-                            const selected = FIGURE_MODELS.find(item => item.id === event.target.value)
-                            if (selected) { setCommissionSource(null); setPendingDownload(null); setModel(selected) }
-                        }} className="h-9 appearance-none rounded-none border border-white/15 bg-white/5 pl-3 pr-8 py-0 text-xs text-white/80 cursor-pointer hover:bg-white/10 hover:text-white transition-colors focus:outline-none focus:border-[#84c96b]">{production.active && printModelType === 'cute7' && <option value="cute7" className="bg-[#182018]">CUTE-7cm</option>}{FIGURE_MODELS.map(item => <option key={item.id} value={item.id} className="bg-[#182018]">{item.name}</option>)}</select><Icon icon="pixelarticons:chevron-down" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" /></span></label>
-                        <Link to="/figure/showcase" className={`${buttonClass} h-9 shrink-0 !py-0 no-underline`}><Icon icon="pixelarticons:image" />{current.nav.showcase}</Link>
-                        {!production.active && <Link to="/skin/collection" className={`${buttonClass} h-9 shrink-0 !py-0 no-underline`}><Icon icon="pixelarticons:folder" />{t.chooseCollection}</Link>}
+        <div className="flex min-h-full shrink-0 flex-col gap-4">
+            <header className="flex flex-wrap items-center justify-between gap-3 shrink-0 border-b border-white/10 pb-4">
+                <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                        <div className="flex items-center gap-3"><Icon icon="pixelarticons:box" className="text-[#71bc56] text-2xl" /><h2 className="text-xl sm:text-2xl m-0">{t.title}</h2></div>
+                        <div className="flex flex-wrap items-center gap-3">
+                            <label className="flex items-center gap-2 text-xs text-white/60">{t.modelType}<span className="relative inline-flex"><select aria-label={t.modelType} value={printModelType} disabled={production.active} onChange={event => {
+                                const selected = FIGURE_MODELS.find(item => item.id === event.target.value)
+                                if (selected) { setCommissionSource(null); setPendingDownload(null); setModel(selected) }
+                            }} className="h-9 appearance-none rounded-none border border-white/15 bg-white/5 pl-3 pr-8 py-0 text-xs text-white/80 cursor-pointer hover:bg-white/10 hover:text-white transition-colors focus:outline-none focus:border-[#84c96b]">{production.active && printModelType === 'cute7' && <option value="cute7" className="bg-[#182018]">CUTE-7cm</option>}{FIGURE_MODELS.map(item => <option key={item.id} value={item.id} className="bg-[#182018]">{item.name}</option>)}</select><Icon icon="pixelarticons:chevron-down" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" /></span></label>
+                            <Link to="/figure/showcase" className={`${buttonClass} h-9 shrink-0 !py-0 no-underline`}><Icon icon="pixelarticons:image" />{current.nav.showcase}</Link>
+                            {!production.active && <Link to="/skin/collection" className={`${buttonClass} h-9 shrink-0 !py-0 no-underline`}><Icon icon="pixelarticons:folder" />{t.chooseCollection}</Link>}
+                        </div>
                     </div>
                 </div>
-            </div>
-            <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-2">
-                {!production.active && <>
-                    <span className="text-xs leading-relaxed text-white/50">{t.commissionIntro}</span>
-                    <button type="button" disabled={!source || !canDownload} onClick={() => setCommissionSource(source)} className={`${buttonClass} h-9 shrink-0 !py-0 !bg-[#3c8527] hover:!bg-[#4ea632] !text-white`}><Icon icon="pixelarticons:box" />{t.commission}<FigureKitPrice modelType={model.orderModelType} current={current} /></button>
-                </>}
-                {production.active && <Link to="/figure/manage" className={buttonClass}>{t.backToManagement}</Link>}
-            </div>
-        </header>
-        {hasDownloaded && !production.active && !isPro && !proPromptDismissed && (
-            <div className="shrink-0 border border-[#a6df7a]/25 bg-gradient-to-r from-[#a6df7a]/12 via-[#a6df7a]/5 to-transparent p-3 sm:px-4 sm:py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs backdrop-blur-sm relative">
-                <div className="flex items-center gap-2.5 min-w-0">
-                    <Icon icon="pixelarticons:zap" className="text-base text-[#a6df7a] shrink-0 animate-pulse" />
-                    <span className="text-white/85 leading-relaxed">
-                        {t.proSupportPrompt}
-                    </span>
+                <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-2">
+                    {!production.active && <>
+                        <span className="text-xs leading-relaxed text-white/50">{t.commissionIntro}</span>
+                        <button type="button" disabled={!source || !canDownload} onClick={() => setCommissionSource(source)} className={`${buttonClass} h-9 shrink-0 !py-0 !bg-[#3c8527] hover:!bg-[#4ea632] !text-white`}><Icon icon="pixelarticons:box" />{t.commission}<FigureKitPrice modelType={model.orderModelType} current={current} /></button>
+                    </>}
+                    {production.active && <Link to="/figure/manage" className={buttonClass}>{t.backToManagement}</Link>}
                 </div>
-                <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
-                    <Link
-                        to="/pro"
-                        className="inline-flex items-center gap-1 border border-[#a6df7a]/40 bg-[#a6df7a]/15 hover:bg-[#a6df7a]/25 px-3 py-1.5 text-xs font-medium text-[#a6df7a] hover:text-[#c4f09e] transition-all no-underline shadow-[0_0_10px_rgba(166,223,122,0.1)] active:translate-y-px"
-                    >
-                        <span>{t.proSupportAction}</span>
-                        <Icon icon="pixelarticons:chevron-right" className="text-xs" />
-                    </Link>
-                    <button
-                        type="button"
-                        onClick={dismissProPrompt}
-                        className="text-white/40 hover:text-white p-1 cursor-pointer transition-colors bg-transparent border-none inline-flex items-center justify-center"
-                        aria-label={t.dismissProPrompt}
-                        title={t.dismissProPrompt}
-                    >
-                        <Icon icon="pixelarticons:close" className="text-xs" />
-                    </button>
-                </div>
-            </div>
-        )}
-        {failure && <div role="alert" className="flex flex-wrap items-center gap-3 border border-red-400/25 bg-red-400/10 p-3 text-xs text-red-200 shrink-0"><span className="flex-1">{t[failure]}</span>{textureUrl && !busy && <button type="button" className={buttonClass} onClick={production.active ? production.retry : () => setRetry(value => value + 1)}>{t.retry}</button>}</div>}
-        {busy && <div role="status" className="shrink-0"><div className="flex justify-between text-xs text-white/60 mb-2"><span>{busyLabel || t.generating}</span><span>{progress}%</span></div><div role="progressbar" aria-label={busyLabel || t.generating} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} className="h-1 bg-white/10"><div className="h-full bg-[#4ea632] transition-[width]" style={{ width: `${progress}%` }} /></div></div>}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 min-h-0 lg:min-h-[430px] max-lg:flex-none">
-            <section className="flex flex-col min-h-0 border border-white/10 bg-[#101510]/75">
-                <div className="flex items-center justify-between gap-3 p-3 border-b border-white/10 text-sm">
-                    <h3 className="m-0 shrink-0 text-sm">{t.model}</h3>
-                    <div className="flex min-w-0 items-center justify-end gap-1.5 text-[11px] text-white/55">
-                        <span className="shrink-0">{t.source}:</span>
-                        {source ? <Link to={figureSourcePath(source.id)} title={source.name || t.unnamedSkin} className="truncate text-[#84c96b] underline underline-offset-2">{source.name || t.unnamedSkin}</Link>
-                            : <Link to="/skin/collection" className="truncate underline underline-offset-2" title={t.sourceUnavailable}>{t.sourceUnavailable}</Link>}
+            </header>
+            {hasDownloaded && !production.active && !isPro && !proPromptDismissed && (
+                <div className="shrink-0 border border-[#a6df7a]/25 bg-gradient-to-r from-[#a6df7a]/12 via-[#a6df7a]/5 to-transparent p-3 sm:px-4 sm:py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs backdrop-blur-sm relative">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <Icon icon="pixelarticons:zap" className="text-base text-[#a6df7a] shrink-0 animate-pulse" />
+                        <span className="text-white/85 leading-relaxed">
+                            {t.proSupportPrompt}
+                        </span>
+                    </div>
+                    <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
+                        <Link
+                            to="/pro"
+                            className="inline-flex items-center gap-1 border border-[#a6df7a]/40 bg-[#a6df7a]/15 hover:bg-[#a6df7a]/25 px-3 py-1.5 text-xs font-medium text-[#a6df7a] hover:text-[#c4f09e] transition-all no-underline shadow-[0_0_10px_rgba(166,223,122,0.1)] active:translate-y-px"
+                        >
+                            <span>{t.proSupportAction}</span>
+                            <Icon icon="pixelarticons:chevron-right" className="text-xs" />
+                        </Link>
+                        <button
+                            type="button"
+                            onClick={dismissProPrompt}
+                            className="text-white/40 hover:text-white p-1 cursor-pointer transition-colors bg-transparent border-none inline-flex items-center justify-center"
+                            aria-label={t.dismissProPrompt}
+                            title={t.dismissProPrompt}
+                        >
+                            <Icon icon="pixelarticons:close" className="text-xs" />
+                        </button>
                     </div>
                 </div>
-                <div className="relative flex-1 min-h-[320px] lg:min-h-[240px] bg-[radial-gradient(ellipse_at_center,#263323_0%,#111711_75%)]">
-                    {output ? <><FigurePreview modelType={output.modelType} parts={output.parts} isSlim={output.isSlim} assemblyLabels={t.assembly} voxelModeLabel={t.voxelMode} voxelModeHint={t.voxelModeHint} partLabels={t.parts} onError={onPreviewError} />{previewFailed && <p className="absolute inset-x-4 bottom-3 text-xs bg-black/70 p-3">{t.previewFailed}</p>}</> : <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center text-white/35"><Icon icon="pixelarticons:box" className={`text-5xl ${busy ? 'animate-pulse' : ''}`} /><p className="text-sm m-0">{busy ? t.generating : t.empty}</p></div>}
-                    {!production.active && <Link to="/skin/edit" state={{ textureUrl, name, passedLogId: source?.id, isPublic: source?.isPublic }} className={`${buttonClass} absolute left-3 top-3 z-10 !py-1.5 !bg-black/50`}><Icon icon="pixelarticons:edit" />{current.nav.edit}</Link>}
-                </div>
-                {output && <div className="p-3 border-t border-white/10"><div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{output.parts.map(part => <button type="button" key={part.id} disabled={!canDownload} onClick={() => requestDownload({ kind: 'part', id: part.id })} className={`${buttonClass} !px-2`} aria-label={`${partLabel(part.id)} STL`}><Icon icon="pixelarticons:download" className="shrink-0" /><span>{partLabel(part.id)}<span className="block text-[9px] text-white/35 mt-0.5">STL</span></span></button>)}</div></div>}
-            </section>
-            <section className="flex flex-col min-h-0 border border-white/10 bg-[#151515]/80">
-                <div className="p-3 border-b border-white/10"><h3 className="m-0 text-sm">{t.stickers}</h3></div>
-                <div onContextMenu={event => event.preventDefault()} className="relative flex-1 min-h-[400px] lg:min-h-0 overflow-auto p-4 flex items-center justify-center bg-[#222] select-none [-webkit-touch-callout:none]">
-                    {output ? <div className="h-full max-h-full aspect-[210/297] max-w-full shadow-[0_4px_25px_#0006]"><img src={output.previewStickerUrl || output.stickerUrl} alt={t.stickerAlt} draggable={false} onDragStart={event => event.preventDefault()} className="block w-full h-full object-contain bg-white" /></div> : <div className="text-center text-white/30 p-8"><Icon icon="pixelarticons:note" className="text-5xl mx-auto mb-4" /><p className="text-sm">{busy ? t.generating : t.stickerEmpty}</p></div>}
-                </div>
-                <div className="p-3 border-t border-white/10"><div className="flex flex-wrap gap-2"><button type="button" disabled={!canDownload} onClick={() => requestDownload({ kind: 'cutter' })} className={`${buttonClass} flex-1`}><Icon icon="pixelarticons:download" />{t.exportSvg}</button><button type="button" disabled={!canDownload} onClick={() => requestDownload({ kind: 'sticker' })} className={`${buttonClass} flex-1`}><Icon icon="pixelarticons:download" />{t.downloadSticker}</button></div></div>
-            </section>
+            )}
+            {failure && <div role="alert" className="flex flex-wrap items-center gap-3 border border-red-400/25 bg-red-400/10 p-3 text-xs text-red-200 shrink-0"><span className="flex-1">{t[failure]}</span>{textureUrl && !busy && <button type="button" className={buttonClass} onClick={production.active ? production.retry : () => setRetry(value => value + 1)}>{t.retry}</button>}</div>}
+            {busy && <div role="status" className="shrink-0"><div className="flex justify-between text-xs text-white/60 mb-2"><span>{busyLabel || t.generating}</span><span>{progress}%</span></div><div role="progressbar" aria-label={busyLabel || t.generating} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} className="h-1 bg-white/10"><div className="h-full bg-[#4ea632] transition-[width]" style={{ width: `${progress}%` }} /></div></div>}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 min-h-0 lg:min-h-[430px] max-lg:flex-none">
+                <section className="flex flex-col min-h-0 border border-white/10 bg-[#101510]/75">
+                    <div className="flex items-center justify-between gap-3 p-3 border-b border-white/10 text-sm">
+                        <h3 className="m-0 shrink-0 text-sm">{t.model}</h3>
+                        <div className="flex min-w-0 items-center justify-end gap-1.5 text-[11px] text-white/55">
+                            <span className="shrink-0">{t.source}:</span>
+                            {source ? <Link to={figureSourcePath(source.id)} title={source.name || t.unnamedSkin} className="truncate text-[#84c96b] underline underline-offset-2">{source.name || t.unnamedSkin}</Link>
+                                : <Link to="/skin/collection" className="truncate underline underline-offset-2" title={t.sourceUnavailable}>{t.sourceUnavailable}</Link>}
+                        </div>
+                    </div>
+                    <div className="relative flex-1 min-h-[320px] lg:min-h-[240px] bg-[radial-gradient(ellipse_at_center,#263323_0%,#111711_75%)]">
+                        {output ? <><FigurePreview modelType={output.modelType} parts={output.parts} isSlim={output.isSlim} assemblyLabels={t.assembly} voxelModeLabel={t.voxelMode} voxelModeHint={t.voxelModeHint} partLabels={t.parts} onError={onPreviewError} />{previewFailed && <p className="absolute inset-x-4 bottom-3 text-xs bg-black/70 p-3">{t.previewFailed}</p>}</> : <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center text-white/35"><Icon icon="pixelarticons:box" className={`text-5xl ${busy ? 'animate-pulse' : ''}`} /><p className="text-sm m-0">{busy ? t.generating : t.empty}</p></div>}
+                        {!production.active && <Link to="/skin/edit" state={{ textureUrl, name, passedLogId: source?.id, isPublic: source?.isPublic }} className={`${buttonClass} absolute left-3 top-3 z-10 !py-1.5 !bg-black/50`}><Icon icon="pixelarticons:edit" />{current.nav.edit}</Link>}
+                    </div>
+                    {output && <div className="p-3 border-t border-white/10"><div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{output.parts.map(part => <button type="button" key={part.id} disabled={!canDownload} onClick={() => requestDownload({ kind: 'part', id: part.id })} className={`${buttonClass} !px-2`} aria-label={`${partLabel(part.id)} STL`}><Icon icon="pixelarticons:download" className="shrink-0" /><span>{partLabel(part.id)}<span className="block text-[9px] text-white/35 mt-0.5">STL</span></span></button>)}</div></div>}
+                </section>
+                <section className="flex flex-col min-h-0 border border-white/10 bg-[#151515]/80">
+                    <div className="p-3 border-b border-white/10"><h3 className="m-0 text-sm">{t.stickers}</h3></div>
+                    <div onContextMenu={event => event.preventDefault()} className="relative flex-1 min-h-[400px] lg:min-h-0 lg:[contain:size] overflow-auto p-4 flex items-center justify-center bg-[#222] select-none [-webkit-touch-callout:none]">
+                        {output ? <div className="h-full max-h-full aspect-[210/297] max-w-full shadow-[0_4px_25px_#0006]"><img src={output.previewStickerUrl || output.stickerUrl} alt={t.stickerAlt} draggable={false} onDragStart={event => event.preventDefault()} className="block w-full h-full object-contain bg-white" /></div> : <div className="text-center text-white/30 p-8"><Icon icon="pixelarticons:note" className="text-5xl mx-auto mb-4" /><p className="text-sm">{busy ? t.generating : t.stickerEmpty}</p></div>}
+                    </div>
+                    <div className="p-3 border-t border-white/10"><div className="flex flex-wrap gap-2"><button type="button" disabled={!canDownload} onClick={() => requestDownload({ kind: 'cutter' })} className={`${buttonClass} flex-1`}><Icon icon="pixelarticons:download" />{t.exportSvg}</button><button type="button" disabled={!canDownload} onClick={() => requestDownload({ kind: 'sticker' })} className={`${buttonClass} flex-1`}><Icon icon="pixelarticons:download" />{t.downloadSticker}</button></div></div>
+                </section>
+            </div>
         </div>
         <div className="shrink-0">
             <Footer current={current} />

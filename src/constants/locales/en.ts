@@ -2247,7 +2247,7 @@ Email: support@entropydrop.com`
             },
             space: {
                 tag: 'VOXEL MULTIVERSE',
-                title: 'Open your browser, enter infinity.',
+                title: 'Limitless space to create.',
                 desc: 'Vast voxel sandbox with rigid vehicle dynamics and autonomous agent collaboration.',
                 features: [
                     { title: 'Procedural Realms', desc: 'Vast archipelagos' },
@@ -2334,7 +2334,8 @@ Email: support@entropydrop.com`
                     title: 'Reference Image to 3D Voxel Skin',
                     desc: 'Smart lighting bake · Ecosystem ready',
                     imageAlt: 'AI Skin Generation Showcase',
-                    ctaText: 'Generate AI Skin'
+                    ctaText: 'Generate AI Skin',
+                    discoverCta: 'Discover Skins'
                 },
                 space: {
                     badge: 'Voxel Space',

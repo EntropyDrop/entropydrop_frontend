@@ -17,8 +17,11 @@ interface SlideItem {
     imageAlt: string
     ctaText: string
     ctaLink: string
+    secondaryCta?: { text: string; link: string }
     accentColor: 'sky' | 'emerald' | 'amber'
 }
+
+const ctaClass = 'inline-flex min-h-9 items-center justify-center gap-1.5 px-2.5 py-1.5 text-center font-bold text-xs md:gap-2 md:px-5 md:py-2.5 md:text-sm border backdrop-blur-md transition-all active:scale-95 no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
 
 export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
     const navigate = useNavigate()
@@ -33,6 +36,7 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
             imageAlt: data.skin.imageAlt,
             ctaText: data.skin.ctaText,
             ctaLink: '/skin/generate',
+            secondaryCta: { text: data.skin.discoverCta, link: '/skin/' },
             accentColor: 'emerald'
         },
         {
@@ -66,6 +70,7 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
     const [enableTransition, setEnableTransition] = useState(true)
     const [isPaused, setIsPaused] = useState(false)
     const touchStartX = useRef<number | null>(null)
+    const carouselRef = useRef<HTMLDivElement>(null)
     const trackRef = useRef<HTMLDivElement>(null)
     const animationTimeoutRef = useRef<number | null>(null)
 
@@ -125,10 +130,12 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
         return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
     }, [])
 
-    // Auto-advance timer (clean interval, pauses on hover)
+    // Keep focused slide controls in place for keyboard users.
     useEffect(() => {
         if (isPaused) return
-        const timer = setInterval(nextSlide, SLIDE_DURATION)
+        const timer = setInterval(() => {
+            if (!carouselRef.current?.contains(document.activeElement)) nextSlide()
+        }, SLIDE_DURATION)
         return () => clearInterval(timer)
     }, [isPaused, nextSlide])
 
@@ -226,6 +233,7 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
 
     return (
         <div
+            ref={carouselRef}
             className={`relative w-full max-w-7xl mx-auto overflow-visible select-none group/carousel ${fontClass}`}
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
@@ -321,6 +329,7 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
 
                             {/* Slide Bottom Dock: below image on mobile (< md), overlaid on desktop (md+) */}
                             <div
+                                inert={index !== currentIndex}
                                 className={`relative z-30 flex flex-1 flex-col items-start justify-between gap-2.5 p-3 bg-[#0d0d0f]/95 border-t border-white/10 md:flex-initial md:absolute md:bottom-4 md:inset-x-4 md:flex-row md:items-center md:gap-3 md:p-4 md:bg-black/80 md:backdrop-blur-md md:border md:border-white/10 md:shadow-2xl ${
                                     isCycleActive
                                         ? 'opacity-100 translate-y-0 pointer-events-auto'
@@ -330,7 +339,7 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
                                     transition: enableTransition ? 'opacity 500ms ease-out, transform 500ms ease-out' : 'none'
                                 }}
                             >
-                                <div className="flex flex-col gap-1 md:gap-1.5 max-w-xl text-left w-full md:w-auto">
+                                <div className="flex min-w-0 flex-col gap-1 md:gap-1.5 max-w-xl text-left w-full md:w-auto">
                                     <div className="flex items-center gap-2">
                                         <span className={`inline-block px-1.5 md:px-2 py-0.5 text-[10px] md:text-xs font-mono uppercase tracking-wider border backdrop-blur-md ${slideAccent.badge}`}>
                                             {slide.badge}
@@ -365,15 +374,25 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
                                     </p>
                                 </div>
 
-                                <div className="flex items-center gap-2 self-end md:self-auto shrink-0">
+                                <div className="flex max-w-full flex-wrap items-center justify-end gap-2 self-end md:self-auto shrink-0">
                                     <Link
                                         to={slide.ctaLink}
                                         onClick={(e) => e.stopPropagation()}
-                                        className={`inline-flex items-center gap-1.5 md:gap-2 px-3.5 md:px-5 py-1.5 md:py-2.5 font-bold text-xs md:text-sm border backdrop-blur-md transition-all active:scale-95 no-underline shadow-lg ${slideAccent.cta} ${fontClass}`}
+                                        className={`${ctaClass} ${slideAccent.cta} ${fontClass}`}
                                     >
                                         <span>{slide.ctaText}</span>
-                                        <Icon icon="pixelarticons:chevron-right" className="text-sm md:text-base" />
+                                        <Icon icon="pixelarticons:chevron-right" className="text-sm md:text-base" aria-hidden="true" />
                                     </Link>
+                                    {slide.secondaryCta && (
+                                        <Link
+                                            to={slide.secondaryCta.link}
+                                            onClick={(e) => e.stopPropagation()}
+                                            className={`${ctaClass} border-white/25 bg-white/5 text-white hover:border-white/50 hover:bg-white/15 ${fontClass}`}
+                                        >
+                                            <span>{slide.secondaryCta.text}</span>
+                                            <Icon icon="pixelarticons:chevron-right" className="text-sm md:text-base" aria-hidden="true" />
+                                        </Link>
+                                    )}
                                 </div>
                             </div>
                         </div>

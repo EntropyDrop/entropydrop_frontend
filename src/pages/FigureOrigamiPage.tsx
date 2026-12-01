@@ -238,31 +238,33 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
 
     if (linkedSource.active && !linkedSource.data) {
         return (
-            <PageContainer className={current.fontClass}>
+            <PageContainer outerClassName="max-h-dvh" className={current.fontClass}>
                 <SEO title={t.title} description={t.description} />
-                <p role={linkedSource.error ? 'alert' : 'status'} className="text-sm text-white/65">
-                    {linkedSource.error === 'unavailable'
-                        ? printT.sharedSourceUnavailable
-                        : linkedSource.error
-                            ? printT.loadFailed
-                            : printT.sharedSourceLoading}
-                </p>
-                <div className="flex flex-wrap gap-3">
-                    {linkedSource.error === 'loadFailed' && (
-                        <button type="button" className={buttonClass} onClick={linkedSource.retry}>
-                            {printT.retry}
-                        </button>
-                    )}
-                    <Link to="/skin/" className={buttonClass}>{printT.discoverSkins}</Link>
+                <div className="flex min-h-full shrink-0 flex-col gap-6">
+                    <p role={linkedSource.error ? 'alert' : 'status'} className="text-sm text-white/65">
+                        {linkedSource.error === 'unavailable'
+                            ? printT.sharedSourceUnavailable
+                            : linkedSource.error
+                                ? printT.loadFailed
+                                : printT.sharedSourceLoading}
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                        {linkedSource.error === 'loadFailed' && (
+                            <button type="button" className={buttonClass} onClick={linkedSource.retry}>
+                                {printT.retry}
+                            </button>
+                        )}
+                        <Link to="/skin/" className={buttonClass}>{printT.discoverSkins}</Link>
+                    </div>
                 </div>
-                <div className="mt-auto shrink-0"><Footer current={current} /></div>
+                <div className="shrink-0"><Footer current={current} /></div>
             </PageContainer>
         )
     }
 
     if (!textureUrl) {
         return (
-            <div className={`absolute inset-0 z-10 flex flex-col overflow-x-hidden overflow-y-auto custom-scrollbar ${current.fontClass}`}>
+            <div className={`absolute inset-0 z-10 flex max-h-dvh flex-col overflow-x-hidden overflow-y-auto custom-scrollbar ${current.fontClass}`}>
                 <SEO title={t.title} description={t.description} />
                 <div className="fixed inset-0 pointer-events-none select-none overflow-hidden" aria-hidden="true">
                     <img
@@ -336,326 +338,328 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
     const pageBadge = sheets.length > 1 && activeSheet ? ` (${activeSheet.pageNumber}/${sheets.length})` : ''
 
     return (
-        <PageContainer gap="gap-4" className={current.fontClass}>
+        <PageContainer gap="gap-3 sm:gap-6" outerClassName="max-h-dvh" className={current.fontClass}>
             <SEO title={t.title} description={t.description} />
-            <header className="flex flex-wrap items-center justify-between gap-3 shrink-0 border-b border-white/10 pb-4">
-                <div className="min-w-0 max-w-full">
-                    <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                        <div className="flex items-center gap-3">
-                            <Icon icon="pixelarticons:scissors" className="text-[#71bc56] text-2xl" />
-                            <h2 className="text-xl sm:text-2xl m-0">{t.title}</h2>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-3 max-w-full">
-                            <label className="flex items-center gap-2 text-xs text-white/60 max-w-full">
-                                <span className="shrink-0">{printT.modelType}</span>
-                                <span className="relative inline-flex min-w-0 max-w-full">
-                                    <select
-                                        aria-label={printT.modelType}
-                                        value={model.id}
-                                        onChange={event => {
-                                            const selected = ORIGAMI_MODELS.find(item => item.id === event.target.value)
-                                            if (selected) {
-                                                setPendingDownload(null)
-                                                setModel(selected)
-                                            }
-                                        }}
-                                        className="h-9 max-w-full appearance-none rounded-none border border-white/15 bg-white/5 pl-3 pr-8 py-0 text-xs text-white/80 cursor-pointer hover:bg-white/10 hover:text-white transition-colors focus:outline-none focus:border-[#84c96b]"
-                                    >
-                                        {ORIGAMI_MODELS.map(item => (
-                                            <option key={item.id} value={item.id} className="bg-[#182018]">
-                                                {item.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <Icon icon="pixelarticons:chevron-down" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" />
-                                </span>
-                            </label>
-                            <label className="flex items-center gap-2 text-xs text-white/60 max-w-full">
-                                <span className="shrink-0">{t.layerType}</span>
-                                <span className="relative inline-flex min-w-0 max-w-full">
-                                    <select
-                                        aria-label={t.layerType}
-                                        value={layerMode}
-                                        onChange={event => {
-                                            const selected = event.target.value as OrigamiLayerMode
-                                            if (ORIGAMI_LAYERS.includes(selected)) {
-                                                setPendingDownload(null)
-                                                setLayerMode(selected)
-                                            }
-                                        }}
-                                        className="h-9 max-w-full appearance-none rounded-none border border-white/15 bg-white/5 pl-3 pr-8 py-0 text-xs text-white/80 cursor-pointer hover:bg-white/10 hover:text-white transition-colors focus:outline-none focus:border-[#84c96b]"
-                                    >
-                                        {ORIGAMI_LAYERS.map(mode => (
-                                            <option key={mode} value={mode} className="bg-[#182018]">
-                                                {t.layers[mode]}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <Icon icon="pixelarticons:chevron-down" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" />
-                                </span>
-                            </label>
-                            <Link to="/figure/showcase" className={`${buttonClass} h-9 shrink-0 !py-0 no-underline`}>
-                                <Icon icon="pixelarticons:image" />
-                                {current.nav.showcase}
-                            </Link>
-                            <Link to="/skin/collection" className={`${buttonClass} h-9 shrink-0 !py-0 no-underline`}>
-                                <Icon icon="pixelarticons:folder" />
-                                {printT.chooseCollection}
-                            </Link>
-                        </div>
-                    </div>
-                </div>
-            </header>
-
-            {hasDownloaded && !isPro && !proPromptDismissed && (
-                <div className="shrink-0 border border-[#a6df7a]/25 bg-gradient-to-r from-[#a6df7a]/12 via-[#a6df7a]/5 to-transparent p-3 sm:px-4 sm:py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs backdrop-blur-sm relative">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                        <Icon icon="pixelarticons:zap" className="text-base text-[#a6df7a] shrink-0 animate-pulse" />
-                        <span className="text-white/85 leading-relaxed">{t.proSupportPrompt}</span>
-                    </div>
-                    <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
-                        <Link
-                            to="/pro"
-                            className="inline-flex items-center gap-1 border border-[#a6df7a]/40 bg-[#a6df7a]/15 hover:bg-[#a6df7a]/25 px-3 py-1.5 text-xs font-medium text-[#a6df7a] hover:text-[#c4f09e] transition-all no-underline shadow-[0_0_10px_rgba(166,223,122,0.1)] active:translate-y-px"
-                        >
-                            <span>{printT.proSupportAction}</span>
-                            <Icon icon="pixelarticons:chevron-right" className="text-xs" />
-                        </Link>
-                        <button
-                            type="button"
-                            onClick={dismissProPrompt}
-                            className="text-white/40 hover:text-white p-1 cursor-pointer transition-colors bg-transparent border-none inline-flex items-center justify-center"
-                            aria-label={printT.dismissProPrompt}
-                            title={printT.dismissProPrompt}
-                        >
-                            <Icon icon="pixelarticons:close" className="text-xs" />
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {failure && (
-                <div role="alert" className="flex flex-wrap items-center gap-3 border border-red-400/25 bg-red-400/10 p-3 text-xs text-red-200 shrink-0">
-                    <span className="flex-1">{failure === 'buildFailed' ? t.buildFailed : failure === 'exportFailed' ? t.exportFailed : printT[failure]}</span>
-                    {textureUrl && !busy && (
-                        <button type="button" className={buttonClass} onClick={() => setRetry(value => value + 1)}>
-                            {printT.retry}
-                        </button>
-                    )}
-                </div>
-            )}
-
-            {busy && (
-                <div role="status" className="shrink-0">
-                    <div className="flex justify-between text-xs text-white/60 mb-2">
-                        <span>{busyLabel || t.generating}</span>
-                        <span>{progress}%</span>
-                    </div>
-                    <div role="progressbar" aria-label={busyLabel || t.generating} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} className="h-1 bg-white/10">
-                        <div className="h-full bg-[#4ea632] transition-[width]" style={{ width: `${progress}%` }} />
-                    </div>
-                </div>
-            )}
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 min-h-0 lg:min-h-[430px] max-lg:flex-none">
-                <section className="flex flex-col min-h-0 border border-white/10 bg-[#101510]/75">
-                    <div className="flex items-center justify-between gap-3 p-3 border-b border-white/10 text-sm">
-                        <h3 className="m-0 shrink-0 text-sm">{t.model}</h3>
-                        <div className="flex min-w-0 items-center justify-end gap-1.5 text-[11px] text-white/55">
-                            <span className="shrink-0">{printT.source}:</span>
-                            {source ? (
-                                <Link to={figureSourcePath(source.id)} title={source.name || printT.unnamedSkin} className="truncate text-[#84c96b] underline underline-offset-2">
-                                    {source.name || printT.unnamedSkin}
-                                </Link>
-                            ) : (
-                                <Link to="/skin/collection" className="truncate underline underline-offset-2" title={printT.sourceUnavailable}>
-                                    {printT.sourceUnavailable}
-                                </Link>
-                            )}
-                        </div>
-                    </div>
-                    <div className="relative flex-1 min-h-[320px] lg:min-h-[240px] bg-[radial-gradient(ellipse_at_center,#263323_0%,#111711_75%)]">
-                        {output ? (
-                            <>
-                                <OrigamiPreview
-                                    layout={output.layout}
-                                    faceCanvases={output.faceCanvases}
-                                    overlayFaceCanvases={output.overlayFaceCanvases}
-                                    dualPlan={output.dualPlan}
-                                    includeOverlay={includeOverlay}
-                                    onToggleOverlay={next => {
-                                        setPendingDownload(null)
-                                        setIncludeOverlay(next)
-                                    }}
-                                    partLabels={partLabels}
-                                    explodedLabel={t.assembly.toggle}
-                                    overlayLabel={t.overlayMode}
-                                    overlayHint={t.overlayModeHint}
-                                    xrayLabel={t.xrayMode}
-                                    xrayHint={t.xrayModeHint}
-                                    onError={onPreviewError}
-                                />
-                                {previewFailed && <p className="absolute inset-x-4 bottom-3 text-xs bg-black/70 p-3">{t.previewFailed}</p>}
-                            </>
-                        ) : (
-                            <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center text-white/35">
-                                <Icon icon="pixelarticons:scissors" className={`text-5xl ${busy ? 'animate-pulse' : ''}`} />
-                                <p className="text-sm m-0">{busy ? t.generating : t.empty}</p>
+            <div className="flex min-h-full shrink-0 flex-col gap-4">
+                <header className="flex flex-wrap items-center justify-between gap-3 shrink-0 border-b border-white/10 pb-4">
+                    <div className="min-w-0 max-w-full">
+                        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                            <div className="flex items-center gap-3">
+                                <Icon icon="pixelarticons:scissors" className="text-[#71bc56] text-2xl" />
+                                <h2 className="text-xl sm:text-2xl m-0">{t.title}</h2>
                             </div>
-                        )}
-                        <Link
-                            to="/skin/edit"
-                            state={{ textureUrl, name, passedLogId: source?.id, isPublic: source?.isPublic }}
-                            className={`${buttonClass} absolute left-3 top-3 z-10 !py-1.5 !bg-black/50 no-underline`}
-                        >
-                            <Icon icon="pixelarticons:edit" />
-                            {current.nav.edit}
-                        </Link>
-                    </div>
-                    {output && (
-                        <div className="p-3 border-t border-white/10">
-                            {output.dualPlan ? (
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-white/70">
-                                    <div className="border border-white/10 bg-white/[0.03] px-2.5 py-1.5 flex items-center justify-between gap-2">
-                                        <span className="text-white/45">{t.specs.height}</span>
-                                        <span className="text-white/90">{output.layout.heightCm} cm</span>
-                                    </div>
-                                    <div className="border border-white/10 bg-white/[0.03] px-2.5 py-1.5 flex items-center justify-between gap-2">
-                                        <span className="text-white/45">{t.specs.islands}</span>
-                                        <span className="text-white/90">
-                                            {t.specs.islandsValue
-                                                .replace('{islands}', String(output.dualPlan.islands.length))
-                                                .replace('{pages}', String(output.sheets.length))}
-                                        </span>
-                                    </div>
-                                    <div className="border border-white/10 bg-white/[0.03] px-2.5 py-1.5 flex items-center justify-between gap-2">
-                                        <span className="text-white/45">{t.specs.supports}</span>
-                                        <span className="text-white/90">
-                                            {t.specs.supportsValue.replace('{count}', String(output.dualPlan.supportCount))}
-                                        </span>
-                                    </div>
-                                </div>
-                            ) : (
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-white/70">
-                                    <div className="border border-white/10 bg-white/[0.03] px-2.5 py-1.5 flex items-center justify-between gap-2">
-                                        <span className="text-white/45">{t.specs.height}</span>
-                                        <span className="text-white/90">{output.layout.heightCm} cm</span>
-                                    </div>
-                                    <div className="border border-white/10 bg-white/[0.03] px-2.5 py-1.5 flex items-center justify-between gap-2">
-                                        <span className="text-white/45">{t.specs.parts}</span>
-                                        <span className="text-white/90">
-                                            {t.specs.partsValue.replace('{pages}', String(output.sheets.length))}
-                                        </span>
-                                    </div>
-                                    <div className="border border-white/10 bg-white/[0.03] px-2.5 py-1.5 flex items-center justify-between gap-2">
-                                        <span className="text-white/45">{t.specs.paper}</span>
-                                        <span className="text-white/90">{t.specs.paperValue}</span>
-                                    </div>
-                                </div>
-                            )}
+                            <div className="flex flex-wrap items-center gap-3 max-w-full">
+                                <label className="flex items-center gap-2 text-xs text-white/60 max-w-full">
+                                    <span className="shrink-0">{printT.modelType}</span>
+                                    <span className="relative inline-flex min-w-0 max-w-full">
+                                        <select
+                                            aria-label={printT.modelType}
+                                            value={model.id}
+                                            onChange={event => {
+                                                const selected = ORIGAMI_MODELS.find(item => item.id === event.target.value)
+                                                if (selected) {
+                                                    setPendingDownload(null)
+                                                    setModel(selected)
+                                                }
+                                            }}
+                                            className="h-9 max-w-full appearance-none rounded-none border border-white/15 bg-white/5 pl-3 pr-8 py-0 text-xs text-white/80 cursor-pointer hover:bg-white/10 hover:text-white transition-colors focus:outline-none focus:border-[#84c96b]"
+                                        >
+                                            {ORIGAMI_MODELS.map(item => (
+                                                <option key={item.id} value={item.id} className="bg-[#182018]">
+                                                    {item.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <Icon icon="pixelarticons:chevron-down" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" />
+                                    </span>
+                                </label>
+                                <label className="flex items-center gap-2 text-xs text-white/60 max-w-full">
+                                    <span className="shrink-0">{t.layerType}</span>
+                                    <span className="relative inline-flex min-w-0 max-w-full">
+                                        <select
+                                            aria-label={t.layerType}
+                                            value={layerMode}
+                                            onChange={event => {
+                                                const selected = event.target.value as OrigamiLayerMode
+                                                if (ORIGAMI_LAYERS.includes(selected)) {
+                                                    setPendingDownload(null)
+                                                    setLayerMode(selected)
+                                                }
+                                            }}
+                                            className="h-9 max-w-full appearance-none rounded-none border border-white/15 bg-white/5 pl-3 pr-8 py-0 text-xs text-white/80 cursor-pointer hover:bg-white/10 hover:text-white transition-colors focus:outline-none focus:border-[#84c96b]"
+                                        >
+                                            {ORIGAMI_LAYERS.map(mode => (
+                                                <option key={mode} value={mode} className="bg-[#182018]">
+                                                    {t.layers[mode]}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <Icon icon="pixelarticons:chevron-down" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" />
+                                    </span>
+                                </label>
+                                <Link to="/figure/showcase" className={`${buttonClass} h-9 shrink-0 !py-0 no-underline`}>
+                                    <Icon icon="pixelarticons:image" />
+                                    {current.nav.showcase}
+                                </Link>
+                                <Link to="/skin/collection" className={`${buttonClass} h-9 shrink-0 !py-0 no-underline`}>
+                                    <Icon icon="pixelarticons:folder" />
+                                    {printT.chooseCollection}
+                                </Link>
+                            </div>
                         </div>
-                    )}
-                </section>
+                    </div>
+                </header>
 
-                <section className="flex flex-col min-h-0 border border-white/10 bg-[#151515]/80">
-                    <div className="flex flex-wrap items-center justify-between gap-2 p-3 border-b border-white/10">
+                {hasDownloaded && !isPro && !proPromptDismissed && (
+                    <div className="shrink-0 border border-[#a6df7a]/25 bg-gradient-to-r from-[#a6df7a]/12 via-[#a6df7a]/5 to-transparent p-3 sm:px-4 sm:py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs backdrop-blur-sm relative">
                         <div className="flex items-center gap-2.5 min-w-0">
-                            <h3 className="m-0 text-sm shrink-0">{t.sheet}</h3>
-                            {sheets.length <= 1 && <span className="text-[11px] text-white/45 shrink-0">A4 · 210×297 mm</span>}
+                            <Icon icon="pixelarticons:zap" className="text-base text-[#a6df7a] shrink-0 animate-pulse" />
+                            <span className="text-white/85 leading-relaxed">{t.proSupportPrompt}</span>
                         </div>
-                        <div className="flex flex-wrap items-center justify-end gap-2">
-                            {sheets.length > 1 && (
-                                <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label={t.sheet}>
-                                    {sheets.map((sheet, idx) => {
-                                        const label = sheet.kind === 'overlay'
-                                            ? t.pages.overlay.replace('{page}', String(sheet.pageNumber))
-                                            : sheet.baseRole === 'headTorso'
-                                                ? t.pages.headTorso
-                                                : sheet.baseRole === 'head'
-                                                    ? t.pages.head
-                                                    : sheet.baseRole === 'torso'
-                                                        ? t.pages.torso
-                                                        : sheet.baseRole === 'limbs'
-                                                            ? t.pages.limbs.replace('{page}', String(sheet.pageNumber))
-                                                            : t.pages.base
-                                        const active = idx === activePageIndex
-                                        return (
-                                            <button
-                                                key={sheet.pageNumber}
-                                                type="button"
-                                                role="tab"
-                                                aria-selected={active}
-                                                onClick={() => output && setPageChoice({ output, index: idx })}
-                                                className={`border px-2.5 py-1 text-[11px] cursor-pointer transition-colors ${active ? 'border-[#84c96b]/60 bg-[#3c8527] text-white' : 'border-white/15 bg-white/5 text-white/65 hover:text-white'}`}
-                                            >
-                                                {label}
-                                            </button>
-                                        )
-                                    })}
-                                </div>
-                            )}
+                        <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
+                            <Link
+                                to="/pro"
+                                className="inline-flex items-center gap-1 border border-[#a6df7a]/40 bg-[#a6df7a]/15 hover:bg-[#a6df7a]/25 px-3 py-1.5 text-xs font-medium text-[#a6df7a] hover:text-[#c4f09e] transition-all no-underline shadow-[0_0_10px_rgba(166,223,122,0.1)] active:translate-y-px"
+                            >
+                                <span>{printT.proSupportAction}</span>
+                                <Icon icon="pixelarticons:chevron-right" className="text-xs" />
+                            </Link>
                             <button
                                 type="button"
-                                role="switch"
-                                aria-checked={showGuideLines}
-                                title={t.guideLinesHint}
-                                onClick={() => {
-                                    setPendingDownload(null)
-                                    setShowGuideLines(value => !value)
-                                }}
-                                className="flex items-center gap-2 border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-white/70 hover:text-white cursor-pointer transition-colors"
+                                onClick={dismissProPrompt}
+                                className="text-white/40 hover:text-white p-1 cursor-pointer transition-colors bg-transparent border-none inline-flex items-center justify-center"
+                                aria-label={printT.dismissProPrompt}
+                                title={printT.dismissProPrompt}
                             >
-                                {t.guideLines}
-                                <span aria-hidden="true" className="relative inline-block h-3.5 w-6 shrink-0 rounded-full bg-white/15">
-                                    <span className={`absolute top-0.5 left-0.5 h-2.5 w-2.5 rounded-full transition-transform ${showGuideLines ? 'translate-x-2.5 bg-[#84c96b]' : 'translate-x-0 bg-white/50'}`} />
-                                </span>
+                                <Icon icon="pixelarticons:close" className="text-xs" />
                             </button>
                         </div>
                     </div>
-                    <div
-                        onContextMenu={event => event.preventDefault()}
-                        className="relative flex-1 min-h-[400px] lg:min-h-0 overflow-auto p-4 flex items-center justify-center bg-[#222] select-none [-webkit-touch-callout:none]"
-                    >
-                        {activeSheet ? (
-                            <div className="h-full max-h-full aspect-[210/297] max-w-full shadow-[0_4px_25px_#0006]">
-                                <img
-                                    src={activeSheet.previewSheetUrl || activeSheet.sheetUrl}
-                                    alt={t.sheetAlt}
-                                    draggable={false}
-                                    onDragStart={event => event.preventDefault()}
-                                    className="block w-full h-full object-contain bg-white"
-                                />
-                            </div>
-                        ) : (
-                            <div className="text-center text-white/30 p-8">
-                                <Icon icon="pixelarticons:note" className="text-5xl mx-auto mb-4" />
-                                <p className="text-sm">{busy ? t.generating : t.sheetEmpty}</p>
-                            </div>
+                )}
+
+                {failure && (
+                    <div role="alert" className="flex flex-wrap items-center gap-3 border border-red-400/25 bg-red-400/10 p-3 text-xs text-red-200 shrink-0">
+                        <span className="flex-1">{failure === 'buildFailed' ? t.buildFailed : failure === 'exportFailed' ? t.exportFailed : printT[failure]}</span>
+                        {textureUrl && !busy && (
+                            <button type="button" className={buttonClass} onClick={() => setRetry(value => value + 1)}>
+                                {printT.retry}
+                            </button>
                         )}
                     </div>
-                    <div className="p-3 border-t border-white/10">
-                        <div className="flex flex-wrap gap-2">
-                            <button
-                                type="button"
-                                disabled={!canDownload}
-                                onClick={() => requestDownload('svg')}
-                                className={`${buttonClass} flex-1`}
-                            >
-                                <Icon icon="pixelarticons:download" />
-                                {t.exportSvg}{pageBadge}
-                            </button>
-                            <button
-                                type="button"
-                                disabled={!canDownload}
-                                onClick={() => requestDownload('sheet')}
-                                className={`${buttonClass} flex-1`}
-                            >
-                                <Icon icon="pixelarticons:download" />
-                                {t.downloadSheet}{pageBadge}
-                            </button>
+                )}
+
+                {busy && (
+                    <div role="status" className="shrink-0">
+                        <div className="flex justify-between text-xs text-white/60 mb-2">
+                            <span>{busyLabel || t.generating}</span>
+                            <span>{progress}%</span>
+                        </div>
+                        <div role="progressbar" aria-label={busyLabel || t.generating} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} className="h-1 bg-white/10">
+                            <div className="h-full bg-[#4ea632] transition-[width]" style={{ width: `${progress}%` }} />
                         </div>
                     </div>
-                </section>
+                )}
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 min-h-0 lg:min-h-[430px] max-lg:flex-none">
+                    <section className="flex flex-col min-h-0 border border-white/10 bg-[#101510]/75">
+                        <div className="flex items-center justify-between gap-3 p-3 border-b border-white/10 text-sm">
+                            <h3 className="m-0 shrink-0 text-sm">{t.model}</h3>
+                            <div className="flex min-w-0 items-center justify-end gap-1.5 text-[11px] text-white/55">
+                                <span className="shrink-0">{printT.source}:</span>
+                                {source ? (
+                                    <Link to={figureSourcePath(source.id)} title={source.name || printT.unnamedSkin} className="truncate text-[#84c96b] underline underline-offset-2">
+                                        {source.name || printT.unnamedSkin}
+                                    </Link>
+                                ) : (
+                                    <Link to="/skin/collection" className="truncate underline underline-offset-2" title={printT.sourceUnavailable}>
+                                        {printT.sourceUnavailable}
+                                    </Link>
+                                )}
+                            </div>
+                        </div>
+                        <div className="relative flex-1 min-h-[320px] lg:min-h-[240px] bg-[radial-gradient(ellipse_at_center,#263323_0%,#111711_75%)]">
+                            {output ? (
+                                <>
+                                    <OrigamiPreview
+                                        layout={output.layout}
+                                        faceCanvases={output.faceCanvases}
+                                        overlayFaceCanvases={output.overlayFaceCanvases}
+                                        dualPlan={output.dualPlan}
+                                        includeOverlay={includeOverlay}
+                                        onToggleOverlay={next => {
+                                            setPendingDownload(null)
+                                            setIncludeOverlay(next)
+                                        }}
+                                        partLabels={partLabels}
+                                        explodedLabel={t.assembly.toggle}
+                                        overlayLabel={t.overlayMode}
+                                        overlayHint={t.overlayModeHint}
+                                        xrayLabel={t.xrayMode}
+                                        xrayHint={t.xrayModeHint}
+                                        onError={onPreviewError}
+                                    />
+                                    {previewFailed && <p className="absolute inset-x-4 bottom-3 text-xs bg-black/70 p-3">{t.previewFailed}</p>}
+                                </>
+                            ) : (
+                                <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center text-white/35">
+                                    <Icon icon="pixelarticons:scissors" className={`text-5xl ${busy ? 'animate-pulse' : ''}`} />
+                                    <p className="text-sm m-0">{busy ? t.generating : t.empty}</p>
+                                </div>
+                            )}
+                            <Link
+                                to="/skin/edit"
+                                state={{ textureUrl, name, passedLogId: source?.id, isPublic: source?.isPublic }}
+                                className={`${buttonClass} absolute left-3 top-3 z-10 !py-1.5 !bg-black/50 no-underline`}
+                            >
+                                <Icon icon="pixelarticons:edit" />
+                                {current.nav.edit}
+                            </Link>
+                        </div>
+                        {output && (
+                            <div className="p-3 border-t border-white/10">
+                                {output.dualPlan ? (
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-white/70">
+                                        <div className="border border-white/10 bg-white/[0.03] px-2.5 py-1.5 flex items-center justify-between gap-2">
+                                            <span className="text-white/45">{t.specs.height}</span>
+                                            <span className="text-white/90">{output.layout.heightCm} cm</span>
+                                        </div>
+                                        <div className="border border-white/10 bg-white/[0.03] px-2.5 py-1.5 flex items-center justify-between gap-2">
+                                            <span className="text-white/45">{t.specs.islands}</span>
+                                            <span className="text-white/90">
+                                                {t.specs.islandsValue
+                                                    .replace('{islands}', String(output.dualPlan.islands.length))
+                                                    .replace('{pages}', String(output.sheets.length))}
+                                            </span>
+                                        </div>
+                                        <div className="border border-white/10 bg-white/[0.03] px-2.5 py-1.5 flex items-center justify-between gap-2">
+                                            <span className="text-white/45">{t.specs.supports}</span>
+                                            <span className="text-white/90">
+                                                {t.specs.supportsValue.replace('{count}', String(output.dualPlan.supportCount))}
+                                            </span>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] text-white/70">
+                                        <div className="border border-white/10 bg-white/[0.03] px-2.5 py-1.5 flex items-center justify-between gap-2">
+                                            <span className="text-white/45">{t.specs.height}</span>
+                                            <span className="text-white/90">{output.layout.heightCm} cm</span>
+                                        </div>
+                                        <div className="border border-white/10 bg-white/[0.03] px-2.5 py-1.5 flex items-center justify-between gap-2">
+                                            <span className="text-white/45">{t.specs.parts}</span>
+                                            <span className="text-white/90">
+                                                {t.specs.partsValue.replace('{pages}', String(output.sheets.length))}
+                                            </span>
+                                        </div>
+                                        <div className="border border-white/10 bg-white/[0.03] px-2.5 py-1.5 flex items-center justify-between gap-2">
+                                            <span className="text-white/45">{t.specs.paper}</span>
+                                            <span className="text-white/90">{t.specs.paperValue}</span>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </section>
+
+                    <section className="flex flex-col min-h-0 border border-white/10 bg-[#151515]/80">
+                        <div className="flex flex-wrap items-center justify-between gap-2 p-3 border-b border-white/10">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <h3 className="m-0 text-sm shrink-0">{t.sheet}</h3>
+                                {sheets.length <= 1 && <span className="text-[11px] text-white/45 shrink-0">A4 · 210×297 mm</span>}
+                            </div>
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                                {sheets.length > 1 && (
+                                    <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label={t.sheet}>
+                                        {sheets.map((sheet, idx) => {
+                                            const label = sheet.kind === 'overlay'
+                                                ? t.pages.overlay.replace('{page}', String(sheet.pageNumber))
+                                                : sheet.baseRole === 'headTorso'
+                                                    ? t.pages.headTorso
+                                                    : sheet.baseRole === 'head'
+                                                        ? t.pages.head
+                                                        : sheet.baseRole === 'torso'
+                                                            ? t.pages.torso
+                                                            : sheet.baseRole === 'limbs'
+                                                                ? t.pages.limbs.replace('{page}', String(sheet.pageNumber))
+                                                                : t.pages.base
+                                            const active = idx === activePageIndex
+                                            return (
+                                                <button
+                                                    key={sheet.pageNumber}
+                                                    type="button"
+                                                    role="tab"
+                                                    aria-selected={active}
+                                                    onClick={() => output && setPageChoice({ output, index: idx })}
+                                                    className={`border px-2.5 py-1 text-[11px] cursor-pointer transition-colors ${active ? 'border-[#84c96b]/60 bg-[#3c8527] text-white' : 'border-white/15 bg-white/5 text-white/65 hover:text-white'}`}
+                                                >
+                                                    {label}
+                                                </button>
+                                            )
+                                        })}
+                                    </div>
+                                )}
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={showGuideLines}
+                                    title={t.guideLinesHint}
+                                    onClick={() => {
+                                        setPendingDownload(null)
+                                        setShowGuideLines(value => !value)
+                                    }}
+                                    className="flex items-center gap-2 border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] text-white/70 hover:text-white cursor-pointer transition-colors"
+                                >
+                                    {t.guideLines}
+                                    <span aria-hidden="true" className="relative inline-block h-3.5 w-6 shrink-0 rounded-full bg-white/15">
+                                        <span className={`absolute top-0.5 left-0.5 h-2.5 w-2.5 rounded-full transition-transform ${showGuideLines ? 'translate-x-2.5 bg-[#84c96b]' : 'translate-x-0 bg-white/50'}`} />
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
+                        <div
+                            onContextMenu={event => event.preventDefault()}
+                            className="relative flex-1 min-h-[400px] lg:min-h-0 lg:[contain:size] overflow-auto p-4 flex items-center justify-center bg-[#222] select-none [-webkit-touch-callout:none]"
+                        >
+                            {activeSheet ? (
+                                <div className="h-full max-h-full aspect-[210/297] max-w-full shadow-[0_4px_25px_#0006]">
+                                    <img
+                                        src={activeSheet.previewSheetUrl || activeSheet.sheetUrl}
+                                        alt={t.sheetAlt}
+                                        draggable={false}
+                                        onDragStart={event => event.preventDefault()}
+                                        className="block w-full h-full object-contain bg-white"
+                                    />
+                                </div>
+                            ) : (
+                                <div className="text-center text-white/30 p-8">
+                                    <Icon icon="pixelarticons:note" className="text-5xl mx-auto mb-4" />
+                                    <p className="text-sm">{busy ? t.generating : t.sheetEmpty}</p>
+                                </div>
+                            )}
+                        </div>
+                        <div className="p-3 border-t border-white/10">
+                            <div className="flex flex-wrap gap-2">
+                                <button
+                                    type="button"
+                                    disabled={!canDownload}
+                                    onClick={() => requestDownload('svg')}
+                                    className={`${buttonClass} flex-1`}
+                                >
+                                    <Icon icon="pixelarticons:download" />
+                                    {t.exportSvg}{pageBadge}
+                                </button>
+                                <button
+                                    type="button"
+                                    disabled={!canDownload}
+                                    onClick={() => requestDownload('sheet')}
+                                    className={`${buttonClass} flex-1`}
+                                >
+                                    <Icon icon="pixelarticons:download" />
+                                    {t.downloadSheet}{pageBadge}
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
             </div>
 
             <div className="shrink-0">
