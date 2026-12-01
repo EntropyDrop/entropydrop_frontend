@@ -2194,6 +2194,12 @@ Email: support@entropydrop.com`
             quickStartSpace: 'Launch Voxel Space',
             quickStartSkin: 'Generate AI Skin'
         },
+        skinWaterfall: {
+            title: 'Community Skins',
+            description: 'Explore skins created and shared by the EntropyDrop community.',
+            preview: 'Preview skin',
+            discoverMore: 'Discover More',
+        },
         loop: {
             tag: 'THE CREATIVE LOOP',
             title: 'One Unified Creative Journey',
@@ -2264,7 +2270,7 @@ Email: support@entropydrop.com`
             },
             figure: {
                 tag: 'PHYSICAL REALITY',
-                title: 'Engineering marvel. Pixels in your hands.',
+                title: 'Pixels in your hands.',
                 desc: 'Damped articulated joints, snap-fit assembly.',
                 features: [
                     { title: 'One-Click STL', desc: 'Topology breakdown' },

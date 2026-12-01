@@ -4,6 +4,7 @@ import { Icon } from '@iconify/react'
 import { PageContainer } from '../components/PageContainer'
 import { SEO } from '../components/SEO'
 import { HomeHeroCarousel } from '../components/HomeHeroCarousel'
+import { HomeSkinWaterfall } from '../components/HomeSkinWaterfall'
 import { SkinShowcaseCarousel } from '../components/SkinShowcaseCarousel'
 import { SpaceShowcaseCarousel } from '../components/SpaceShowcaseCarousel'
 import { FigureShowcaseCarousel } from '../components/FigureShowcaseCarousel'
@@ -322,6 +323,8 @@ export function HomePage({ current }: HomePageProps) {
                         </Link>
                     </div>
                 </section>
+
+                <HomeSkinWaterfall current={current} />
 
                 {/* ===================== PRODUCT 02: ENTROPY SPACE ===================== */}
                 <section id="section-space" className={`relative w-full flex flex-col gap-6 scroll-mt-20 ${fontClass}`}>

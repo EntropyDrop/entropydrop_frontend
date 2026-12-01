@@ -2207,6 +2207,12 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             quickStartSpace: '进入体素宇宙',
             quickStartSkin: '生成皮肤'
         },
+        skinWaterfall: {
+            title: '皮肤展廊',
+            description: '看看 EntropyDrop 社区创作和分享的皮肤。',
+            preview: '预览皮肤',
+            discoverMore: '探索更多',
+        },
         loop: {
             tag: '创作闭环',
             title: '三位一体创作闭环',
@@ -2277,7 +2283,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             },
             figure: {
                 tag: '实体手办定制',
-                title: '工程奇迹。像素，触手可及。',
+                title: '像素，触手可及。',
                 desc: '阻尼可动关节，免胶卡扣咬合。',
                 features: [
                     { title: '一键工程拆解', desc: '精密零件' },

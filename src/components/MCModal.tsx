@@ -51,9 +51,10 @@ export interface MCModalProps {
     onAiEdit?: (source: string, id: string, isPublic: boolean) => void
     current: LangData
     onItemSelect?: (logId: string) => void
+    embedded?: boolean
 }
 
-export function MCModal({ item: initialItem, closeModal: close, textureUrl: initialTextureUrl, onEdit, onAiEdit, current, onItemSelect }: MCModalProps) {
+export function MCModal({ item: initialItem, closeModal: close, textureUrl: initialTextureUrl, onEdit, onAiEdit, current, onItemSelect, embedded }: MCModalProps) {
 
 
 
@@ -1557,6 +1558,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
         </div>
     );
 
+    if (embedded) return modalContent;
     return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : null;
 }
 
