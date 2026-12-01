@@ -40,6 +40,8 @@ interface OrderItem extends KitSpecificationRecord, OrderStickerRecord {
 interface Order {
     creator_discount?: CreatorOffer | null;
     paypal_order_id?: string | null;
+    paypal_capture_id?: string | null;
+    credits?: number;
     discount_amount?: number;
     global_discount_bps?: number;
     global_discount_amount?: number;
@@ -51,9 +53,9 @@ interface Order {
     status: string;
     price: number;
     shipping_fee: number;
-    total_price: number;
+    total_price: number | null;
     created_at: string;
-    paid_at?: string;
+    paid_at?: string | null;
     goods_status?: string;
     figure_review_status?: string;
     figure_review_reason?: string;
@@ -71,18 +73,29 @@ interface Order {
     }
 }
 
+const paidStatuses = new Set(['paid', 'shipping', 'completed', 'refund_pending', 'refunded', 'partially_refunded'])
+const refundStatuses = new Set(['refund_pending', 'refunded', 'partially_refunded'])
+const orderReference = (id: string) => id.replace(/^credit:/, 'CREDIT-')
+
+function subscriptionName(current: LangData, modelType: string) {
+    return current.orders.subscriptions[modelType as keyof typeof current.orders.subscriptions] || modelType
+}
+
 export function OrdersPage({ current }: OrdersPageProps) {
     const authSession = useAuthSession();
     const { isPaymentUnderMaintenance } = usePaymentStatus();
     const [searchParams] = useSearchParams();
     const linkedOrder = searchParams.get("order");
     const ordersRequests = useLatestRequest();
+    const receiptRequests = useLatestRequest();
     const [orders, setOrders] = useState<Order[]>([]);
     const [loading, setLoading] = useState(true);
     const [page, setPage] = useState(1);
     const [hasMore, setHasMore] = useState(true);
     const [loadingMore, setLoadingMore] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [downloadingReceipt, setDownloadingReceipt] = useState<string | null>(null);
+    const [receiptError, setReceiptError] = useState<string | null>(null);
     const navigate = useNavigate();
     const [modalConfig, setModalConfig] = useState<{
         isOpen: boolean;
@@ -125,7 +138,7 @@ export function OrdersPage({ current }: OrdersPageProps) {
             } else {
                 setLoading(true);
             }
-            const response = await apiFetch(linkedOrder ? `/api/orders/${encodeURIComponent(linkedOrder)}` : `/api/orders?page=${pageNum}&page_size=10`, { signal: ticket.signal });
+            const response = await apiFetch(linkedOrder ? `/api/orders/${encodeURIComponent(linkedOrder)}` : `/api/orders?page=${pageNum}&page_size=10&include_credit_purchases=true`, { signal: ticket.signal });
             if (response.ok) {
                 const result = await apiResponseJson(response);
                 if (!ticket.isCurrent()) return;
@@ -167,6 +180,74 @@ export function OrdersPage({ current }: OrdersPageProps) {
         if (authSession) fetchOrders();
         return () => { ordersRequests.cancel(); };
     }, [authSession, linkedOrder, closePreview, fetchOrders, ordersRequests]);
+
+    useEffect(() => {
+        setDownloadingReceipt(null);
+        setReceiptError(null);
+        return () => receiptRequests.cancel();
+    }, [authSession, linkedOrder, receiptRequests]);
+
+    function paymentStatusLabel(status: string) {
+        const labels: Record<string, string> = {
+            refund_pending: current.figureManagement.statuses.refund_pending,
+            refunded: current.figureManagement.statuses.refunded,
+            partially_refunded: current.orders.partiallyRefunded,
+        };
+        return labels[status] || current.orders.statuses[status as keyof typeof current.orders.statuses] || status;
+    }
+
+    async function downloadReceipt(order: Order) {
+        if (downloadingReceipt || !authSession) return;
+        const ticket = receiptRequests.begin();
+        setDownloadingReceipt(order.id);
+        setReceiptError(null);
+        try {
+            const isCredit = order.order_type === 'credits';
+            const isSubscription = order.order_type === 'subscription';
+            if (isCredit && order.total_price == null) {
+                const response = await apiFetch(`/api/orders/${encodeURIComponent(order.id)}/credit-payment`, {
+                    signal: ticket.signal, auth: 'required', skipGlobalError: true,
+                });
+                if (!response.ok) throw new Error('Payment details unavailable');
+                const verifiedOrder = await apiResponseJson(response) as Order;
+                if (!ticket.isCurrent()) return;
+                setOrders(previous => previous.map(existing => existing.id === verifiedOrder.id ? verifiedOrder : existing));
+                order = verifiedOrder;
+            }
+            const total = order.total_price;
+            if (total == null || !Number.isFinite(total) || total <= 0) throw new Error('Invalid receipt amount');
+            const { createOrderReceipt } = await import('../utils/orderReceipt');
+            if (!ticket.isCurrent()) return;
+            const items = isCredit ? [{
+                name: `${current.orders.creditPurchase} (${current.orders.purchasedCredits.replace('{credits}', String(order.credits))})`,
+                quantity: 1, unitPrice: total, subtotal: total,
+            }] : groupOrderItems(order.items ?? []).map(({ item, quantity, subtotal }) => ({
+                name: isSubscription ? subscriptionName(current, item.model_type)
+                    : item.kit_specifications_snapshot?.product_name || getFigureModelName(item.model_type),
+                quantity, unitPrice: item.price, subtotal,
+            }));
+            const refund = refundStatuses.has(order.status);
+            const isPhysical = !isCredit && !isSubscription;
+            const pdf = await createOrderReceipt({
+                orderId: orderReference(order.id),
+                paidAt: order.paid_at,
+                status: paymentStatusLabel(refund ? order.status : 'paid'),
+                refund,
+                paypalOrderId: order.paypal_order_id,
+                paypalCaptureId: order.paypal_capture_id,
+                items,
+                itemsSubtotal: isPhysical ? order.price : undefined,
+                shipping: isPhysical ? order.shipping_fee : undefined,
+                discount: isPhysical ? order.discount_amount : undefined,
+                total,
+            }, current, ticket.signal);
+            if (ticket.isCurrent()) pdf.save(`EntropyDrop-receipt-${orderReference(order.id)}.pdf`);
+        } catch {
+            if (ticket.isCurrent()) setReceiptError(order.id);
+        } finally {
+            if (ticket.isCurrent()) setDownloadingReceipt(null);
+        }
+    }
 
     const handleCancelOrder = (orderId: string) => {
         setModalConfig({
@@ -255,21 +336,11 @@ export function OrdersPage({ current }: OrdersPageProps) {
             'completed': 'bg-gray-500/20 text-gray-400 border-gray-500/30',
             'cancelled': 'bg-red-500/20 text-red-500 border-red-500/30'
         };
-        const textMap: { [key: string]: string } = {
-            'pending_payment': current.orders.statuses.pending_payment,
-            'paid': current.orders.statuses.paid,
-            'shipping': current.orders.statuses.shipping,
-            'completed': current.orders.statuses.completed,
-            'cancelled': current.orders.statuses.cancelled,
-            'refund_pending': current.figureManagement.statuses.refund_pending,
-            'refunded': current.figureManagement.statuses.refunded
-        };
-        const displayStatus = textMap[status] || status;
         const style = styleMap[status] || 'bg-white/10 text-white border-white/20';
 
         return (
             <span className={`px-2 py-0.5 text-[10px] border ${style}`}>
-                {displayStatus}
+                {paymentStatusLabel(status)}
             </span>
         );
     };
@@ -338,13 +409,16 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                     <span>{current.orders.paymentUnderMaintenance}</span>
                                 </div>
                             )}
-                            {orders.map(order => (
-                                <div key={order.id} className="bg-white/5 border border-white/10 p-4 flex flex-col gap-3 hover:bg-white/10 transition-colors">
+                            {orders.map(order => {
+                                const isCredit = order.order_type === 'credits';
+                                const isPhysical = !isCredit && order.order_type !== 'subscription';
+                                const receiptAvailable = paidStatuses.has(order.status) && (isCredit || (order.total_price ?? 0) > 0);
+                                return <div key={order.id} className="bg-white/5 border border-white/10 p-4 flex flex-col gap-3 hover:bg-white/10 transition-colors">
                                     <div className="flex justify-between items-start">
                                         <div className="flex flex-col gap-1">
                                             <div className="flex items-center gap-2">
                                                 <span className="text-white font-bold text-xs">
-                                                    {current.orders.orderId}: {order.id.split('-')[0].toUpperCase()}
+                                                    {current.orders.orderId}: {isCredit ? orderReference(order.id) : order.id.split('-')[0].toUpperCase()}
                                                 </span>
                                                 {getStatusBadge(order.status)}
                                             </div>
@@ -358,12 +432,12 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                             )}
                                         </div>
                                         <div className="flex flex-col items-end">
-                                            <span className="text-green-500 font-bold text-sm">
+                                            {order.total_price != null && <span className="text-green-500 font-bold text-sm">
                                                 ${order.total_price}
-                                            </span>
-                                            <span className="text-white/40 text-[8px]">
+                                            </span>}
+                                            {isPhysical && <span className="text-white/40 text-[8px]">
                                                 ({current.orders.shippingFee}: ${order.shipping_fee})
-                                            </span>
+                                            </span>}
                                         </div>
                                     </div>
 
@@ -380,9 +454,10 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                         <div className="flex flex-col gap-1.5">
                                             <span className="text-white/60 text-xs flex items-center gap-1">
                                                 <Icon icon="pixelarticons:box" className="text-xs" />
-                                                {order.order_type === 'subscription' ? current.orders.subscription : `${current.orders.orderItems} (${order.items?.length ?? 0})`}
+                                                {isCredit ? current.orders.creditPurchase : order.order_type === 'subscription' ? current.orders.subscription : `${current.orders.orderItems} (${order.items?.length ?? 0})`}
                                             </span>
                                             <div className="flex flex-col gap-1.5 pl-4 mt-1">
+                                                {isCredit && <div className="text-xs text-white/80">{current.orders.purchasedCredits.replace('{credits}', String(order.credits))}</div>}
                                                 {groupOrderItems(order.items ?? []).map(({ item, ids, quantity, subtotal }) => (
                                                     <div key={item.id} className="text-[10px] text-white/40 bg-white/5 p-2 relative group">
                                                         <div className="flex gap-2 items-center">
@@ -398,12 +473,12 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                                         )}
                                                         <div className="flex-1 min-w-0 space-y-1">
                                                             {order.order_type === 'subscription' ? (
-                                                                <div>{current.orders.subscriptions[item.model_type as keyof typeof current.orders.subscriptions] || item.model_type}</div>
+                                                                <div>{subscriptionName(current, item.model_type)}</div>
                                                             ) : (
                                                                 <><div className="text-white/80">{item.kit_specifications_snapshot?.product_name || item.kit_specifications_current?.product_name || getFigureModelName(item.model_type)}</div><div>{current.orders.quantity}: {quantity} × ${item.price.toFixed(2)}</div><div>{current.orders.subtotal}: ${subtotal.toFixed(2)}</div></>
                                                             )}
                                                         </div>
-                                                        {order.status === 'pending_payment' && order.order_type !== 'subscription' && (
+                                                        {order.status === 'pending_payment' && isPhysical && (
                                                             <button
                                                                 disabled={processingOrderId === order.id || ((!!order.creator_discount || !!order.global_discount_bps) && !!order.paypal_order_id)}
                                                                 onClick={() => handleDeleteOrderItem(ids[ids.length - 1], quantity)}
@@ -415,10 +490,10 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                                             </button>
                                                         )}
                                                         </div>
-                                                        {order.order_type !== 'subscription' && <OrderKitDetails item={item} current={current} />}
+                                                        {isPhysical && <OrderKitDetails item={item} current={current} />}
                                                     </div>
                                                 ))}
-                                                {order.status === 'pending_payment' && order.order_type !== 'subscription' && (
+                                                {order.status === 'pending_payment' && isPhysical && (
                                                     <button
                                                         disabled={processingOrderId === order.id}
                                                         onClick={() => navigate('/figure/3dprint')}
@@ -432,13 +507,13 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                             </div>
                                         </div>
 
-                                        {order.order_type !== 'subscription' && !order.address && order.shipping_source === 'paypal' && (
+                                        {isPhysical && !order.address && order.shipping_source === 'paypal' && (
                                             <div className="border-l border-white/5 pl-4 text-xs text-white/60">
                                                 <p className="mt-0">{current.figurePrint.commissionOrder.paypalAddress}</p>
                                                 <p className="mb-0 text-white/40">{current.orders.paypalAddressPending}</p>
                                             </div>
                                         )}
-                                        {order.order_type !== 'subscription' && order.address && (
+                                        {isPhysical && order.address && (
                                             <div className="flex flex-col gap-1.5 border-l border-white/5 pl-4">
                                                 <span className="text-white/60 text-xs flex items-center gap-1">
                                                     <Icon icon="pixelarticons:book-open" className="text-xs" />
@@ -457,6 +532,23 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                     </div>
 
                                     {/* Order Actions */}
+                                    {receiptAvailable && (
+                                        <div className="flex flex-wrap items-center justify-end gap-x-3 border-t border-white/5 pt-3">
+                                            <span role="status" className="text-xs text-red-300">
+                                                {receiptError === order.id ? current.orders.receipt.error : ''}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                aria-disabled={downloadingReceipt !== null}
+                                                onClick={() => void downloadReceipt(order)}
+                                                className="min-h-8 flex items-center gap-1.5 border border-white/20 px-3 py-1.5 text-xs text-white/85 cursor-pointer hover:bg-white/10 aria-disabled:opacity-50 aria-disabled:cursor-wait"
+                                            >
+                                                <Icon icon="pixelarticons:download" aria-hidden="true" />
+                                                {downloadingReceipt === order.id ? current.orders.receipt.preparing : current.orders.receipt.download}
+                                                <span className="sr-only"> {orderReference(order.id)}</span>
+                                            </button>
+                                        </div>
+                                    )}
                                     {order.status === 'pending_payment' && (
                                         <div className="flex justify-end gap-2 border-t border-white/5 pt-3 mt-1">
                                             <button
@@ -503,8 +595,8 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                             </button>
                                         </div>
                                     )}
-                                </div>
-                            ))}
+                                </div>;
+                            })}
                             {hasMore && (
                                 <button
                                     onClick={() => fetchOrders(page + 1, true)}
