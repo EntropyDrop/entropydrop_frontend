@@ -836,7 +836,7 @@ for (const profileResponse of [
             ? Promise.resolve(profileResponse()) : visitorFetch(input), { userId: 99 });
         try {
             assert.equal(env.node.querySelector('h2').textContent, "99's Collections");
-            assert.ok(env.node.querySelector('[data-icon="pixelarticons:user"]'));
+            assert.ok(env.node.querySelector('img[src="/images/default-avatar.png"]'));
             assert.ok(env.node.textContent.includes('custom-99'));
             assertNoManagement(env);
         } finally { await env.close(); }

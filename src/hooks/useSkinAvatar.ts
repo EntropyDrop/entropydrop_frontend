@@ -31,6 +31,7 @@ export function useSkinAvatar(textureUrl?: string | null, pictureUrl?: string | 
             if (pictureUrl) {
                 try {
                     const image = new Image()
+                    image.referrerPolicy = 'no-referrer'
                     image.src = pictureUrl
                     await image.decode()
                     pictureSrc = pictureUrl

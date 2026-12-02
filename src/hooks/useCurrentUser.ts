@@ -5,11 +5,16 @@ import { getAuthSessionKey } from '../utils/authSession'
 import { apiJson, invalidateApiQueries } from '../utils/api'
 import { isAuthReady, subscribeAuthReady } from '../utils/authClient'
 
+export type AvatarSource = 'default' | 'google'
+
 export interface CurrentUser {
     id: string
-    username: string
-    picture: string
-    google_id: string
+    username: string | null
+    picture: string | null
+    google_id: string | null
+    google_name?: string | null
+    avatar_source?: AvatarSource
+    profile_setup_completed?: boolean
     is_pro: boolean
     is_admin: boolean
     is_creator?: boolean

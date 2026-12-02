@@ -4,6 +4,7 @@ import { useState, useEffect, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { UserMenu } from './UserMenu'
 import { ErrorModal } from './ErrorModal'
+import { ProfileSetup } from './ProfileSetup'
 
 import { type LangKey, type LangData } from '../constants/lang'
 import { LanguageProvider } from '../context/LanguageContext'
@@ -158,6 +159,7 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
             <div className="absolute inset-0 z-0"><LightweightBackground /></div>
             <LanguageProvider value={{ lang, setLang, isAuto, setIsAuto, current }}>
                 {children}
+                <ProfileSetup current={current} />
             </LanguageProvider>
 
             <ErrorModal

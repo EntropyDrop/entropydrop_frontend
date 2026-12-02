@@ -15,6 +15,7 @@ const CollectionPage = lazy(() => import('./pages/CollectionPage').then(m => ({ 
 const GeneratePage = lazy(() => import('./pages/GeneratePage').then(m => ({ default: m.GeneratePage })))
 const EditPage = lazy(() => import('./pages/EditPage').then(m => ({ default: m.EditPage })))
 const OrdersPage = lazy(() => import('./pages/OrdersPage').then(m => ({ default: m.OrdersPage })))
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then(m => ({ default: m.ProfilePage })))
 const ProPage = lazy(() => import('./pages/ProPage').then(m => ({ default: m.ProPage })))
 const PublicPage = lazy(() => import('./pages/PublicPage').then(m => ({ default: m.PublicPage })))
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage').then(m => ({ default: m.PrivacyPolicyPage })))
@@ -148,6 +149,7 @@ function AppContent({ currentLangData: preferredLangData, lang, setLang, isAuto,
         <Route path="/skin/collection/:userId" element={<CollectionPage current={currentLangData} />} />
         <Route path="/skin/collection/:userId/:collectionId" element={<CollectionPage current={currentLangData} />} />
         <Route path="/skin/orders" element={<OrdersPage current={currentLangData} />} />
+        <Route path="/profile" element={<ProfilePage current={currentLangData} />} />
         <Route path="/pro" element={<ProPage current={currentLangData} />} />
         <Route path="/public" element={<Navigate to="/public/about" replace />} />
         <Route path="/public/:section" element={<PublicPage current={currentLangData} />} />

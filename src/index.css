@@ -351,3 +351,14 @@
   font-size: inherit !important;
   color: inherit !important;
 }
+
+.profile-setup-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.profile-setup-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(0 0 0 / 75%);
+  backdrop-filter: blur(4px);
+}

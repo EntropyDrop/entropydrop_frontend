@@ -6,7 +6,7 @@ import { useSkinAvatar } from '../hooks/useSkinAvatar'
 import { Icon } from '@iconify/react'
 import { useState, useRef, useEffect, lazy, Suspense, useCallback, useTransition } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { type LangData, type LangKey } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
 import { revokeAuthSession } from '../utils/authClient'
@@ -14,7 +14,6 @@ import { SPACE_NAV_ITEMS, SKIN_NAV_ITEMS, FIGURE_NAV_ITEMS } from "../constants/
 import { SkinAvatarDisplay, SkinAvatarImage } from './SkinAvatarImage'
 
 const GoogleSignInButton = lazy(() => import('./GoogleSignInButton').then(m => ({ default: m.GoogleSignInButton })))
-const ProfileSkinPreview = lazy(() => import('./ProfileSkinPreview').then(m => ({ default: m.ProfileSkinPreview })))
 
 interface UserMenuProps {
     current: LangData
@@ -67,7 +66,7 @@ export function UserMenu({ current }: UserMenuProps) {
     const [menuOpen, setIsOpen] = useState(false)
     const [isRetryingProfile, startProfileRetry] = useTransition()
     const { user, setUser, refresh, isLoading: isUserLoading, profileUnavailable } = useCurrentUser()
-    const avatar = useSkinAvatar(user?.skin_url, user?.picture, user?.id)
+    const avatar = useSkinAvatar(user?.skin_url, user?.avatar_source === 'google' && !user.skin_url ? user.picture : null, user?.id)
     const isMenuLoading = isUserLoading || avatar.isLoading || isRetryingProfile
     const isOpen = menuOpen && !isMenuLoading && !profileUnavailable
     const menuRef = useRef<HTMLDivElement>(null)
@@ -81,82 +80,6 @@ export function UserMenu({ current }: UserMenuProps) {
     const [notifPage, setNotifPage] = useState(1)
     const [totalNotifs, setTotalNotifs] = useState(0)
     const [notifPageSize] = useState(10)
-
-    const [isProfileModalOpen, setIsProfileModalOpen] = useState(false)
-    const [tempNickname, setTempNickname] = useState('')
-    const [isSavingProfile, setIsSavingProfile] = useState(false)
-    const [isResettingCharacter, setIsResettingCharacter] = useState(false)
-    const [profileError, setProfileError] = useState('')
-    const [profileSuccess, setProfileSuccess] = useState('')
-
-    const handleOpenProfileModal = () => {
-        if (user) {
-            setTempNickname(user.username || '')
-            setProfileError('')
-            setProfileSuccess('')
-            setIsProfileModalOpen(true)
-        }
-    }
-
-    const handleSaveProfile = async () => {
-        if (!tempNickname.trim()) return
-        setIsSavingProfile(true)
-        setProfileError('')
-        setProfileSuccess('')
-        try {
-            const res = await apiFetch('/api/users/me/username', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ username: tempNickname.trim() })
-            })
-            if (res.ok) {
-                const updatedUser = await apiResponseJson(res)
-                setUser(updatedUser)
-                setProfileSuccess(current.user.profileDialog.nicknameUpdated)
-                window.dispatchEvent(new Event('user-updated'))
-            } else {
-                const errData = await apiResponseJson(res)
-                setProfileError(errData?.detail || current.user.profileDialog.saveFailed)
-            }
-        } catch (err) {
-            console.error(err)
-            setProfileError(current.user.profileDialog.networkError)
-        } finally {
-            setIsSavingProfile(false)
-        }
-    }
-
-    const handleResetCharacter = async () => {
-        setIsResettingCharacter(true)
-        setProfileError('')
-        setProfileSuccess('')
-        try {
-            const res = await apiFetch('/api/users/me/minecraft_skin', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ skin_url: null })
-            })
-
-            if (res.ok) {
-                const updatedUser = await apiResponseJson(res)
-                setUser(updatedUser)
-                setProfileSuccess(current.user.profileDialog.characterReset)
-                window.dispatchEvent(new Event('user-updated'))
-            } else {
-                const errData = await apiResponseJson(res)
-                setProfileError(errData?.detail || current.user.profileDialog.resetFailed)
-            }
-        } catch (err) {
-            console.error('Failed to reset Minecraft character', err)
-            setProfileError(current.user.profileDialog.networkError)
-        } finally {
-            setIsResettingCharacter(false)
-        }
-    }
 
     useEffect(() => {
         const handleLogoutEvent = () => {
@@ -456,6 +379,8 @@ export function UserMenu({ current }: UserMenuProps) {
                     <div className="h-6 w-px bg-white/10 shrink-0" />
 
                     <button
+                        aria-label={user.username || current.user.accountStatus}
+                        aria-expanded={isOpen}
                         onClick={() => {
                             const nextIsOpen = !isOpen
                             setIsOpen(nextIsOpen)
@@ -466,7 +391,7 @@ export function UserMenu({ current }: UserMenuProps) {
                         <SkinAvatarDisplay
                             canvas={avatar.canvas}
                             fallbackSrc={avatar.pictureSrc}
-                            alt="avatar"
+                            alt=""
                             className="w-10 h-10 min-w-[2.5rem] max-w-[2.5rem] min-h-[2.5rem] max-h-[2.5rem] flex-none p-1"
                             framed={false}
                         />
@@ -562,16 +487,14 @@ export function UserMenu({ current }: UserMenuProps) {
                     {user ? (
                         <>
                             <div className="p-2.5 border-b border-black/20 bg-black/20">
-                                <button
-                                    onClick={() => {
-                                        setIsOpen(false);
-                                        handleOpenProfileModal();
-                                    }}
-                                    className={`w-full py-1.5 px-3 bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs cursor-pointer flex items-center justify-center gap-2 transition-all ${current.fontClass}`}
+                                <Link
+                                    to="/profile"
+                                    onClick={() => setIsOpen(false)}
+                                    className={`w-full py-1.5 px-3 bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs no-underline flex items-center justify-center gap-2 transition-all ${current.fontClass}`}
                                 >
                                     <Icon icon="pixelarticons:user" className="text-sm" />
                                     {current.user.profile}
-                                </button>
+                                </Link>
                             </div>
 
                             <button
@@ -668,7 +591,7 @@ export function UserMenu({ current }: UserMenuProps) {
                 </div>
             )}
 
-            {user && user.terms_agreed === false && createPortal(
+            {user && user.terms_agreed === false && user.profile_setup_completed !== false && createPortal(
                 <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[100002] backdrop-blur-sm pointer-events-auto animate-in fade-in duration-300">
                     <div className="bg-[#1a1a1a] border-2 border-white/10 p-6 max-w-sm w-full mx-4 shadow-2xl animate-in zoom-in-95 duration-200">
                         <h3 className={`text-white text-base font-bold mb-3 ${current.fontClass}`}>
@@ -714,177 +637,6 @@ export function UserMenu({ current }: UserMenuProps) {
                 document.body
             )}
 
-            {isProfileModalOpen && user && createPortal(
-                <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[100002] backdrop-blur-sm pointer-events-auto animate-in fade-in duration-300">
-                    <div className="bg-[#1a1a1a] border border-white/10 p-5 max-w-lg w-full max-h-[90vh] overflow-y-auto custom-scrollbar mx-4 shadow-2xl animate-in zoom-in-95 duration-200 flex flex-col gap-4">
-                        <div className="flex justify-between items-center pb-2 border-b border-white/10">
-                            <h3 className={`text-white text-sm font-bold ${current.fontClass}`}>
-                                {current.user.profile}
-                            </h3>
-                            <button
-                                onClick={() => setIsProfileModalOpen(false)}
-                                className="text-white/40 hover:text-white transition-colors cursor-pointer"
-                            >
-                                <Icon icon="pixelarticons:close" className="text-sm" />
-                            </button>
-                        </div>
-
-                        {/* Google Account Data */}
-                        <div className="bg-black/25 border border-white/10 p-3 flex items-center gap-3">
-                            <div className="w-14 h-14 bg-zinc-800 border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
-                                {user.picture ? (
-                                    <img src={user.picture} alt="google avatar" className="w-full h-full object-cover" />
-                                ) : (
-                                    <Icon icon="pixelarticons:user" className="text-white/40 text-lg" />
-                                )}
-                            </div>
-                            <div className="min-w-0 flex-1 flex flex-col gap-1">
-                                <span className={`text-[10px] text-white/40 uppercase tracking-widest ${current.fontClass}`}>
-                                    {current.user.profileDialog.googleAccount}
-                                </span>
-                                <span className={`text-[10px] text-white/50 truncate ${current.fontClass}`}>
-                                    {user.email}
-                                </span>
-                                <span className={`text-[9px] text-[#4ea632]/80 flex items-center gap-1 ${current.fontClass}`}>
-                                    <Icon icon="pixelarticons:lock" className="text-xs shrink-0" />
-                                    {current.user.profileDialog.visibleOnlyToYou}
-                                </span>
-                            </div>
-                        </div>
-
-                        {/* Nickname (Editable) */}
-                        <div className="flex flex-col gap-1.5">
-                            <span className={`text-[10px] text-white/40 uppercase tracking-widest ${current.fontClass}`}>
-                                {current.user.profileDialog.nickname}
-                            </span>
-                            <div className="flex items-center bg-black/40 border border-white/10 focus-within:border-green-500/30">
-                                <input
-                                    type="text"
-                                    value={tempNickname}
-                                    onChange={(e) => setTempNickname(e.target.value)}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter') {
-                                            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                                            handleSaveProfile()
-                                        }
-                                        if (e.key === 'Escape') setTempNickname(user.username || '')
-                                    }}
-                                    className={`min-w-0 flex-1 bg-transparent px-2 py-2 text-white text-xs focus:outline-none ${current.fontClass}`}
-                                    placeholder={current.user.profileDialog.nicknamePlaceholder}
-                                    maxLength={50}
-                                />
-                                <button
-                                    type="button"
-                                    onClick={handleSaveProfile}
-                                    disabled={isSavingProfile || !tempNickname.trim()}
-                                    className="m-1 w-7 h-7 bg-[#3c8527] hover:bg-[#4ea632] disabled:bg-zinc-800 disabled:text-white/30 disabled:cursor-not-allowed text-white border border-black shadow flex items-center justify-center cursor-pointer transition-colors"
-                                    title={current.user.profileDialog.saveNickname}
-                                >
-                                    <Icon icon={isSavingProfile ? 'pixelarticons:reload' : 'pixelarticons:check'} className={`text-xs ${isSavingProfile ? 'animate-spin' : ''}`} />
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* My Character Skin (Read-only) */}
-                        <div className="flex flex-col gap-2">
-                            <div className="flex items-center justify-between gap-3">
-                                <span className={`text-[10px] text-white/40 uppercase tracking-widest ${current.fontClass}`}>
-                                    {current.user.profileDialog.myCharacter}
-                                </span>
-                                {user.skin_url && (
-                                    <button
-                                        type="button"
-                                        onClick={handleResetCharacter}
-                                        disabled={isResettingCharacter}
-                                        className={`px-2 py-1 bg-white/5 hover:bg-red-500/15 disabled:opacity-50 disabled:cursor-not-allowed border border-white/10 hover:border-red-400/30 text-white/45 hover:text-red-300 text-[9px] transition-colors cursor-pointer ${current.fontClass}`}
-                                    >
-                                        {isResettingCharacter
-                                            ? current.user.profileDialog.resettingCharacter
-                                            : current.user.profileDialog.resetCharacter}
-                                    </button>
-                                )}
-                            </div>
-                            {user.skin_url ? (
-                                <div className="bg-black/25 border border-white/10 p-3 flex flex-col gap-2">
-                                    <Suspense fallback={<ProfileSkinPreviewFallback textureUrl={user.skin_url} />}>
-                                        <ProfileSkinPreview
-                                            textureUrl={user.skin_url}
-                                            current={current}
-                                            className="w-full h-72 sm:h-80"
-                                        />
-                                    </Suspense>
-                                    <span className={`text-[10px] text-white/50 ${current.fontClass}`}>
-                                        {current.user.profileDialog.setFromFigureModel}
-                                    </span>
-                                </div>
-                            ) : (
-                                <div className={`bg-black/25 border border-white/10 p-4 text-center text-white/35 text-[10px] ${current.fontClass}`}>
-                                    {current.user.profileDialog.noCharacterSet}
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Current Avatar */}
-                        <div className="flex flex-col gap-1.5">
-                            <span className={`text-[10px] text-white/40 uppercase tracking-widest ${current.fontClass}`}>
-                                {current.user.profileDialog.currentAvatar}
-                            </span>
-                            <div className="flex items-center gap-3">
-                                <SkinAvatarImage
-                                    textureUrl={user.skin_url}
-                                    fallbackSrc={user.picture}
-                                    alt="current avatar"
-                                    className="w-12 h-12"
-                                />
-                                <div className="flex flex-col">
-                                    <span className={`text-[10px] text-white/50 ${current.fontClass}`}>
-                                        {user.skin_url
-                                            ? current.user.profileDialog.generatedFromMyCharacter
-                                            : current.user.profileDialog.syncedFromGoogle}
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Feedback messages */}
-                        {profileError && (
-                            <span className={`text-[10px] text-red-400 ${current.fontClass}`}>
-                                {profileError}
-                            </span>
-                        )}
-                        {profileSuccess && (
-                            <span className={`text-[10px] text-green-400 ${current.fontClass}`}>
-                                {profileSuccess}
-                            </span>
-                        )}
-
-                        {/* Action buttons */}
-                        <div className="flex gap-3 mt-2">
-                            <button
-                                onClick={() => setIsProfileModalOpen(false)}
-                                className={`flex-1 py-2 bg-transparent border border-white/10 hover:bg-white/5 text-white/50 hover:text-white text-xs transition-colors cursor-pointer ${current.fontClass}`}
-                            >
-                                {current.user.profileDialog.cancel}
-                            </button>
-                        </div>
-                    </div>
-                </div>,
-                document.body
-            )}
-
-        </div>
-    )
-}
-
-function ProfileSkinPreviewFallback({ textureUrl }: { textureUrl: string }) {
-    return (
-        <div className="w-full h-72 sm:h-80 bg-zinc-900 border border-white/10 flex items-center justify-center overflow-hidden shrink-0">
-            <img
-                src={textureUrl}
-                alt="minecraft skin"
-                className="w-16 h-16 object-contain"
-                style={{ imageRendering: 'pixelated' }}
-            />
         </div>
     )
 }

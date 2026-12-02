@@ -5,6 +5,9 @@ import { GoogleSignInButton } from '../components/GoogleSignInButton'
 import { PageContainer } from '../components/PageContainer'
 import { apiFetch } from '../utils/api'
 import { refreshAuthSession } from '../utils/authClient'
+import { getAuthSessionKey } from '../utils/authSession'
+import { useAuthSession } from '../hooks/useAuthSession'
+import { useCurrentUser } from '../hooks/useCurrentUser'
 import { isSpaceTokenValid, resolveSpaceDestination, spaceDestinationWithToken } from '../utils/spaceLogin'
 import { spaceEntranceWorldName } from '../utils/spaceWorlds'
 import type { LangData } from '../constants/lang'
@@ -19,6 +22,10 @@ interface SpaceLoginPageProps {
 export function SpaceLoginPage({ current }: SpaceLoginPageProps) {
   const [checking, setChecking] = useState(true)
   const [error, setError] = useState('')
+  const [handoffSession, setHandoffSession] = useState<string | null>(null)
+  const session = useAuthSession()
+  const { user, profileUnavailable, refresh } = useCurrentUser()
+  const handoffReady = handoffSession !== null && handoffSession === session
   const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
   const destination = resolveSpaceDestination(searchParams?.get('destination') || null, fallbackDestination, window.location.href).href
   const worldName = spaceEntranceWorldName(new URL(destination).searchParams.get('world'))
@@ -34,14 +41,15 @@ export function SpaceLoginPage({ current }: SpaceLoginPageProps) {
     }
     const existingToken = localStorage.getItem('token')
     if (!reauthenticate && isSpaceTokenValid(existingToken)) {
-      redirect(existingToken)
+      setHandoffSession(getAuthSessionKey())
+      setChecking(false)
       return
     }
 
     void refreshAuthSession().then(result => {
       if (!active) return
       if (isSpaceTokenValid(result.token)) {
-        redirect(result.token)
+        setHandoffSession(getAuthSessionKey())
       } else if (result.terminal) {
         localStorage.removeItem('token')
         window.dispatchEvent(new Event('auth-token-updated'))
@@ -56,6 +64,29 @@ export function SpaceLoginPage({ current }: SpaceLoginPageProps) {
     return () => { active = false }
   }, [destination, silent, reauthenticate])
 
+  useEffect(() => {
+    if (!handoffReady || checking || !user || user.profile_setup_completed === false) return
+    const redirect = (token: string | null) => {
+      window.location.replace(spaceDestinationWithToken(new URL(destination), token, window.location.origin))
+    }
+    const token = localStorage.getItem('token')
+    if (isSpaceTokenValid(token)) {
+      redirect(token)
+      return
+    }
+    let active = true
+    void refreshAuthSession().then(result => {
+      if (!active || session !== getAuthSessionKey()) return
+      if (isSpaceTokenValid(result.token)) {
+        redirect(result.token)
+      } else {
+        setHandoffSession(null)
+        setError('Account service unavailable. Please sign in again.')
+      }
+    })
+    return () => { active = false }
+  }, [checking, destination, handoffReady, session, user])
+
   const login = async ({ credential }: { credential?: string }) => {
     if (!credential) return
     setChecking(true)
@@ -69,9 +100,10 @@ export function SpaceLoginPage({ current }: SpaceLoginPageProps) {
       if (!isSpaceTokenValid(data.access_token)) throw new Error('Invalid login response')
       localStorage.setItem('token', data.access_token)
       window.dispatchEvent(new Event('auth-token-updated'))
-      window.location.replace(spaceDestinationWithToken(new URL(destination), data.access_token, window.location.origin))
+      setHandoffSession(getAuthSessionKey())
     } catch {
       setError('Login failed. Please try again.')
+    } finally {
       setChecking(false)
     }
   }
@@ -96,7 +128,11 @@ export function SpaceLoginPage({ current }: SpaceLoginPageProps) {
         )}
       </div>
 
-      {checking ? (
+      {handoffReady && profileUnavailable ? (
+        <button type="button" onClick={() => void refresh(true)} className="border border-white/20 px-4 py-2 text-sm hover:bg-white/10">
+          Retry profile loading
+        </button>
+      ) : checking || handoffReady ? (
         <div className={`flex items-center justify-center gap-2.5 py-6 text-gray-400 text-sm ${fontClass}`} role="status">
           <Icon icon="pixelarticons:loader" className="animate-spin text-lg text-[#4ea632]" />
           <span>Connecting to the account service…</span>

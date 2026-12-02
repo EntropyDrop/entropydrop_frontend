@@ -1,6 +1,8 @@
-import { Icon } from '@iconify/react'
+import { useState } from 'react'
 import { useSkinAvatar } from '../hooks/useSkinAvatar'
 import { CanvasImage } from './CanvasImage'
+
+const defaultAvatar = '/images/default-avatar.png'
 
 interface SkinAvatarImageProps {
     textureUrl?: string | null
@@ -25,15 +27,20 @@ export function SkinAvatarDisplay({
     return (
         <div className={`${framed ? 'bg-[#555] border border-black' : 'bg-transparent'} overflow-hidden shrink-0 flex items-center justify-center ${className}`}>
             {canvas ? <CanvasImage source={canvas} alt={alt} className="w-full h-full object-cover"
-                style={{ imageRendering: 'pixelated' }} /> : fallbackSrc ? (
-                <img
-                    src={fallbackSrc}
-                    alt={alt}
-                    className="w-full h-full object-cover"
-                />
-            ) : (
-                <Icon icon="pixelarticons:user" className="text-white/40 text-lg" />
-            )}
+                style={{ imageRendering: 'pixelated' }} /> : <AvatarPicture key={fallbackSrc} src={fallbackSrc} alt={alt} />}
         </div>
     )
+}
+
+function AvatarPicture({ src, alt }: { src?: string | null; alt: string }) {
+    const [failed, setFailed] = useState(false)
+    const picture = failed ? null : src
+    return <img
+        src={picture || defaultAvatar}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        onError={picture ? () => setFailed(true) : undefined}
+        className="w-full h-full object-cover"
+        style={picture ? undefined : { imageRendering: 'pixelated' }}
+    />
 }
