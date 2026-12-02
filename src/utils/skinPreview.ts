@@ -92,7 +92,7 @@ function renderPreview(imgSrc: string, options: Skin2DOptions, avatar: boolean) 
         ...DEFAULT_OPTIONS,
         scale: avatar ? 10 : 8,
         ...options,
-        cuteMode: options.cuteMode ?? !avatar,
+        cuteMode: options.cuteMode ?? false,
     }
     if (!Number.isFinite(normalized.scale) || normalized.scale <= 0 || normalized.scale > 64) {
         return Promise.reject(new Error('Skin preview scale must be between 0 and 64'))

@@ -7,7 +7,7 @@ export function Skin2DImg({
     className,
     style,
     scale = 8,
-    cuteMode = true,
+    cuteMode = false,
     showRawFallback = false
 }: {
     className?: string

@@ -116,7 +116,7 @@ test('different preview sizes and avatars share one fetch and one decode', async
         const [small, large, avatar] = await Promise.all([
             env.Skin2D('/skin.png', { scale: 4 }), env.Skin2D('/skin.png'), env.SkinAvatar('/skin.png'),
         ]);
-        assert.deepEqual([small.width, large.width, avatar.width], [96, 192, 90]);
+        assert.deepEqual([small.width, large.width, avatar.width], [140, 280, 90]);
         assert.deepEqual(env.counts, { fetch: 1, decode: 1, close: 1, iso: 2, avatar: 1 });
         assert.strictEqual(await env.Skin2D('/skin.png', { scale: 4 }), small);
         await env.Skin2D('/skin.png', { showOverlay: false });
@@ -240,7 +240,7 @@ test('DOM thumbnails wait for visibility, draw canvas pixels and ignore stale re
         assert.equal(node.querySelector('[aria-label="Minecraft avatar"]').tagName, 'CANVAS');
         await React.act(async () => intersection([{ isIntersecting: true }]));
         assert.deepEqual(loads, ['/a.png']);
-        assert.equal(loadedOptions.at(-1).cuteMode, true, 'thumbnails default to Cute');
+        assert.equal(loadedOptions.at(-1).cuteMode, false, 'thumbnails default to standard proportions');
         assert.equal(node.querySelector('.preview').tagName, 'IMG', 'raw fallback remains available while loading');
         const a = dom.window.document.createElement('canvas'); a.width = a.height = 140;
         await React.act(async () => pending.get('/a.png').resolve(a));
@@ -258,10 +258,10 @@ test('DOM thumbnails wait for visibility, draw canvas pixels and ignore stale re
         await React.act(async () => pending.get('/b.png').resolve(b));
         assert.equal(node.querySelector('.preview').width, 280);
         assert.ok(!draws.some(draw => draw.source === b));
-        await React.act(async () => root.render(view('/c.png', false)));
-        assert.equal(loadedOptions.at(-1).cuteMode, false);
-        const standard = dom.window.document.createElement('canvas'); standard.width = standard.height = 192;
-        await React.act(async () => pending.get('/c.png').resolve(standard));
+        await React.act(async () => root.render(view('/c.png', true)));
+        assert.equal(loadedOptions.at(-1).cuteMode, true);
+        const cute = dom.window.document.createElement('canvas'); cute.width = cute.height = 192;
+        await React.act(async () => pending.get('/c.png').resolve(cute));
         assert.equal(node.querySelector('.preview').width, 192, 'switching proportions must rerender the same source');
         await React.act(async () => root.render(null));
         assert.equal(visibleC.width, 1, 'release DOM backing pixels on unmount');
@@ -276,7 +276,7 @@ test('DOM thumbnails wait for visibility, draw canvas pixels and ignore stale re
 test('Cute and standard previews cache separately while sharing the original skin decode', async () => {
     const env = await skinEnvironment();
     try {
-        const [cute, standard] = await Promise.all([env.Skin2D('/skin.png'), env.Skin2D('/skin.png', { cuteMode: false })]);
+        const [standard, cute] = await Promise.all([env.Skin2D('/skin.png'), env.Skin2D('/skin.png', { cuteMode: true })]);
         assert.equal(standard.height, 280);
         assert.equal(cute.height, 192);
         assert.notStrictEqual(standard, cute);
