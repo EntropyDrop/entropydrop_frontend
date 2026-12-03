@@ -2,78 +2,10 @@ import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
-    creatorPortal: {
-        "title": "Creator earnings",
-        "subtitle": "Track referrals, commissions and withdrawals. All amounts are in USD.",
-        "restricted": "Sign in with an account registered as a creator to view this page.",
-        "available": "Available to withdraw",
-        "pending": "Awaiting settlement",
-        "reserved": "Withdrawal in progress",
-        "paid": "Paid out",
-        "adjustment": "Refunds or reversals leave {amount} to offset against future commission.",
-        "myCodes": "Creator codes",
-        "records": "Creator records",
-        "users": "Referred users",
-        "orders": "Attributed orders",
-        "payouts": "Withdrawal history",
-        "privacy": "Customer emails and references are masked. Referred users show your original acquisitions; orders show the code used for that purchase.",
-        "empty": "No records yet.",
-        "productAmount": "Product subtotal",
-        "commission": "Commission",
-        "request": "Request withdrawal",
-        "accountEmail": "Registered account email",
-        "amount": "Amount (USD)",
-        "requestHint": "Completed orders become withdrawable 3 days after payment. Discounts and shipping are excluded from the commission basis. Submitting a request reserves that amount. We transfer it through Stripe and process requests within 5 days. The Stripe fee is deducted from the amount you request, so you receive the amount minus the fee.",
-        "confirmRequest": "Confirm withdrawal request",
-        "confirmRequestBody": "Request {amount} USD? The Stripe fee is deducted from this amount. We will contact {email} to arrange the transfer and process requests within 5 days. The amount stays reserved until we record the transfer.",
-        "submitRequest": "Confirm request",
-        "invalidAmount": "Enter a valid amount within your available balance, with up to two decimal places.",
-        "failed": "The request could not be confirmed. Refresh the records and retry.",
-        "insufficient": "The available commission has changed or is insufficient. Refresh to check your balance.",
-        "requestConflict": "This request was already used for different details. Refresh the withdrawal history.",
-        "changed": "This withdrawal has already been processed or updated. Refresh the records.",
-        "userNotFound": "No registered account has this email. Ask the creator to register first.",
-        "ownerLocked": "This code is already bound to an account and cannot be transferred. Create a new code for another account.",
-        "unbound": "Account binding required",
-        "history": "Status history",
-        "reviewNote": "Note",
-        "adminTitle": "Withdrawal processing",
-        "adminHint": "Send the transfer in Stripe first, then record its receipt here. Recording deducts the requested amount from the creator’s balance. The Stripe fee comes out of that amount, so the creator receives the amount minus the fee. Process requests within 5 days. Rejecting releases the reserved balance.",
-        "filter": "Status",
-        "all": "All withdrawals",
-        "reject": "Reject request",
-        "reasonRequired": "Enter a reason for rejecting this withdrawal.",
-        "payoutEmail": "Email for the Stripe transfer",
-        "fee": "Stripe fee (deducted)",
-        "netAmount": "You receive",
-        "dueBy": "We process this by",
-        "transferReference": "Stripe transfer receipt",
-        "recordTransfer": "Record Stripe transfer",
-        "feeAmount": "Stripe fee (USD)",
-        "creatorReceives": "Creator receives",
-        "recordHint": "Confirming deducts the requested amount from the creator’s balance. A recorded transfer cannot be changed.",
-        "referenceInvalid": "The transfer receipt must be at least 3 characters: letters, numbers, underscores or hyphens.",
-        "referenceUsed": "This transfer receipt is already recorded for another withdrawal.",
-        "feeInvalid": "Enter a fee of at least 0 and less than the withdrawal amount, with up to two decimal places.",
-        "states": {
-                "pending_review": "Awaiting transfer",
-                "processing": "Processing (legacy PayPal)",
-                "unclaimed": "Awaiting recipient claim (legacy PayPal)",
-                "on_hold": "On hold (legacy PayPal)",
-                "paid": "Transferred",
-                "failed": "Failed (legacy PayPal)",
-                "rejected": "Rejected",
-                "returned": "Returned (legacy PayPal)",
-                "manual_review": "Needs resolution (legacy PayPal)",
-                "eligible": "Eligible",
-                "pending": "Awaiting settlement",
-                "excluded": "Not included in earnings"
-        }
-},
     figureShipping: {
         title: 'Shipping settings',
-        fee: 'Shipping per order (USD)',
-        hint: 'One flat fee per CUTE kit order, regardless of quantity. Set 0 for free shipping. Discounts exclude shipping; existing orders keep their saved shipping fee.',
+        fee: 'Shipping per order (USD, US DDP)',
+        hint: 'One flat US DDP fee (import duties included) per CUTE kit order, regardless of quantity. Set 0 for free shipping. Discounts exclude shipping; existing orders keep their saved shipping fee.',
         loading: 'Loading shipping settings…',
         loadFailed: 'Could not load shipping settings. Please retry.',
         saveFailed: 'The update could not be confirmed. Refresh before trying again.',
@@ -85,7 +17,7 @@ export default {
         "title": "Global figure discount",
         "badge": "{percent}% off",
         "rate": "Discount percentage (%)",
-        "hint": "Applies to all new figure orders. 50 means 50% off; 0 disables the promotion. Creator codes apply an additional discount to the reduced product subtotal. Shipping is excluded, and existing orders keep their saved rates.",
+        "hint": "Applies to all new figure orders. 50 means 50% off; 0 disables the promotion. Shipping is excluded, and existing orders keep their saved rates.",
         "loading": "Loading the global discount…",
         "loadFailed": "Could not load the global discount. Please retry.",
         "saveFailed": "The update could not be confirmed. Refresh before trying again.",
@@ -93,21 +25,6 @@ export default {
         "changed": "The global discount has changed. Refresh the quote or settings before continuing.",
         "invalid": "Enter a percentage from 0 to 99 with up to two decimal places.",
         "discount": "Global discount"
-},
-    creatorCodes: {
-        label: 'Creator Code', placeholder: 'Enter a creator code', apply: 'Apply', applying: 'Saving…', remove: 'Remove',
-        applied: 'Applied: {code}', off: 'off', discount: 'Creator discount',
-        hint: 'Creator codes stack after the global discount. Changing the code applies only to this order. Your original referral stays the same.',
-        invalid: 'This code is invalid, inactive or expired. Your applied code has not changed.',
-        changed: 'The offer has changed. Refresh and apply the code again.',
-        failed: 'Could not load or save the creator offer. Please retry.',
-        management: 'Creator partnerships', newCode: 'Create code', editCode: 'Edit code', creatorEmail: 'Registered user email',
-        discountRate: 'Customer discount', commissionRate: 'Creator commission', expiry: 'Expires at (optional)',
-        active: 'Enabled', inactive: 'Disabled', save: 'Save', exists: 'This code already exists. Edit it from the list.',
-        invalidSettings: 'Use a 2–32 character code (letters, numbers, _ or -), a registered user email, a 0–99% discount and a 0–100% commission with up to two decimal places.',
-        link: 'Referral link', acquired: 'Original referrals', orders: 'Attributed orders', sales: 'Paid product sales',
-        pendingCommission: 'Pending commission', eligibleCommission: 'Eligible commission (cumulative)', empty: 'No creator codes yet.',
-        managementHint: 'Codes apply to figure orders. Once bound to your account, the source code remains the default until the code is deactivated or expires. Creator discounts stack after the global figure discount and exclude shipping; commission uses the final discounted product subtotal. Canceled and refunded orders are excluded. Completed orders become eligible 3 days after payment. Bind each code to a registered user email. Creators request withdrawals in Creator earnings; administrators record Stripe transfers in Withdrawal processing.',
     },
     figureManagement: {
         "ordersTab": "Order management",
@@ -159,7 +76,7 @@ export default {
         },
         "refunds": {
                 "queued": "Refund queued",
-                "pending": "Waiting for PayPal confirmation",
+                "pending": "Waiting for Stripe confirmation",
                 "completed": "Full refund completed",
                 "failed": "Refund failed · Action required",
                 "manual_review": "Refund needs manual reconciliation"
@@ -179,7 +96,8 @@ export default {
         "currentSource": "Current metadata · No purchase snapshot",
         "reviewedBy": "Reviewed by",
         "reason": "Reason",
-        "tracking": "Carrier and tracking number",
+        "carrier": "Shipping carrier",
+        "tracking": "Tracking number",
         "approve": "Approve for production",
         "reject": "Reject and refund",
         "start": "Start production",
@@ -188,7 +106,7 @@ export default {
         "sync": "Sync refund",
         "preview": "Preview skin",
         "prepare": "Open 3D Printing",
-        "refundId": "PayPal refund ID",
+        "refundId": "Stripe refund ID",
         "approveHint": "Confirm that you have checked every skin and the permissions needed to fulfill this order. Approval allows production.",
         "approveCheck": "I have reviewed all items and approve this order for production.",
         "rejectHint": "The whole order will be rejected and a full refund requested. The customer will receive your reason in their website mailbox.",
@@ -245,13 +163,15 @@ export default {
             userId: 'User ID',
             source: 'Skin',
         },
+        emptyPricingTitle: 'CUTE-10cm Articulated DIY Kit',
+        emptyPricingSpecs: 'White resin parts + 2 pre-cut waterproof vinyl decal sheets + assembly tools · ~2d production, ~10 business days US transit',
         commissionOrder: {
-            shipTo: 'Ship to:',
-            paypalAddress: 'Use PayPal shipping address',
-            addressBook: 'Choose from address book',
+            shipTo: 'Ship to (United States only):',
+            usDdpBadge: 'Ships from Shanghai, China · US DDP (Import Duties Included)',
+            collectibleBadge: '14+ Collectible · Not a children’s toy',
             addressLoadFailed: 'Could not load your address book.',
             change: 'Change',
-            noAddress: 'No address, please add',
+            noAddress: 'No US shipping address saved yet. Click Change to add one.',
             createFailed: 'Failed to create order',
             title: 'Order a Figure Kit',
             specificationsUnavailable: 'Kit specifications are unavailable. Please try again later.',
@@ -259,8 +179,8 @@ export default {
             customSkinId: 'Custom skin ID',
             dimensions: 'Approx. dimensions',
             contentsTitle: 'Kit contents',
-            shipping: 'Shipping',
-            shippingPerOrder: '${amount} per order',
+            shipping: 'Shipping (US DDP)',
+            shippingPerOrder: '${amount} USD per order (DDP)',
             production: 'Estimated production',
             productionTime: '2 days',
             delivery: 'Estimated transit',
@@ -805,6 +725,8 @@ export default {
             googleSharingHint: 'Choose Google avatar to show that photo to others on EntropyDrop.',
             characterOverridesAvatar: 'Your Character is your public avatar while it is set. Removing it restores the avatar you choose here.',
             googleAvatarUnavailable: 'Your Google account photo is unavailable. Choose the default avatar and try again.',
+            googleAvatarChanged: 'Your Google photo changed. Review the current photo and select it again.',
+            useCurrentGoogleAvatar: 'Use current Google photo',
             confirmProfile: 'Confirm and continue',
             saveProfile: 'Save profile',
             saving: 'Saving…',
@@ -874,8 +796,10 @@ export default {
             title: 'Payment receipt',
             paymentStatus: 'Payment status',
             paymentMethod: 'Payment method',
-            paypalOrder: 'PayPal reference',
-            paypalTransaction: 'PayPal transaction ID',
+            stripeSession: 'Stripe reference',
+            stripePaymentIntent: 'Stripe payment ID',
+            fulfillment: 'Fulfillment',
+            ddpNote: 'Ships from Shanghai, China · US Delivered Duty Paid (import duties included)',
             description: 'Description',
             unitPrice: 'Unit price',
             amount: 'Amount',
@@ -887,11 +811,9 @@ export default {
         cancelOrder: 'Cancel Order',
         payNow: 'Pay Now',
         paymentUnderMaintenance: 'Payment service is under maintenance. Orders cannot be paid at this time.',
-        openingPayment: 'Opening PayPal checkout…',
+        openingPayment: 'Opening Stripe Checkout…',
         popupBlocked: 'Please allow pop-ups for this website, then try again.',
         paymentFailed: 'Unable to complete payment. Please check your order status and try again.',
-        paypalAddressPending: 'Shipping address will be confirmed in PayPal when you pay.',
-        paypalAddressInvalid: 'Your PayPal shipping address is incomplete or unsupported. Retry payment and update the shipping address in PayPal, or create an order using your address book. No payment was taken for this attempt.',
         deleteOrder: 'Delete Order',
         loadMore: 'Load More',
         confirmCancel: 'Are you sure you want to cancel this order?',
@@ -965,6 +887,8 @@ This section governs your use of this website’s service. It does not replace s
         supportText: 'Support & Refunds: ',
         successMessage: 'Subscription Success! Pro Activated.',
         upgrade: 'Upgrade',
+        upgradeConfirm: 'Upgrade to Pro-Max ($20.00 USD/month) via Stripe with prorated billing for the current cycle?',
+        autoRenewNotice: 'Billed {price} USD monthly via Stripe. Auto-renews each month until cancelled anytime on this page.',
         paymentUnderMaintenance: 'Payment service is under maintenance. Subscriptions and upgrades are temporarily unavailable.',
         buyCreditsTip: 'You can purchase Credits directly as needed.',
         buyCreditsBtn: 'Buy Credits Directly',
@@ -1028,7 +952,7 @@ This section governs your use of this website’s service. It does not replace s
         topUpTitle: 'Buy Credits',
         supportText: 'Support & Refunds: ',
         creditsFor: '{credits} Credits',
-        paypalButton: 'Purchase',
+        stripeButton: 'Purchase',
         waitingPayment: 'Waiting for payment...',
         purchaseSuccess: 'Credits Added!',
         purchaseSuccessMsg: '{credits} credits have been added to your account.',
@@ -1049,8 +973,7 @@ This section governs your use of this website’s service. It does not replace s
         actionSubscriptionGrant: 'Subscription Grant',
         actionPurchase: 'Purchase',
         actionSystemGift: 'System Gift',
-        actionYoutubeSubscribe: 'YouTube Subscription Reward',
-        exchangeRateHint: '$1 = 10 Credits',
+        exchangeRateHint: '$1.00 USD = 10 Credits · Min $2 / Max $200 USD',
         customAmountLabel: 'Custom',
         paySummaryText: 'Pay ${amount} USD to receive {credits} Credits',
         bestValueBadge: 'BEST VALUE',
@@ -1096,11 +1019,11 @@ This section governs your use of this website’s service. It does not replace s
         itemProWeekF2: 'Permanent creator digital commercial license granted',
         topUpSubtitle: 'Official fixed rate: $1.00 USD = 10 Credits. Instantly credited, never expires.',
         securityTitle: 'Official Secure Payment Guarantee',
-        security1: 'PayPal Encrypted Checkout',
+        security1: 'Stripe Encrypted Checkout',
         security2: 'Real-time Instant Delivery',
         security3: 'Credits Never Expire',
         minAmountNotice: 'Minimum purchase amount is $2.00 USD',
-        earnSubtitle: 'Explore all channels to accumulate credits for creations, commercial usage, and physical rewards.',
+        earnSubtitle: 'Explore all channels to accumulate credits for creations and digital usage.',
         earnDailyTitle: 'Daily Login Bonus',
         earnDailyReward: '+1 ~ 4 Credits / Day',
         earnDailyDesc: 'Receive credits automatically upon daily login (Free & Pro-Plus: 1 credit/day, Pro-Max: 4 credits/day).',
@@ -1115,12 +1038,8 @@ This section governs your use of this website’s service. It does not replace s
         earnProBtn: 'Explore Pro Plans',
         earnTopUpTitle: 'Instant Online Top-up',
         earnTopUpReward: '$1.00 USD = 10 Credits',
-        earnTopUpDesc: 'Quickly top up via PayPal with custom or preset tiers. Instantly available with no expiration.',
+        earnTopUpDesc: 'Quickly top up via Stripe with custom or preset tiers ($2–$200 USD). Instantly available with no expiration.',
         earnTopUpBtn: 'Top-up Now',
-        earnCreatorTitle: 'Creator Ecology & Community Drops',
-        earnCreatorReward: 'Event Drops & Creator Revenue',
-        earnCreatorDesc: 'Publish featured public skins, join creative challenges, and participate in Discord community tests to win credit drops.',
-        earnCreatorBtn: 'Creator Space',
         earnBugTitle: 'Bug Report',
         earnBugReward: '+100 ~ 600 Credits',
         earnBugDesc: 'Found a system bug, display glitch, or vulnerability? Contact us via email with reproduction steps. Verified reports will be rewarded 100 ~ 600 Credits.',
@@ -1130,34 +1049,6 @@ This section governs your use of this website’s service. It does not replace s
         earnFeedbackDesc: 'Share constructive feedback or feature suggestions via email or our Discord community. Once evaluated and adopted by the team, you will receive 100 ~ 600 Credits.',
         earnFeedbackBtn: 'Email Feedback',
         earnFeedbackDiscordBtn: 'Discord Community',
-        earnVideoTitle: 'Video Creator Incentive',
-        earnVideoReward: '+30 Credits / 1k Views',
-        earnVideoDesc: 'Create and publish videos featuring EntropyDrop (YouTube, Bilibili, TikTok, etc.) to earn 30 Credits per 1,000 views. Submit your video links and analytics via email or Discord.',
-        earnVideoBtn: 'Submit Video',
-        earnYoutubeTitle: 'Subscribe to YouTube Channel',
-        earnYoutubeReward: '+5 Credits',
-        earnYoutubeDesc: 'Subscribe to our official EntropyDrop YouTube channel to stay updated on new model releases, 3D printed figure showcases, and technical deep-dives to claim a 5 credits welcome reward.',
-        earnYoutubeBtnGo: 'Subscribe Channel',
-        earnYoutubeBtnClaim: 'Claim 5 Credits',
-        earnYoutubeBtnClaiming: 'Claiming...',
-        earnYoutubeClaimed: 'Reward Claimed',
-        earnYoutubeToastSuccess: 'Congratulations! 5 Credits have been added to your account.',
-        earnYoutubeToastError: 'Failed to claim reward. Please try again.',
-        earnYoutubeToastLoginRequired: 'Please sign in to claim reward',
-        redemptionTitle: 'Credit Redemption',
-        redemptionSubtitle: 'Redeem credits for physical figures and merchandise',
-        figureRewardTitle: 'Custom 3D Printed Minecraft Figure',
-        figureRewardCost: '600 Credits',
-        figureRewardDesc: 'Turn any custom skin into a physical full-color 3D printed figure with matching sticker kit.',
-        figureFeature1: 'High-precision full-color 3D physical print',
-        figureFeature2: 'Includes matching skin sticker sheet',
-        figureFeature3: 'Supports any custom or public skins',
-        comingSoon: 'Coming Soon',
-        comingSoonBadge: 'COMING SOON',
-        comingSoonNotice: 'Figure redemption will open soon! Save up 600 credits to claim yours.',
-        progressLabel: 'Redemption Progress (600 Credits)',
-        progressRemain: '{count} credits left to unlock',
-        progressCompleted: 'Threshold reached! Ready when unlocked',
         filterAll: 'All',
         filterIncome: 'Incoming (+)',
         filterExpense: 'Outgoing (-)',
@@ -1172,16 +1063,17 @@ This section governs your use of this website’s service. It does not replace s
         payFailed: 'Payment Failed',
         loadingConfig: 'Loading Configuration...',
         processingPayment: 'Processing Payment...',
-        paypalProratedDifference: 'PayPal will calculate the prorated difference'
     },
     address: {
         requiredFields: 'Fields marked * are required.',
+        usOnlyHint: 'Physical figure orders currently ship to the United States (US) only via DDP (import duties included).',
         recipientName: 'Recipient full name',
         completeAddress: 'Complete the recipient name and shipping address before adding this kit.',
         selectState: 'Select a state or province',
         validation: {
             required: 'Please fill in this field.',
             country_invalid: 'Please select a country or region from the list.',
+            country_unsupported: 'Physical figure orders currently ship to the United States (US) only.',
             state_invalid: 'Please select a valid state or province.',
             postal_unused: 'This destination does not use a postal code. Please clear this field.',
             postal_format: 'Enter a valid postal code, for example {example}.',
@@ -1228,35 +1120,35 @@ This section governs your use of this website’s service. It does not replace s
         sections: [
             {
                 title: '1. Scope',
-                content: `This policy applies to purchases from EntropyDrop LLC (“EntropyDrop,” “we”) through entropydrop.com: digital items (Credits, Pro subscriptions, and other digital services) and custom physical products (including 3D-printed products). It is part of the Terms of Service. Prices are shown in US dollars (USD).`
+                content: `This policy applies to purchases from EntropyDrop LLC (“EntropyDrop,” “we”) through entropydrop.com: digital items (Credits, Pro subscriptions, and other digital services) and custom physical products (including 3D-printed collectible kits). It is part of the Terms of Service. All prices are quoted and charged in US dollars (USD).`
             },
             {
-                title: '2. Payments and Taxes',
-                content: `Payments are processed by third-party payment providers such as PayPal and Stripe. We do not receive or store your full card number.
+                title: '2. Payments, Currency, and Import Duties (US DDP)',
+                content: `Payments are processed exclusively through Stripe. We do not receive or store your full credit or debit card number.
 
-The amount due is the price shown at checkout plus the shipping fee. Import duties, customs fees, and local taxes charged by the destination country are not included and are the recipient’s responsibility.`
+The amount due is the USD price shown at checkout plus the flat shipping fee. Custom physical orders to the United States are shipped on a Delivered Duty Paid (DDP) basis: import duties, customs clearance fees, and tariffs into the United States are included in your checkout total, with no extra carrier tariff collection upon delivery.`
             },
             {
                 title: '3. Digital Purchases',
                 content: `Credits: Credits are non-refundable once purchased, except for a billing error, a duplicate charge, or a Platform failure confirmed by us. Credits returned for a failed generation are handled under Section 5 of the Terms of Service.
 
-Subscriptions: Pro subscriptions renew automatically until you cancel on the Pro page. After cancellation, your benefits continue through the current paid period and no further renewal charge is made. A billing period that has already begun is not prorated or refunded, except for a billing error, a duplicate charge, or where the law requires otherwise.
+Subscriptions: Pro subscriptions renew automatically each month via Stripe until you cancel on the Pro page. After cancellation, your benefits continue through the current paid period and no further renewal charge is made. A billing period that has already begun is not prorated or refunded, except for a billing error, a duplicate charge, or where the law requires otherwise.
 
 To request a refund under one of these exceptions, contact support@entropydrop.com within 14 days after the charge.`
             },
             {
                 title: '4. Custom Physical Products: Orders and Cancellation',
-                content: `Paid orders are reviewed by us before production. If an order is rejected, the whole order is refunded in full and the reason is sent to your website mailbox.
+                content: `Paid orders are reviewed by us before production. If an order is rejected, the whole order is refunded in full via Stripe and the reason is sent to your website mailbox.
 
 You can cancel an unpaid order on your Orders page. After payment, contact support@entropydrop.com; we can cancel and refund the order only if production has not begun. Once production begins, the order cannot be canceled except as described in Section 6.`
             },
             {
-                title: '5. Shipping',
-                content: `Shipping is charged once per order at the fee shown at checkout. We estimate about 2 days for production and about 10 business days for transit to supported destinations. These are estimates, not guarantees, and may be affected by customs, carriers, and events beyond our control. When a tracking number is available, it appears on your order after the package is handed to the carrier.
+                title: '5. Shipping and Origin',
+                content: `Custom physical figure kits are manufactured in and shipped from Shanghai, China exclusively to street addresses in the United States (US) on a Delivered Duty Paid (DDP) basis. Shipping is charged once per order at the flat USD fee shown at checkout. We estimate about 2 days for production and about 10 business days for tracked air transit to the United States. These are estimates, not guarantees, and may be affected by customs inspection, carriers, and events beyond our control. Both the shipping carrier and tracking number appear on your order once the package is handed to the carrier.
 
-Please provide a complete and accurate address. We cannot change an address after shipment, and the cost of re-sending a package that is returned or lost because of an incorrect or incomplete address is the buyer’s responsibility.
+Please provide a complete and accurate US street address. We cannot change an address after shipment, and the cost of re-sending a package that is returned or lost because of an incorrect or incomplete address is the buyer’s responsibility.
 
-We ship only to the destinations offered in the address form. We do not ship to Cuba, Iran, North Korea, Syria, or the Crimea, Donetsk, and Luhansk regions of Ukraine, or to any destination to which shipping is prohibited by applicable law.`
+We currently ship physical orders only to the United States (US), and never to any destination or person restricted by applicable US or international sanctions.`
             },
             {
                 title: '6. Returns and Problem Orders',
@@ -1270,31 +1162,31 @@ Nothing in this policy limits rights you have under mandatory consumer-protectio
             },
             {
                 title: '7. Refunds',
-                content: `An approved refund is returned to the original payment method through the payment provider, and we start it within 5 business days after approval. Your bank or card issuer decides when it appears, usually within 5 to 10 business days.
+                content: `An approved refund is returned to the original payment method through Stripe, and we initiate it within 5 business days after approval. Your bank or card issuer decides when it appears on your statement, usually within 5 to 10 business days.
 
-A refund covers the amount you actually paid for the affected item, and the shipping fee when the whole order is refunded or the problem was ours. Discounts are not paid out in cash. Referral rewards tied to a refunded order are reversed.`
+A refund covers the amount you actually paid for the affected item, and the shipping fee when the whole order is refunded or the problem was ours. Discounts are not paid out in cash.`
             },
             {
                 title: '8. Payment Disputes',
-                content: `If you do not recognize a charge or have a problem with an order, contact support@entropydrop.com first. We reply within 5 business days.
+                content: `If you do not recognize a charge or have a problem with an order, contact support@entropydrop.com first. We reply within 2 business days.
 
-If you file a dispute or chargeback with your bank, card issuer, or payment provider, we may submit order, delivery, and communication records in response, and may suspend the related order, Credits, subscription benefits, or account while it is reviewed. Benefits obtained through a charge that is reversed may be revoked. We may decline future orders from accounts that repeatedly file unfounded disputes.`
+If you file a dispute or chargeback with your bank, card issuer, or Stripe, we may submit order, delivery, and communication records in response, and may suspend the related order, Credits, subscription benefits, or account while it is reviewed. Benefits obtained through a charge that is reversed may be revoked. We may decline future orders from accounts that repeatedly file unfounded disputes.`
             },
             {
-                title: '9. Promotions and Creator Codes',
-                content: `A promotion applies only as described when it is offered, and, unless stated otherwise, only to custom product orders. A global discount applies first and a creator code applies to the remaining product amount; shipping is never discounted. Only one creator code can be used per order, you cannot use your own code, and the code is locked once payment starts.
+                title: '9. Promotions',
+                content: `A store-wide promotion applies only as described when it is offered and, unless stated otherwise, only to custom physical product subtotals (shipping is excluded).
 
-Discounts have no cash value, cannot be transferred, and cannot be combined with other offers beyond these rules. We may end or change a promotion, and may cancel a discount obtained through abuse or error. If an order is refunded, you receive the amount you paid.`
+Discounts have no cash value, cannot be transferred, and cannot be combined with other offers unless expressly stated. We may end or change a promotion, and may cancel a discount obtained through abuse or error. If an order is refunded, you receive the amount you actually paid.`
             },
             {
                 title: '10. Legal and Export Restrictions',
-                content: `You may not order or receive products through the Services if you or the destination are subject to applicable sanctions or export restrictions, including those of the United States. We may decline, cancel, and refund an order that we reasonably believe violates these laws. You are responsible for complying with the import laws and regulations of the destination country.`
+                content: `You may not order or receive products through the Services if you or the destination are subject to applicable sanctions or export restrictions, including those of the United States. We may decline, cancel, and refund an order that we reasonably believe violates these laws.`
             },
             {
                 title: '11. Contact',
                 content: `EntropyDrop LLC, a Wyoming limited liability company
 Registered Address: 30 N Gould St Ste N, Sheridan, WY 82801, USA
-Operations: Shanghai, China
+Manufacturing & Fulfillment Origin: Shanghai, China
 Email: support@entropydrop.com
 Please include your order number and the email address of your account.
 
@@ -1344,18 +1236,16 @@ If we provide developer APIs, you must follow the API documentation and protect 
 Before publishing, selling, commercially using, or relying on generated content, Agent results, or API outputs, you must review their content, technical suitability, and rights status. Do not use them as the sole basis for medical, legal, financial, personal-safety, or other high-impact decisions. You are responsible for obtaining any necessary permission for content involving a person’s likeness, brand, character, building, artwork, or other third-party material.`
             },
             {
-                title: '5. Credits, Subscriptions, Virtual Items, and Creator Earnings',
+                title: '5. Credits, Subscriptions, and Virtual Items',
                 content: `Credits are digital benefits usable only for designated EntropyDrop features. They are not currency, have no cash value, and generally may not be transferred, sold, redeemed for cash, or traded outside the Platform. In the future, the Platform may allow you to use Credits to obtain virtual items, resources, or related usage entitlements in the Space marketplace. Unless the purchase page states otherwise, acquiring a virtual item provides only a limited right to use it within the Services under the displayed rules; it does not transfer intellectual-property rights or ownership of real-world property. Virtual items may not be redeemed for cash or traded outside the Platform.
 
 If a generation fails because of a technical failure confirmed by us, or a marketplace purchase for which Credits were deducted is not delivered because of a Platform failure, we may return the corresponding Credits. Credits used for a successfully processed generation or a properly delivered virtual item are generally non-refundable unless the purchase page states otherwise, a systemic Platform error occurred, or applicable requirements provide otherwise.
 
-Pro-Plus, Pro-Max, and similar subscriptions renew automatically for the period shown at purchase until you cancel. After cancellation, benefits generally continue through the current paid billing period, after which renewal stops. Unless the purchase page, payment-provider rules, or mandatory requirements provide otherwise, a billing period that has already begun is generally not prorated based on unused time.
+Pro-Plus, Pro-Max, and similar subscriptions renew automatically via Stripe for the period shown at purchase until you cancel. After cancellation, benefits generally continue through the current paid billing period, after which renewal stops. Unless the purchase page, payment-provider rules, or mandatory requirements provide otherwise, a billing period that has already begun is generally not prorated based on unused time.
 
 AI Agent or API Services may be billed by request count, input and output volume, compute time, tool calls, storage, bandwidth, or another metric displayed on the purchase page or developer console. Fees charged by third-party tools or services may be billed separately by those providers. Except for billing errors, duplicate charges, a confirmed Service failure, or another applicable exception, Agent or API usage that was actually processed is generally non-refundable.
 
 We may change prices, allowances, or plan features. We will provide reasonable advance notice of material changes to renewal prices or core benefits. We may revoke Credits, subscription benefits, or virtual resources obtained through fraud, chargebacks, exploitation of a vulnerability, or other improper means.
-
-Creator earnings: If you take part in the creator program, commission accrues on completed orders that use your code and becomes withdrawable 3 days after payment. Commission on canceled, rejected, or refunded orders is not payable, and commission already withdrawn on an order that is later refunded is offset against your future earnings. You request a withdrawal on the creator earnings page, and the requested amount is reserved. We process requests within 5 days and transfer the funds through Stripe. The Stripe fee is deducted from the amount you request, so you receive the requested amount minus the fee. A rejected request returns the amount to your balance.
 
 Refunds, cancellations, shipping, and payment disputes are further described in the Shipping, Returns & Refunds Policy at entropydrop.com/skin/refund-policy.`
             },
@@ -1450,7 +1340,7 @@ EntropyDrop LLC is the seller and manufacturer of custom products sold through t
             },
             {
                 title: '12. Third-Party Services',
-                content: `EntropyDrop may use or link to third-party services such as Google Sign-In, cookieless analytics services, AWS, PayPal, Stripe, YouTube, shipping providers, foundation-model providers, tool or connector providers, and AI endpoints selected by users.
+                content: `EntropyDrop may use or link to third-party services such as Google Sign-In, cookieless analytics services, AWS, Stripe, YouTube, shipping providers, foundation-model providers, tool or connector providers, and AI endpoints selected by users.
 
 When you authorize an AI Agent to call a third-party tool or connect an external account, the Agent may send that third party instructions, content, and context needed to complete the task and receive results in return. Review the permission scope and third-party terms before authorization, and connect only accounts and data you are authorized to use.
 
@@ -1467,8 +1357,10 @@ Experimental features may lose data, change compatibility, or be discontinued at
                 content: `To the extent permitted, the Services are provided “as is” and “as available.” We do not guarantee that the Services will always be uninterrupted, error-free, or completely secure, or that an AI Agent or API will always follow instructions accurately, remain compatible, or complete every task. You should maintain your own backups of important works, source files, and scripts, grant Agents only the minimum permissions needed, and retain human review and recovery measures for important actions. We take reasonable measures to protect data, but no online service can promise absolute freedom from failures or security risks.`
             },
             {
-                title: '15. Scope of Responsibility',
-                content: `No limitation of responsibility applies where such a limitation is prohibited, including responsibility arising from intentional misconduct, gross negligence, personal injury, fraud, or infringement of mandatory consumer rights.
+                title: '15. Limitation of Liability and Scope of Responsibility',
+                content: `To the maximum extent permitted by applicable law, EntropyDrop LLC and its officers, members, employees, and service providers shall not be liable for any indirect, incidental, special, consequential, or punitive damages, or for loss of profits, revenue, data, or goodwill arising out of or relating to the Services; and EntropyDrop LLC’s aggregate liability for all claims arising out of or relating to the Services or these Terms shall not exceed the greater of $100.00 USD or the total amount actually paid by you to EntropyDrop LLC during the twelve (12) months preceding the event giving rise to the claim.
+
+No limitation of responsibility applies where such a limitation is prohibited by law, including responsibility arising from intentional misconduct, gross negligence, personal injury, fraud, or infringement of mandatory consumer rights.
 
 These Terms do not exclude or restrict any right you have to complain, report, seek mediation, request a refund, bring a claim, or exercise another non-waivable consumer right. Responsibility arising from a user’s breach of these Terms, infringement of third-party rights, or unlawful use of the Services remains with the responsible party.`
             },
@@ -1481,8 +1373,12 @@ After deletion, you will no longer be able to access your works, Credits, subscr
 Termination does not affect payment obligations accrued before termination, valid licenses or usage entitlements already lawfully obtained by third parties, necessary preservation of evidence, or provisions that by their nature should survive.`
             },
             {
-                title: '17. Updates and Contact',
-                content: `We may update these Terms as the Services, our business, or applicable rules change. We will notify you of material changes through an in-product notice, email, or another reasonable method. If a material change requires renewed consent, we will ask for consent before it takes effect.
+                title: '17. Governing Law, Dispute Resolution, Updates, and Contact',
+                content: `These Terms and any dispute or claim arising out of or relating to the Services or these Terms are governed by the laws of the State of Wyoming and applicable federal laws of the United States, without regard to conflict-of-law principles, except where mandatory consumer-protection laws of your place of residence require otherwise.
+
+Before initiating formal proceedings, please contact support@entropydrop.com so both parties have thirty (30) days to seek an informal resolution in good faith. Unless mandatory consumer law grants you the right to bring claims in the courts of your residence, any unresolved dispute shall be brought exclusively in the state or federal courts located in Sheridan County or the District of Wyoming, USA, and both you and EntropyDrop LLC consent to personal jurisdiction and venue in those courts. If any provision of these Terms is held unenforceable, the remaining provisions remain in full force and effect, and failure to enforce a provision is not a waiver.
+
+We may update these Terms as the Services, our business, or applicable rules change. We will notify you of material changes through an in-product notice, email, or another reasonable method. If a material change requires renewed consent, we will ask for consent before it takes effect.
 
 Operator: EntropyDrop LLC (a Wyoming limited liability company)
 Registered Address: 30 N Gould St Ste N, Sheridan, WY 82801, USA
@@ -1496,7 +1392,7 @@ Email: support@entropydrop.com`
     privacyPolicy: {
         title: 'EntropyDrop Privacy Policy',
         lastUpdatedLabel: 'Last updated',
-        lastUpdated: '2026-11-10',
+        lastUpdated: TERMS_OF_SERVICE_VERSION,
         sections: [
             {
                 title: '1. Scope and Controller',
@@ -1516,8 +1412,7 @@ This Policy applies to the EntropyDrop website, AI generation services, AI Agent
 • Community data: posts, comments, images, video links, collections, likes, reports, and notifications, used to provide community interaction, display content, and address violations;
 • Friend and communications data: friend requests, friend lists, blocks, sender and recipient identifiers, chat and direct-message content and attachments, the relevant Space or channel, sent, delivery, and read status, timestamps, reports, and moderation records, used to establish friend connections, deliver and synchronize messages, provide blocking and reporting, protect safety, and prevent abuse;
 • Space data: user and player identifiers, world identifiers, character position and state, world edits, public resources, scripts, marketplace listings, purchases, downloads, and virtual-item entitlement records, used for multiplayer synchronization, reconnect recovery, world persistence, marketplace operations, virtual-item delivery, and abuse prevention;
-• Subscription and Credit data: plans, Credit balances and history, records of Credits used to obtain virtual items, payment-provider (PayPal or Stripe) order identifiers, subscription status, payment amounts, and timestamps, used for payment, entitlement delivery, renewal, refunds, reconciliation, and fraud prevention (we do not receive or store full card numbers, which our payment providers handle);
-• Creator program data: for creators, referral codes, attributed orders, commission balances, and withdrawal requests, including the amount, the email address you provide for the Stripe transfer, the transfer receipt, and the Stripe fee, used to calculate and pay commissions and prevent fraud;
+• Subscription and Credit data: plans, Credit balances and history, records of Credits used to obtain virtual items, Stripe session, payment, and subscription identifiers, subscription status, payment amounts, and timestamps, used for payment, entitlement delivery, renewal, refunds, reconciliation, and fraud prevention (we do not receive or store full card numbers, which Stripe handles);
 • Custom-product data: country or region, telephone number, postal code, state or province, city, street address, custom model, order, and shipment status, used for production, delivery, support, and necessary recordkeeping;
 • Analytics data: page visits, interaction events, referrer sources, device and browser type, and approximate region (we use privacy-friendly, cookieless analytics that do not store tracking cookies or collect personally identifiable information), used to understand usage and improve the product; and
 • Support data: email address, message content, attachments, and communication timestamps, used to answer questions, handle complaints, and provide after-sales support.
@@ -1530,7 +1425,7 @@ An uploaded image containing a face, identity document, health information, prec
 
 • Directly from you when you register, complete a form, upload or create content, make a purchase, or contact us;
 • Automatically when you use the website, an API, or Space;
-• From third parties such as Google, PayPal, Stripe, or shipping providers based on your authorization or transaction; and
+• From third parties such as Google, Stripe, or shipping providers based on your authorization or transaction; and
 • From interactions by other users, such as likes, comments, reports, or replies involving your content.`
             },
             {
@@ -1555,13 +1450,13 @@ A direct-message recipient may save, capture, forward, or report content they re
 
 Space API keys remain only in the current page session and are not persisted to localStorage. When you use a custom AI endpoint, your prompt, necessary game context, and API key are sent directly by your browser to the provider you select and are governed by that provider’s privacy policy.
 
-The website uses privacy-friendly, cookieless analytics services that do not set or read tracking cookies and do not track users across websites. Consequently, the website uses only strictly necessary cookies for authentication and core functionality. When you use specific third-party features, PayPal, Stripe, Google Sign-In, and embedded YouTube content may set cookies or similar identifiers under their own practices.`
+The website uses privacy-friendly, cookieless analytics services that do not set or read tracking cookies and do not track users across websites. Consequently, the website uses only strictly necessary cookies for authentication and core functionality. When you use specific third-party features, Stripe, Google Sign-In, and embedded YouTube content may set cookies or similar identifiers under their own practices.`
             },
             {
                 title: '7. Sharing, Service Providers, and Disclosure',
                 content: `We do not sell personal information or provide it to third parties for their independent behavioral advertising.
 
-To provide the Services, we may share the minimum necessary information with Google for account sign-in (not for website analytics); privacy-friendly analytics providers for aggregate cookieless website traffic analytics; AWS for servers, databases, object storage, content delivery, and backups; PayPal and Stripe for payments, subscriptions, refunds, reconciliation, and fraud prevention; YouTube for user-submitted public videos; production, logistics, and shipping providers (including 3D printing) for custom physical product production and delivery; foundation-model, AI endpoint, tool, or connector providers for a request you submit or an Agent task you authorize; and professional providers supporting security, auditing, legal services, or necessary technical operations.
+To provide the Services, we may share the minimum necessary information with Google for account sign-in (not for website analytics); privacy-friendly analytics providers for aggregate cookieless website traffic analytics; AWS for servers, databases, object storage, content delivery, and backups; Stripe for payments, subscriptions, refunds, reconciliation, and fraud prevention; YouTube for user-submitted public videos; production, logistics, and shipping providers (including 3D printing) for custom physical product production and delivery; foundation-model, AI endpoint, tool, or connector providers for a request you submit or an Agent task you authorize; and professional providers supporting security, auditing, legal services, or necessary technical operations.
 
 An Agent should connect to external services only within the permission scope you authorize. Instructions, content, context, and tool results needed to complete a task may be transferred between EntropyDrop and the relevant third party. You may stop future access by disconnecting a service, revoking authorization, or changing Agent permissions, but this does not affect processing completed before revocation.
 
@@ -1569,11 +1464,11 @@ When you send a friend request, chat, or direct message, your display name, avat
 
 We may also make necessary disclosures in response to an authorized governmental request, to address fraud, attacks, infringement, or an urgent safety incident, or in connection with a merger, restructuring, or asset transfer, subject to continued appropriate protection by the recipient.
 
-Public financial pages show PayPal totals only by month (UTC), currency and category. Payer names, emails, transaction IDs and original transaction titles are not published. Individual reconciliation records remain internal for reconciliation, refunds, audits and required obligations.`
+Public financial pages publish only aggregated cloud infrastructure bills and monthly operating totals by UTC month, currency, and category. Customer names, emails, individual payment IDs, and original transaction titles are never published. Individual reconciliation records remain internal for reconciliation, refunds, audits, and required obligations.`
             },
             {
                 title: '8. International Processing',
-                content: `Because Google, AWS, PayPal, Stripe, YouTube, and other providers may operate in different countries or regions, your information may be transferred to or stored outside your country or region.
+                content: `Because Google, AWS, Stripe, YouTube, and other providers may operate in different countries or regions, your information may be transferred to or stored outside your country or region.
 
 We will take appropriate measures such as data minimization, contractual safeguards, security assessments, certification, standard contractual clauses, or separate consent where applicable. Where required, we will provide information about the overseas recipient, processing purpose, data categories, and available methods for exercising your rights.`
             },
@@ -2009,7 +1904,7 @@ Email: support@entropydrop.com`
                     items: [
                         { title: 'Financial Status', desc: 'An overview of platform revenue streams, operating expenditures, funds flow, and total assets.', status: 'In Development' },
                         { title: 'Fixed Assets', desc: 'A list of computing nodes, physical manufacturing equipment, and assets.', status: 'In Development' },
-                        { title: 'Public Ledger', desc: 'PayPal monthly totals by currency and category, alongside cloud costs.', status: 'Active', link: '/public/ledger' }
+                        { title: 'Public Ledger', desc: 'Aggregated cloud infrastructure costs and monthly operating totals.', status: 'Active', link: '/public/ledger' }
                     ]
                 }
             ]
@@ -2070,7 +1965,7 @@ Email: support@entropydrop.com`
             },
             ledger: {
                 title: 'Public Ledger',
-                desc: 'PayPal totals are grouped by month (UTC), currency and category. Names, transaction IDs and original transaction titles are not published. AWS cloud costs are shown separately.',
+                desc: 'Published cloud infrastructure bills and monthly operating totals (UTC). Customer names, emails, and individual payment identifiers are never published.',
                 monthlyGroups: 'Monthly groups',
                 monthlySummary: 'Monthly total (UTC)',
                 categories: { payment: 'Payments', refund_reversal: 'Refunds and reversals', fee: 'Fees', transfer: 'Transfers', currency_conversion: 'Currency conversions', other: 'Other activity' },
@@ -2088,14 +1983,14 @@ Email: support@entropydrop.com`
                 },
                 stats: {
                     net: 'Net Flow',
-                    paypal: 'PayPal Net Inflow',
-                    paypalNote: 'After refunds, reversals and PayPal fees',
+                    stripe: 'Stripe Net Inflow',
+                    stripeNote: 'After refunds, reversals and Stripe fees',
                     aws: 'AWS Bills',
                     sync: 'Sync Mode'
                 },
                 filters: {
                     all: 'All Entries',
-                    paypal: 'PayPal',
+                    stripe: 'Stripe',
                     aws: 'AWS'
                 },
                 sync: {

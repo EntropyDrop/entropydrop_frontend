@@ -15,7 +15,7 @@ const compiled = build({
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic', supported: { 'dynamic-import': false },
     external: ['react', 'react/jsx-runtime', 'react-dom', 'react-router-dom', '@iconify/react'],
     plugins: [{ name: 'order-boundaries', setup(build) {
-        build.onResolve({ filter: /\/components\/(Skin2DImg|Skin3DModal)$|\/utils\/api$|\/hooks\/useAuthSession$|\/print\/FigureOrderPreviewModal$/ }, args => ({ path: args.path, external: true }));
+        build.onResolve({ filter: /\/components\/(Skin2DImg|Skin3DModal|Footer)$|\/utils\/api$|\/hooks\/useAuthSession$|\/print\/FigureOrderPreviewModal$/ }, args => ({ path: args.path, external: true }));
     } }],
 }).then(result => result.outputFiles[0].text);
 
@@ -33,18 +33,22 @@ async function fixture(check, options = {}) {
     const navigate = () => {};
     const items = Array.from({ length: 3 }, (_, i) => ({ id: `kit-${i}`, refer_log_id: 'skin-a', skin_url: `/snapshot-${i}.png`, model_type: 'Cute DIY Kit', price: 40, kit_specifications_snapshot: kitSpecifications }));
     const legacy = { id: 'legacy', refer_log_id: 'skin-b', skin_url: '/legacy.png', model_type: 'Figure10cm', price: 60 };
-    const order = { id: 'order-quantity', order_type: 'print', status: 'pending_payment', price: 180, total_price: 180, shipping_fee: 0, created_at: '2026-10-09T00:00:00Z', items: [...items, legacy], address: options.address, shipping_source: options.shippingSource, ...options.order };
+    const order = { id: 'order-quantity', order_type: 'print', status: 'pending_payment', price: 180, total_price: 180, shipping_fee: 10, created_at: '2026-10-09T00:00:00Z', items: [...items, legacy], address: options.address, shipping_source: 'address_book', ...options.order };
     const module = { exports: {} };
     vm.runInNewContext(await compiled, { module, exports: module.exports, console, AbortController, URL, Event: dom.window.Event, document, window: dom.window,
         require(name) {
             if (name === '@iconify/react') return { Icon: () => null };
+            if (name.endsWith('/components/Footer')) return { Footer: () => null };
             if (name.endsWith('/hooks/useAuthSession')) return { useAuthSession: () => session };
             if (name.endsWith('/utils/api')) return { apiResponseJson: response => response.json(), apiFetch: async (url, init = {}) => {
                 requests.push({ url, ...init });
                 events.push({ type: 'request', url });
-                if (url.endsWith('/create-paypal-order')) {
+                if (url === '/api/orders/payment-status') {
+                    return { ok: true, status: 200, json: async () => ({ payment_enabled: true }) };
+                }
+                if (url.endsWith('/create-checkout-session')) {
                     if (options.createDeferred) return options.createDeferred;
-                    return { ok: !options.createError, status: options.createError ? 500 : 200, json: async () => options.createError ? { detail: 'Checkout unavailable' } : { id: 'PAYPAL-ORDER', status: options.paypalStatus || 'CREATED', approval_url: 'https://www.sandbox.paypal.com/checkoutnow?token=PAYPAL-ORDER' } };
+                    return { ok: !options.createError, status: options.createError ? 500 : 200, json: async () => options.createError ? { detail: 'Checkout unavailable' } : { id: 'cs_test_order_1', status: options.stripeStatus || 'open', checkout_url: 'https://checkout.stripe.com/c/pay/cs_test_order_1' } };
                 }
                 if (url.endsWith('/pay')) {
                     if (options.captureError && !init.skipGlobalError) {
@@ -67,7 +71,7 @@ async function fixture(check, options = {}) {
     });
     const root = createRoot(document.getElementById('root'));
     const { OrdersPage, groupOrderItems, en } = module.exports;
-    const button = label => Array.from(document.querySelectorAll('button')).find(el => el.textContent === label || el.getAttribute('aria-label') === label);
+    const button = label => Array.from(document.querySelectorAll('button')).find(el => el.textContent === label || el.textContent.startsWith(`${label} · `) || el.getAttribute('aria-label') === label);
     const click = el => React.act(async () => { assert.ok(el); el.click(); });
     try {
         await React.act(async () => root.render(React.createElement(OrdersPage, { current: en })));
@@ -83,91 +87,42 @@ async function fixture(check, options = {}) {
     }
 }
 
-const creatorOrder = { creator_discount: { code: 'ALPHA', discount_percent: 10, version: 1 }, creator_code_locked: true, discount_amount: 18, total_price: 162 };
-
-function assertCreatorCodeReadOnly(e) {
-    assert.equal(document.querySelector('input[placeholder="Enter a creator code"]'), null);
-    assert.equal(e.button(e.en.creatorCodes.apply), undefined);
-    assert.equal(e.button(e.en.creatorCodes.remove), undefined);
-    assert.equal(e.button(e.en.nav.edit), undefined);
-    assert.equal(document.body.textContent.includes('The code is locked once payment starts.'), false);
-    assert.equal(e.requests.some(request => request.url.endsWith('/creator-code')), false);
-}
-
-test('pending orders display their saved creator code and discount without editing controls', async () => fixture(async e => {
-    assertCreatorCodeReadOnly(e);
-    assert.ok(document.body.textContent.includes('Creator Code'));
-    assert.ok(document.body.textContent.includes('Applied: ALPHA · 10% off'));
-    assert.ok(document.body.textContent.includes('Creator discount: −$18.00'));
-    assert.ok(document.body.textContent.includes('$162'));
-    assert.equal(e.button(e.en.orders.payNow).disabled, false);
-    assert.equal(e.button(e.en.orders.removeOne).disabled, false, 'code immutability must not prevent removing items before payment');
-    await e.click(e.button(e.en.orders.removeOne));
-    await e.click(e.button(e.en.modal.confirm));
-    assert.ok(e.requests.some(request => request.method === 'DELETE'));
-    assertCreatorCodeReadOnly(e);
-}, { order: creatorOrder }));
-
-test('orders created without a creator code cannot apply one later', async () => fixture(async e => {
-    assertCreatorCodeReadOnly(e);
-    assert.equal(document.body.textContent.includes('Creator Code'), false);
-    assert.equal(e.button(e.en.orders.payNow).disabled, false);
-}));
-
-test('starting checkout keeps code read-only and locks discounted items through payment retries', async () => fixture(async e => {
-    await e.click(e.button(e.en.orders.payNow));
-    assertCreatorCodeReadOnly(e);
-    assert.equal(e.button(e.en.orders.removeOne).disabled, true);
-    e.popup.closed = true; await e.tick();
-    assertCreatorCodeReadOnly(e);
-    assert.equal(e.button(e.en.orders.removeOne).disabled, true);
-    assert.equal(e.button(e.en.orders.payNow).disabled, false);
-}, { order: creatorOrder, captureError: 'PayPal payment is not approved' }));
-
-test('an existing PayPal voucher keeps discounted items locked after reloading orders', async () => fixture(async e => {
-    assertCreatorCodeReadOnly(e);
-    assert.equal(e.button(e.en.orders.removeOne).disabled, true);
-    assert.equal(e.button(e.en.orders.payNow).disabled, false);
-}, { order: { ...creatorOrder, paypal_order_id: 'EXISTING-PAYPAL' } }));
-
-test('paid orders retain their creator code summary without the old lock notice', async () => fixture(async e => {
-    assertCreatorCodeReadOnly(e);
-    assert.ok(document.body.textContent.includes('Applied: ALPHA · 10% off'));
-}, { order: { ...creatorOrder, status: 'paid' } }));
-
-test('orders show combined quantity, unit price and subtotal for kits with separate snapshots', async () => fixture(async e => {
+test('orders show combined quantity, unit price, USD labels, US DDP shipping note, and no creator controls', async () => fixture(async e => {
     assert.ok(document.body.textContent.includes('Items (4)'));
-    assert.ok(document.body.textContent.includes('Quantity: 3 × $40.00'));
-    assert.ok(document.body.textContent.includes('Subtotal: $120.00'));
-    assert.ok(document.body.textContent.includes('Quantity: 1 × $60.00'));
+    assert.ok(document.body.textContent.includes('Quantity: 3 × $40.00 USD'));
+    assert.ok(document.body.textContent.includes('Subtotal: $120.00 USD'));
+    assert.ok(document.body.textContent.includes('Quantity: 1 × $60.00 USD'));
+    assert.ok(document.body.textContent.includes('US DDP'));
+    assert.equal(document.body.textContent.includes('Creator Code'), false);
+    assert.equal(document.body.textContent.includes('PayPal'), false);
     assert.equal(document.querySelectorAll('img').length, 2);
     assert.ok(e.button(e.en.figurePrint.commissionOrder.title));
 }));
 
-test('orders show the complete saved shipping address including country and alphanumeric postal code', async () => fixture(async () => {
-    for (const text of ['Alex Example', 'United Kingdom', 'London', 'Example street', 'SW1A 1AA', '+44 7700900123']) {
+test('orders show the complete saved shipping address including country and postal code', async () => fixture(async () => {
+    for (const text of ['Alex Example', 'United States', 'CA', 'San Jose', 'Example street', '95131', '+1 4085550123']) {
         assert.ok(document.body.textContent.includes(text), `missing address field: ${text}`);
     }
-}, { address: { recipient_name: 'Alex Example', country: 'GB', state: '', city: 'London', detail_address: 'Example street', zip_code: 'SW1A 1AA', phone: '+44 7700900123' } }));
+}, { address: { recipient_name: 'Alex Example', country: 'US', state: 'CA', city: 'San Jose', detail_address: 'Example street', zip_code: '95131', phone: '+1 4085550123' } }));
 
-test('Pay Now opens the checkout immediately, then confirms payment once and refreshes the order', async () => fixture(async e => {
+test('Pay Now opens Stripe Checkout immediately, then confirms payment once and refreshes the order', async () => fixture(async e => {
     e.events.length = 0;
     await e.click(e.button(e.en.orders.payNow));
     assert.equal(e.events[0].type, 'open', 'popup must open within the click, before the API request');
-    assert.equal(e.events[1].url, '/api/orders/order-quantity/create-paypal-order');
-    const creation = e.requests.find(request => request.url.endsWith('/create-paypal-order'));
+    assert.equal(e.events[1].url, '/api/orders/order-quantity/create-checkout-session');
+    const creation = e.requests.find(request => request.url.endsWith('/create-checkout-session'));
     assert.equal(JSON.parse(creation.body).return_url, 'http://localhost/credits?payment_redirect=1');
-    assert.equal(e.popup.location.href, 'https://www.sandbox.paypal.com/checkoutnow?token=PAYPAL-ORDER');
+    assert.equal(e.popup.location.href, 'https://checkout.stripe.com/c/pay/cs_test_order_1');
     assert.equal(e.button(e.en.credits.waitingPayment).disabled, true);
     assert.equal(e.button(e.en.orders.removeOne).disabled, true);
     assert.equal(e.button(e.en.orders.cancelOrder).disabled, true);
     assert.equal(e.button(e.en.figurePrint.commissionOrder.title).disabled, true);
-    assert.equal(e.requests.some(request => request.url.endsWith('/paypal/config') || request.url.endsWith('/pay')), false);
+    assert.equal(e.requests.some(request => request.url.endsWith('/stripe/config') || request.url.endsWith('/pay')), false);
     e.popup.closed = true;
     await e.tick(); await e.tick();
     const captures = e.requests.filter(request => request.url.endsWith('/pay'));
     assert.equal(captures.length, 1);
-    assert.equal(JSON.parse(captures[0].body).paypal_order_id, 'PAYPAL-ORDER');
+    assert.equal(JSON.parse(captures[0].body).session_id, 'cs_test_order_1');
     assert.ok(document.body.textContent.includes(e.en.modal.paySuccess));
     assert.equal(e.requests.filter(request => request.url.startsWith('/api/orders?')).length, 2);
     assert.equal(e.button(e.en.orders.payNow), undefined);
@@ -175,7 +130,7 @@ test('Pay Now opens the checkout immediately, then confirms payment once and ref
     assert.equal(e.timers.size, 0);
 }));
 
-test('a blocked popup creates no payment voucher and leaves Pay Now enabled', async () => fixture(async e => {
+test('a blocked popup creates no Stripe checkout session and leaves Pay Now enabled', async () => fixture(async e => {
     await e.click(e.button(e.en.orders.payNow));
     assert.ok(document.body.textContent.includes(e.en.orders.popupBlocked));
     assert.equal(e.requests.some(request => request.method === 'POST'), false);
@@ -191,7 +146,7 @@ test('cancelling checkout keeps the order unpaid without displaying a false succ
     assert.equal(document.body.textContent.includes(e.en.modal.paySuccess), false);
     assert.equal(document.body.textContent.includes(e.en.orders.paymentFailed), false);
     assert.deepEqual(errors, [], 'cancellation must not trigger the shared API error dialog');
-}, { captureError: 'PayPal payment is not approved' }));
+}, { captureError: 'Stripe payment is not completed' }));
 
 test('checkout creation failure closes the empty popup and permits retry', async () => fixture(async e => {
     await e.click(e.button(e.en.orders.payNow));
@@ -201,23 +156,23 @@ test('checkout creation failure closes the empty popup and permits retry', async
     assert.equal(e.button(e.en.orders.payNow).disabled, false);
 }, { createError: true }));
 
-test('capture failures are shown without marking the order paid', async () => fixture(async e => {
+test('confirmation failures are shown without marking the order paid', async () => fixture(async e => {
     await e.click(e.button(e.en.orders.payNow));
     e.popup.closed = true; await e.tick();
-    assert.ok(document.body.textContent.includes('PayPal amount mismatch'));
+    assert.ok(document.body.textContent.includes('Stripe amount mismatch'));
     assert.equal(document.body.textContent.includes(e.en.modal.paySuccess), false);
     assert.equal(e.button(e.en.orders.payNow).disabled, false);
-}, { captureError: 'PayPal amount mismatch' }));
+}, { captureError: 'Stripe amount mismatch' }));
 
-test('an already approved voucher is confirmed directly without requesting approval again', async () => fixture(async e => {
+test('an already paid Stripe session is confirmed directly without opening Checkout again', async () => fixture(async e => {
     await e.click(e.button(e.en.orders.payNow));
     assert.equal(e.popup.location.href, '');
     assert.equal(e.popup.closed, true);
     assert.equal(e.requests.filter(request => request.url.endsWith('/pay')).length, 1);
     assert.ok(document.body.textContent.includes(e.en.modal.paySuccess));
-}, { paypalStatus: 'APPROVED' }));
+}, { stripeStatus: 'PAID' }));
 
-test('a confirmation retry resumes the pending voucher without another PayPal approval', async () => {
+test('a confirmation retry resumes the pending Stripe session without creating another session', async () => {
     const options = { captureError: 'Payment confirmation pending; retry without creating another order' };
     await fixture(async e => {
         await e.click(e.button(e.en.orders.payNow));
@@ -225,7 +180,7 @@ test('a confirmation retry resumes the pending voucher without another PayPal ap
         assert.ok(document.body.textContent.includes(options.captureError));
         await e.click(e.button(e.en.modal.confirm));
         options.captureError = null;
-        options.paypalStatus = 'CAPTURE_PENDING';
+        options.stripeStatus = 'CAPTURE_PENDING';
         e.popup.closed = false;
         e.popup.location.href = '';
         await e.click(e.button(e.en.orders.payNow));
@@ -233,12 +188,12 @@ test('a confirmation retry resumes the pending voucher without another PayPal ap
         assert.equal(e.popup.closed, true);
         const captures = e.requests.filter(request => request.url.endsWith('/pay'));
         assert.equal(captures.length, 2);
-        assert.ok(captures.every(request => JSON.parse(request.body).paypal_order_id === 'PAYPAL-ORDER'));
+        assert.ok(captures.every(request => JSON.parse(request.body).session_id === 'cs_test_order_1'));
         assert.ok(document.body.textContent.includes(e.en.modal.paySuccess));
     }, options);
 });
 
-test('switching accounts closes checkout and stops capture polling', async () => fixture(async e => {
+test('switching accounts closes checkout and stops confirmation polling', async () => fixture(async e => {
     await e.click(e.button(e.en.orders.payNow));
     await e.changeSession('account-b'); await e.tick();
     assert.equal(e.popup.closed, true);
@@ -254,8 +209,8 @@ test('leaving the page during initialization aborts the request and ignores its 
         await e.click(e.button(e.en.orders.payNow));
         await e.unmount();
         assert.equal(e.popup.closed, true);
-        assert.equal(e.requests.find(request => request.url.endsWith('/create-paypal-order')).signal.aborted, true);
-        await React.act(async () => resolve({ ok: true, json: async () => ({ id: 'LATE', approval_url: 'https://www.paypal.com/checkoutnow?token=LATE' }) }));
+        assert.equal(e.requests.find(request => request.url.endsWith('/create-checkout-session')).signal.aborted, true);
+        await React.act(async () => resolve({ ok: true, json: async () => ({ id: 'cs_late', checkout_url: 'https://checkout.stripe.com/c/pay/cs_late' }) }));
         assert.equal(e.popup.location.href, '');
         assert.equal(e.timers.size, 0);
     }, { createDeferred });
@@ -273,8 +228,8 @@ test('removing one kit updates quantity and subtotal without removing the whole 
     assert.ok(document.body.textContent.includes(e.en.orders.confirmRemoveOne));
     await e.click(e.button(e.en.modal.confirm));
     assert.equal(e.requests.find(request => request.method === 'DELETE').url, '/api/orders/items/kit-2');
-    assert.ok(document.body.textContent.includes('Quantity: 2 × $40.00'));
-    assert.ok(document.body.textContent.includes('Subtotal: $80.00'));
+    assert.ok(document.body.textContent.includes('Quantity: 2 × $40.00 USD'));
+    assert.ok(document.body.textContent.includes('Subtotal: $80.00 USD'));
 }));
 
 test('Cute orders open the print preview from the saved snapshot; older models retain their preview', async () => fixture(async e => {
@@ -287,7 +242,6 @@ test('Cute orders open the print preview from the saved snapshot; older models r
     assert.ok(document.querySelector('[data-preview="legacy"]').textContent.includes('/legacy.png'));
     assert.equal(document.querySelector('[data-preview="figure"]'), null);
 }));
-
 
 test('order kit details display purchased dimensions and materials per kit', async () => fixture(async e => {
     const detail = document.querySelector('details');
@@ -321,7 +275,6 @@ test('historical kit details clearly distinguish current catalog data from purch
     assert.equal(document.body.textContent.includes(kitSpecifications.dimensions), false);
 }));
 
-
 const savedSticker = require('./fixtures/order-sticker.json');
 test('order details retain the saved skin and publisher identity, and different sticker snapshots stay separate', async () => fixture(async e => {
     await e.renderDetails({ ...e.items[0], sticker_snapshot: savedSticker });
@@ -340,31 +293,11 @@ test('order details retain the saved skin and publisher identity, and different 
     assert.ok(document.body.textContent.includes(e.en.orders.legacyStickerSnapshot));
 }));
 
-test('unpaid PayPal shipping orders explain when the address will be confirmed', async () => fixture(async e => {
-    assert.ok(document.body.textContent.includes(e.en.figurePrint.commissionOrder.paypalAddress));
-    assert.ok(document.body.textContent.includes(e.en.orders.paypalAddressPending));
-    assert.equal(e.button(e.en.orders.payNow).disabled, false);
-}, { shippingSource: 'paypal' }));
-
-test('invalid PayPal addresses show actionable localized guidance without claiming payment success', async () => fixture(async e => {
-    await e.click(e.button(e.en.orders.payNow));
-    e.popup.closed = true; await e.tick();
-    assert.ok(document.body.textContent.includes(e.en.orders.paypalAddressInvalid));
-    assert.equal(document.body.textContent.includes('[object Object]'), false);
-    assert.equal(document.body.textContent.includes(e.en.modal.paySuccess), false);
-    assert.equal(e.button(e.en.orders.payNow).disabled, false);
-}, { shippingSource: 'paypal', captureError: { code: 'invalid_paypal_shipping_address', fields: { country: 'required' } } }));
-
-test('order history separates stacked savings and locks global-only vouchers', async () => fixture(async e => {
-    assert.ok(document.body.textContent.includes('Global discount (50%): −$90.00'));
-    assert.ok(document.body.textContent.includes('Creator discount: −$9.00'));
-}, { order: { ...creatorOrder, global_discount_bps: 5000, global_discount_amount: 90, creator_discount_amount: 9, discount_amount: 99, total_price: 81 } }));
-
-test('a global discount alone locks items after a PayPal voucher is issued', async () => fixture(async e => {
+test('a global discount locks items after a Stripe Checkout session is issued', async () => fixture(async e => {
     const buttons = Array.from(document.querySelectorAll('button')).filter(button => button.title === e.en.orders.deleteItem || button.getAttribute('aria-label') === e.en.orders.deleteItem);
-    assert.ok(document.body.textContent.includes('Global discount (50%): −$90.00'));
+    assert.ok(document.body.textContent.includes('Global discount (50%): −$90.00 USD'));
     assert.ok(buttons.length > 0 && buttons.every(button => button.disabled));
-}, { order: { global_discount_bps: 5000, global_discount_amount: 90, discount_amount: 90, total_price: 90, paypal_order_id: 'PAYPAL-GLOBAL' } }));
+}, { order: { global_discount_bps: 5000, global_discount_amount: 90, discount_amount: 90, total_price: 90, stripe_checkout_session_id: 'cs_global_1' } }));
 
 for (const [name, item, model] of [
     ['CUTE-10cm purchase specifications', { kit_specifications_snapshot: kitSpecifications }, 'cute10'],

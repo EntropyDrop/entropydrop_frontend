@@ -29,6 +29,7 @@ async function withDialog(options, check) {
     global.window = dom.window; global.document = dom.window.document; global.IS_REACT_ACT_ENVIRONMENT = true;
     dom.window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
     dom.window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
+    dom.window.HTMLElement.prototype.scrollIntoView = function () {};
     const requests = [], navigated = [], events = [], popups = [], timers = new Map();
     dom.window.open = () => {
         events.push('open');
@@ -41,7 +42,7 @@ async function withDialog(options, check) {
     dom.window.clearInterval = id => timers.delete(id);
     let closed = 0, session = options.guest ? null : 'account-a';
     const listeners = new Set();
-    const server = { stock: [{ model_type: 'Cute DIY Kit', price: 30, shipping_fee: 10, stock: 300, available: true, kit_specifications: kitSpecifications }], addresses: [addressA], status: 200, postStatus: 200, deleteStatus: 200, pendingPost: null, pendingLoad: null, ...options.server };
+    const server = { stock: [{ model_type: 'Cute DIY Kit', price: 30, shipping_fee: 10, stock: 300, available: true, kit_specifications: kitSpecifications }], addresses: [addressA], status: 200, addressStatus: 200, postStatus: 200, deleteStatus: 200, pendingPost: null, pendingLoad: null, ...options.server };
     const module = { exports: {} };
     vm.runInNewContext(await compiled, { module, exports: module.exports, console, AbortController, URL, document, window: dom.window, localStorage: dom.window.localStorage, Event: dom.window.Event, confirm: () => options.confirmDelete !== false,
         require(name) {
@@ -51,22 +52,11 @@ async function withDialog(options, check) {
             if (name.endsWith('/utils/api')) return { apiResponseJson: response => response.json(), apiFetch: async (url, init = {}) => {
                 requests.push({ url, ...init });
                 events.push(url);
-                if (url === '/api/creators/quote') {
-                    const { code, quantity } = JSON.parse(init.body);
-                    if (server.pendingQuote) await server.pendingQuote.promise;
-                    const offer = code === null ? server.defaultCreator || null : code ? server.creatorOffers?.[code] || (server.defaultCreator?.code === code ? server.defaultCreator : null) : null;
-                    if (server.quoteError || (code && !offer)) return { ok: false, status: 400, json: async () => ({ detail: server.quoteError || 'creator_code_invalid' }) };
-                    const product = server.stock.find(product => product.model_type === 'Cute DIY Kit');
-                    const subtotal = (product?.price || 0) * quantity, shipping_fee = product?.shipping_fee || 0;
-                    const global_discount_amount = Math.round(subtotal * (product?.global_discount_bps || 0) / 100) / 100;
-                    const creator_discount_amount = (subtotal - global_discount_amount) * (offer?.discount_percent || 0) / 100;
-                    const discount_amount = global_discount_amount + creator_discount_amount;
-                    return { ok: true, json: async () => ({ offer: offer ? { ...offer } : null, subtotal, shipping_fee, discount_amount, global_discount_amount, creator_discount_amount, global_discount_bps: product?.global_discount_bps, global_discount_version: product?.global_discount_version, total_price: subtotal - discount_amount + shipping_fee }) };
-                }
-                if (url.endsWith('/create-paypal-order')) return { ok: !server.checkoutError, status: server.checkoutError ? 500 : 200, json: async () => server.checkoutError ? { detail: server.checkoutError } : { id: 'PAYPAL-DIRECT', status: server.paypalStatus || 'CREATED', approval_url: 'https://www.sandbox.paypal.com/checkoutnow?token=PAYPAL-DIRECT' } };
+                if (url === '/api/orders/payment-status') return { ok: true, status: 200, json: async () => ({ payment_enabled: true }) };
+                if (url.endsWith('/create-checkout-session')) return { ok: !server.checkoutError, status: server.checkoutError ? 500 : 200, json: async () => server.checkoutError ? { detail: server.checkoutError } : { id: 'cs_test_direct_1', status: server.stripeStatus || 'open', checkout_url: 'https://checkout.stripe.com/c/pay/cs_test_direct_1' } };
                 if (url.endsWith('/pay')) return { ok: !server.captureError, status: server.captureError ? 400 : 200, json: async () => server.captureError ? { detail: server.captureError } : { id: 'order-a', status: 'paid' } };
                 const post = init.method === 'POST';
-                if (post && server.pendingPost) await server.pendingPost.promise;
+                if (post && url === '/api/orders' && server.pendingPost) await server.pendingPost.promise;
                 if (!post && server.pendingLoad) await server.pendingLoad.promise;
                 if (init.method === 'PUT') server.addresses = server.addresses.map(address => address.id === url.split('/').at(-1) ? { ...address, ...JSON.parse(init.body) } : address);
                 if (init.method === 'DELETE') {
@@ -74,9 +64,13 @@ async function withDialog(options, check) {
                     if (server.deleteStatus === 200) server.addresses = server.addresses.filter(address => address.id !== url.split('/').at(-1));
                     return { ok: server.deleteStatus === 200, status: server.deleteStatus };
                 }
-                if (url === '/api/addresses' && server.failAddressRefresh && requests.some(request => request.method === 'DELETE')) return { ok: false, status: 500 };
+                if (url === '/api/addresses') {
+                    if (server.failAddressRefresh && requests.some(request => request.method === 'DELETE')) return { ok: false, status: 500, json: async () => ({}) };
+                    if (server.addressStatus !== 200) return { ok: false, status: server.addressStatus, json: async () => ({}) };
+                    return { ok: true, status: 200, json: async () => server.addresses };
+                }
                 const status = post ? server.postStatus : server.status;
-                return { ok: status === 200, status, json: async () => url.includes('model-stock') ? server.stock : url === '/api/addresses' ? server.addresses : server.postError ? { detail: server.postError } : { id: 'order-a' } };
+                return { ok: status === 200, status, json: async () => url.includes('model-stock') ? server.stock : server.postError ? { detail: server.postError } : { id: 'order-a' } };
             } };
             if (name === '@iconify/react') return { Icon: () => null };
             if (name.endsWith('/components/GoogleSignInButton')) return { GoogleSignInButton: () => React.createElement('button', null, 'Google sign in') };
@@ -91,8 +85,9 @@ async function withDialog(options, check) {
     const click = element => React.act(async () => { assert.ok(element); element.click(); });
     try {
         await React.act(async () => root.render(React.createElement(FigureCommissionDialog, { current: en, source, model: FIGURE_MODELS[0], onClose: () => { closed++; } })));
-        if (options.addressBook) await click(document.querySelector('input[value="address_book"]'));
-        await check({ server, requests, navigated, button, click, en, popups, timers, events, closed: () => closed, submit: () => button(en.figurePrint.commissionOrder.checkout), buyNow: () => button(en.figurePrint.commissionOrder.buyNow),
+        await check({ server, requests, navigated, button, click, en, popups, timers, events, closed: () => closed,
+            submit: () => button(en.figurePrint.commissionOrder.checkout),
+            buyNow: () => Array.from(document.querySelectorAll('button')).find(el => el.textContent === en.figurePrint.commissionOrder.buying || el.textContent.startsWith(en.figurePrint.commissionOrder.buyNow)),
             resolve: pending => React.act(async () => pending.resolve()),
             tick: () => React.act(async () => { for (const callback of Array.from(timers.values())) callback(); }),
             switchAccount: account => React.act(async () => { session = account; listeners.forEach(listener => listener()); }),
@@ -105,21 +100,20 @@ async function withDialog(options, check) {
     }
 }
 
-test('commissioning defaults to PayPal shipping without loading addresses, then opens Orders', async () => {
+test('commissioning loads US address book, shows USD DDP & 14+ badges without creator or PayPal controls, then opens Orders', async () => {
     await withDialog({}, async env => {
-        assert.ok(document.body.textContent.includes('$30.00'));
-        assert.equal(document.body.textContent.includes('Moving parts in the preview'), false);
-        assert.equal(document.body.textContent.includes('Review the final total'), false);
-        assert.equal(document.body.textContent.includes('300 kits'), false);
-        assert.equal(document.body.textContent.includes('Available stock'), false);
-        for (const label of ['$10.00 per order', '2 days', '10 business days', 'CUTE-10cm DIY kit', kitSpecifications.assembly_note]) {
-            assert.ok(document.body.textContent.includes(label));
+        const t = env.en.figurePrint.commissionOrder;
+        assert.ok(document.body.textContent.includes('$30.00 USD'));
+        assert.ok(document.body.textContent.includes(t.usDdpBadge));
+        assert.ok(document.body.textContent.includes(t.collectibleBadge));
+        assert.equal(document.body.textContent.includes('PayPal'), false);
+        assert.equal(document.body.textContent.includes('Creator'), false);
+        for (const label of ['$10.00 USD per order (DDP)', '2 days', '10 business days', 'CUTE-10cm DIY kit', kitSpecifications.assembly_note]) {
+            assert.ok(document.body.textContent.includes(label), `missing label: ${label}`);
         }
         const details = Object.fromEntries(Array.from(document.querySelectorAll('dt')).map(term => [term.textContent, term.nextElementSibling.textContent]));
-        const t = env.en.figurePrint.commissionOrder;
-        assert.equal(details[t.shipping], '$10.00 per order');
+        assert.equal(details[t.shipping], '$10.00 USD per order (DDP)');
         assert.equal(details[t.production], '2 days');
-        assert.equal(document.body.textContent.includes('after approval'), false);
         assert.equal(details[t.productName], 'CUTE-10cm DIY kit');
         assert.equal(details[t.customSkinId], 'skin-a');
         assert.equal(details[t.dimensions], kitSpecifications.dimensions);
@@ -131,72 +125,9 @@ test('commissioning defaults to PayPal shipping without loading addresses, then 
         assert.equal(env.navigated.length, 0);
         assert.equal(env.button(env.en.modal.cancel).disabled, true);
         await env.resolve(pending);
-        assert.equal(env.requests.some(request => request.url === '/api/addresses'), false);
         const post = env.requests.find(request => request.url === '/api/orders' && request.method === 'POST');
-        assert.deepEqual(JSON.parse(post.body), { order_type: 'print', log_id: 'skin-a', model_type: 'Cute DIY Kit', shipping_source: 'paypal', quantity: 1, sticker_language: 'en', creator_code: '', expected_shipping_fee: 10 });
+        assert.deepEqual(JSON.parse(post.body), { order_type: 'print', log_id: 'skin-a', model_type: 'Cute DIY Kit', shipping_source: 'address_book', address_id: addressA.id, quantity: 1, sticker_language: 'en', expected_shipping_fee: 10 });
         assert.deepEqual(env.navigated, ['/skin/orders']);
-    });
-});
-
-const creatorA = { code: 'ALPHA', creator_name: 'Creator A', discount_percent: 10, version: 1 };
-const creatorB = { code: 'BETA', creator_name: 'Creator B', discount_percent: 20, version: 2 };
-async function enterCreatorCode(code) {
-    if (!document.querySelector('input[placeholder="Enter a creator code"]')) {
-        await React.act(async () => document.querySelector('button[aria-expanded="false"][aria-controls$="-editor"]').click());
-    }
-    await React.act(async () => {
-        const input = document.querySelector('input[placeholder="Enter a creator code"]');
-        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input, code);
-        input.dispatchEvent(new window.Event('input', { bubbles: true }));
-    });
-}
-
-test('applied creator codes collapse behind Edit and a replacement changes only the submitted order', async () => {
-    await withDialog({ server: { defaultCreator: creatorA, creatorOffers: { BETA: creatorB } } }, async env => {
-        assert.equal(document.querySelectorAll('input[placeholder="Enter a creator code"]').length, 0);
-        assert.ok(document.body.textContent.includes('Applied: ALPHA · 10% off'));
-        await env.click(env.button(env.en.nav.edit));
-        assert.equal(document.querySelector('input[placeholder="Enter a creator code"]').value, 'ALPHA');
-        await env.click(env.button(env.en.creatorCodes.apply));
-        assert.equal(document.querySelectorAll('input[placeholder="Enter a creator code"]').length, 0);
-        assert.ok(document.body.textContent.includes('$37.00'));
-        await enterCreatorCode('beta'); await env.click(env.button(env.en.creatorCodes.apply));
-        assert.ok(document.body.textContent.includes('$34.00'));
-        assert.ok(document.body.textContent.includes('BETA'));
-        assert.equal(document.querySelectorAll('input[placeholder="Enter a creator code"]').length, 0);
-        assert.equal(env.server.defaultCreator.code, 'ALPHA');
-        const select = document.querySelector('select');
-        await React.act(async () => { select.value = '2'; select.dispatchEvent(new window.Event('change', { bubbles: true })); });
-        assert.ok(document.body.textContent.includes('$58.00'));
-        await env.click(env.submit());
-        const body = JSON.parse(env.requests.find(request => request.url === '/api/orders').body);
-        assert.equal(body.creator_code, 'BETA'); assert.equal(body.creator_offer_version, 2);
-    });
-});
-
-test('an invalid replacement preserves the applied code and discount, and removing it restores the full price', async () => {
-    await withDialog({ server: { defaultCreator: creatorA } }, async env => {
-        await enterCreatorCode('MISSING'); await env.click(env.button(env.en.creatorCodes.apply));
-        assert.ok(document.body.textContent.includes(env.en.creatorCodes.invalid));
-        assert.ok(document.body.textContent.includes('$37.00'));
-        assert.equal(env.submit().disabled, false);
-        await env.click(env.button(env.en.creatorCodes.remove));
-        assert.ok(document.body.textContent.includes('$40.00'));
-        await env.click(env.submit());
-        assert.equal(JSON.parse(env.requests.find(request => request.url === '/api/orders').body).creator_code, '');
-    });
-});
-
-test('checkout waits for a creator quote and ignores a pending replacement after logout', async () => {
-    await withDialog({ server: { defaultCreator: creatorA, creatorOffers: { BETA: creatorB } } }, async env => {
-        const pending = deferred(); env.server.pendingQuote = pending;
-        await enterCreatorCode('BETA'); await env.click(env.button(env.en.creatorCodes.apply));
-        assert.equal(env.submit().disabled, true); assert.equal(env.buyNow().disabled, true);
-        await env.click(env.buyNow()); assert.equal(env.requests.some(request => request.url === '/api/orders'), false);
-        const quote = env.requests.filter(request => request.url === '/api/creators/quote').at(-1);
-        await env.switchAccount(null); await env.resolve(pending);
-        assert.equal(quote.signal.aborted, true);
-        assert.equal(env.requests.some(request => request.url === '/api/orders'), false);
     });
 });
 
@@ -255,14 +186,15 @@ test('unavailable order data is retryable and never enables ordering', async () 
     });
 });
 
-
-test('kit quantity updates the total and is sent in one atomic order request', async () => {
+test('kit quantity updates the total and Buy button amount and is sent in one atomic order request', async () => {
     await withDialog({}, async env => {
-        assert.ok(document.body.textContent.includes('$40.00'));
+        assert.ok(document.body.textContent.includes('$40.00 USD'));
+        assert.ok(env.buyNow().textContent.includes('$40.00 USD'));
         const select = document.querySelector('select');
         await React.act(async () => { select.value = '3'; select.dispatchEvent(new window.Event('change', { bubbles: true })); });
-        assert.ok(document.body.textContent.includes('$100.00'));
-        assert.ok(document.body.textContent.includes('$10.00 per order'));
+        assert.ok(document.body.textContent.includes('$100.00 USD'));
+        assert.ok(env.buyNow().textContent.includes('$100.00 USD'));
+        assert.ok(document.body.textContent.includes('$10.00 USD per order (DDP)'));
         const pending = deferred(); env.server.pendingPost = pending;
         await env.click(env.submit());
         assert.equal(select.disabled, true);
@@ -281,7 +213,6 @@ test('quantity selection respects available stock and the 10-kit order limit', a
         assert.equal(document.querySelectorAll('select option').length, 10);
     });
 });
-
 
 test('kit details come from the catalog response, including future model specifications', async () => {
     const specifications = { product_name: 'Catalog-only product', dimensions: 'Approx. 8 × 5 × 3 cm', materials: [{ name: 'New part', quantity: 2 }], assembly_note: 'Catalog assembly instructions.' };
@@ -308,7 +239,7 @@ function addressCard(street) {
 }
 
 test('an incomplete selected address blocks adding a kit until its recipient is saved', async () => {
-    await withDialog({ addressBook: true, server: { addresses: [{ ...addressA, recipient_name: '' }] } }, async env => {
+    await withDialog({ server: { addresses: [{ ...addressA, recipient_name: '' }] } }, async env => {
         assert.equal(env.submit().disabled, true);
         assert.ok(document.querySelector('footer').textContent.includes(env.en.address.completeAddress));
         await env.click(env.button(env.en.figurePrint.commissionOrder.change));
@@ -324,8 +255,16 @@ test('an incomplete selected address blocks adding a kit until its recipient is 
     });
 });
 
+test('a non-US legacy address shows US-only DDP guidance and blocks checkout until corrected', async () => {
+    await withDialog({ server: { addresses: [{ ...addressA, country: 'GB', state: '', city: 'London', zip_code: 'SW1A 1AA', phone: '+44 7700900123' }] } }, async env => {
+        assert.equal(env.submit().disabled, true);
+        assert.equal(env.buyNow().disabled, true);
+        assert.ok(document.querySelector('footer').textContent.includes(env.en.address.validation.country_unsupported));
+    });
+});
+
 test('deleting an explicitly selected address clears checkout until another address is selected', async () => {
-    await withDialog({ addressBook: true, server: { addresses: [addressA, addressB] } }, async env => {
+    await withDialog({ server: { addresses: [addressA, addressB] } }, async env => {
         await env.click(env.button(env.en.figurePrint.commissionOrder.change));
         await env.click(addressCard(addressB.detail_address));
         assert.ok(document.querySelector('footer').textContent.includes(addressB.detail_address));
@@ -347,7 +286,7 @@ test('deleting an explicitly selected address clears checkout until another addr
 });
 
 for (const failAddressRefresh of [false, true]) test(`deleting the last address clears checkout even when refreshing fails: ${failAddressRefresh}`, async () => {
-    await withDialog({ addressBook: true, server: { failAddressRefresh } }, async env => {
+    await withDialog({ server: { failAddressRefresh } }, async env => {
         await env.click(env.button(env.en.figurePrint.commissionOrder.change));
         await env.click(env.button(env.en.address.deleteAddress));
         assert.equal(document.body.textContent.includes(addressA.detail_address), false);
@@ -358,7 +297,7 @@ for (const failAddressRefresh of [false, true]) test(`deleting the last address 
 });
 
 test('deleting a different address keeps the selected shipping address', async () => {
-    await withDialog({ addressBook: true, server: { addresses: [addressA, addressB] } }, async env => {
+    await withDialog({ server: { addresses: [addressA, addressB] } }, async env => {
         await env.click(env.button(env.en.figurePrint.commissionOrder.change));
         await env.click(addressCard(addressB.detail_address).querySelector(`[aria-label="${env.en.address.deleteAddress}"]`));
         assert.ok(document.querySelector('footer').textContent.includes(addressA.detail_address));
@@ -367,7 +306,7 @@ test('deleting a different address keeps the selected shipping address', async (
 });
 
 for (const [label, options] of [['cancelled', { confirmDelete: false }], ['failed', { server: { deleteStatus: 500 } }]]) test(`${label} deletion keeps the address in checkout and in the picker`, async () => {
-    await withDialog({ ...options, addressBook: true }, async env => {
+    await withDialog(options, async env => {
         await env.click(env.button(env.en.figurePrint.commissionOrder.change));
         await env.click(env.button(env.en.address.deleteAddress));
         assert.ok(addressCard(addressA.detail_address));
@@ -377,90 +316,39 @@ for (const [label, options] of [['cancelled', { confirmDelete: false }], ['faile
     });
 });
 
-test('PayPal shipping can be used without any saved address', async () => {
-    await withDialog({ server: { addresses: [] } }, async env => {
-        assert.equal(document.querySelector('input[value="paypal"]').checked, true);
-        assert.equal(env.submit().disabled, false);
-        assert.equal(env.requests.some(request => request.url === '/api/addresses'), false);
-        await env.click(env.submit());
-        const data = JSON.parse(env.requests.find(request => request.url === '/api/orders' && request.method === 'POST').body);
-        assert.equal(data.shipping_source, 'paypal');
-        assert.equal('address_id' in data, false);
-    });
-});
-
-test('switching to address book requires a complete address and sends its source', async () => {
-    await withDialog({ addressBook: true }, async env => {
-        assert.equal(document.querySelector('input[value="address_book"]').checked, true);
-        assert.ok(document.querySelector('footer').textContent.includes(addressA.recipient_name));
-        await env.click(env.submit());
-        const data = JSON.parse(env.requests.find(request => request.url === '/api/orders' && request.method === 'POST').body);
-        assert.equal(data.shipping_source, 'address_book');
-        assert.equal(data.address_id, addressA.id);
-    });
-});
-
-test('switching back to PayPal clears the address requirement and omits a previously selected address', async () => {
-    for (const addresses of [[], [{ ...addressA, recipient_name: '' }], [addressA]]) {
-        await withDialog({ addressBook: true, server: { addresses } }, async env => {
-            assert.equal(env.submit().disabled, !addresses[0]?.recipient_name);
-            await env.click(document.querySelector('input[value="paypal"]'));
-            assert.equal(env.submit().disabled, false);
-            await env.click(env.submit());
-            const data = JSON.parse(env.requests.find(request => request.url === '/api/orders' && request.method === 'POST').body);
-            assert.equal(data.shipping_source, 'paypal');
-            assert.equal('address_id' in data, false);
-        });
-    }
-});
-
-test('address-book failure does not block PayPal shipping', async () => {
-    await withDialog({}, async env => {
-        env.server.status = 500;
-        await env.click(document.querySelector('input[value="address_book"]'));
+test('address-book loading failure disables checkout and offers retry', async () => {
+    await withDialog({ server: { addressStatus: 500 } }, async env => {
         assert.equal(env.submit().disabled, true);
         assert.ok(document.body.textContent.includes(env.en.figurePrint.commissionOrder.addressLoadFailed));
-        await env.click(document.querySelector('input[value="paypal"]'));
+        env.server.addressStatus = 200;
+        await env.click(env.button(env.en.figurePrint.retry));
         assert.equal(env.submit().disabled, false);
-        await env.click(env.submit());
-        assert.equal(env.navigated.length, 1);
     });
 });
 
-test('Buy Now follows Add to cart, opens PayPal in the click, and pays only its new order', async () => {
+test('Buy Now follows Add to cart, opens Stripe Checkout in the click, and pays only its new order', async () => {
     await withDialog({}, async env => {
         assert.equal(env.submit().nextElementSibling, env.buyNow());
         const select = document.querySelector('select');
         await React.act(async () => { select.value = '3'; select.dispatchEvent(new window.Event('change', { bubbles: true })); });
         env.events.length = 0;
         await env.click(env.buyNow());
-        assert.deepEqual(env.events.slice(0, 3), ['open', '/api/orders', '/api/orders/order-a/create-paypal-order']);
+        assert.deepEqual(env.events.slice(0, 3), ['open', '/api/orders', '/api/orders/order-a/create-checkout-session']);
         const create = env.requests.find(request => request.url === '/api/orders' && request.method === 'POST');
-        assert.deepEqual(JSON.parse(create.body), { order_type: 'print', log_id: 'skin-a', model_type: 'Cute DIY Kit', shipping_source: 'paypal', quantity: 3, sticker_language: 'en', creator_code: '', expected_shipping_fee: 10, checkout_mode: 'buy_now' });
-        assert.equal(env.popups[0].location.href, 'https://www.sandbox.paypal.com/checkoutnow?token=PAYPAL-DIRECT');
+        assert.deepEqual(JSON.parse(create.body), { order_type: 'print', log_id: 'skin-a', model_type: 'Cute DIY Kit', shipping_source: 'address_book', address_id: addressA.id, quantity: 3, sticker_language: 'en', expected_shipping_fee: 10, checkout_mode: 'buy_now' });
+        assert.equal(env.popups[0].location.href, 'https://checkout.stripe.com/c/pay/cs_test_direct_1');
         assert.deepEqual(env.navigated, []);
         assert.equal(env.closed(), 0);
         assert.equal(env.submit().disabled, true);
         assert.equal(select.disabled, true);
-        assert.equal(document.querySelector('fieldset').disabled, true);
         env.popups[0].closed = true;
         await env.tick(); await env.tick();
         const captures = env.requests.filter(request => request.url.endsWith('/pay'));
         assert.equal(captures.length, 1);
-        assert.deepEqual(JSON.parse(captures[0].body), { paypal_order_id: 'PAYPAL-DIRECT' });
+        assert.deepEqual(JSON.parse(captures[0].body), { session_id: 'cs_test_direct_1' });
         assert.deepEqual(env.navigated, ['/skin/orders?order=order-a']);
         assert.equal(env.closed(), 1);
         assert.equal(env.timers.size, 0);
-    });
-});
-
-test('Buy Now respects the selected address-book address', async () => {
-    await withDialog({ addressBook: true }, async env => {
-        await env.click(env.buyNow());
-        const data = JSON.parse(env.requests.find(request => request.url === '/api/orders').body);
-        assert.equal(data.shipping_source, 'address_book');
-        assert.equal(data.address_id, addressA.id);
-        assert.equal(data.checkout_mode, 'buy_now');
     });
 });
 
@@ -481,18 +369,18 @@ test('double clicks and a simultaneous Add to cart cannot create duplicate direc
         assert.equal(env.popups.length, 1);
         assert.equal(env.requests.filter(request => request.url === '/api/orders').length, 1);
         await env.resolve(pending);
-        assert.equal(env.requests.filter(request => request.url.endsWith('/create-paypal-order')).length, 1);
+        assert.equal(env.requests.filter(request => request.url.endsWith('/create-checkout-session')).length, 1);
     });
 });
 
-for (const captureError of ['PayPal payment is not approved', 'Payment confirmation pending; retry without creating another order']) test(`Buy Now retries the same local order after ${captureError}`, async () => {
+for (const captureError of ['Stripe payment is not completed', 'Payment confirmation pending; retry without creating another order']) test(`Buy Now retries the same local order after ${captureError}`, async () => {
     await withDialog({ server: { captureError } }, async env => {
         await env.click(env.buyNow());
         env.popups[0].closed = true; await env.tick();
         assert.equal(env.navigated.length, 0);
         assert.equal(env.buyNow().disabled, false);
         env.server.captureError = null;
-        env.server.paypalStatus = 'CAPTURE_PENDING';
+        env.server.stripeStatus = 'CAPTURE_PENDING';
         await env.click(env.buyNow());
         assert.equal(env.requests.filter(request => request.url === '/api/orders').length, 1);
         assert.deepEqual(env.navigated, ['/skin/orders?order=order-a']);
@@ -503,7 +391,7 @@ test('direct-order creation errors close the popup and leave both actions availa
     await withDialog({ server: { postStatus: 500 } }, async env => {
         await env.click(env.buyNow());
         assert.equal(env.popups[0].closed, true);
-        assert.equal(env.requests.some(request => request.url.endsWith('/create-paypal-order')), false);
+        assert.equal(env.requests.some(request => request.url.endsWith('/create-checkout-session')), false);
         assert.equal(env.buyNow().disabled, false);
         assert.equal(env.submit().disabled, false);
         assert.ok(document.querySelector('[role="alert"]').textContent.includes(env.en.figurePrint.commissionOrder.createFailed));
@@ -518,12 +406,12 @@ test('changing account during direct-order creation aborts checkout and ignores 
         await env.resolve(pending);
         assert.equal(env.popups[0].closed, true);
         assert.equal(env.requests.find(request => request.url === '/api/orders').signal.aborted, true);
-        assert.equal(env.requests.some(request => request.url.endsWith('/create-paypal-order')), false);
+        assert.equal(env.requests.some(request => request.url.endsWith('/create-checkout-session')), false);
         assert.deepEqual(env.navigated, []);
     });
 });
 
-for (const options of [{ guest: true }, { addressBook: true, server: { addresses: [] } }, { server: { stock: [] } }]) test(`Buy Now keeps existing sign-in, address and stock requirements: ${JSON.stringify(options)}`, async () => {
+for (const options of [{ guest: true }, { server: { addresses: [] } }, { server: { stock: [] } }]) test(`Buy Now keeps existing sign-in, address and stock requirements: ${JSON.stringify(options)}`, async () => {
     await withDialog(options, async env => {
         if (options.guest) assert.equal(env.buyNow(), undefined);
         else {
@@ -535,28 +423,27 @@ for (const options of [{ guest: true }, { addressBook: true, server: { addresses
     });
 });
 
-test('editing the saved address after cancelling Buy Now creates an order with the updated address', async () => {
-    await withDialog({ addressBook: true, server: { captureError: 'PayPal payment is not approved' } }, async env => {
+test('selecting a different saved address after cancelling Buy Now creates a new order with the updated address', async () => {
+    await withDialog({ server: { addresses: [addressA, addressB], captureError: 'Stripe payment is not completed' } }, async env => {
         await env.click(env.buyNow());
         env.popups[0].closed = true; await env.tick();
-        env.server.addresses = [{ ...addressA, recipient_name: 'Updated Recipient' }];
-        await env.click(document.querySelector('input[value="paypal"]'));
-        await env.click(document.querySelector('input[value="address_book"]'));
-        assert.ok(document.querySelector('footer').textContent.includes('Updated Recipient'));
+        await env.click(env.button(env.en.figurePrint.commissionOrder.change));
+        await env.click(addressCard(addressB.detail_address));
+        assert.ok(document.querySelector('footer').textContent.includes(addressB.detail_address));
         await env.click(env.buyNow());
-        assert.equal(env.requests.filter(request => request.url === '/api/orders').length, 2);
+        assert.equal(env.requests.filter(request => request.url === '/api/orders' && request.method === 'POST').length, 2);
     });
 });
 
-test('PayPal initialization failure can retry without creating another direct order', async () => {
+test('Stripe initialization failure can retry without creating another direct order', async () => {
     await withDialog({ server: { checkoutError: 'Checkout unavailable' } }, async env => {
         await env.click(env.buyNow());
         assert.equal(env.popups[0].closed, true);
         assert.ok(document.querySelector('[role="alert"]').textContent.includes('Checkout unavailable'));
         env.server.checkoutError = null;
         await env.click(env.buyNow());
-        assert.equal(env.requests.filter(request => request.url === '/api/orders').length, 1);
-        assert.ok(env.popups[1].location.href.includes('PAYPAL-DIRECT'));
+        assert.equal(env.requests.filter(request => request.url === '/api/orders' && request.method === 'POST').length, 1);
+        assert.ok(env.popups[1].location.href.includes('cs_test_direct_1'));
     });
 });
 
@@ -566,43 +453,34 @@ test('closing the popup during direct-order creation does not launch payment aft
         await env.click(env.buyNow());
         env.popups[0].closed = true;
         await env.resolve(pending);
-        assert.equal(env.requests.some(request => request.url.endsWith('/create-paypal-order')), false);
+        assert.equal(env.requests.some(request => request.url.endsWith('/create-checkout-session')), false);
         assert.equal(env.buyNow().disabled, false);
         assert.equal(env.navigated.length, 0);
         env.server.pendingPost = null;
         await env.click(env.buyNow());
-        assert.equal(env.requests.filter(request => request.url === '/api/orders').length, 1);
-        assert.ok(env.popups[1].location.href.includes('PAYPAL-DIRECT'));
+        assert.equal(env.requests.filter(request => request.url === '/api/orders' && request.method === 'POST').length, 1);
+        assert.ok(env.popups[1].location.href.includes('cs_test_direct_1'));
     });
 });
 
 const discountedStock = [{ model_type: 'Cute DIY Kit', price: 30, discounted_price: 15, global_discount_bps: 5000, global_discount_version: 3, shipping_fee: 10, stock: 300, available: true, kit_specifications: kitSpecifications }];
-test('checkout shows global and creator savings separately and submits the quote version', async () => withDialog({ server: { stock: discountedStock, defaultCreator: { code: 'ALPHA', discount_percent: 10, version: 1 } } }, async e => {
+test('checkout shows global discount savings and submits the global_discount_version', async () => withDialog({ server: { stock: discountedStock } }, async e => {
     assert.equal(document.querySelector('del').textContent, '$30.00');
     assert.ok(document.body.textContent.includes('50% off'));
     const rows = Array.from(document.querySelectorAll('dt'));
-    assert.equal(rows.find(row => row.textContent === e.en.figureDiscount.discount).nextElementSibling.textContent, '−$15.00');
-    assert.equal(rows.find(row => row.textContent === e.en.creatorCodes.discount).nextElementSibling.textContent, '−$1.50');
-    assert.equal(rows.find(row => row.textContent === e.en.figurePrint.commissionOrder.total).nextElementSibling.textContent, '$23.50');
+    assert.equal(rows.find(row => row.textContent === e.en.figureDiscount.discount).nextElementSibling.textContent, '−$15.00 USD');
+    assert.equal(rows.find(row => row.textContent === e.en.figurePrint.commissionOrder.total).nextElementSibling.textContent, '$25.00 USD');
     await e.click(e.submit());
     const body = JSON.parse(e.requests.find(r => r.url === '/api/orders' && r.method === 'POST').body);
     assert.equal(body.global_discount_version, 3);
-    assert.equal(body.creator_code, 'ALPHA');
+    assert.equal(body.creator_code, undefined);
     assert.equal(body.total_price, undefined);
 }));
-test('guests see the global discount and shipping without a creator quote', async () => withDialog({ guest: true, server: { stock: discountedStock } }, async e => {
-    const rows = Array.from(document.querySelectorAll('dt'));
-    assert.equal(rows.find(row => row.textContent === e.en.figurePrint.commissionOrder.total).nextElementSibling.textContent, '$25.00');
-    assert.equal(e.requests.some(r => r.url === '/api/creators/quote'), false);
-}));
 
-test('removing a creator code keeps the global discount in place', async () => withDialog({ server: { stock: discountedStock, defaultCreator: creatorA } }, async e => {
-    await e.click(e.button(e.en.nav.edit));
-    await e.click(e.button(e.en.creatorCodes.remove));
+test('guests see the global discount and US DDP shipping', async () => withDialog({ guest: true, server: { stock: discountedStock } }, async e => {
     const rows = Array.from(document.querySelectorAll('dt'));
-    assert.equal(rows.find(row => row.textContent === e.en.figurePrint.commissionOrder.total).nextElementSibling.textContent, '$25.00');
-    assert.equal(rows.some(row => row.textContent === e.en.creatorCodes.discount), false);
-    assert.ok(document.body.textContent.includes('50% off'));
+    assert.equal(rows.find(row => row.textContent === e.en.figurePrint.commissionOrder.total).nextElementSibling.textContent, '$25.00 USD');
+    assert.equal(e.requests.some(r => r.url === '/api/creators/quote'), false);
 }));
 
 test('a changed promotion refreshes the checkout quote before retrying the order', async () => withDialog({ server: { stock: structuredClone(discountedStock) } }, async e => {
@@ -612,7 +490,7 @@ test('a changed promotion refreshes the checkout quote before retrying the order
     await e.click(e.submit());
     assert.ok(document.body.textContent.includes(e.en.figureDiscount.changed));
     assert.ok(document.body.textContent.includes('25% off'));
-    assert.ok(document.body.textContent.includes('$32.50'));
+    assert.ok(document.body.textContent.includes('$32.50 USD'));
     assert.equal(e.closed(), 0);
     e.server.postStatus = 200; e.server.postError = null;
     await e.click(e.submit());
@@ -621,10 +499,9 @@ test('a changed promotion refreshes the checkout quote before retrying the order
     assert.equal(submitted[1].global_discount_version, 4);
 }));
 
-
 test('checkout shows the configured $12.90 shipping fee once per order', async () => withDialog({ server: { stock: [{ ...discountedStock[0], shipping_fee: 12.9 }] } }, async e => {
-    assert.ok(document.body.textContent.includes('$12.90 per order'));
-    assert.ok(document.body.textContent.includes('$27.90'));
+    assert.ok(document.body.textContent.includes('$12.90 USD per order (DDP)'));
+    assert.ok(document.body.textContent.includes('$27.90 USD'));
     await e.click(e.submit());
     const request = e.requests.find(r => r.url === '/api/orders' && r.method === 'POST');
     assert.equal(JSON.parse(request.body).expected_shipping_fee, 12.9);
@@ -635,8 +512,8 @@ test('a changed shipping fee refreshes both the shipping line and total before r
     e.server.postStatus = 409; e.server.postError = 'figure_shipping_changed';
     await e.click(e.submit());
     assert.ok(document.body.textContent.includes(e.en.figureShipping.changed));
-    assert.ok(document.body.textContent.includes('$12.90 per order'));
-    assert.ok(document.body.textContent.includes('$27.90'));
+    assert.ok(document.body.textContent.includes('$12.90 USD per order (DDP)'));
+    assert.ok(document.body.textContent.includes('$27.90 USD'));
     assert.equal(e.closed(), 0);
     e.server.postStatus = 200; e.server.postError = null;
     await e.click(e.submit());

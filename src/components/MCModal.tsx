@@ -20,7 +20,6 @@ import { formatDate } from '../utils/date'
 import { GoogleSignInButton } from './GoogleSignInButton'
 import { LoadingSpinner } from './LoadingPlaceholder'
 import { createFigureSource, figureOrigamiPath, figurePrintPath } from '../pages/figure/print/figureSource'
-import { googleLoginPayload } from '../utils/creatorReferral'
 
 
 export interface Collection {
@@ -703,7 +702,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
         try {
             const res = await apiFetch('/api/auth/google', {
                 method: 'POST',
-                body: JSON.stringify(googleLoginPayload(credentialResponse.credential))
+                body: JSON.stringify({ token: credentialResponse.credential })
             })
             if (res.ok) {
                 const data = await apiResponseJson(res)

@@ -1,6 +1,3 @@
-export const paypalCategories = ['payment', 'refund_reversal', 'fee', 'transfer', 'currency_conversion', 'other'] as const
-export type PayPalCategory = typeof paypalCategories[number]
-
 export interface LedgerEntry {
     id: string
     date: string
@@ -20,9 +17,11 @@ export interface LedgerEntry {
 
 export interface LedgerSync {
     generated_at?: string
-    paypal?: { last_synced_at?: string | null }
     aws?: { last_synced_at?: string | null }
+    stripe?: { last_synced_at?: string | null }
 }
+
+const ALLOWED_LEDGER_PROVIDERS = new Set(['aws', 'stripe', 'bank'])
 
 function parseAmount(value: unknown): number {
     if (typeof value === 'number') return Number.isFinite(value) ? value : 0
@@ -42,47 +41,41 @@ export function ledgerFlows(entry: LedgerEntry) {
     }
 }
 
-/** Hide legacy PayPal details during staggered deployments or stale responses. */
 export function normalizePublicLedger(payload: unknown): { entries: LedgerEntry[]; sync?: LedgerSync } {
-    const data = payload && typeof payload === 'object' ? payload as { entries?: unknown; sync?: LedgerSync } : {}
+    const data = payload && typeof payload === 'object' ? (payload as { entries?: unknown; sync?: LedgerSync }) : {}
     const rawEntries = Array.isArray(payload) ? payload : Array.isArray(data.entries) ? data.entries : []
     const entries: LedgerEntry[] = []
     for (const value of rawEntries) {
         if (!value || typeof value !== 'object') continue
         const row = value as Partial<LedgerEntry>
-        if (!['paypal', 'aws', 'bank'].includes(row.provider ?? '')) continue
+        if (!ALLOWED_LEDGER_PROVIDERS.has(row.provider ?? '')) continue
         const currency = /^[A-Z]{3}$/.test(row.currency ?? '') ? row.currency! : 'USD'
         const amount = parseAmount(row.amount_value ?? row.amount)
-        if (row.provider === 'paypal') {
-            if (row.aggregation !== 'monthly' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(row.date ?? '')
-                || !/^[A-Z]{3}$/.test(row.currency ?? '') || !Number.isFinite(row.amount_value)) continue
-            const category = paypalCategories.includes(row.category as PayPalCategory) ? row.category as PayPalCategory : 'other'
-            // Never reuse free text or identifiers supplied by a payment record.
-            entries.push({
-                id: `paypal-monthly:${row.date}:${currency}:${category}`,
-                date: row.date!, aggregation: 'monthly', provider: 'paypal', category,
-                type: amount < 0 ? 'expense' : 'revenue', currency,
-                amount_value: amount, amount: formatLedgerMoney(amount, currency),
-                revenue_value: Math.max(parseAmount(row.revenue_value ?? Math.max(amount, 0)), 0),
-                expense_value: Math.min(parseAmount(row.expense_value ?? Math.min(amount, 0)), 0),
-                desc: '', source: 'PayPal', status: 'posted',
-            })
-        } else {
-            entries.push({ ...row, id: String(row.id ?? ''), date: String(row.date ?? ''),
-                provider: row.provider!, type: amount < 0 ? 'expense' : 'revenue',
-                desc: String(row.desc ?? ''), currency, amount_value: amount,
-                amount: formatLedgerMoney(amount, currency) })
-        }
+        entries.push({
+            ...row,
+            id: String(row.id ?? ''),
+            date: String(row.date ?? ''),
+            provider: row.provider!,
+            type: amount < 0 ? 'expense' : 'revenue',
+            desc: String(row.desc ?? ''),
+            currency,
+            amount_value: amount,
+            amount: formatLedgerMoney(amount, currency),
+        })
     }
     return { entries, sync: data.sync }
 }
 
 export function summarizeLedger(entries: LedgerEntry[], provider?: string) {
-    const scoped = entries.filter(entry => !provider || entry.provider === provider)
+    const scoped = entries.filter((entry) => !provider || entry.provider === provider)
     const totals = new Map<string, number>()
     for (const entry of scoped) {
         totals.set(entry.currency, (totals.get(entry.currency) ?? 0) + Math.round(entry.amount_value * 100))
     }
-    return { count: scoped.length, totals: Array.from(totals, ([currency, cents]) => ({ currency, value: cents / 100 }))
-        .sort((a, b) => a.currency.localeCompare(b.currency)) }
+    return {
+        count: scoped.length,
+        totals: Array.from(totals, ([currency, cents]) => ({ currency, value: cents / 100 })).sort((a, b) =>
+            a.currency.localeCompare(b.currency),
+        ),
+    }
 }

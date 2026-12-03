@@ -18,8 +18,8 @@ interface GoogleSignInButtonProps {
 export function GoogleSignInButton({
     onSuccess,
     onError,
-    configErrorText = 'Google 登录暂时不可用 / Google sign-in unavailable',
-    loadingText = '正在加载 Google 登录… / Loading Google sign-in…',
+    configErrorText = 'Google sign-in unavailable',
+    loadingText = 'Loading Google sign-in…',
     locale,
     className = '',
 }: GoogleSignInButtonProps) {

@@ -191,14 +191,14 @@ discovery 数据需要缓存，但 API 多副本环境下不能依赖单进程�
 
 公开总账的数只展示由外部 API 同步并标准化后的账本记录。
 
-当前外部账本同步由 singleton background service 调度。服务持有 Redis 分布式锁后，按固定周期执行 PayPal Reporting API 与 AWS Cost Explorer 同步任务；默认周期为 86400 秒，即每天一次。同步结果写入两类表：
+当前外部账本同步由 singleton background service 调度。服务持有 Redis 分布式锁后，按固定周期执行 AWS Cost Explorer 与外部账单同步任务；默认周期为 86400 秒，即每天一次。同步结果写入两类表：
 
-- `external_ledger_entries`：统一保存 PayPal、AWS 和未来银行 API 的标准化账本分录；
+- `external_ledger_entries`：统一保存 AWS、Stripe 和未来银行 API 的标准化账本分录；
 - `ledger_sync_runs`：记录每次同步的 provider、时间范围、执行状态、插入/更新数量和错误信息。
 
-`external_ledger_entries` 以 `provider + external_id` 作为外部幂等键。PayPal 交易、AWS 成本消耗和未来银行流水都映射为同一套字段：provider、entry type、category、amount、currency、posted time、status、source 和 public description。不同来源的原始 payload 可以保留在内部字段中，但公开接口只读取已经标准化和脱敏后的展示字段。
+`external_ledger_entries` 以 `provider + external_id` 作为外部幂等键。AWS 成本消耗、Stripe 结算和未来银行流水都映射为同一套字段：provider、entry type、category、amount、currency、posted time、status、source 和 public description。不同来源的原始 payload 可以保留在内部字段中，但公开接口只读取已经标准化和脱敏后的展示字段。
 
-公开接口 `/skin/api/public/ledger` 只读取 `paypal`、`aws` 和 `bank` 三类外部 provider，并只展示 `posted` 或 `estimated` 状态的记录。平台内部订单、手工运营记录和未确认同步结果不会进入公开总账视图。后续接入银行 API 时，只需要新增同步适配器，将银行流水写入同一张 `external_ledger_entries` 表，而不需要再为每个 provider 建立独立账本模型。
+公开接口 `/skin/api/public/ledger` 只读取 `aws`、`stripe` 和 `bank` 三类外部 provider，并只展示 `posted` 或 `estimated` 状态的记录。平台内部订单、手工运营记录和未确认同步结果不会进入公开总账视图。后续接入银行 API 时，只需要新增同步适配器，将银行流水写入同一张 `external_ledger_entries` 表，而不需要再为每个 provider 建立独立账本模型。
 
 该设计把“财务公开”从页面展示问题前移为数据来源和同步边界问题：公开页面只负责读取可信来源的标准化结果，后台服务负责周期同步和同步状态留痕，数据库 schema 负责统一第三方账本的长期存储与审计。
 

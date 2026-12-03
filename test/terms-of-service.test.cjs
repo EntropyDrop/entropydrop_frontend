@@ -13,6 +13,7 @@ const compiled = build({
         export { ShippingRefundPolicyPage } from './src/pages/ShippingRefundPolicyPage';
         export { PublicPage } from './src/pages/PublicPage';
         export { Footer } from './src/components/Footer';
+        export { SUPPORTED_SHIPPING_COUNTRIES } from './src/constants/shippingAddress';
         export { default as en } from './src/constants/locales/en';
         export { default as zh } from './src/constants/locales/zh-hans';
         export { FIGURE_PRINT_TERMS } from './src/constants/figurePrintTerms';`,
@@ -47,7 +48,7 @@ test('the old standalone terms URL stays routed and redirects to the Terms of Se
 });
 
 for (const [lang, pick] of [['en', m => m.en], ['zh', m => m.zh]]) {
-    test(`${lang}: the shipping, returns and refunds policy covers the payment-processor requirements`, async () => {
+    test(`${lang}: the shipping, returns and refunds policy covers Stripe US DDP requirements without PayPal`, async () => {
         const m = await compiled; const current = pick(m);
         const html = m.renderToStaticMarkup(m.createElement(m.MemoryRouter, { initialEntries: ['/skin/refund-policy'] },
             m.createElement(m.ShippingRefundPolicyPage, { current })));
@@ -55,9 +56,12 @@ for (const [lang, pick] of [['en', m => m.en], ['zh', m => m.zh]]) {
         assert.equal(policy.sections.length, 11);
         for (const section of policy.sections) assert.ok(html.includes(section.title));
         const text = policy.sections.map(section => section.content).join('\n');
-        for (const required of ['support@entropydrop.com', 'USD', '14', 'Stripe', 'PayPal']) assert.ok(text.includes(required), required);
-        for (const country of lang === 'en' ? ['Cuba', 'Iran', 'North Korea', 'Syria', 'Crimea', 'Donetsk', 'Luhansk'] : ['古巴', '伊朗', '朝鲜', '叙利亚', '克里米亚', '顿涅茨克', '卢甘斯克']) {
-            assert.ok(text.includes(country), country);
+        for (const required of ['support@entropydrop.com', 'USD', '14', 'Stripe', 'DDP']) {
+            assert.ok(text.includes(required), required);
+        }
+        assert.equal(text.includes('PayPal'), false);
+        for (const phrase of lang === 'en' ? ['United States', 'Shanghai, China'] : ['美国', '中国上海']) {
+            assert.ok(text.includes(phrase), phrase);
         }
         assert.match(policy.sections.at(-1).content, /Wyoming|怀俄明/);
     });
@@ -66,10 +70,11 @@ for (const [lang, pick] of [['en', m => m.en], ['zh', m => m.zh]]) {
         const m = await compiled; const current = pick(m);
         const tos = current.termsOfService.sections.map(section => section.content).join('\n');
         assert.ok(tos.includes('entropydrop.com/skin/refund-policy'));
-        assert.doesNotMatch(tos, /separately confirmed by you|由您单独确认|七日无理由/);
+        assert.doesNotMatch(tos, /separately confirmed by you|由您单独确认|七日无理由|PayPal/);
         assert.match(current.termsOfService.sections.find(section => /^12\./.test(section.title)).content, /Stripe/);
         const privacy = current.privacyPolicy.sections.map(section => section.content).join('\n');
         assert.match(privacy, /Stripe/);
+        assert.doesNotMatch(privacy, /PayPal/);
         assert.match(privacy, lang === 'en' ? /do not receive or store full card numbers/ : /不接收也不保存完整银行卡号/);
         assert.doesNotMatch(privacy, lang === 'en' ? /download agreement records/ : /下载协议历史记录/);
         assert.ok(current.figurePrint.commissionOrder.policyNote && current.figurePrint.commissionOrder.policyLink);
@@ -88,7 +93,9 @@ test('the policy page is routed, linked from the footer and the checkout dialog,
     }
 });
 
-test('the restricted countries named in the policy cannot be selected as shipping destinations', () => {
+test('supported shipping destinations are restricted to US DDP and exclude sanctioned countries', async () => {
+    const m = await compiled;
+    assert.deepEqual(Array.from(m.SUPPORTED_SHIPPING_COUNTRIES), ['US']);
     const rules = JSON.parse(fs.readFileSync(path.join(root, 'src/constants/shipping-address-rules.json'), 'utf8'));
     assert.deepEqual(rules.unsupported_countries, ['CU', 'IR', 'KP', 'SY']);
     for (const code of rules.unsupported_countries) assert.equal(rules.countries[code], undefined, code);
@@ -110,14 +117,16 @@ for (const [lang, pick] of [['en', m => m.en], ['zh', m => m.zh]]) {
         assert.match(read('src/pages/figure/print/FigureCommissionDialog.tsx'), /t\.disclaimer/);
     });
 
-    test(`${lang}: the terms and privacy policy describe manual creator withdrawals through Stripe`, async () => {
+    test(`${lang}: creator referrals are retired and ToS specifies Wyoming governing law, Sheridan venue, and USD liability cap`, async () => {
         const m = await compiled; const current = pick(m);
-        const earnings = current.termsOfService.sections.find(item => /^5\./.test(item.title));
-        assert.match(earnings.title, lang === 'en' ? /Creator Earnings/ : /创作者佣金/);
-        assert.match(earnings.content, lang === 'en' ? /within 5 days[^.]*Stripe\. The Stripe fee is deducted from the amount you request/ : /5 天内处理申请，并通过 Stripe 转账。Stripe 手续费从您申请的金额中扣除/);
+        const section = (title) => current.termsOfService.sections.find(item => title.test(item.title));
+        const sec5 = section(/^5\./);
+        assert.doesNotMatch(sec5.title + sec5.content, /Creator Earnings|创作者佣金|promo code|优惠码/i);
+        assert.match(section(/^15\./).content, /100\.00 USD/);
+        assert.match(section(/^17\./).content, /Wyoming|怀俄明/);
+        assert.match(section(/^17\./).content, /Sheridan|谢里登/);
         const privacy = current.privacyPolicy.sections.map(item => item.content).join('\n');
-        assert.match(privacy, lang === 'en' ? /Creator program data[^;]*Stripe transfer receipt|transfer receipt/ : /创作者计划[^；]*转账回执/);
-        for (const text of [earnings.content, privacy]) assert.doesNotMatch(text, /PayPal Payouts|PayPal 提现/);
+        assert.doesNotMatch(privacy, /Creator program|创作者计划|PayPal/);
     });
 
     test(`${lang}: the public about page and legal contact blocks list the registered address and city-level operations`, async () => {

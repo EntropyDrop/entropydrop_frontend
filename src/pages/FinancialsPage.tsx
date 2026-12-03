@@ -1,4 +1,5 @@
 import { PageContainer } from '../components/PageContainer';
+import { Footer } from '../components/Footer';
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
@@ -17,7 +18,7 @@ function monthKey(date: string) {
 
 function displayName(value?: string) {
     if (!value) return 'Other'
-    if (value === 'paypal') return 'PayPal'
+    if (value === 'stripe') return 'Stripe'
     if (value === 'aws') return 'AWS'
     return value.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase())
 }
@@ -45,8 +46,7 @@ export function FinancialsPage({ current }: FinancialsPageProps) {
                 if (!active) return
                 setEntries(data.entries)
                 setLastUpdate(
-                    data.sync?.paypal?.last_synced_at
-                    || data.sync?.aws?.last_synced_at
+                    data.sync?.aws?.last_synced_at
                     || data.sync?.generated_at
                     || null
                 )
@@ -237,6 +237,7 @@ export function FinancialsPage({ current }: FinancialsPageProps) {
                 </div>
                 <span>LAST_UPDATE: {lastUpdate || pageData.empty?.value}</span>
             </div>
+            <Footer current={current} />
         </PageContainer>
     )
 }

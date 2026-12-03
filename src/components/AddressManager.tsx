@@ -206,12 +206,12 @@ export function AddressManager({ isOpen, onClose, current, onSelect, onDelete, o
 
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 pointer-events-auto">
-            <div className="w-full max-w-lg bg-[#1a1a1a] border-2 border-white/10 p-6 flex flex-col gap-4 shadow-2xl max-h-[85dvh] overflow-y-auto custom-scrollbar">
+            <div role="dialog" aria-modal="true" aria-labelledby="address-manager-title" className="w-full max-w-lg bg-[#1a1a1a] border-2 border-white/10 p-6 flex flex-col gap-4 shadow-2xl max-h-[85dvh] overflow-y-auto custom-scrollbar">
                 <div className="flex justify-between items-center border-b border-white/10 pb-2">
-                    <h3 className={`text-white text-lg m-0 ${current.fontClass}`}>
+                    <h3 id="address-manager-title" className={`text-white text-lg m-0 ${current.fontClass}`}>
                         {current.address.managerTitle}
                     </h3>
-                    <button onClick={onClose} className="text-white/40 hover:text-white cursor-pointer">
+                    <button type="button" aria-label={current.modal.cancel} onClick={onClose} className="text-white/40 hover:text-white cursor-pointer">
                         <Icon icon="pixelarticons:close" className="text-xl" />
                     </button>
                 </div>
@@ -222,6 +222,7 @@ export function AddressManager({ isOpen, onClose, current, onSelect, onDelete, o
                             {editingAddress ? current.address.editAddress : current.address.addAddress}
                         </h4>
                         <p className="m-0 text-xs text-white/50">{current.address.requiredFields}</p>
+                        <p className="m-0 border border-[#84c96b]/25 bg-[#84c96b]/10 px-2.5 py-2 text-xs text-[#a6df7a]">{current.address.usOnlyHint}</p>
                         <div className="flex flex-col gap-1">
                             <label htmlFor="shipping-recipient" className="text-white/60 text-xs">{current.address.recipientName}{requiredMark}</label>
                             <input {...accessibility('recipient_name')} id="shipping-recipient" name="recipient_name" type="text" autoComplete="shipping name" required

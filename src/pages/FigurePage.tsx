@@ -3,6 +3,7 @@ import { useForumData } from './figure/useForumData'
 import { useForumActions } from './figure/useForumActions'
 import { LoadingPlaceholder } from '../components/LoadingPlaceholder'
 import { PageContainer } from '../components/PageContainer';
+import { Footer } from '../components/Footer';
 import { useState, lazy, Suspense } from 'react'
 import { useSearchParams, useParams, useNavigate } from 'react-router-dom'
 import type { LangData } from '../constants/lang'
@@ -257,6 +258,10 @@ export function FigurePage({ current }: FigurePageProps) {
                 </>
             )}
             </Suspense>
+
+            <div className="shrink-0">
+                <Footer current={current} />
+            </div>
         </PageContainer>
     )
 }

@@ -3,6 +3,7 @@ import { useCollectionMoveTargets } from '../hooks/useCollectionMoveTargets'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { PageContainer } from '../components/PageContainer';
+import { Footer } from '../components/Footer';
 import { Icon } from '@iconify/react'
 import { useState, useEffect, useRef, useCallback, useEffectEvent } from 'react'
 import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
@@ -1833,6 +1834,10 @@ export function CollectionPage({ current }: CollectionPageProps) {
                 </AnimatePresence>
 
                 {(isLoading || isLoadingCollection) && <LoadingPlaceholder current={current} />}
+
+                <div className="shrink-0">
+                    <Footer current={current} />
+                </div>
         </PageContainer>
     )
 }

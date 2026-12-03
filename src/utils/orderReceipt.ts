@@ -6,8 +6,9 @@ export interface OrderReceipt {
     paidAt?: string | null
     status: string
     refund: boolean
-    paypalOrderId?: string | null
-    paypalCaptureId?: string | null
+    isPhysical?: boolean
+    stripeSessionId?: string | null
+    stripePaymentIntentId?: string | null
     items: { name: string; quantity: number; unitPrice: number; subtotal: number }[]
     itemsSubtotal?: number
     shipping?: number
@@ -19,6 +20,8 @@ const margin = 18
 const numberFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const money = (amount: number) => `${numberFormat.format(amount)} USD`
 const fontFile = 'fusion-pixel-12px-proportional-zh_hans.ttf'
+const MERCHANT_NAME = 'EntropyDrop LLC'
+const MERCHANT_ADDRESS = '30 N Gould St Ste N, Sheridan, WY 82801, USA'
 
 function paymentTime(value: string) {
     const date = new Date(/(?:Z|[+-]\d\d:\d\d)$/i.test(value) ? value : `${value}Z`)
@@ -28,7 +31,7 @@ function paymentTime(value: string) {
 export async function createOrderReceipt(receipt: OrderReceipt, current: LangData, signal?: AbortSignal) {
     const labels = current.orders.receipt
     const pdf = new jsPDF({ format: 'a4', unit: 'mm', compress: true, putOnlyUsedFonts: true })
-    pdf.setProperties({ title: labels.title, author: 'EntropyDrop' })
+    pdf.setProperties({ title: labels.title, author: MERCHANT_NAME })
     pdf.setLanguage(current.lang === 'zh-hans' ? 'zh-CN' : 'en-US')
     let font = 'helvetica'
     if (current.lang === 'zh-hans' || receipt.items.some(item => /[^\u0020-\u007e]/.test(item.name))) {
@@ -45,7 +48,7 @@ export async function createOrderReceipt(receipt: OrderReceipt, current: LangDat
     }
 
     const right = pdf.internal.pageSize.getWidth() - margin
-    const bottom = pdf.internal.pageSize.getHeight() - 24
+    const bottom = pdf.internal.pageSize.getHeight() - 26
     const quantityX = 122
     const unitX = 157
     let y = 0
@@ -53,10 +56,12 @@ export async function createOrderReceipt(receipt: OrderReceipt, current: LangDat
     function pageHeader() {
         pdf.setFillColor('#285335').rect(margin, margin, 14, 1.5, 'F')
         pdf.setFont(font, 'normal').setFontSize(11).setTextColor('#285335')
-        pdf.text('EntropyDrop', margin, 26)
-        pdf.setFontSize(26).setTextColor('#18241b').text(labels.title, margin, 38)
+        pdf.text(MERCHANT_NAME, margin, 26)
+        pdf.setFontSize(8.5).setTextColor('#4b5a50')
+        pdf.text(MERCHANT_ADDRESS, margin, 31)
+        pdf.setFontSize(24).setTextColor('#18241b').text(labels.title, margin, 42)
         pdf.setFontSize(10).setTextColor('#4b5a50').text(`${current.orders.orderId}  ${receipt.orderId}`, right, 26, { align: 'right' })
-        y = 51
+        y = 54
     }
 
     function detailsRow(label: string, value: string) {
@@ -81,9 +86,10 @@ export async function createOrderReceipt(receipt: OrderReceipt, current: LangDat
     detailsRow(labels.paymentStatus, receipt.status)
     const paidAt = receipt.paidAt && paymentTime(receipt.paidAt)
     if (paidAt) detailsRow(current.orders.payTime, paidAt)
-    if (receipt.paypalOrderId || receipt.paypalCaptureId) detailsRow(labels.paymentMethod, 'PayPal')
-    if (receipt.paypalOrderId) detailsRow(labels.paypalOrder, receipt.paypalOrderId)
-    if (receipt.paypalCaptureId) detailsRow(labels.paypalTransaction, receipt.paypalCaptureId)
+    detailsRow(labels.paymentMethod, 'Stripe')
+    if (receipt.stripeSessionId) detailsRow(labels.stripeSession, receipt.stripeSessionId)
+    if (receipt.stripePaymentIntentId) detailsRow(labels.stripePaymentIntent, receipt.stripePaymentIntentId)
+    if (receipt.isPhysical && labels.ddpNote) detailsRow(labels.fulfillment, labels.ddpNote)
     y += 6
 
     if (receipt.items.length) itemsHeader()
@@ -123,8 +129,8 @@ export async function createOrderReceipt(receipt: OrderReceipt, current: LangDat
 
     const pages = pdf.getNumberOfPages()
     for (let page = 1; page <= pages; page++) {
-        pdf.setPage(page).setFontSize(9).setTextColor('#4b5a50')
-        pdf.text('support@entropydrop.com', margin, bottom + 9)
+        pdf.setPage(page).setFontSize(8.5).setTextColor('#4b5a50')
+        pdf.text(`${MERCHANT_NAME} · ${MERCHANT_ADDRESS} · support@entropydrop.com`, margin, bottom + 9)
         pdf.text(`${page} / ${pages}`, right, bottom + 9, { align: 'right' })
     }
     return pdf

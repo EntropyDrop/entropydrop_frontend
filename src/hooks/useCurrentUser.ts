@@ -13,17 +13,18 @@ export interface CurrentUser {
     picture: string | null
     google_id: string | null
     google_name?: string | null
+    confirmed_google_picture?: string | null
     avatar_source?: AvatarSource
     profile_setup_completed?: boolean
     is_pro: boolean
     is_admin: boolean
-    is_creator?: boolean
     pro_expires_at: string
     email: string
     terms_agreed: boolean
     pro_level: string
-    paypal_subscription_id?: string | null
-    paypal_subscription_status?: string
+    stripe_subscription_id?: string | null
+    stripe_subscription_status?: string | null
+    subscription_cancel_at_period_end?: boolean
     skin_url?: string | null
     skin_type?: string | null
     text_to_skin_enabled?: boolean

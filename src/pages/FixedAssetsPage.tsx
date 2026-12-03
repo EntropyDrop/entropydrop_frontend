@@ -1,4 +1,5 @@
 import { PageContainer } from '../components/PageContainer';
+import { Footer } from '../components/Footer';
 import { useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { type LangData } from '../constants/lang'
@@ -89,6 +90,8 @@ export function FixedAssetsPage({ current }: FixedAssetsPageProps) {
                 <Icon icon="pixelarticons:info-box" />
                 <span>{pageData.source}</span>
             </div>
+
+            <Footer current={current} />
         </PageContainer>
     )
 }

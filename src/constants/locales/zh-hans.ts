@@ -2,78 +2,10 @@ import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
-    creatorPortal: {
-        "title": "主播佣金",
-        "subtitle": "查看推荐记录、佣金和提现，金额均以美元计价。",
-        "restricted": "请使用已开通主播身份的账号登录后查看。",
-        "available": "可提现",
-        "pending": "待结算",
-        "reserved": "提现处理中",
-        "paid": "已打款",
-        "adjustment": "退款或撤销产生 {amount} 的差额，将从后续佣金中抵扣。",
-        "myCodes": "主播码",
-        "records": "主播记录",
-        "users": "推荐用户",
-        "orders": "归属订单",
-        "payouts": "提现记录",
-        "privacy": "用户邮箱与记录编号均已脱敏。推荐用户展示首次来源归属，订单展示该次购买实际使用的主播码。",
-        "empty": "暂无记录。",
-        "productAmount": "商品金额",
-        "commission": "佣金",
-        "request": "申请提现",
-        "accountEmail": "注册账号邮箱",
-        "amount": "提现金额（美元）",
-        "requestHint": "已完成且付款满 3 天的订单可提现，佣金按优惠后商品金额计算，不含运费。提交申请后会冻结对应余额，我们通过 Stripe 转账，并在 5 天内处理。Stripe 手续费从申请金额中扣除，您实际收到申请金额减去手续费后的金额。",
-        "confirmRequest": "确认提现申请",
-        "confirmRequestBody": "申请提现 {amount} 美元？Stripe 手续费将从该金额中扣除。我们会通过 {email} 联系您安排转账，并在 5 天内处理。记录转账前，对应金额保持冻结。",
-        "submitRequest": "确认申请",
-        "invalidAmount": "请输入可提现余额范围内的有效金额，最多两位小数。",
-        "failed": "暂时无法确认操作结果，请刷新记录后重试。",
-        "insufficient": "可用佣金已变化或余额不足，请刷新查看最新余额。",
-        "requestConflict": "这次申请已用于其他收款信息，请刷新提现记录。",
-        "changed": "这笔提现已处理或状态已更新，请刷新记录。",
-        "userNotFound": "找不到该邮箱对应的注册账号，请先让主播注册。",
-        "ownerLocked": "此主播码已绑定账号，不能转给另一个用户，请为新账号创建新码。",
-        "unbound": "待绑定账号",
-        "history": "状态记录",
-        "reviewNote": "备注",
-        "adminTitle": "提现处理",
-        "adminHint": "先在 Stripe 完成转账，再在此填写转账回执。提交后，创作者余额扣除申请金额；Stripe 手续费从该金额中扣除，创作者实收申请金额减去手续费。请在 5 天内处理。拒绝申请会释放冻结余额。",
-        "filter": "状态",
-        "all": "全部提现",
-        "reject": "拒绝申请",
-        "reasonRequired": "请填写拒绝这次提现的原因。",
-        "payoutEmail": "Stripe 转账联系邮箱",
-        "fee": "Stripe 手续费（已扣除）",
-        "netAmount": "实际到账",
-        "dueBy": "最迟处理日期",
-        "transferReference": "Stripe 转账回执",
-        "recordTransfer": "记录 Stripe 转账",
-        "feeAmount": "Stripe 手续费（美元）",
-        "creatorReceives": "创作者实收",
-        "recordHint": "确认后将从创作者余额中扣除申请金额，已记录的转账无法修改。",
-        "referenceInvalid": "转账回执至少 3 位，仅限字母、数字、下划线和连字符。",
-        "referenceUsed": "这个转账回执已用于另一笔提现。",
-        "feeInvalid": "手续费不能小于 0，且必须小于提现金额，最多两位小数。",
-        "states": {
-                "pending_review": "待转账",
-                "processing": "转账处理中（旧 PayPal）",
-                "unclaimed": "待收款人领取（旧 PayPal）",
-                "on_hold": "PayPal 暂扣（旧）",
-                "paid": "已转账",
-                "failed": "转账失败（旧 PayPal）",
-                "rejected": "已拒绝",
-                "returned": "已退回（旧 PayPal）",
-                "manual_review": "待人工处理（旧 PayPal）",
-                "eligible": "可结算",
-                "pending": "待结算",
-                "excluded": "不计入佣金"
-        }
-},
     figureShipping: {
         title: '运费设置',
-        fee: '整单运费（美元）',
-        hint: '每笔 CUTE 套件订单收取一次，不随数量叠加；设为 0 即免运费。优惠不抵扣运费，已有订单保留原运费。',
+        fee: '整单运费（美元 USD，含美国 DDP 关税）',
+        hint: '每笔 CUTE 套件订单收取一次美国 DDP 包税运费（含进口关税与清关），不随数量叠加；设为 0 即免运费。优惠不抵扣运费，已有订单保留原运费。',
         loading: '正在加载运费设置…',
         loadFailed: '无法加载运费设置，请重试。',
         saveFailed: '暂时无法确认保存结果，请刷新后重试。',
@@ -85,7 +17,7 @@ export default {
         "title": "全局手办优惠",
         "badge": "{percent}%优惠",
         "rate": "优惠比例（%）",
-        "hint": "适用于所有新建手办订单。填写 50 表示减价 50%，填写 0 关闭优惠。主播折扣码可在全局优惠后的商品金额上继续打折，运费不参与优惠，已有订单保留原优惠比例。",
+        "hint": "适用于所有新建手办订单。填写 50 表示减价 50%，填写 0 关闭优惠。运费不参与优惠，已有订单保留原优惠比例。",
         "loading": "正在加载全局优惠…",
         "loadFailed": "无法加载全局优惠，请重试。",
         "saveFailed": "无法确认修改是否已保存，请刷新后重试。",
@@ -93,21 +25,6 @@ export default {
         "changed": "全局优惠已更新，请刷新报价或设置后再继续。",
         "invalid": "请输入 0 至 99 之间的优惠比例，最多保留两位小数。",
         "discount": "全局优惠"
-},
-    creatorCodes: {
-        label: '主播码', placeholder: '输入主播码', apply: '应用', applying: '正在保存…', remove: '移除',
-        applied: '已应用：{code}', off: '优惠', discount: '主播优惠',
-        hint: '主播优惠可在全局优惠基础上叠加。更换主播码只影响当前订单，不改变你的首次来源。',
-        invalid: '该主播码无效、已停用或已过期，原来应用的码未改变。',
-        changed: '优惠已更新，请刷新后重新应用主播码。',
-        failed: '主播优惠读取或保存失败，请重试。',
-        management: '主播合作', newCode: '创建主播码', editCode: '编辑主播码', creatorEmail: '注册用户邮箱',
-        discountRate: '用户优惠比例', commissionRate: '主播佣金比例', expiry: '到期时间（可选）',
-        active: '启用', inactive: '停用', save: '保存', exists: '主播码已存在，请在列表中编辑。',
-        invalidSettings: '请输入 2–32 位字母、数字、下划线或短横线组成的码及注册用户邮箱，优惠为 0–99%，佣金为 0–100%，最多两位小数。',
-        link: '推广链接', acquired: '首次来源用户', orders: '归属订单', sales: '已付款商品金额',
-        pendingCommission: '待确认佣金', eligibleCommission: '可结算佣金（累计）', empty: '暂无主播码。',
-        managementHint: '主播码适用于手办订单。账号绑定的来源主播码长期默认使用，停用或到期后不再应用。主播优惠在全局优惠基础上叠加，不含运费，佣金按最终优惠后商品金额计算，取消及退款订单不计入。付款满 3 天且已完成的订单可结算。请用注册用户邮箱绑定主播。主播可在佣金页申请提现，管理员在提现处理中记录 Stripe 转账。',
     },
     figureManagement: {
         "ordersTab": "订单管理",
@@ -159,7 +76,7 @@ export default {
         },
         "refunds": {
                 "queued": "等待发起退款",
-                "pending": "等待 PayPal 确认退款",
+                "pending": "等待 Stripe 确认退款",
                 "completed": "已完成全额退款",
                 "failed": "退款失败 · 需要处理",
                 "manual_review": "退款需要人工核对"
@@ -179,7 +96,8 @@ export default {
         "currentSource": "当前信息 · 无下单快照",
         "reviewedBy": "审核人",
         "reason": "原因",
-        "tracking": "物流公司及单号",
+        "carrier": "承运商",
+        "tracking": "物流单号",
         "approve": "通过审核",
         "reject": "拒绝并退款",
         "start": "开始生产",
@@ -188,7 +106,7 @@ export default {
         "sync": "同步退款状态",
         "preview": "预览皮肤",
         "prepare": "打开 3D 打印",
-        "refundId": "PayPal 退款单号",
+        "refundId": "Stripe 退款单号",
         "approveHint": "请核查订单内每个皮肤及制作所需的许可，通过后此订单方可进入生产。",
         "approveCheck": "我已审核全部项目，确认此订单可以生产。",
         "rejectHint": "将拒绝整笔订单并发起全额退款，用户会在网站邮箱收到你填写的原因。",
@@ -245,13 +163,15 @@ export default {
             userId: '用户 ID',
             source: '皮肤',
         },
+        emptyPricingTitle: 'CUTE-10cm 可动手办 DIY 套件',
+        emptyPricingSpecs: '高精度树脂白模部件 + 2 份预切防水贴纸（含 1 份备用）+ 辅助工具 · 约 2 天制作，约 10 个工作日送达美国',
         commissionOrder: {
-            shipTo: '配送至:',
-            paypalAddress: '使用 PayPal 收货地址',
-            addressBook: '从地址簿选择',
+            shipTo: '配送至（仅限美国 US）：',
+            usDdpBadge: '中国上海发货 · 美国 DDP 包税直邮（含进口关税）',
+            collectibleBadge: '14+ 收藏摆件 · 非儿童玩具',
             addressLoadFailed: '暂时无法加载地址簿。',
             change: '修改',
-            noAddress: '暂无地址，请添加',
+            noAddress: '暂无美国收货地址，请点击“修改”添加',
             createFailed: '下单失败',
             title: '委托制作',
             specificationsUnavailable: '套件规格暂不可用，请稍后重试。',
@@ -259,8 +179,8 @@ export default {
             customSkinId: '定制皮肤 ID',
             dimensions: '大约尺寸',
             contentsTitle: '物料清单',
-            shipping: '运费',
-            shippingPerOrder: '每单 ${amount}',
+            shipping: '运费（美国 DDP）',
+            shippingPerOrder: '每单 ${amount} USD（含税 DDP）',
             production: '预计制作时间',
             productionTime: '2 天',
             delivery: '预计运输时间',
@@ -805,6 +725,8 @@ export default {
             googleSharingHint: '选择 Google 头像后，这张照片将作为站内头像展示给其他用户。',
             characterOverridesAvatar: '设置角色后，角色头像会覆盖站内头像。移除角色后，将恢复此处选择的头像。',
             googleAvatarUnavailable: '暂时无法使用你的 Google 头像。请选择默认头像后重试。',
+            googleAvatarChanged: 'Google 头像已变更。请查看当前头像后重新选择。',
+            useCurrentGoogleAvatar: '使用当前 Google 头像',
             confirmProfile: '确认并继续',
             saveProfile: '保存资料',
             saving: '正在保存…',
@@ -874,8 +796,10 @@ export default {
             title: '支付收据',
             paymentStatus: '支付状态',
             paymentMethod: '支付方式',
-            paypalOrder: 'PayPal 参考号',
-            paypalTransaction: 'PayPal 交易号',
+            stripeSession: 'Stripe 结账单号',
+            stripePaymentIntent: 'Stripe 支付单号',
+            fulfillment: '履约与关税',
+            ddpNote: '中国上海发货 · 美国 DDP 完税交付（已含进口关税）',
             description: '商品或服务',
             unitPrice: '单价',
             amount: '金额',
@@ -887,11 +811,9 @@ export default {
         cancelOrder: '取消订单',
         payNow: '立即支付',
         paymentUnderMaintenance: '支付服务维护中，暂无法支付订单',
-        openingPayment: '正在打开 PayPal 支付…',
+        openingPayment: '正在打开 Stripe 安全收银台…',
         popupBlocked: '请允许此网站打开弹窗，然后重试。',
         paymentFailed: '未能完成支付，请检查订单状态后重试。',
-        paypalAddressPending: '支付时将在 PayPal 中确认收货地址。',
-        paypalAddressInvalid: 'PayPal 收货地址不完整或暂不支持配送。请重试支付并在 PayPal 中修改收货地址，或使用地址簿重新下单。本次尝试未扣款。',
         deleteOrder: '删除订单',
         loadMore: '加载更多',
         confirmCancel: '确定要取消此订单吗？',
@@ -965,6 +887,8 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         supportText: '支持与退款：',
         successMessage: '订阅成功！Pro 会员已激活。',
         upgrade: '升级',
+        upgradeConfirm: '确认通过 Stripe 升级至 Pro-Max（$20.00 USD/月，当前周期按比例补差价）？',
+        autoRenewNotice: '通过 Stripe 按月自动扣费 {price} USD，可随时在本页取消，取消后下周期不再扣费。',
         paymentUnderMaintenance: '支付服务维护中，暂无法发起订阅或升级，请稍后再试。',
         buyCreditsTip: '可以根据需要直接购买 Credits 点数',
         buyCreditsBtn: '直接购买 Credits',
@@ -1028,7 +952,7 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         topUpTitle: '购买 Credits',
         supportText: '支持与退款：',
         creditsFor: '{credits} Credits',
-        paypalButton: '购买',
+        stripeButton: '购买',
         waitingPayment: '等待支付完成...',
         purchaseSuccess: '充值成功！',
         purchaseSuccessMsg: '{credits} Credits 已添加到您的账户。',
@@ -1049,8 +973,7 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         actionSubscriptionGrant: '订阅赠送',
         actionPurchase: '充值购买',
         actionSystemGift: '系统赠送',
-        actionYoutubeSubscribe: 'YouTube 关注奖励',
-        exchangeRateHint: '$1 = 10 Credits',
+        exchangeRateHint: '$1.00 USD = 10 Credits · 最低 $2 / 最高 $200 USD',
         customAmountLabel: '自定义',
         paySummaryText: '支付 ${amount} USD 获得 {credits} Credits',
         bestValueBadge: '超值推荐',
@@ -1096,11 +1019,11 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         itemProWeekF2: '享有生成者永久数字商用许可',
         topUpSubtitle: '官方固定汇率：$1.00 USD = 10 Credits，点数即充即用，永久有效无过期时间。',
         securityTitle: '官方安全支付保证',
-        security1: 'PayPal 官方安全加密支付',
+        security1: 'Stripe 官方安全加密支付',
         security2: '秒级充值实时入账',
         security3: '点数永久有效不结清',
         minAmountNotice: '最低充值金额为 $2.00 USD',
-        earnSubtitle: '掌握以下途径，持续积攒 Credits 额度，解锁更多生成与实物兑换特权。',
+        earnSubtitle: '掌握以下途径，持续积攒 Credits 额度，用于生成与数字权益。',
         earnDailyTitle: '每日登录奖励',
         earnDailyReward: '+1 ~ 4 Credits / 每日',
         earnDailyDesc: '每日登录网站自动领取生成额度（普通与 Pro-Plus 用户 1 点/天，Pro-Max 用户 4 点/天）。',
@@ -1115,12 +1038,8 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         earnProBtn: '查看 Pro 套餐',
         earnTopUpTitle: '即时在线充值',
         earnTopUpReward: '$1.00 USD = 10 Credits',
-        earnTopUpDesc: '通过 PayPal 快速充值任意额度，随充随用，支持多种预设档位与自定义金额。',
+        earnTopUpDesc: '通过 Stripe 快速充值 $2–$200 USD 额度，随充随用，永久有效。',
         earnTopUpBtn: '前往充值',
-        earnCreatorTitle: '创作者生态与社区空投',
-        earnCreatorReward: '活动奖励 / 创作激励',
-        earnCreatorDesc: '发布高质量公开皮肤模型，参与社区创作挑战赛与 Discord 官方测试，赢取限定 Credit 空投。',
-        earnCreatorBtn: '前往创作者空间',
         earnBugTitle: 'Bug Report 漏洞反馈',
         earnBugReward: '+100 ~ 600 Credits',
         earnBugDesc: '在探索与使用过程中如发现系统 Bug、显示异常或安全漏洞，欢迎通过邮件联系我们（附复现步骤与截图）。经核实确认后将发放 100 ~ 600 Credits。',
@@ -1130,34 +1049,6 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         earnFeedbackDesc: '为产品功能、用户体验或创意玩法提出宝贵建议，一经官方评估采纳，即可获得 100 ~ 600 Credits 奖励。可通过邮件或 Discord 社区向我们提交。',
         earnFeedbackBtn: '邮件反馈',
         earnFeedbackDiscordBtn: 'Discord 社区',
-        earnVideoTitle: '视频创作者激励',
-        earnVideoReward: '+30 Credits / 1k 播放',
-        earnVideoDesc: '创作并发布关于 EntropyDrop 或相关作品的视频（YouTube、Bilibili、TikTok 等），每 1,000 次播放量可结算奖励 30 Credits。欢迎通过邮件或 Discord 提交视频链接与数据凭证。',
-        earnVideoBtn: '提交视频',
-        earnYoutubeTitle: '关注 YouTube 官方频道',
-        earnYoutubeReward: '+5 Credits',
-        earnYoutubeDesc: '前往关注 EntropyDrop 官方 YouTube 频道，了解最新生成模型研发进展、3D 打印手办开箱与算法解析，即可一次性领取 5 Credits 专属奖励。',
-        earnYoutubeBtnGo: '前往关注',
-        earnYoutubeBtnClaim: '领取 5 Credits',
-        earnYoutubeBtnClaiming: '正在领取...',
-        earnYoutubeClaimed: '已领取奖励',
-        earnYoutubeToastSuccess: '恭喜！5 Credits 已成功发放至您的账户。',
-        earnYoutubeToastError: '领取失败，请稍后重试',
-        earnYoutubeToastLoginRequired: '请先登录后再领取奖励',
-        redemptionTitle: 'Credit 兑换',
-        redemptionSubtitle: '使用 Credits 兑换专属实物周边与手办',
-        figureRewardTitle: '专属定制 3D 打印实体手办',
-        figureRewardCost: '600 Credits',
-        figureRewardDesc: '将您的专属皮肤转为高精度全彩 3D 打印实体手办，配带专属贴纸套件。',
-        figureFeature1: '高精度光敏全彩 3D 打印实体件',
-        figureFeature2: '配套专属展开图贴纸与组装套件',
-        figureFeature3: '支持任意个人或公开皮肤定制',
-        comingSoon: '暂未开启',
-        comingSoonBadge: 'COMING SOON',
-        comingSoonNotice: '手办兑换功能即将开启！积攒 600 Credits 即可免费兑换专属实体手办。',
-        progressLabel: '600 Credits 兑换进度',
-        progressRemain: '还差 {count} Credits 解锁',
-        progressCompleted: '已达标！开放后即可兑换',
         filterAll: '全部记录',
         filterIncome: '额度增加 (+)',
         filterExpense: '额度消费 (-)',
@@ -1172,16 +1063,17 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         payFailed: '支付失败',
         loadingConfig: '加载配置中...',
         processingPayment: '支付处理中...',
-        paypalProratedDifference: '由 PayPal 自动计算补收差价'
     },
     address: {
         requiredFields: '标有 * 的项目为必填项。',
+        usOnlyHint: '定制实物手办目前仅支持寄往美国（US），采用 DDP 包税直邮（含进口关税）。',
         recipientName: '收件人姓名',
         completeAddress: '请先补全收件人姓名和收货地址，再添加套件。',
         selectState: '请选择省或州',
         validation: {
             required: '请填写此项。',
             country_invalid: '请从列表中选择国家或地区。',
+            country_unsupported: '定制实物手办目前仅支持寄往美国（US）。',
             state_invalid: '请选择有效的省或州。',
             postal_unused: '该目的地不使用邮编，请清空此项。',
             postal_format: '请输入有效邮编，例如 {example}。',
@@ -1228,35 +1120,35 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         sections: [
             {
                 title: '1. 适用范围',
-                content: `本政策适用于通过 entropydrop.com 向 EntropyDrop LLC（以下称“我们”）购买的数字商品（Credits、Pro 订阅及其他数字服务）和实物定制商品（含 3D 打印制品），是《服务条款》的组成部分。价格以美元（USD）显示。`
+                content: `本政策适用于通过 entropydrop.com 向 EntropyDrop LLC（以下称“我们”）购买的数字商品（Credits、Pro 订阅及其他数字服务）和实物定制商品（含 3D 打印收藏摆件套件），是《服务条款》的组成部分。全部商品与服务价格均以美元（USD）报价与结算。`
             },
             {
-                title: '2. 付款与税费',
-                content: `付款由 PayPal、Stripe 等第三方支付服务商处理，我们不接收也不保存您的完整银行卡号。
+                title: '2. 付款、币种与进口关税（美国 DDP）',
+                content: `付款统一由 Stripe 安全处理，我们不接收也不保存您的完整信用卡或借记卡号。
 
-应付金额为结账页面显示的价格加运费。目的地国家或地区征收的进口关税、海关费用和当地税费不含在内，由收件人承担。`
+应付金额为结账页面显示的美元价格加固定整单运费。寄往美国的实物定制订单采用 DDP（Delivered Duty Paid，完税后交货）包税直邮模式：美国海关进口关税、清关费及相关税费已包含在结账总额与运费中，收件人在签收包裹时无需额外支付关税。`
             },
             {
                 title: '3. 数字商品',
                 content: `Credits：Credits 购买后不予退款，计费错误、重复扣费或经我们确认的平台故障除外。因生成失败退还的 Credits 依《服务条款》第 5 条处理。
 
-订阅：Pro 订阅按周期自动续费，您可随时在 Pro 页面取消。取消后，权益持续到当前已付费周期结束，之后不再扣款。已经开始的计费周期不按未使用时间折算退款，计费错误、重复扣费或法律另有要求的除外。
+订阅：Pro 订阅通过 Stripe 按月自动续费，您可随时在 Pro 页面取消。取消后，权益持续到当前已付费周期结束，之后不再扣款。已经开始的计费周期不按未使用时间折算退款，计费错误、重复扣费或法律另有要求的除外。
 
 如需就上述例外申请退款，请在扣款后 14 天内联系 support@entropydrop.com。`
             },
             {
                 title: '4. 实物定制商品：订单与取消',
-                content: `已付款订单在制作前由我们审核。订单被拒绝时，整单全额退款，并通过站内信告知原因。
+                content: `已付款订单在制作前由我们审核。订单被拒绝时，将通过 Stripe 原路整单全额退款，并通过站内信告知原因。
 
-未付款订单可在“订单”页面取消。付款后请联系 support@entropydrop.com；仅在尚未开始制作时，我们才能取消订单并退款。制作开始后，除本政策第 6 条所述情形外，订单无法取消。`
+未付款订单可在“我的订单”页面取消。付款后请联系 support@entropydrop.com；仅在尚未开始制作时，我们才能取消订单并退款。制作开始后，除本政策第 6 条所述情形外，订单无法取消。`
             },
             {
-                title: '5. 配送',
-                content: `运费按订单一次性收取，金额以结账页面显示为准。生产预计约 2 天，送往支持的目的地的运输预计约 10 个工作日。以上均为预计时间而非承诺，可能受海关、承运商和不可抗力影响。有运单号时，会在包裹交给承运商后显示在您的订单中。
+                title: '5. 发货地与配送',
+                content: `实物定制手办套件由中国上海生产并发出，目前仅支持以 DDP 包税直邮方式寄往美国（US）境内的街道收货地址。运费按订单一次性收取结账页面所示的固定美元金额。生产预计约 2 天，寄往美国的国际专线空运预计约 10 个工作日。以上均为预计时间而非承诺，可能受海关查验、承运商和不可抗力影响。包裹交给承运商后，承运商名称与物流追踪单号会显示在您的订单详情中。
 
-请填写完整、准确的地址。发货后无法修改地址；因地址错误或不完整导致包裹退回或丢失，重新寄送的费用由买家承担。
+请填写完整、准确的美国收货地址。发货后无法修改地址；因地址错误或不完整导致包裹退回或丢失，重新寄送的费用由买家承担。
 
-我们仅向地址表单中提供的目的地发货。我们不向古巴、伊朗、朝鲜、叙利亚以及乌克兰克里米亚、顿涅茨克和卢甘斯克地区发货，也不向任何适用法律禁止发货的目的地发货。`
+我们目前仅向美国（US）收货地址寄送实物订单，且绝不向任何受美国或国际制裁限制的地区或主体发货。`
             },
             {
                 title: '6. 退换货与问题订单',
@@ -1270,31 +1162,31 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
             },
             {
                 title: '7. 退款',
-                content: `获批的退款将通过支付服务商原路退回，我们在批准后 5 个工作日内发起。到账时间由您的银行或发卡机构决定，通常为 5 至 10 个工作日。
+                content: `获批的退款将通过 Stripe 原路退回原支付方式，我们在批准后 5 个工作日内发起。到账时间由您的银行或发卡机构决定，通常为 5 至 10 个工作日。
 
-退款金额为您就相关商品实际支付的金额；整单退款或问题由我们造成时，包含运费。优惠不折现支付。与已退款订单相关的推荐奖励将被冲回。`
+退款金额为您就相关商品实际支付的金额；整单退款或问题由我们造成时，包含运费。优惠不折现支付。`
             },
             {
                 title: '8. 支付争议',
-                content: `如果您不认识某笔扣款，或对订单有疑问，请先联系 support@entropydrop.com，我们会在 5 个工作日内回复。
+                content: `如果您不认识某笔扣款，或对订单有疑问，请先联系 support@entropydrop.com，我们会在 2 个工作日内回复。
 
-如果您向银行、发卡机构或支付服务商提出争议或拒付，我们可能提交订单、配送和沟通记录进行回应，并在审核期间暂停相关订单、Credits、订阅权益或账号。扣款被撤销的，通过该笔款项获得的权益可能被撤销。对于反复提出无依据争议的账号，我们可以拒绝其后续订单。`
+如果您向银行、发卡机构或 Stripe 提出争议或拒付，我们可能提交订单、配送和沟通记录进行回应，并在审核期间暂停相关订单、Credits、订阅权益或账号。扣款被撤销的，通过该笔款项获得的权益可能被撤销。对于反复提出无依据争议的账号，我们可以拒绝其后续订单。`
             },
             {
-                title: '9. 促销与创作者码',
-                content: `促销仅按提供时所述的规则适用，除非另有说明，仅适用于实物定制商品订单。全站折扣先适用，创作者码适用于剩余商品金额；运费不参与折扣。每个订单只能使用一个创作者码，不能使用自己的码，付款开始后创作者码即被锁定。
+                title: '9. 促销优惠',
+                content: `全站促销活动仅按展示时的规则适用，除非另有说明，仅适用于实物定制商品小计金额（运费不参与折扣）。
 
-折扣没有现金价值，不能转让，也不能在这些规则之外与其他优惠叠加。我们可以结束或调整促销，并可取消因滥用或错误获得的折扣。订单退款时，退还您实际支付的金额。`
+折扣没有现金价值，不能转让，除非明确说明否则不与其他优惠叠加。我们可以结束或调整促销，并可取消因滥用或错误获得的折扣。订单退款时，退还您实际支付的金额。`
             },
             {
                 title: '10. 法律与出口限制',
-                content: `如果您或目的地受适用的制裁或出口限制（包括美国的相关规定）约束，您不得通过本服务下单或接收商品。我们合理认为订单违反这些法律的，可以拒绝、取消并退款。您应遵守目的地国家或地区的进口法律法规。`
+                content: `如果您或目的地受适用的制裁或出口限制（包括美国的相关规定）约束，您不得通过本服务下单或接收商品。我们合理认为订单违反这些法律的，可以拒绝、取消并退款。`
             },
             {
                 title: '11. 联系我们',
                 content: `EntropyDrop LLC（美国怀俄明州有限责任公司）
 注册地址：30 N Gould St Ste N, Sheridan, WY 82801, USA
-运营地：中国上海
+生产与发货地：中国上海
 电子邮箱：support@entropydrop.com
 请提供订单号和账号邮箱。
 
@@ -1344,18 +1236,16 @@ EntropyDrop 是独立运营的服务。非官方 Minecraft 产品，未获 Mojan
 您应在发布、销售、商业使用或依赖生成结果、Agent 输出或 API 输出前，自行检查其内容、技术可用性和权利状态。不得将其作为医疗、法律、金融、人身安全或其他高风险决定的唯一依据。对于涉及人物肖像、品牌、角色、建筑、艺术作品或其他第三方素材的内容，您应自行取得必要授权。`
             },
             {
-                title: '5. Credits、订阅、虚拟物品与创作者佣金',
+                title: '5. Credits、订阅与虚拟物品',
                 content: `Credits 是仅用于 EntropyDrop 内部指定功能的数字权益，不是货币，不具有现金价值，原则上不得转让、出售、兑换现金或在平台外交易。平台未来可能允许您使用 Credits 在 Space 市场购买虚拟物品、资源或相应使用权益。除购买页面另有说明外，取得虚拟物品仅代表获得在服务内按照展示规则使用该物品的有限权益，不代表取得相关知识产权或现实财产所有权；虚拟物品不得兑换现金或在平台外交易。
 
 当生成任务因平台确认的技术故障而失败，或已扣除 Credits 的市场购买因平台原因未能交付时，我们可以退还相应 Credits。已经成功处理的生成任务或已正常交付的虚拟物品，除购买页面另有说明、平台存在系统性错误或适用规定另有要求外，已消耗的 Credits 通常不予退还。
 
-Pro-Plus、Pro-Max 等订阅按购买页面所示周期自动续费，直至您主动取消。取消订阅后，权益通常持续到当前已付费周期结束，之后停止续费。除购买页面、支付服务商规则或强制性规定另有要求外，已经开始的计费周期通常不按未使用时间折算退款。
+Pro-Plus、Pro-Max 等订阅通过 Stripe 按购买页面所示周期自动续费，直至您主动取消。取消订阅后，权益通常持续到当前已付费周期结束，之后停止续费。除购买页面、支付服务商规则或强制性规定另有要求外，已经开始的计费周期通常不按未使用时间折算退款。
 
 AI Agent 或 API 服务可以按照请求次数、输入输出量、计算时间、工具调用、存储、带宽或其他在购买页面及开发者控制台展示的计量方式收费。第三方工具或服务产生的费用可能由相应第三方另行收取。除计费错误、重复扣费、平台确认的服务故障或另有规定外，已经实际处理的 Agent 或 API 用量通常不予退还。
 
 我们可以调整价格、额度或套餐内容。涉及续费价格或核心权益的重大调整，将在生效前以合理方式通知您。通过欺诈、支付撤销、漏洞利用或其他不正当方式获得的 Credits、订阅权益或虚拟资源，我们有权撤销。
-
-创作者佣金：参加创作者计划的，使用您的码并已完成的订单产生佣金，付款满 3 天后可提现。已取消、被拒绝或已退款订单的佣金不予支付；已提现的佣金所属订单后续被退款的，将从您之后的收益中抵扣。您在创作者收益页面申请提现，申请的金额会被冻结。我们在 5 天内处理申请，并通过 Stripe 转账。Stripe 手续费从您申请的金额中扣除，您实际收到申请金额减去手续费后的金额。申请被拒绝的，金额退回您的余额。
 
 退款、取消、配送和支付争议的更多规则见《配送、退换与退款政策》（entropydrop.com/skin/refund-policy）。`
             },
@@ -1450,7 +1340,7 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
             },
             {
                 title: '12. 第三方服务',
-                content: `EntropyDrop 可能使用或链接 Google 登录、无 Cookie 统计分析服务、AWS、PayPal、Stripe、YouTube、物流服务商、基础模型提供商、工具或连接器提供商，以及用户自行选择的 AI 接口等第三方服务。
+                content: `EntropyDrop 可能使用或链接 Google 登录、无 Cookie 统计分析服务、AWS、Stripe、YouTube、物流服务商、基础模型提供商、工具或连接器提供商，以及用户自行选择的 AI 接口等第三方服务。
 
 当您授权 AI Agent 调用第三方工具或连接外部账号时，Agent 可能向该第三方发送完成任务所需的指令、内容和上下文，并接收其返回结果。请在授权前查看权限范围和第三方规则，并仅连接您有权使用的账号和数据。
 
@@ -1467,10 +1357,12 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
                 content: `在允许的范围内，本服务按“现状”和“可用状态”提供。我们不保证服务始终不中断、无错误或完全安全，也不保证 AI Agent 或 API 始终准确执行指令、持续兼容或完成每项任务。您应当自行备份重要作品、源文件和脚本，为 Agent 配置最小必要权限，并对重要操作保留人工复核和恢复措施。我们将采取合理措施保护数据，但无法承诺任何网络服务绝对不存在故障或安全风险。`
             },
             {
-                title: '15. 责任范围',
-                content: `任何责任限制均不适用于禁止限制的责任，包括因故意、重大过失、人身损害、欺诈或侵犯消费者法定权利产生的责任。
+                title: '15. 责任限制与责任范围',
+                content: `在适用法律允许的最大范围内，EntropyDrop LLC 及其管理人员、成员、员工和服务提供商不对因本服务引起或与之相关的任何间接、附带、特殊、后果性或惩罚性损害，或利润、收入、数据或商誉损失承担责任；且 EntropyDrop LLC 就因本服务或本条款引起或与之相关的全部索赔所承担的累计赔偿责任总额，不超过 $100.00 USD 或引发索赔事件前十二（12）个月内您实际向 EntropyDrop LLC 支付的费用总额中的较高者。
 
-我们不会通过本条款排除或限制您依法享有的投诉、举报、调解、退款、诉讼或其他消费者权利。对于因您违反本条款、侵犯第三方权利或违法使用服务而产生的责任，由责任方依法承担。`
+任何责任限制均不适用于法律禁止限制的责任，包括因故意、重大过失、人身损害、欺诈或侵犯消费者法定强制性权利产生的责任。
+
+我们不会通过本条款排除或限制您依法享有的投诉、举报、调解、退款、诉讼或其他不可放弃的消费者权利。对于因您违反本条款、侵犯第三方权利或违法使用服务而产生的责任，由责任方依法承担。`
             },
             {
                 title: '16. 账号终止与数据处理',
@@ -1481,8 +1373,12 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
 账号终止不影响终止前已经产生的付款义务、第三方已经依法取得的有效许可或使用权益、必要证据保存及其他按性质应继续有效的条款。`
             },
             {
-                title: '17. 条款更新与联系我们',
-                content: `我们可能因服务、业务或规则变化更新本条款。重大变更将通过站内提示、电子邮件或其他合理方式通知。对于需要重新取得同意的重大变更，我们会在变更生效前再次征求您的同意。
+                title: '17. 适用法律、争议解决、条款更新与联系我们',
+                content: `本条款及因本服务或本条款引起或与之相关的任何争议或索赔，均受美国怀俄明州（State of Wyoming）法律及适用的美国联邦法律管辖（不适用法律冲突规则），但您居住地强制性消费者保护法律另有要求的除外。
+
+在提起正式法律程序前，请先联系 support@entropydrop.com，以便双方在三十（30）日内本着诚意协商解决。除强制性消费者法律赋予您在居住地法院起诉的权利外，任何未能协商解决的争议均应提交至位于美国怀俄明州谢里登县（Sheridan County）或怀俄明联邦司法区（District of Wyoming, USA）的州立或联邦法院专属管辖，您与 EntropyDrop LLC 均同意接受该等法院的对人管辖权与审判地。若本条款任何规定被认定为不可执行，其余规定仍完全有效；未行使某项权利不构成放弃。
+
+我们可能因服务、业务或规则变化更新本条款。重大变更将通过站内提示、电子邮件或其他合理方式通知。对于需要重新取得同意的重大变更，我们会在变更生效前再次征求您的同意。
 
 运营主体：EntropyDrop LLC（美国怀俄明州有限责任公司）
 注册地址：30 N Gould St Ste N, Sheridan, WY 82801, USA
@@ -1496,7 +1392,7 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
     privacyPolicy: {
         title: 'EntropyDrop 隐私政策',
         lastUpdatedLabel: '最后更新',
-        lastUpdated: '2026-11-10',
+        lastUpdated: TERMS_OF_SERVICE_VERSION,
         sections: [
             {
                 title: '1. 适用范围与处理者',
@@ -1516,8 +1412,7 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
 • 社区：帖子、评论、图片、视频链接、收藏、点赞、举报和通知，用于提供社区互动、展示内容和处理违规；
 • 好友与通信：好友申请、好友列表、屏蔽关系、发送者和接收者标识、聊天及私信内容和附件、所在 Space 或频道、发送、投递、阅读状态、时间、举报及审核记录，用于建立好友关系、投递和同步消息、提供屏蔽与举报功能、维护安全和防止滥用；
 • Space：用户及玩家标识、世界标识、角色位置和状态、世界修改、公开资源、脚本、市场发布、购买、下载及虚拟物品权益记录，用于多人同步、断线恢复、保存世界、运营资源市场、交付虚拟物品和防止滥用；
-• 订阅与 Credits：套餐、Credits 余额及变动、Credits 购买或兑换虚拟物品的记录、支付服务商（PayPal 或 Stripe）订单号、订阅状态、支付金额和时间，用于完成支付、交付权益、续费、退款、对账和防欺诈（我们不接收也不保存完整银行卡号，银行卡信息由支付服务商处理）；
-• 创作者计划：对创作者，包括推荐码、归属订单、佣金余额和提现申请（金额、您提供的用于 Stripe 转账的邮箱、转账回执和 Stripe 手续费），用于计算和支付佣金并防止欺诈；
+• 订阅与 Credits：套餐、Credits 余额及变动、Credits 购买或兑换虚拟物品的记录、Stripe 会话、支付及订阅标识、订阅状态、支付金额和时间，用于完成支付、交付权益、续费、退款、对账和防欺诈（我们不接收也不保存完整银行卡号，银行卡信息由 Stripe 处理）；
 • 定制实物：国家或地区、联系电话、邮编、省州、市、详细地址、定制模型、订单及物流状态，用于制作、配送、售后和履行必要义务；
 • 分析信息：页面访问、交互事件、引荐来源、设备与浏览器类型及大致地区（采用无 Cookie 的隐私友好型统计工具，不写入跟踪 Cookie，不收集个人身份信息），用于统计使用情况并改进产品；
 • 客服：电子邮箱、咨询内容、附件和沟通时间，用于回复问题、处理投诉和售后。
@@ -1530,7 +1425,7 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
 
 • 您注册、填写、上传、创作、购买或联系我们时主动提供；
 • 您使用网站、API 或 Space 时由系统自动产生；
-• Google、PayPal、Stripe、物流服务商等第三方根据您的授权或交易向我们提供；
+• Google、Stripe、物流服务商等第三方根据您的授权或交易向我们提供；
 • 其他用户对您的内容进行点赞、评论、举报或互动时产生。`
             },
             {
@@ -1555,13 +1450,13 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
 
 Space 的 API 密钥仅保存在当前页面会话中，不会持久写入 localStorage。使用自定义 AI 接口时，提示词、必要游戏上下文和 API 密钥会由浏览器直接发送给您选择的服务商，并适用该服务商的隐私政策。
 
-网站使用隐私友好且不依赖 Cookie 的统计分析服务，统计分析过程不使用、不写入任何跟踪类 Cookie，亦不跨站追踪用户。因此，本站仅在必要时使用用于维护登录和基础功能的必要型 Cookie。在您使用特定第三方功能时，PayPal、Stripe、Google 登录和 YouTube 嵌入内容可能由相应第三方按其自身规则设置必要的 Cookie 或类似标识符。`
+网站使用隐私友好且不依赖 Cookie 的统计分析服务，统计分析过程不使用、不写入任何跟踪类 Cookie，亦不跨站追踪用户。因此，本站仅在必要时使用用于维护登录和基础功能的必要型 Cookie。在您使用特定第三方功能时，Stripe、Google 登录和 YouTube 嵌入内容可能由相应第三方按其自身规则设置必要的 Cookie 或类似标识符。`
             },
             {
                 title: '7. 信息共享、委托处理与披露',
                 content: `我们不会出售您的个人信息，也不会将其提供给第三方用于其独立的行为广告。
 
-为提供服务，我们可能在最小必要范围内向以下接收方提供信息：Google，用于账号登录（不用于网站分析）；用于汇总流量与访问统计且不包含个人身份信息的无 Cookie 统计分析服务商；AWS，用于服务器、数据库、对象存储、内容分发和备份；PayPal 和 Stripe，用于付款、订阅、退款、对账及防欺诈；YouTube，用于展示用户提交的公开视频；生产制造（含 3D 打印）、物流和配送服务商，用于制作及寄送实物定制商品；基础模型、AI 接口、工具或连接器提供商，用于处理您主动提交的请求或执行您授权的 Agent 任务；以及提供安全、审计、法律和必要技术支持的专业服务商。
+为提供服务，我们可能在最小必要范围内向以下接收方提供信息：Google，用于账号登录（不用于网站分析）；用于汇总流量与访问统计且不包含个人身份信息的无 Cookie 统计分析服务商；AWS，用于服务器、数据库、对象存储、内容分发和备份；Stripe，用于付款、订阅、退款、对账及防欺诈；YouTube，用于展示用户提交的公开视频；生产制造（含 3D 打印）、物流和配送服务商，用于制作及寄送实物定制商品；基础模型、AI 接口、工具或连接器提供商，用于处理您主动提交的请求或执行您授权的 Agent 任务；以及提供安全、审计、法律和必要技术支持的专业服务商。
 
 Agent 仅应在您授权的权限范围内连接外部服务。完成任务所需的指令、内容、上下文和工具返回结果可能在 EntropyDrop 与相关第三方之间传输。您可以通过断开连接、撤销授权或调整 Agent 权限停止后续访问，但这不影响撤销前已经完成的处理。
 
@@ -1569,11 +1464,11 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
 
 我们也可能为响应有权机关的要求，处理欺诈、攻击、侵权或紧急安全事件，或在合并、重组及资产转让中进行必要披露，并要求接收方继续按照适用要求保护信息。
 
-平台公开财务页面仅按月（UTC）、币种和类别展示 PayPal 汇总，不公开付款人姓名、邮箱、交易号或原始交易标题。逐笔对账记录保留在内部，用于对账、退款、审计及履行必要义务。`
+平台公开财务页面仅按月（UTC）、币种及类别公布云基础设施账单与运营收支汇总，绝不公开客户姓名、邮箱、单笔支付标识或原始交易标题。逐笔对账记录保留在内部，用于对账、退款、审计及履行必要义务。`
             },
             {
                 title: '8. 跨境处理',
-                content: `由于 Google、AWS、PayPal、Stripe、YouTube 及其他服务商可能在不同国家或地区运营，您的信息可能被传输或存储在您所在国家或地区以外。
+                content: `由于 Google、AWS、Stripe、YouTube 及其他服务商可能在不同国家或地区运营，您的信息可能被传输或存储在您所在国家或地区以外。
 
 我们将根据适用要求采取数据最小化、合同保护、安全评估、认证、标准合同或取得单独同意等必要措施，并在需要时告知境外接收方、处理目的、信息类型及用户行使权利的方式。`
             },
@@ -2022,7 +1917,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                     items: [
                         { title: '财务状况', desc: '平台营收流、运营支出、资金流向及总资产的概览。', status: '开发中' },
                         { title: '固定资产', desc: '计算节点、实物加工设备及资产列表。', status: '开发中' },
-                        { title: '公开账本', desc: '按月、币种和类别公开 PayPal 汇总及云服务开支。', status: '进行中', link: '/public/ledger' }
+                        { title: '公开账本', desc: '按月公开云基础设施账单与运营收支汇总。', status: '进行中', link: '/public/ledger' }
                     ]
                 }
             ]
@@ -2083,7 +1978,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             },
             ledger: {
                 title: '公开账本',
-                desc: 'PayPal 按月（UTC）、币种及类别汇总，不公开姓名、交易号和原始交易标题；另行展示 AWS 云服务账单。',
+                desc: '公开云服务基础设施账单与月度运营收支汇总（UTC），绝不公开客户姓名、邮箱或单笔支付标识。',
                 monthlyGroups: '月度汇总组数',
                 monthlySummary: '月度汇总（UTC）',
                 categories: { payment: '收付款', refund_reversal: '退款及撤销', fee: '手续费', transfer: '转账', currency_conversion: '货币兑换', other: '其他收支' },
@@ -2101,14 +1996,14 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                 },
                 stats: {
                     net: '净流入',
-                    paypal: 'PayPal 净流入',
-                    paypalNote: '已扣除退款、撤销款项及 PayPal 手续费',
+                    stripe: 'Stripe 净流入',
+                    stripeNote: '已扣除退款、撤销款项及 Stripe 手续费',
                     aws: 'AWS 账单',
                     sync: '同步机制'
                 },
                 filters: {
                     all: '全部账目',
-                    paypal: 'PayPal',
+                    stripe: 'Stripe',
                     aws: 'AWS'
                 },
                 sync: {

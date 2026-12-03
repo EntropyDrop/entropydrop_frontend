@@ -1,4 +1,5 @@
 import { PageContainer } from '../components/PageContainer';
+import { Footer } from '../components/Footer';
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
@@ -85,6 +86,8 @@ export function ArticlePage({ current }: ArticlePageProps) {
                     </Suspense>
                 </article>
             )}
+
+            <Footer current={current} />
         </PageContainer>
     )
 }

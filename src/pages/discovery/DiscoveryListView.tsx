@@ -1,4 +1,5 @@
 import { PageContainer } from '../../components/PageContainer'
+import { Footer } from '../../components/Footer'
 import { Icon } from '@iconify/react'
 import { Skin2DImg } from '../../components/Skin2DImg'
 import type { LangData } from '../../constants/lang'
@@ -162,6 +163,10 @@ export function DiscoveryListView({ current, search, selectedItem, onSelect, onV
                     </button>
                 </div>
             )}
+
+            <div className="shrink-0">
+                <Footer current={current} />
+            </div>
 
     </PageContainer>
 }

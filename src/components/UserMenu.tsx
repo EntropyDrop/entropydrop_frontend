@@ -1,4 +1,3 @@
-import { googleLoginPayload } from '../utils/creatorReferral'
 import { FigureOrderNotification } from './FigureOrderNotification'
 import { NotificationActionLink } from './NotificationActionLink'
 import { useCurrentUser } from '../hooks/useCurrentUser'
@@ -66,7 +65,9 @@ export function UserMenu({ current }: UserMenuProps) {
     const [menuOpen, setIsOpen] = useState(false)
     const [isRetryingProfile, startProfileRetry] = useTransition()
     const { user, setUser, refresh, isLoading: isUserLoading, profileUnavailable } = useCurrentUser()
-    const avatar = useSkinAvatar(user?.skin_url, user?.avatar_source === 'google' && !user.skin_url ? user.picture : null, user?.id)
+    const picture = user?.avatar_source === 'google' && user.profile_setup_completed !== false && !user.skin_url
+        ? user.confirmed_google_picture : null
+    const avatar = useSkinAvatar(user?.skin_url, picture, user?.id)
     const isMenuLoading = isUserLoading || avatar.isLoading || isRetryingProfile
     const isOpen = menuOpen && !isMenuLoading && !profileUnavailable
     const menuRef = useRef<HTMLDivElement>(null)
@@ -89,7 +90,7 @@ export function UserMenu({ current }: UserMenuProps) {
             setUser(null)
             setIsOpen(false)
             // Redirect to / (Discovery) on logout if we are on a protected page
-            const protectedRoutes = ['/skin/orders', '/skin/collection', '/skin/monitor', '/skin/generate', '/creator']
+            const protectedRoutes = ['/skin/orders', '/skin/collection', '/skin/monitor', '/skin/generate']
             const isProtected = protectedRoutes.some(route => 
                 window.location.pathname === route || window.location.pathname.startsWith(route + '/')
             )
@@ -176,7 +177,7 @@ export function UserMenu({ current }: UserMenuProps) {
         try {
             const res = await apiFetch('/api/auth/google', {
                 method: 'POST',
-                body: JSON.stringify(googleLoginPayload(credentialResponse.credential))
+                body: JSON.stringify({ token: credentialResponse.credential })
             })
             if (res.ok) {
                 const data = await apiResponseJson(res)
@@ -518,7 +519,7 @@ export function UserMenu({ current }: UserMenuProps) {
                                         </div>
                                         <div className="flex items-center gap-2">
                                             <span className="text-white flex-1 text-[10px]">{new Date(user.pro_expires_at).toLocaleDateString()}</span>
-                                            {user.paypal_subscription_status === 'ACTIVE' && (
+                                            {user.stripe_subscription_status === 'active' && !user.subscription_cancel_at_period_end && (
                                                 <span className="text-white/60 text-[9px]">
                                                     Auto renew
                                                 </span>
@@ -528,7 +529,6 @@ export function UserMenu({ current }: UserMenuProps) {
                                 </div>
                             )}
 
-                            {user.is_creator && <button onClick={() => { setIsOpen(false); navigate('/creator'); }} className={`w-full px-4 py-2.5 text-left text-[#a6df7a] hover:bg-white/10 text-xs cursor-pointer flex items-center gap-3 ${current.fontClass}`}><Icon icon="pixelarticons:coin" />{current.creatorPortal.title}</button>}
                             <button
                                 onClick={() => { setIsOpen(false); navigate('/credits'); }}
                                 className={`w-full px-4 py-2.5 text-left text-white/80 hover:bg-white/10 hover:text-white transition-colors text-xs border-none cursor-pointer flex items-center gap-3 ${current.fontClass}`}

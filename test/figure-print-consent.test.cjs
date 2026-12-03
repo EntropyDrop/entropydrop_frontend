@@ -154,7 +154,8 @@ test('an empty page offers collections, Discover and Showcase without a local up
         assert.equal(env.node.querySelector('input[type="file"]'), null);
         assert.equal(env.node.querySelector('select:not(#footer-language-select)'), null);
         assert.equal(downloadButtons(env.node).length, 0);
-        assert.equal(Array.from(env.node.querySelectorAll('a')).filter(link => !link.closest('footer')).length, 3);
+        assert.equal(Array.from(env.node.querySelectorAll('a')).filter(link => !link.closest('footer')).length, 4);
+        assert.ok(env.node.querySelector('a[href="/skin/refund-policy"]'));
         assert.ok(env.node.querySelector('footer'));
         assert.equal(env.node.querySelector('header'), null);
         assert.equal(env.node.querySelector('a[href="/skin/edit"]'), null);
@@ -322,7 +323,7 @@ test('changing shared IDs cancels old lookups and ignores their late responses',
 
 test('raw image URLs in the query cannot open a shared print preview', async () => {
     await withPage({ empty: true, search: '?url=https%3A%2F%2Fexample.test%2Fprivate.png&textureUrl=private.png' }, async env => {
-        assert.equal(env.requests.length, 0);
+        assert.ok(env.requests.every(r => r.url.includes('/model-stock')));
         assert.equal(env.imageRequests.length, 0);
         assert.equal(env.generatedInfo.length, 0);
     });
@@ -436,7 +437,7 @@ for (const [reason, production] of [
 });
 
 
-for (const [price, label] of [[40, '$40'], [42.5, '$42.50']]) test(`order button displays the selected kit's catalog price ${label} for guests`, async () => {
+for (const [price, label] of [[40, '$40 USD'], [42.5, '$42.50 USD']]) test(`order button displays the selected kit's catalog price ${label} for guests`, async () => {
     await withPage({ guest: true, server: { stock: [{ model_type: 'Older model', price: 60 }, { model_type: 'Cute DIY Kit', price }] } }, async env => {
         assert.equal(env.button(env.current.figurePrint.commission).textContent, `${env.current.figurePrint.commission}· ${label}`);
         assert.equal(env.requests.find(request => request.url.includes('/model-stock')).auth, 'none');

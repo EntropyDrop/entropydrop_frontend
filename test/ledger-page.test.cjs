@@ -18,19 +18,35 @@ const compiled = build({
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
     external: ['react', 'react/jsx-runtime', 'react-router-dom'],
     plugins: [{ name: 'ledger-boundaries', setup(build) {
-        build.onResolve({ filter: /^(?:@iconify\/react|framer-motion|recharts)$|\/components\/PageContainer$|\/utils\/api$/ },
+        build.onResolve({ filter: /^(?:@iconify\/react|framer-motion|recharts)$|\/components\/(PageContainer|Footer)$|\/utils\/api$/ },
             args => ({ path: args.path, external: true }));
     } }],
 }).then(result => result.outputFiles[0].text);
 
-function monthly(category, amount, currency = 'USD', overrides = {}) {
-    return { id: `paypal-monthly:2026-09:${currency}:${category}`, date: '2026-09', provider: 'paypal',
-        aggregation: 'monthly', category, currency, type: amount < 0 ? 'expense' : 'revenue',
-        desc: category, amount_value: amount, ...overrides };
+function stripeEntry(amount, currency = 'USD', overrides = {}) {
+    return {
+        id: `stripe:2026-10:${currency}:${amount}`,
+        date: '2026-10-03 08:00',
+        provider: 'stripe',
+        category: amount < 0 ? 'refund' : 'payment',
+        currency,
+        type: amount < 0 ? 'expense' : 'revenue',
+        desc: amount < 0 ? 'Stripe Refund' : 'Stripe Checkout Settlement',
+        amount_value: amount,
+        ...overrides,
+    };
 }
+
 function aws(amount = -2) {
-    return { id: 'aws:2026-09-23', date: '2026-09-23 00:00', provider: 'aws',
-        currency: 'USD', type: 'expense', desc: 'AWS Cloud Services', amount_value: amount };
+    return {
+        id: 'aws:2026-09-23',
+        date: '2026-09-23 00:00',
+        provider: 'aws',
+        currency: 'USD',
+        type: 'expense',
+        desc: 'AWS Cloud Services',
+        amount_value: amount,
+    };
 }
 
 async function renderPage(payload, check, component = 'LedgerPage', language = 'en') {
@@ -47,6 +63,7 @@ async function renderPage(payload, check, component = 'LedgerPage', language = '
                 requests.push({ url, options }); return { ok: true, json: async () => payload };
             } };
             if (name.endsWith('/components/PageContainer')) return { PageContainer: ({ children }) => React.createElement('div', null, children) };
+            if (name.endsWith('/components/Footer')) return { Footer: () => null };
             if (name === 'react-router-dom') return { useNavigate: () => () => {} };
             if (name === '@iconify/react') return { Icon: () => null };
             if (name === 'framer-motion') return { motion: { div: ({ children, initial, animate, transition, ...props }) => React.createElement('div', props, children) } };
@@ -76,69 +93,57 @@ async function renderPage(payload, check, component = 'LedgerPage', language = '
     }
 }
 
-const paypalCard = page => page.querySelector('.grid.grid-cols-1').firstElementChild;
+const netCard = page => page.querySelector('.grid.grid-cols-1').firstElementChild;
 
-test('monthly PayPal rows use fixed labels and never render provider free text or transaction IDs', async () => {
-    await renderPage({ entries: [monthly('payment', 24.03, 'USD', {
-        id: 'PRIVATE-TX', desc: 'PRIVATE-TITLE 明 王 payer@example.test', source: 'PRIVATE-SOURCE',
-    }), monthly('refund_reversal', -8)] }, page => {
-        assert.match(paypalCard(page).textContent, /\+USD 16\.03/);
-        assert.match(page.textContent, /Payments/);
-        assert.match(page.textContent, /Refunds and reversals/);
-        assert.match(page.textContent, /Monthly total \(UTC\)/);
-        assert.match(page.textContent, /2026-09/);
-        assert.doesNotMatch(page.innerHTML, /PRIVATE|payer@example|明|王|paypal-monthly:/);
-    });
-});
+test('public ledger renders AWS and Stripe entries and keeps totals separated by currency', async () => {
+    await renderPage({ entries: [stripeEntry(24.03, 'USD'), stripeEntry(100, 'EUR'), aws(-4.03)] }, async (page, window) => {
+        assert.match(netCard(page).textContent, /\+USD 20\.00/);
+        assert.match(netCard(page).textContent, /\+EUR 100\.00/);
+        assert.doesNotMatch(netCard(page).textContent, /120\.00/);
+        assert.doesNotMatch(page.textContent, /PayPal/i);
 
-test('a reversal retains the nonrefunded fee as a loss', async () => {
-    await renderPage({ entries: [monthly('payment', 7.35), monthly('refund_reversal', -8)] }, page => {
-        const card = paypalCard(page);
-        assert.match(card.textContent, /-USD 0\.65/);
-        assert.match(card.querySelector('.tabular-nums').className, /text-red-400/);
-        assert.match(page.textContent, /\+USD 7\.35/);
-        assert.match(page.textContent, /-USD 8\.00/);
-    });
-});
-
-test('a fully offset payment displays zero net inflow', async () => {
-    await renderPage({ entries: [monthly('payment', 8), monthly('refund_reversal', -8)] }, page => {
-        assert.match(paypalCard(page).textContent, /\+USD 0\.00/);
-    });
-});
-
-test('PayPal totals stay separate by currency and provider filters still work', async () => {
-    await renderPage({ entries: [monthly('payment', 7.35), monthly('payment', 100, 'EUR'), aws()] }, async (page, window) => {
-        assert.match(paypalCard(page).textContent, /\+USD 7\.35/);
-        assert.match(paypalCard(page).textContent, /\+EUR 100\.00/);
-        assert.doesNotMatch(paypalCard(page).textContent, /107\.35/);
-        const button = [...page.querySelectorAll('button')].find(node => node.textContent === 'AWS1');
-        await React.act(() => button.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+        const awsBtn = [...page.querySelectorAll('button')].find(node => node.textContent === 'AWS1');
+        assert.ok(awsBtn);
+        await React.act(() => awsBtn.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
         assert.match(page.textContent, /AWS Cloud Services/);
-        assert.doesNotMatch(page.textContent, /Monthly total \(UTC\)/);
+        assert.doesNotMatch(page.textContent, /Stripe Checkout Settlement/);
+
+        const stripeBtn = [...page.querySelectorAll('button')].find(node => node.textContent === 'Stripe2');
+        assert.ok(stripeBtn);
+        await React.act(() => stripeBtn.dispatchEvent(new window.MouseEvent('click', { bubbles: true })));
+        assert.match(page.textContent, /Stripe Checkout Settlement/);
+        assert.doesNotMatch(page.textContent, /AWS Cloud Services/);
     });
 });
 
-for (const arrayPayload of [false, true]) test(`legacy PayPal details are hidden for ${arrayPayload ? 'array' : 'object'} responses`, async () => {
-    const entries = [{ provider: 'paypal', id: 'PRIVATE-TX', date: '2026-09-23 02:53',
-        desc: 'PRIVATE-TITLE', amount_value: 123.45 }, aws()];
+for (const arrayPayload of [false, true]) test(`legacy PayPal rows are completely filtered out for ${arrayPayload ? 'array' : 'object'} responses`, async () => {
+    const entries = [
+        { provider: 'paypal', id: 'PRIVATE-TX', date: '2026-09-23 02:53', desc: 'PRIVATE-PAYPAL', amount_value: 123.45 },
+        aws(-3.5),
+    ];
     await renderPage(arrayPayload ? entries : { entries, summaries: { paypal: { total: 'PRIVATE-SUMMARY' } } }, page => {
-        assert.doesNotMatch(page.innerHTML, /PRIVATE|123\.45|02:53/);
+        assert.doesNotMatch(page.innerHTML, /PRIVATE|123\.45|02:53|PayPal/i);
         assert.match(page.textContent, /AWS Cloud Services/);
+        assert.match(netCard(page).textContent, /-USD 3\.50/);
     });
 });
 
-test('Chinese ledger shows monthly category labels', async () => {
-    await renderPage({ entries: [monthly('refund_reversal', -8)] }, page => {
-        assert.match(page.textContent, /退款及撤销/);
-        assert.match(page.textContent, /月度汇总（UTC）/);
-        assert.match(paypalCard(page).textContent, /月度汇总组数: 1/);
+test('Chinese ledger displays localized AWS and net balance cards without PayPal', async () => {
+    await renderPage({ entries: [aws(-8)] }, page => {
+        assert.match(page.textContent, /AWS 账单/);
+        assert.match(netCard(page).textContent, /公开行数: 1/);
+        assert.doesNotMatch(page.textContent, /PayPal/i);
     }, 'LedgerPage', 'zh');
 });
 
-test('financial overview selects one currency and retains both flows in a monthly group', async () => {
-    await renderPage({ entries: [monthly('payment', 7, 'USD', { revenue_value: 10, expense_value: -3 }),
-        monthly('payment', 100, 'EUR'), aws()] }, async (page, window) => {
+test('financial overview selects one currency and computes revenue, expenditure, and trend without PayPal', async () => {
+    await renderPage({
+        entries: [
+            stripeEntry(7, 'USD', { date: '2026-09-15 10:00', revenue_value: 10, expense_value: -3 }),
+            stripeEntry(100, 'EUR', { date: '2026-09-20 10:00' }),
+            aws(-2),
+        ],
+    }, async (page, window) => {
         const cards = page.querySelector('.grid.grid-cols-2');
         assert.match(cards.children[0].textContent, /USD 5\.00/);
         assert.match(cards.children[1].textContent, /USD 10\.00/);
@@ -161,6 +166,6 @@ test('financial overview selects one currency and retains both flows in a monthl
 test('empty public ledger renders without fabricated currency totals', async () => {
     await renderPage({ entries: [] }, page => {
         assert.match(page.textContent, /No synced billing records/);
-        assert.match(paypalCard(page).textContent, /—/);
+        assert.match(netCard(page).textContent, /—/);
     });
 });

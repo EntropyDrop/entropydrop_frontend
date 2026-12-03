@@ -16,7 +16,7 @@ export function SEO({
     canonicalUrl,
 }: SEOProps) {
     const defaultTitle = 'EntropyDrop'
-    const defaultDesc = 'Open-Source Minecraft Skin Generator & Figure Manufacturer'
+    const defaultDesc = 'Open-Source AI Voxel Skin Studio, 3D WebGPU Sandbox & Custom 3D-Printed Collectibles'
     const fullTitle = title ? `${title} | ${defaultTitle}` : defaultTitle
     const fullDesc = description || defaultDesc
 

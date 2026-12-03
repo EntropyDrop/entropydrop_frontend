@@ -15,15 +15,12 @@ import type { FigureModel } from './figureModels'
 import type { KitSpecifications } from './kitSpecifications'
 import { KitSpecificationsDetails } from './KitSpecificationsDetails'
 import { validateAddress } from '../../../constants/shippingAddress'
-import { googleLoginPayload } from '../../../utils/creatorReferral'
-import { creatorError, useCreatorQuote } from '../../../hooks/useCreatorQuote'
-import { CreatorCodeField } from '../../../components/CreatorCodeField'
 import { figureDiscountAmount, type FigureOffer } from '../../../hooks/useFigureOffer'
 import { FigureDiscountBadge } from '../../../components/FigureDiscountBadge'
 
 const GoogleSignInButton = lazy(() => import('../../../components/GoogleSignInButton').then(m => ({ default: m.GoogleSignInButton })))
 const buttonClass = 'border border-white/20 px-4 py-2 text-xs hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer'
-const checkoutButtonClass = 'min-h-13 border border-white/20 px-5 py-3 text-base font-medium hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer'
+const checkoutButtonClass = 'min-h-13 border border-white/20 px-4 py-3 text-sm font-medium hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer'
 
 interface Address { id: string; recipient_name: string; country: string; phone: string; zip_code: string; state: string; city: string; detail_address: string; is_default: boolean }
 interface Stock extends FigureOffer { available: boolean; shipping_fee: number; stock?: number; kit_specifications?: KitSpecifications | null }
@@ -48,7 +45,6 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
     const directOrder = useRef<{ selection: string; id: string } | null>(null)
     const [stock, setStock] = useState<Stock | null>(null)
     const [address, setAddress] = useState<Address | null>(null)
-    const [shippingSource, setShippingSource] = useState<'paypal' | 'address_book'>('paypal')
     const [addressLoading, setAddressLoading] = useState(false)
     const [addressError, setAddressError] = useState(false)
     const [addressRetry, setAddressRetry] = useState(0)
@@ -59,17 +55,17 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
     const [error, setError] = useState('')
     const [retry, setRetry] = useState(0)
     const [quantity, setQuantity] = useState(1)
-    const creator = useCreatorQuote(session, model.orderModelType, quantity, current)
-    const unitPrice = creator.quote ? creator.quote.subtotal / quantity : stock?.price ?? 0
-    const globalBps = creator.quote?.global_discount_bps ?? stock?.global_discount_bps ?? 0
+    const unitPrice = stock?.price ?? 0
+    const globalBps = stock?.global_discount_bps ?? 0
     const discountedUnitPrice = unitPrice - figureDiscountAmount(unitPrice, 1, globalBps)
-    const globalDiscount = creator.quote?.global_discount_amount ?? (stock ? figureDiscountAmount(stock.price, quantity, stock.global_discount_bps) : 0)
-    const creatorDiscount = creator.quote?.creator_discount_amount ?? creator.quote?.discount_amount ?? 0
-    const shippingFee = creator.quote?.shipping_fee ?? stock?.shipping_fee
+    const globalDiscount = stock ? figureDiscountAmount(stock.price, quantity, stock.global_discount_bps) : 0
+    const shippingFee = stock?.shipping_fee
+    const totalPrice = stock ? Math.round((stock.price * quantity - globalDiscount + stock.shipping_fee) * 100) / 100 : 0
     const maxQuantity = Math.min(10, Math.max(0, stock?.stock ?? 10))
     const available = !!stock?.available && !!stock.kit_specifications && quantity <= maxQuantity
-    const addressValid = !!address && Object.keys(validateAddress(address)).length === 0
-    const shippingReady = shippingSource === 'paypal' || (!addressLoading && addressValid)
+    const addressErrors = address ? validateAddress(address) : {}
+    const addressValid = !!address && Object.keys(addressErrors).length === 0
+    const shippingReady = !addressLoading && addressValid
     const { pay, isProcessing } = useOrderPayment({
         authSession: session, current,
         onSuccess: orderId => {
@@ -79,9 +75,17 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
         onError: setError,
     })
     const busy = saving || isProcessing
-    const orderFields = { order_type: 'print', log_id: source.id, model_type: model.orderModelType, shipping_source: shippingSource, address_id: shippingSource === 'address_book' ? address?.id : undefined, quantity, sticker_language: current.lang,
-        creator_code: creator.quote?.offer?.code || '', creator_offer_version: creator.quote?.offer?.version,
-        global_discount_version: creator.quote?.global_discount_version, expected_shipping_fee: creator.quote?.shipping_fee }
+    const orderFields = {
+        order_type: 'print',
+        log_id: source.id,
+        model_type: model.orderModelType,
+        shipping_source: 'address_book' as const,
+        address_id: address?.id,
+        quantity,
+        sticker_language: current.lang,
+        global_discount_version: stock?.global_discount_version,
+        expected_shipping_fee: stock?.shipping_fee,
+    }
 
     async function createOrder(signal: AbortSignal, buyNow = false) {
         const response = await apiFetch('/api/orders', {
@@ -91,10 +95,14 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
         const data = await apiResponseJson(response)
         if (!response.ok) {
             if (data.detail === 'figure_discount_changed' || data.detail === 'figure_shipping_changed') {
-                void creator.retry()
-                throw new Error(creatorError(data.detail, current))
+                setRetry(value => value + 1)
+                throw new Error(data.detail === 'figure_discount_changed' ? current.figureDiscount.changed : current.figureShipping.changed)
             }
-            if (typeof data.detail === 'string' && data.detail.startsWith('creator_')) throw new Error(creatorError(data.detail, current))
+            if (data.detail?.code === 'invalid_shipping_address') {
+                throw new Error(data.detail?.fields?.country === 'country_unsupported'
+                    ? current.address.validation.country_unsupported
+                    : current.address.completeAddress)
+            }
             throw new Error(data.detail === 'Kit specifications are unavailable' ? t.specificationsUnavailable
                 : data.detail === 'Item limit for unpaid orders reached' ? t.limitReached
                 : data.detail === 'This model is sold out' || data.detail === 'Insufficient stock for this quantity' ? t.unavailable
@@ -105,10 +113,10 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
     }
 
     function buyNow() {
-        if (submitting.current || busy || !session || session !== getAuthSessionKey() || !shippingReady || !available || loading || !creator.ready) return
+        if (submitting.current || busy || !session || session !== getAuthSessionKey() || !shippingReady || !available || loading) return
         submitting.current = true
         setError('')
-        const selection = JSON.stringify({ ...orderFields, address: shippingSource === 'address_book' ? address : null, unitPrice: stock?.price, shippingFee: stock?.shipping_fee })
+        const selection = JSON.stringify({ ...orderFields, address, unitPrice: stock?.price, shippingFee: stock?.shipping_fee })
         void pay(async signal => {
             // A cancelled checkout or uncertain capture resumes the same order.
             if (directOrder.current?.selection === selection) return directOrder.current.id
@@ -128,7 +136,6 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
         const controller = new AbortController()
         async function load() {
             setLoading(true)
-            setError('')
             setStock(null)
             try {
                 await waitForAuthReady()
@@ -150,7 +157,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
     }, [session, retry, t.failed, model.orderModelType])
 
     useEffect(() => {
-        if (!session || shippingSource !== 'address_book') return
+        if (!session) return
         const controller = new AbortController()
         async function loadAddresses() {
             setAddressLoading(true)
@@ -167,7 +174,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
         }
         void loadAddresses()
         return () => controller.abort()
-    }, [session, shippingSource, addressRetry])
+    }, [session, addressRetry])
 
     async function login({ credential }: { credential?: string }) {
         if (!credential || loggingIn) return
@@ -176,7 +183,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
         setLoggingIn(true)
         setError('')
         try {
-            const response = await apiFetch('/api/auth/google', { method: 'POST', signal: controller.signal, skipGlobalError: true, body: JSON.stringify(googleLoginPayload(credential)) })
+            const response = await apiFetch('/api/auth/google', { method: 'POST', signal: controller.signal, skipGlobalError: true, body: JSON.stringify({ credential }) })
             if (!response.ok) throw new Error(t.loginFailed)
             const data = await apiResponseJson(response)
             if (controller.signal.aborted || session !== getAuthSessionKey()) return
@@ -189,7 +196,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
     }
 
     async function order() {
-        if (submitting.current || busy || !session || session !== getAuthSessionKey() || !shippingReady || !available || loading || !creator.ready) return
+        if (submitting.current || busy || !session || session !== getAuthSessionKey() || !shippingReady || !available || loading) return
         submitting.current = true
         setSaving(true)
         setError('')
@@ -211,10 +218,17 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
                 <button type="button" disabled={busy} onClick={onClose} className={`${buttonClass} shrink-0`}>{current.modal.cancel}</button>
             </header>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 space-y-5">
-                <div><h3 className="m-0 mb-2 text-lg">{source.name || current.figurePrint.unnamedSkin}</h3><p className="m-0 text-xs text-white/50">{current.figurePrint.publisher}: {source.publisher || current.figurePrint.unknownPublisher}</p></div>
+                <div>
+                    <h3 className="m-0 mb-2 text-lg">{source.name || current.figurePrint.unnamedSkin}</h3>
+                    <p className="m-0 text-xs text-white/50">{current.figurePrint.publisher}: {source.publisher || current.figurePrint.unknownPublisher}</p>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                        <span className="inline-flex items-center gap-1 border border-[#84c96b]/35 bg-[#84c96b]/12 px-2 py-0.5 text-[11px] text-[#a6df7a]">{t.usDdpBadge}</span>
+                        <span className="inline-flex items-center gap-1 border border-amber-400/35 bg-amber-400/10 px-2 py-0.5 text-[11px] text-amber-200">{t.collectibleBadge}</span>
+                    </div>
+                </div>
                 {loading ? <p role="status" className="text-sm">{t.loading}</p> : <>
                     {stock && <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{t.price}</span><span className="inline-flex items-center gap-2">
-                        {globalBps > 0 ? <><del className="text-white/45">${unitPrice.toFixed(2)}</del><strong>${discountedUnitPrice.toFixed(2)}</strong><FigureDiscountBadge current={current} bps={globalBps} /></> : <strong>${unitPrice.toFixed(2)}</strong>}
+                        {globalBps > 0 ? <><del className="text-white/45">${unitPrice.toFixed(2)}</del><strong>${discountedUnitPrice.toFixed(2)} USD</strong><FigureDiscountBadge current={current} bps={globalBps} /></> : <strong>${unitPrice.toFixed(2)} USD</strong>}
                     </span></div>}
                     {!available && !error && <p role="status" className="text-sm text-amber-200">{stock?.available && !stock.kit_specifications ? t.specificationsUnavailable : t.unavailable}</p>}
                 </>}
@@ -225,32 +239,39 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
                     </select>
                 </div>
                 {stock?.kit_specifications && <section className="border border-white/10 p-4"><KitSpecificationsDetails specifications={stock.kit_specifications} skinId={source.id} current={current} /></section>}
-                {session && <>
-                    <CreatorCodeField key={creator.quote?.offer?.code || ''} current={current} offer={creator.quote?.offer} busy={creator.busy} disabled={busy} error={creator.error} onApply={code => void creator.apply(code)} />
-                    {!creator.ready && !creator.busy && <button type="button" onClick={() => void creator.retry()} className={buttonClass}>{current.figurePrint.retry}</button>}
-                </>}
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                     <dt className="text-white/50">{t.shipping}</dt><dd className="m-0 text-right">{shippingFee !== undefined ? t.shippingPerOrder.replace('{amount}', shippingFee.toFixed(2)) : '—'}</dd>
-                    {globalDiscount > 0 && <><dt>{current.figureDiscount.discount}</dt><dd className="m-0 text-right text-[#a6df7a]">−${globalDiscount.toFixed(2)}</dd></>}
-                    {creatorDiscount > 0 && <><dt>{current.creatorCodes.discount}</dt><dd className="m-0 text-right text-[#a6df7a]">−${creatorDiscount.toFixed(2)}</dd></>}
-                    {stock && <><dt>{t.total}</dt><dd className="m-0 text-right"><strong>{session ? creator.quote ? `$${creator.quote.total_price.toFixed(2)}` : '—' : `$${(stock.price * quantity - globalDiscount + stock.shipping_fee).toFixed(2)}`}</strong></dd></>}
+                    {globalDiscount > 0 && <><dt>{current.figureDiscount.discount}</dt><dd className="m-0 text-right text-[#a6df7a]">−${globalDiscount.toFixed(2)} USD</dd></>}
+                    {stock && <><dt>{t.total}</dt><dd className="m-0 text-right"><strong>${totalPrice.toFixed(2)} USD</strong></dd></>}
                     <dt className="text-white/50">{t.production}</dt><dd className="m-0 text-right">{t.productionTime}</dd>
                     <dt className="text-white/50">{t.delivery}</dt><dd className="m-0 text-right">{t.deliveryTime}</dd>
                 </dl>
                 <p className="m-0 text-xs text-white/50">{t.policyNote} <a href="/skin/refund-policy" target="_blank" rel="noopener noreferrer" className="underline hover:text-white">{t.policyLink}</a></p>
                 <p className="m-0 text-xs text-white/40">{t.disclaimer}</p>
             </div>
-            <footer className="flex shrink-0 flex-col gap-5 border-t border-white/10 px-6 py-5">
+            <footer className="flex shrink-0 flex-col gap-4 border-t border-white/10 px-6 py-5">
                 {!session ? <div className="space-y-3"><p className="text-sm">{t.signIn}</p><p className="text-xs text-white/50">{current.figurePrint.loginForCommission}</p>{loggingIn ? <p role="status">{current.figurePrint.loggingIn}</p> : <Suspense fallback={<p>{current.figurePrint.loggingIn}</p>}><GoogleSignInButton onSuccess={login} onError={() => setError(t.loginFailed)} locale={current.lang} /></Suspense>}</div> : <>
-                    <fieldset disabled={busy} className="m-0 min-w-0 space-y-3 border border-white/10 p-4">
-                        <legend className="px-1 text-sm">{t.shipTo}</legend>
-                        <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="radio" name="shipping-source" value="paypal" checked={shippingSource === 'paypal'} onChange={() => setShippingSource('paypal')} className="accent-[#84c96b]" />{t.paypalAddress}</label>
-                        <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="radio" name="shipping-source" value="address_book" checked={shippingSource === 'address_book'} onChange={() => setShippingSource('address_book')} className="accent-[#84c96b]" />{t.addressBook}</label>
-                    {shippingSource === 'address_book' && <div className="border-t border-white/10 pt-3"><div className="flex justify-between gap-3 text-sm"><span>{t.shipTo}</span><button type="button" disabled={saving || addressLoading} onClick={() => setAddressOpen(true)} className="cursor-pointer text-[#84c96b] hover:underline">{t.change}</button></div><p className="mb-0 max-h-20 overflow-y-auto break-words text-xs leading-relaxed text-white/65">{addressLoading ? current.orders.loading : address ? <>{address.recipient_name && <>{address.recipient_name}<br /></>}{`${address.country} · ${address.state} ${address.city} ${address.detail_address} ${address.zip_code}`}</> : t.noAddress}</p>
-                        {address && !addressValid && <p role="status" className="mb-0 text-xs text-amber-200">{current.address.completeAddress}</p>}
+                    <div className="min-w-0 space-y-2 border border-white/10 p-4">
+                        <div className="flex justify-between gap-3 text-sm">
+                            <span>{t.shipTo}</span>
+                            <button type="button" disabled={busy || addressLoading} onClick={() => setAddressOpen(true)} className="cursor-pointer text-[#84c96b] hover:underline">{t.change}</button>
+                        </div>
+                        <p className="mb-0 max-h-20 overflow-y-auto break-words text-xs leading-relaxed text-white/65">
+                            {addressLoading
+                                ? current.orders.loading
+                                : address
+                                    ? <>{address.recipient_name && <>{address.recipient_name}<br /></>}{`${address.country} · ${address.state} ${address.city} ${address.detail_address} ${address.zip_code}`}</>
+                                    : t.noAddress}
+                        </p>
+                        {address && !addressValid && (
+                            <p role="status" className="mb-0 text-xs text-amber-200">
+                                {addressErrors.country === 'country_unsupported'
+                                    ? current.address.validation.country_unsupported
+                                    : current.address.completeAddress}
+                            </p>
+                        )}
                         {addressError && <p role="alert" className="mb-0 text-xs text-amber-200">{t.addressLoadFailed} <button type="button" onClick={() => setAddressRetry(value => value + 1)} className="cursor-pointer underline">{current.figurePrint.retry}</button></p>}
-                    </div>}
-                    </fieldset>
+                    </div>
                     {isPaymentUnderMaintenance && (
                         <div className="flex items-center gap-2 border border-amber-500/30 bg-amber-500/10 p-3 text-amber-300 text-xs">
                             <Icon icon="pixelarticons:alert" className="text-base shrink-0 text-amber-400" />
@@ -258,11 +279,24 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
                         </div>
                     )}
                     <div className="grid grid-cols-2 gap-3">
-                        <button type="button" disabled={loading || busy || !available || !shippingReady || !creator.ready} onClick={order} className={checkoutButtonClass}>{saving ? t.submitting : t.checkout}</button>
-                        <button type="button" disabled={loading || busy || !available || !shippingReady || !creator.ready || isPaymentUnderMaintenance} onClick={buyNow} className={`${checkoutButtonClass} ${isPaymentUnderMaintenance ? 'bg-white/10 text-white/30 cursor-not-allowed border-white/10' : 'bg-[#3c8527] hover:bg-[#4ea632]'}`}>{isProcessing ? t.buying : (isPaymentUnderMaintenance ? current.common.paymentUnderMaintenanceBtn : t.buyNow)}</button>
+                        <button type="button" disabled={loading || busy || !available || !shippingReady} onClick={order} className={checkoutButtonClass}>{saving ? t.submitting : t.checkout}</button>
+                        <button type="button" disabled={loading || busy || !available || !shippingReady || isPaymentUnderMaintenance} onClick={buyNow} className={`${checkoutButtonClass} ${isPaymentUnderMaintenance ? 'bg-white/10 text-white/30 cursor-not-allowed border-white/10' : 'bg-[#3c8527] hover:bg-[#4ea632]'}`}>
+                            {isProcessing
+                                ? t.buying
+                                : isPaymentUnderMaintenance
+                                    ? current.common.paymentUnderMaintenanceBtn
+                                    : stock
+                                        ? `${t.buyNow} · $${totalPrice.toFixed(2)} USD`
+                                        : t.buyNow}
+                        </button>
+                    </div>
+                    <div className="flex items-center justify-end gap-1.5 opacity-65 text-[10px] select-none font-mono">
+                        <span>via</span>
+                        <Icon icon="fa6-brands:stripe" className="text-[#635BFF] text-base shrink-0" />
+                        <span className="font-bold text-white/80">Stripe</span>
                     </div>
                 </>}
-                {error && <div role="alert" className="space-y-3 text-xs text-red-200"><p>{error}</p><button type="button" disabled={busy} onClick={() => { setRetry(value => value + 1); void creator.retry() }} className={buttonClass}>{current.figurePrint.retry}</button></div>}
+                {error && <div role="alert" className="space-y-3 text-xs text-red-200"><p>{error}</p><button type="button" disabled={busy} onClick={() => { setError(''); setRetry(value => value + 1) }} className={buttonClass}>{current.figurePrint.retry}</button></div>}
             </footer>
         </div>
         <AddressManager isOpen={addressOpen} current={current} onClose={() => setAddressOpen(false)}

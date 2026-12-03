@@ -6,4 +6,4 @@ export const FIGURE_PRINT_TERMS = {
     legacyPath: '/figure/3dprint/terms',
 } as const
 
-export const TERMS_OF_SERVICE_VERSION = '2026-11-10'
+export const TERMS_OF_SERVICE_VERSION = '2026-12-03'

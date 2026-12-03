@@ -2,8 +2,9 @@ import data from './shipping-address-rules.json';
 
 export type AddressField = 'recipient_name' | 'country' | 'state' | 'city' | 'zip_code' | 'detail_address' | 'phone';
 export type AddressValues = Record<AddressField, string>;
-export type AddressError = 'required' | 'country_invalid' | 'state_invalid' | 'postal_unused' | 'postal_format' | 'street_length' | 'too_long';
+export type AddressError = 'required' | 'country_invalid' | 'country_unsupported' | 'state_invalid' | 'postal_unused' | 'postal_format' | 'street_length' | 'too_long';
 export type AddressErrors = Partial<Record<AddressField, AddressError>>;
+export const SUPPORTED_SHIPPING_COUNTRIES = new Set(['US']);
 export interface AddressRule {
     state_required: boolean;
     state_visible: boolean;
@@ -54,6 +55,7 @@ export function validateAddress(address: AddressValues): AddressErrors {
         if (!normalized[field]) errors[field] = 'required';
     }
     if (normalized.country && !rule) errors.country = 'country_invalid';
+    else if (normalized.country && !SUPPORTED_SHIPPING_COUNTRIES.has(normalized.country)) errors.country = 'country_unsupported';
     for (const field of Object.keys(addressLimits) as AddressField[]) {
         if (Array.from(normalized[field]).length > addressLimits[field]) errors[field] = 'too_long';
     }

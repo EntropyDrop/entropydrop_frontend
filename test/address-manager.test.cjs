@@ -70,39 +70,42 @@ async function fixture(options, check) {
     }
 }
 
-for (const lang of ['en', 'zh']) test(`${lang}: country or region selection supplies the matching phone prefix and preserves typed digits`, async () => fixture({ lang }, async e => {
+for (const lang of ['en', 'zh']) test(`${lang}: US-only DDP country selector lists only US, shows DDP hint, and sets +1 phone prefix`, async () => fixture({ lang }, async e => {
+    const dialog = document.querySelector('[role="dialog"]');
+    assert.ok(dialog);
+    assert.equal(dialog.getAttribute('aria-labelledby'), 'address-manager-title');
     await e.add();
     assert.equal(document.querySelector('label[for="shipping-country"]').textContent, lang === 'en' ? 'Country or region *' : '国家或地区 *');
+    assert.ok(document.body.textContent.includes(e.current.address.usOnlyHint));
     await e.click(e.countryInput());
-    assert.equal(document.querySelectorAll('[role="option"]').length, 248);
-    for (const code of ['CU', 'IR', 'KP', 'SY']) assert.equal(document.querySelector(`[data-country-code="${code}"]`), null, code);
+    assert.deepEqual([...document.querySelectorAll('[role="option"]')].map(o => o.dataset.countryCode), ['US']);
+    for (const code of ['CU', 'IR', 'KP', 'SY', 'CN', 'GB']) {
+        assert.equal(document.querySelector(`[data-country-code="${code}"]`), null, code);
+    }
     await e.key('Escape');
     assert.equal(e.field('country').value, 'US');
     assert.equal(e.countryInput().value, lang === 'en' ? 'United States' : '美国');
     assert.equal(e.field('phone_prefix').value, '+1');
     await e.fill('phone', '5550100');
-    for (const [country, prefix] of [['HK', '+852'], ['MO', '+853'], ['TW', '+886'], ['IN', '+91'], ['AE', '+971'], ['BS', '+1'], ['US', '+1'], ['CA', '+1'], ['XK', '+383'], ['VA', '+39'], ['BQ', '+599'], ['CW', '+599'], ['SJ', '+47']]) {
-        await e.fill('country', country);
-        assert.equal(e.field('phone_prefix').value, prefix);
-        assert.equal(e.field('phone').value, '5550100');
-    }
+    await e.fill('country', 'US');
+    assert.equal(e.field('phone').value, '5550100');
     const prefixes = Array.from(e.field('phone_prefix').options).map(option => option.value);
     assert.equal(new Set(prefixes).size, prefixes.length, 'shared calling codes have one option');
 }));
 
-test('address fields flow from region to street and postal code before phone, and preserve alphanumeric postal codes', async () => fixture({}, async e => {
+test('address fields flow from region to street and postal code before phone, and preserve US ZIP+4 codes', async () => fixture({}, async e => {
     await e.add();
     assert.deepEqual(Array.from(document.querySelector('form').elements).map(element => element.name).filter(Boolean), ['recipient_name', 'country', 'state', 'city', 'detail_address', 'zip_code', 'phone_prefix', 'phone']);
-    await e.fill('country', 'GB'); await e.fill('city', 'London'); await e.fill('detail_address', 'Example test address');
-    await e.fill('zip_code', 'SW1A 1AA'); await e.fill('phone', '7700900123');
+    await e.fill('country', 'US'); await e.fill('state', 'CA'); await e.fill('city', 'San Jose'); await e.fill('detail_address', 'Example test address');
+    await e.fill('zip_code', '95131-1234'); await e.fill('phone', '4085550123');
     await e.save();
     assert.equal(e.alerts.length, 0);
     const post = e.requests.find(request => request.method === 'POST');
     assert.ok(post);
-    assert.deepEqual(JSON.parse(post.body), { recipient_name: 'Alex Example', country: 'GB', state: '', city: 'London', detail_address: 'Example test address', zip_code: 'SW1A 1AA', phone: '+44 7700900123', is_default: false });
+    assert.deepEqual(JSON.parse(post.body), { recipient_name: 'Alex Example', country: 'US', state: 'CA', city: 'San Jose', detail_address: 'Example test address', zip_code: '95131-1234', phone: '+1 4085550123', is_default: false });
 }));
 
-const baseAddress = { id: 'saved-address', recipient_name: 'Alex Example', country: 'BS', state: '', city: 'Nassau', detail_address: 'Example address', zip_code: '', is_default: false };
+const baseAddress = { id: 'saved-address', recipient_name: 'Alex Example', country: 'US', state: 'CA', city: 'San Jose', detail_address: 'Example address', zip_code: '95131', is_default: false };
 for (const [phone, prefix, number] of [['+12425550100', '+1', '2425550100'], ['+1242 5550100', '+1242', '5550100'], ['+1 2425550100', '+1', '2425550100'], ['+44 7700900123', '+44', '7700900123']]) {
     test(`editing ${phone} preserves the original contact rather than truncating overlapping prefixes`, async () => fixture({ addresses: [{ ...baseAddress, phone }] }, async e => {
         await e.click(e.button(e.current.address.editAddress));
@@ -114,14 +117,15 @@ for (const [phone, prefix, number] of [['+12425550100', '+1', '2425550100'], ['+
 }
 
 test('a pasted international phone is not saved with a duplicate automatic prefix', async () => fixture({}, async e => {
-    await e.add(); await e.fill('country', 'HK'); await e.fill('state', 'Kowloon'); await e.fill('city', 'Hong Kong'); await e.fill('detail_address', 'Example test address');
-    await e.fill('phone', '+44 7700900123'); await e.save();
+    await e.add(); await e.fill('country', 'US'); await e.fill('state', 'CA'); await e.fill('city', 'San Jose'); await e.fill('detail_address', 'Example test address');
+    await e.fill('zip_code', '95131'); await e.fill('phone', '+44 7700900123'); await e.save();
     assert.equal(JSON.parse(e.requests.find(request => request.method === 'POST').body).phone, '+44 7700900123');
 }));
 
 test('manually selecting a different contact prefix is saved, while Cancel creates no address', async () => fixture({}, async e => {
-    await e.add(); await e.fill('country', 'HK'); await e.fill('phone_prefix', '+86');
-    await e.fill('state', 'Kowloon'); await e.fill('city', 'Hong Kong'); await e.fill('detail_address', 'Example test address'); await e.fill('phone', '13800000000');
+    await e.add(); await e.fill('country', 'US'); await e.fill('phone_prefix', '+86');
+    await e.fill('state', 'CA'); await e.fill('city', 'San Jose'); await e.fill('detail_address', 'Example test address');
+    await e.fill('zip_code', '95131'); await e.fill('phone', '13800000000');
     await e.save();
     assert.equal(JSON.parse(e.requests.find(request => request.method === 'POST').body).phone, '+86 13800000000');
     await e.add(); await e.click(e.button(e.current.modal.cancel));
@@ -137,28 +141,13 @@ test('the complete country and region catalog retains unique codes and nonempty 
     assert.match(e.countries.find(item => item.code === 'BQ').name, /Caribbean|Saba/);
 }));
 
-
-for (const lang of ['en', 'zh']) test(`${lang}: required fields follow the destination and optional labels are absent`, async () => fixture({ lang }, async e => {
+for (const lang of ['en', 'zh']) test(`${lang}: US destination requires state select and ZIP code without optional labels`, async () => fixture({ lang }, async e => {
     await e.add();
     assert.equal(e.field('state').required, true);
     assert.equal(e.field('zip_code').required, true);
     assert.doesNotMatch(document.querySelector('form').textContent, /optional|选填/);
-    await e.fill('country', 'US');
     assert.equal(e.field('state').tagName, 'SELECT');
     assert.ok([...e.field('state').options].some(option => option.value === 'CA'));
-    await e.fill('state', 'CA'); await e.fill('zip_code', '95131');
-    await e.fill('country', 'GB');
-    assert.equal(e.field('state').required, false);
-    assert.equal(e.field('zip_code').required, true);
-    assert.equal(e.field('state').value, '');
-    assert.equal(e.field('zip_code').value, '');
-    await e.fill('country', 'HK');
-    assert.equal(e.field('zip_code'), null);
-    assert.equal(e.field('state').required, true);
-    await e.fill('country', 'SG');
-    assert.equal(e.field('state'), null);
-    assert.equal(e.field('city').required, false);
-    assert.equal(e.field('zip_code').required, true);
 }));
 
 test('missing state or malformed postal code is shown inline and blocks saving', async () => fixture({}, async e => {
@@ -175,13 +164,6 @@ test('missing state or malformed postal code is shown inline and blocks saving',
     assert.equal(post.skipGlobalError, true);
 }));
 
-test('postal codes are normalized without discarding spaces or letters', async () => fixture({}, async e => {
-    await e.add(); await e.fill('country', 'CA'); await e.fill('state', 'ON'); await e.fill('city', 'Ottawa');
-    await e.fill('detail_address', 'Example address'); await e.fill('zip_code', 'k1a 0b1'); await e.fill('phone', '5550100');
-    await e.save();
-    assert.equal(JSON.parse(e.requests.find(request => request.method === 'POST').body).zip_code, 'K1A 0B1');
-}));
-
 test('editing an existing full state name uses the postal abbreviation', async () => fixture({ addresses: [{ ...baseAddress, country: 'US', state: 'California', city: 'San Jose', zip_code: '95131', phone: '+1 5550100' }] }, async e => {
     await e.click(e.button(e.current.address.editAddress));
     assert.equal(e.field('state').value, 'CA');
@@ -189,70 +171,65 @@ test('editing an existing full state name uses the postal abbreviation', async (
     assert.equal(JSON.parse(e.requests.find(request => request.method === 'PUT').body).state, 'CA');
 }));
 
-test('all bundled postal patterns recognize at least their first documented example', async () => fixture({}, async e => {
-    const unsupported = ['CU', 'IR', 'KP', 'SY'];
-    for (const code of unsupported) {
+test('validateAddress enforces US-only DDP destinations while distinguishing unsupported vs invalid countries', async () => fixture({}, async e => {
+    const unsupportedSanctioned = ['CU', 'IR', 'KP', 'SY'];
+    for (const code of unsupportedSanctioned) {
         assert.equal(e.addressRule(code), undefined, code);
         assert.equal(e.validateAddress({ recipient_name: '测试收件人', country: code, state: '', city: 'City', zip_code: '', detail_address: 'Street 1', phone: '+1 5550100' }).country, 'country_invalid', code);
     }
-    for (const country of e.countries.filter(item => !unsupported.includes(item.code))) {
-        const rule = e.addressRule(country.code);
-        assert.ok(rule, country.code);
-        if (rule.postal_pattern && rule.postal_example) {
-            assert.ok(new RegExp(`^(?:${rule.postal_pattern})$`, 'i').test(rule.postal_example), country.code);
-        }
+    for (const code of ['CN', 'GB', 'CA', 'HK', 'AE']) {
+        assert.equal(e.validateAddress({ recipient_name: '测试收件人', country: code, state: 'State', city: 'City', zip_code: '100000', detail_address: 'Street 1', phone: '+1 5550100' }).country, 'country_unsupported', code);
     }
-    const fields = { recipient_name: '测试收件人', country: 'CN', state: '北京市', city: '北京市', zip_code: '100000', detail_address: '测试地址', phone: '+86 13800000000' };
-    assert.equal(Object.keys(e.validateAddress(fields)).length, 0);
-    assert.equal(e.validateAddress({ ...fields, country: 'ZZ' }).country, 'country_invalid');
-    assert.equal(e.validateAddress({ ...fields, detail_address: 'a'.repeat(601) }).detail_address, 'street_length');
+    const validUs = { recipient_name: '测试收件人', country: 'US', state: 'CA', city: 'San Jose', zip_code: '95131', detail_address: '100 Market St', phone: '+1 4085550100' };
+    assert.equal(Object.keys(e.validateAddress(validUs)).length, 0);
+    assert.equal(e.validateAddress({ ...validUs, country: 'ZZ' }).country, 'country_invalid');
+    assert.equal(e.validateAddress({ ...validUs, detail_address: 'a'.repeat(601) }).detail_address, 'street_length');
 }));
 
-
-test('selecting an incomplete legacy address opens correction instead of passing it to checkout', async () => fixture({ selectable: true, addresses: [{ ...baseAddress, country: 'US', state: '', city: 'San Jose', zip_code: '', phone: '+1 5550100' }] }, async e => {
+test('selecting an incomplete or non-US legacy address opens correction instead of passing it to checkout', async () => fixture({ selectable: true, addresses: [{ ...baseAddress, country: 'GB', state: '', city: 'London', zip_code: 'SW1A 1AA', phone: '+44 7700900123' }] }, async e => {
     const street = [...document.querySelectorAll('div')].find(element => element.textContent === baseAddress.detail_address);
     await e.click(street);
     assert.equal(e.selected.length, 0);
-    assert.equal(e.field('state').getAttribute('aria-invalid'), 'true');
-    assert.equal(e.field('zip_code').getAttribute('aria-invalid'), 'true');
-    await e.fill('state', 'CA'); await e.fill('zip_code', '95131'); await e.save();
+    await e.fill('country', 'US');
+    await e.fill('state', 'CA');
+    await e.fill('city', 'San Jose');
+    await e.fill('zip_code', '95131');
+    await e.save();
     const savedStreet = [...document.querySelectorAll('div')].find(element => element.textContent === baseAddress.detail_address);
     await e.click(savedStreet);
     assert.equal(e.selected.length, 1);
+    assert.equal(e.selected[0].country, 'US');
     assert.equal(e.selected[0].state, 'CA');
 }));
 
 test('server field errors remain in the form without a global error popup', async () => fixture({ saveError: { code: 'invalid_shipping_address', fields: { zip_code: 'postal_format' } } }, async e => {
-    await e.add(); await e.fill('country', 'GB'); await e.fill('city', 'London');
-    await e.fill('detail_address', 'Example address'); await e.fill('zip_code', 'SW1A 1AA'); await e.fill('phone', '7700900123'); await e.save();
+    await e.add(); await e.fill('country', 'US'); await e.fill('state', 'CA'); await e.fill('city', 'San Jose');
+    await e.fill('detail_address', 'Example address'); await e.fill('zip_code', '95131'); await e.fill('phone', '4085550123'); await e.save();
     assert.equal(e.field('zip_code').getAttribute('aria-invalid'), 'true');
     assert.equal(e.alerts.length, 0);
 }));
 
-for (const lang of ['en', 'zh']) test(`${lang}: countries filter by English, Chinese and country code while keeping alphabetical order`, async () => fixture({ lang }, async e => {
+for (const lang of ['en', 'zh']) test(`${lang}: countries filter by English, Chinese and country code for US`, async () => fixture({ lang }, async e => {
     await e.add();
-    for (const [query, codes] of [['united states', ['US']], ['美国', ['UM', 'US']], [' hk ', ['HK']], ['aland islands', ['AX']]]) {
+    for (const [query, codes] of [['united states', ['US']], ['美国', ['US']], [' us ', ['US']], ['uk', []]]) {
         await e.filterCountry(query);
         assert.deepEqual([...document.querySelectorAll('[role="option"]')].map(option => option.dataset.countryCode), codes);
         assert.equal(e.field('country').value, 'US', 'filtering alone must not change the saved country');
     }
-    await e.filterCountry('united');
-    assert.deepEqual([...document.querySelectorAll('[role="option"]')].map(option => option.dataset.countryCode), ['AE', 'GB', 'US']);
     await e.fill('country', 'US');
     assert.equal(e.countryInput().value, lang === 'en' ? 'United States' : '美国');
     assert.equal(e.field('phone_prefix').value, '+1');
     assert.equal(document.querySelector('[role="listbox"]'), null);
 }));
 
-test('country keyboard navigation selects a result without submitting the address form', async () => fixture({}, async e => {
+test('country keyboard navigation selects US without submitting the address form', async () => fixture({}, async e => {
     await e.add();
     await e.filterCountry('united');
-    await e.key('ArrowDown');
     const active = document.getElementById(e.countryInput().getAttribute('aria-activedescendant'));
-    assert.equal(active.dataset.countryCode, 'GB');
+    assert.equal(active.dataset.countryCode, 'US');
     await e.key('Enter');
-    assert.equal(e.field('country').value, 'GB');
-    assert.equal(e.field('phone_prefix').value, '+44');
+    assert.equal(e.field('country').value, 'US');
+    assert.equal(e.field('phone_prefix').value, '+1');
     assert.equal(e.countryInput().getAttribute('aria-expanded'), 'false');
     assert.equal(e.requests.some(request => request.method === 'POST'), false);
 }));
@@ -275,22 +252,21 @@ test('unmatched searches, Escape, Tab and outside clicks preserve the selected c
     assert.equal(e.field('phone_prefix').value, '+1');
 }));
 
-test('reselecting the same country preserves the rest of the address', async () => fixture({}, async e => {
+test('reselecting US preserves the rest of the address', async () => fixture({}, async e => {
     await e.add();
-    await e.fill('country', 'CN');
-    await e.fill('state', 'Beijing'); await e.fill('zip_code', '100000');
-    await e.fill('country', 'CN');
-    assert.equal(e.field('state').value, 'Beijing');
-    assert.equal(e.field('zip_code').value, '100000');
+    await e.fill('state', 'CA'); await e.fill('zip_code', '95131');
+    await e.fill('country', 'US');
+    assert.equal(e.field('state').value, 'CA');
+    assert.equal(e.field('zip_code').value, '95131');
 }));
 
-test('recipient is required, preserves Unicode and follows the PayPal 300-character limit', async () => fixture({}, async e => {
+test('recipient is required, preserves Unicode and enforces the 300-character limit', async () => fixture({}, async e => {
     await e.add();
     assert.equal(e.field('recipient_name').required, true);
     assert.equal(e.field('recipient_name').maxLength, 300);
     assert.equal(e.field('recipient_name').autocomplete, 'shipping name');
-    await e.fill('country', 'GB'); await e.fill('city', 'London'); await e.fill('detail_address', 'Example address');
-    await e.fill('zip_code', 'SW1A 1AA'); await e.fill('phone', '7700900123');
+    await e.fill('country', 'US'); await e.fill('state', 'CA'); await e.fill('city', 'San Jose'); await e.fill('detail_address', 'Example address');
+    await e.fill('zip_code', '95131'); await e.fill('phone', '4085550123');
     for (const value of ['  ', '名'.repeat(301)]) {
         await e.fill('recipient_name', value); await e.save();
         assert.equal(e.requests.some(request => request.method === 'POST'), false);

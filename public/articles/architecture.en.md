@@ -192,14 +192,14 @@ This provides a consistent discovery cache view across API replicas while avoidi
 
 The public ledger only displays ledger entries synchronized from external APIs and normalized.
 
-External ledger synchronization is scheduled by the singleton background service. After acquiring the Redis distributed lock, the service periodically runs PayPal Reporting API and AWS Cost Explorer synchronization jobs. The default interval is 86400 seconds, or once per day. Sync results are written into two tables:
+External ledger synchronization is scheduled by the singleton background service. After acquiring the Redis distributed lock, the service periodically runs AWS Cost Explorer and external billing synchronization jobs. The default interval is 86400 seconds, or once per day. Sync results are written into two tables:
 
-- `external_ledger_entries`: normalized ledger entries for PayPal, AWS, and future bank APIs;
+- `external_ledger_entries`: normalized ledger entries for AWS, Stripe, and future bank APIs;
 - `ledger_sync_runs`: provider, time range, execution status, inserted/updated counts, and error details for each sync run.
 
-`external_ledger_entries` uses `provider + external_id` as the external idempotency key. PayPal transactions, AWS cost usage, and future bank transactions map into the same field set: provider, entry type, category, amount, currency, posted time, status, source, and public description. Source-specific raw payloads can remain in internal fields, while public APIs read only normalized and sanitized display fields.
+`external_ledger_entries` uses `provider + external_id` as the external idempotency key. AWS cost usage, Stripe settlements, and future bank transactions map into the same field set: provider, entry type, category, amount, currency, posted time, status, source, and public description. Source-specific raw payloads can remain in internal fields, while public APIs read only normalized and sanitized display fields.
 
-The public endpoint `/skin/api/public/ledger` reads only the `paypal`, `aws`, and `bank` external providers, and only exposes entries with `posted` or `estimated` status. Local orders, manual operating records, and unconfirmed sync results do not appear in the public ledger view. When bank APIs are added later, a new sync adapter can write bank transactions into the same `external_ledger_entries` table without introducing another provider-specific ledger model.
+The public endpoint `/skin/api/public/ledger` reads only the `aws`, `stripe`, and `bank` external providers, and only exposes entries with `posted` or `estimated` status. Local orders, manual operating records, and unconfirmed sync results do not appear in the public ledger view. When bank APIs are added later, a new sync adapter can write bank transactions into the same `external_ledger_entries` table without introducing another provider-specific ledger model.
 
 This design moves financial transparency from a page-rendering concern to a source-of-truth and synchronization-boundary concern: the public page reads standardized results from trusted external sources, the background service handles periodic sync and audit trails, and the database schema provides long-term storage for third-party ledger records.
 

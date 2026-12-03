@@ -246,8 +246,9 @@ export function MonitorPage({ current }: MonitorPageProps) {
     user_username: string | null;
     user_current_credits: number;
     user_pro_level: string | null;
-    paypal_subscription_id: string | null;
-    paypal_order_id: string | null;
+    stripe_subscription_id: string | null;
+    stripe_checkout_session_id: string | null;
+    stripe_payment_intent_id: string | null;
     plan_type: 'pro-plus' | 'pro-max';
     plan_name: string;
     price: number;
@@ -2744,7 +2745,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
                         <td className="py-3 px-3">
                           <div className="flex flex-col gap-0.5">
                             <span className="text-white/80 font-mono text-[11px]">
-                              {item.paypal_order_id || item.order_id}
+                              {item.stripe_checkout_session_id || item.stripe_payment_intent_id || item.order_id}
                             </span>
                             <span className="text-white/40 text-[10px]">
                               {item.paid_at ? new Date(item.paid_at).toLocaleString() : (item.created_at ? new Date(item.created_at).toLocaleString() : 'N/A')}
