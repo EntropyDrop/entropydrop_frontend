@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { PageContainer } from '../../components/PageContainer'
 import { Footer } from '../../components/Footer'
 import { Icon } from '@iconify/react'
@@ -11,8 +12,16 @@ export function DiscoveryListView({ current, search, selectedItem, onSelect, onV
     current: LangData; search: DiscoverySearchController; selectedItem: GenerationLogItemBrief | null
     onSelect: (item: GenerationLogItemBrief) => void; onView3D: () => void
 }) {
-    const { query: searchQuery, setQuery: setSearchQuery, items, sortBy, setSortBy, modelSeries, setModelSeries, page, totalPages, isLoading, handleSearch, handleLike } = search
-    return <PageContainer className="relative">
+    const { query: searchQuery, setQuery: setSearchQuery, submittedQuery, items, sortBy, setSortBy, modelSeries, setModelSeries, page, totalPages, isLoading, handleSearch, handleLike } = search
+    const workspaceRef = useRef<HTMLDivElement>(null)
+
+    useEffect(() => {
+        const scroller = workspaceRef.current?.parentElement
+        if (scroller) scroller.scrollTop = 0
+    }, [page, sortBy, modelSeries, submittedQuery])
+
+    return <PageContainer outerClassName="max-h-dvh" className="relative overscroll-y-contain">
+        <div ref={workspaceRef} className="flex min-h-full shrink-0 flex-col gap-6">
             {/* Header Bar with Controls */}
             <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 border-b border-white/10 pb-6 shrink-0">
                 {/* Left: Search input */}
@@ -77,7 +86,7 @@ export function DiscoveryListView({ current, search, selectedItem, onSelect, onV
             </div>
 
             {/* Main Content Grid */}
-            <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 min-h-0">
+            <div className="flex-1">
                 {isLoading ? (
                     <div className={`text-center text-white/50 py-32 flex flex-col items-center gap-4 ${current.fontClass}`}>
                         <Icon icon="pixelarticons:loader" className="text-4xl animate-spin" />
@@ -163,10 +172,11 @@ export function DiscoveryListView({ current, search, selectedItem, onSelect, onV
                     </button>
                 </div>
             )}
+        </div>
 
-            <div className="shrink-0">
-                <Footer current={current} />
-            </div>
+        <div className="shrink-0">
+            <Footer current={current} />
+        </div>
 
     </PageContainer>
 }

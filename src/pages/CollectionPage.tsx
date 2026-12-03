@@ -884,6 +884,13 @@ export function CollectionPage({ current }: CollectionPageProps) {
         void handleShare(shareUrl, shareTitle)
     }
 
+    const workspaceRef = useRef<HTMLDivElement>(null)
+
+    useEffect(() => {
+        const scroller = workspaceRef.current?.parentElement
+        if (scroller) scroller.scrollTop = 0
+    }, [currentCollection?.id, itemPage])
+
     if (!authSession) {
         return (
             <PageContainer className="items-center justify-center">
@@ -907,9 +914,10 @@ export function CollectionPage({ current }: CollectionPageProps) {
         : pageTitle;
 
     return (
-        <PageContainer className="relative">
+        <PageContainer outerClassName="max-h-dvh" className="relative overscroll-y-contain">
             <SEO title={collectionTitle} description={pageSubtitle} />
 
+            <div ref={workspaceRef} className="flex min-h-full shrink-0 flex-col gap-6">
                 {/* Header */}
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-white/10 pb-6 shrink-0 w-full">
                     <div className="flex items-center gap-3 sm:gap-4 w-full min-w-0 md:flex-1">
@@ -1109,7 +1117,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
                 </div>
 
                 {/* Content Grid */}
-                <div className="flex-1 flex flex-col gap-8 overflow-y-auto custom-scrollbar pr-2">
+                <div className="flex-1 flex flex-col gap-8">
                     {/* Collection List View */}
                     {!currentCollection && (
                         <>
@@ -1569,6 +1577,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
                         )}
                     </div>
                 )}
+            </div>
 
                 {/* Create Collection Modal */}
                 {isCreateModalOpen && (
