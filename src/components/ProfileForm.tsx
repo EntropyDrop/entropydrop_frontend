@@ -41,11 +41,13 @@ export function ProfileForm({ user, current, onSaved, onSignOut }: ProfileFormPr
     const avatarHintId = useId()
     const nicknameRef = useRef<HTMLInputElement>(null)
     const [nickname, setNickname] = useState(user.username || '')
-    const [avatarSource, setAvatarSource] = useState<AvatarSource>(user.avatar_source === 'google' && user.picture ? 'google' : 'default')
+    const [avatarSource, setAvatarSource] = useState<AvatarSource>(user.avatar_source === 'google' && user.confirmed_google_picture ? 'google' : 'default')
+    const [newGooglePicture, setNewGooglePicture] = useState<string | null>(null)
     const [pending, setPending] = useState<'save' | 'signout' | null>(null)
     const [error, setError] = useState('')
     const [saved, setSaved] = useState(false)
-    const picture = avatarSource === 'google' && !user.skin_url ? user.picture : null
+    const googlePicture = newGooglePicture ?? user.confirmed_google_picture
+    const picture = avatarSource === 'google' && !user.skin_url ? googlePicture : null
     const avatarLabel = user.skin_url ? t.characterAvatar : picture ? t.googleAvatar : t.defaultAvatar
 
     function changeNickname(value: string) {
@@ -53,6 +55,13 @@ export function ProfileForm({ user, current, onSaved, onSignOut }: ProfileFormPr
         setSaved(false)
         setError('')
         nicknameRef.current?.setCustomValidity('')
+    }
+
+    function chooseAvatar(source: AvatarSource) {
+        setAvatarSource(source)
+        setNewGooglePicture(source === 'google' && !user.confirmed_google_picture ? user.picture : null)
+        setSaved(false)
+        setError('')
     }
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -70,14 +79,21 @@ export function ProfileForm({ user, current, onSaved, onSignOut }: ProfileFormPr
         try {
             const response = await apiFetch(profilePath, {
                 method: 'POST', auth: 'required', skipGlobalError: true,
-                body: JSON.stringify({ username, avatar_source: avatarSource }),
+                body: JSON.stringify({ username, avatar_source: avatarSource, google_picture: newGooglePicture ?? undefined }),
             })
             const data = await apiResponseJson(response)
             if (!response.ok) {
-                setError(data?.detail?.code === 'GOOGLE_AVATAR_UNAVAILABLE' ? t.googleAvatarUnavailable : t.saveFailed)
+                const code = data?.detail?.code
+                if (code === 'GOOGLE_AVATAR_CHANGED' || code === 'GOOGLE_AVATAR_CONFIRMATION_REQUIRED') {
+                    setError(t.googleAvatarChanged)
+                    window.dispatchEvent(new Event('user-updated'))
+                } else {
+                    setError(code === 'GOOGLE_AVATAR_UNAVAILABLE' ? t.googleAvatarUnavailable : t.saveFailed)
+                }
                 return
             }
             setNickname(username)
+            setNewGooglePicture(null)
             setSaved(true)
             onSaved(data)
             window.dispatchEvent(new Event('user-updated'))
@@ -122,15 +138,21 @@ export function ProfileForm({ user, current, onSaved, onSignOut }: ProfileFormPr
             <fieldset disabled={!!pending} aria-describedby={avatarHintId} className="m-0 min-w-0 border-0 p-0">
                 <legend className="mb-2 p-0 text-sm font-medium text-white">{t.websiteAvatar}</legend>
                 <div className="grid gap-2 min-[380px]:grid-cols-2">
-                    {(['default', 'google'] as const).filter(source => source === 'default' || user.picture).map(source => (
+                    {(['default', 'google'] as const).filter(source => source === 'default' || googlePicture || user.picture).map(source => (
                         <label key={source} className="flex min-h-12 cursor-pointer items-center gap-2 border border-white/15 bg-white/5 p-2 text-sm text-white/90 has-checked:border-emerald-300/70 has-checked:bg-emerald-950/40">
                             <input type="radio" name="avatar_source" value={source} checked={avatarSource === source}
-                                onChange={() => { setAvatarSource(source); setSaved(false); setError('') }} />
-                            <SkinAvatarImage fallbackSrc={source === 'google' ? user.picture : null} alt="" className="size-7 border-white/15" />
+                                onChange={() => chooseAvatar(source)} />
+                            <SkinAvatarImage fallbackSrc={source === 'google' ? googlePicture ?? user.picture : null} alt="" className="size-7 border-white/15" />
                             <span>{source === 'google' ? t.googleAvatar : t.defaultAvatar}</span>
                         </label>
                     ))}
                 </div>
+                {avatarSource === 'google' && user.picture && user.picture !== googlePicture && (
+                    <button type="button" onClick={() => { setNewGooglePicture(user.picture); setSaved(false); setError('') }}
+                        className="mt-2 py-1 text-sm text-emerald-200 underline underline-offset-4 hover:text-white disabled:opacity-50">
+                        {t.useCurrentGoogleAvatar}
+                    </button>
+                )}
                 <p id={avatarHintId} className="m-0 mt-2 text-xs leading-relaxed text-white/65">
                     {user.skin_url ? t.characterOverridesAvatar : t.googleSharingHint}
                 </p>
