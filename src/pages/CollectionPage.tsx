@@ -1542,7 +1542,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
                                                 onClick={() => navigate('/pro')}
                                                 className="flex items-center justify-center gap-1 px-1.5 py-1 sm:px-2 sm:py-1 bg-yellow-400/10 border border-yellow-400/20 text-yellow-400 cursor-pointer hover:bg-yellow-400/20 transition-all animate-in fade-in slide-in-from-left-2 duration-300"
                                             >
-                                                <Icon icon="pixelarticons:zap" className="text-[10px] sm:text-xs" />
+                                                <Icon icon="pixelarticons:crown" className="text-[10px] sm:text-xs" />
                                                 <span className={`text-[8px] sm:text-[10px] font-bold ${current.fontClass}`}>
                                                     {current.generate.privateTip}
                                                 </span>

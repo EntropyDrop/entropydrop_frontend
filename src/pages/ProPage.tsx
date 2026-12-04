@@ -29,16 +29,21 @@ interface UpgradeQuote {
     reason?: string
 }
 
-const PASS_PRICING: Record<'pro_plus' | 'pro_max', Record<DurationDays, { price: number; fullPrice: number; cycles: number }>> = {
+// directCreditsPrice = value of total Pro bonus credits bought directly at $1.00 USD = 10 Credits
+// (Pro-Plus: 90/cycle -> $9/$27/$108; Pro-Max: 280/cycle -> $28/$84/$336)
+const PASS_PRICING: Record<
+    'pro_plus' | 'pro_max',
+    Record<DurationDays, { price: number; directCreditsPrice: number; cycles: number }>
+> = {
     pro_plus: {
-        31: { price: 8, fullPrice: 8, cycles: 1 },
-        93: { price: 21, fullPrice: 24, cycles: 3 },
-        372: { price: 76, fullPrice: 96, cycles: 12 },
+        31: { price: 8, directCreditsPrice: 9, cycles: 1 },
+        93: { price: 21, directCreditsPrice: 27, cycles: 3 },
+        372: { price: 76, directCreditsPrice: 108, cycles: 12 },
     },
     pro_max: {
-        31: { price: 20, fullPrice: 20, cycles: 1 },
-        93: { price: 54, fullPrice: 60, cycles: 3 },
-        372: { price: 192, fullPrice: 240, cycles: 12 },
+        31: { price: 20, directCreditsPrice: 28, cycles: 1 },
+        93: { price: 54, directCreditsPrice: 84, cycles: 3 },
+        372: { price: 192, directCreditsPrice: 336, cycles: 12 },
     },
 }
 
@@ -243,7 +248,7 @@ export function ProPage({ current }: ProPageProps) {
             {activeExpiryLabel && (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 my-4 border border-white/15 bg-white/5 text-xs text-white/80">
                     <div className="flex items-center gap-2">
-                        <Icon icon="pixelarticons:zap" className="text-base text-green-400 shrink-0" />
+                        <Icon icon="pixelarticons:crown" className="text-base text-green-400 shrink-0" />
                         <span className={current.fontClass}>{activeExpiryLabel}</span>
                     </div>
                     {nextProGrantLabel && (
@@ -284,7 +289,7 @@ export function ProPage({ current }: ProPageProps) {
                     {
                         key: 'pro_plus' as const,
                         perks: current.pro.perks.pro_plus,
-                        icon: 'pixelarticons:zap',
+                        icon: 'pixelarticons:crown',
                         isCurrent: isActiveProPlus,
                         styles: {
                             border: 'border-green-500/20',
@@ -300,7 +305,7 @@ export function ProPage({ current }: ProPageProps) {
                     {
                         key: 'pro_max' as const,
                         perks: current.pro.perks.pro_max,
-                        icon: 'pixelarticons:zap',
+                        icon: 'pixelarticons:crown',
                         isCurrent: isActiveProMax,
                         styles: {
                             border: 'border-purple-500/20',
@@ -323,10 +328,10 @@ export function ProPage({ current }: ProPageProps) {
                     const tierDuration: DurationDays = paidTierKey ? selectedDurationByTier[paidTierKey] : 31
                     const periodLabel = getPeriodLabel(tierDuration)
                     const pricing = paidTierKey ? PASS_PRICING[paidTierKey][tierDuration] : null
-                    const savings = pricing ? pricing.fullPrice - pricing.price : 0
+                    const savings = pricing ? pricing.directCreditsPrice - pricing.price : 0
                     const savePercent =
-                        pricing && pricing.fullPrice > 0 && savings > 0
-                            ? Math.floor((savings / pricing.fullPrice) * 100)
+                        pricing && pricing.directCreditsPrice > 0 && savings > 0
+                            ? Math.floor((savings / pricing.directCreditsPrice) * 100)
                             : 0
 
                     const displayPrice =
@@ -397,7 +402,7 @@ export function ProPage({ current }: ProPageProps) {
                                     {displayPrice}
                                 </span>
                                 {!isProratedUpgrade && savings > 0 && pricing && (
-                                    <del className={`text-xs text-white/35 ${fontClass}`}>${pricing.fullPrice}</del>
+                                    <del className={`text-xs text-white/35 ${fontClass}`}>${pricing.directCreditsPrice}</del>
                                 )}
                                 <span className={`text-white/50 text-xs ${fontClass}`}>
                                     {unitSuffix}
@@ -414,10 +419,10 @@ export function ProPage({ current }: ProPageProps) {
                                     {durationOptions.map((opt) => {
                                         const active = tierDuration === opt.days
                                         const optPricing = PASS_PRICING[paidTierKey][opt.days]
-                                        const optSavings = optPricing.fullPrice - optPricing.price
+                                        const optSavings = optPricing.directCreditsPrice - optPricing.price
                                         const optSavePercent =
-                                            optPricing.fullPrice > 0 && optSavings > 0
-                                                ? Math.floor((optSavings / optPricing.fullPrice) * 100)
+                                            optPricing.directCreditsPrice > 0 && optSavings > 0
+                                                ? Math.floor((optSavings / optPricing.directCreditsPrice) * 100)
                                                 : 0
                                         return (
                                             <button

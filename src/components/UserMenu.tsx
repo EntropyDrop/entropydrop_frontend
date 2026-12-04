@@ -502,7 +502,7 @@ export function UserMenu({ current }: UserMenuProps) {
                                 onClick={() => { setIsOpen(false); navigate('/pro'); }}
                                 className={`w-full px-4 py-2.5 text-left text-white/80 hover:bg-white/10 hover:text-white transition-colors text-xs border-none cursor-pointer flex items-center gap-3 ${current.fontClass}`}
                             >
-                                <Icon icon="pixelarticons:zap" className="text-sm shrink-0" />
+                                <Icon icon="pixelarticons:crown" className="text-sm shrink-0" />
                                 <span className="flex-1">{current.nav.pro}</span>
                                 {user.is_pro && (
                                     <span className="font-sans text-[9px] bg-yellow-400 text-black px-1 border border-black shadow">{user.pro_level || 'PRO'}</span>
@@ -545,7 +545,7 @@ export function UserMenu({ current }: UserMenuProps) {
                                 onClick={() => { setIsOpen(false); navigate('/pro'); }}
                                 className={`w-full px-4 py-2.5 text-left text-white/80 hover:bg-white/10 hover:text-white transition-colors text-xs border-none cursor-pointer flex items-center gap-3 ${current.fontClass}`}
                             >
-                                <Icon icon="pixelarticons:zap" className="text-sm shrink-0" />
+                                <Icon icon="pixelarticons:crown" className="text-sm shrink-0" />
                                 <span className="flex-1">{current.nav.pro}</span>
                             </button>
                             <button

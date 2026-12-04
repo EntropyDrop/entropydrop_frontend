@@ -413,7 +413,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                 {hasDownloaded && !isPro && !proPromptDismissed && (
                     <div className="shrink-0 border border-[#a6df7a]/25 bg-gradient-to-r from-[#a6df7a]/12 via-[#a6df7a]/5 to-transparent p-3 sm:px-4 sm:py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs backdrop-blur-sm relative">
                         <div className="flex items-center gap-2.5 min-w-0">
-                            <Icon icon="pixelarticons:zap" className="text-base text-[#a6df7a] shrink-0 animate-pulse" />
+                            <Icon icon="pixelarticons:crown" className="text-base text-[#a6df7a] shrink-0 animate-pulse" />
                             <span className="text-white/85 leading-relaxed">{t.proSupportPrompt}</span>
                         </div>
                         <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">

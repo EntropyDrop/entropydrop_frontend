@@ -966,7 +966,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                                             )}
                                                             {(item.pro_priority ?? item.is_pro) && (
                                                                 <span className="shrink-0 px-1 bg-yellow-500/20 text-yellow-500 text-[6px] lg:text-[7px] border border-yellow-500/30 flex items-center gap-0.5">
-                                                                    <Icon icon="pixelarticons:zap" className="text-[6px]" />
+                                                                    <Icon icon="pixelarticons:crown" className="text-[6px]" />
                                                                     {current.generate.proTag}
                                                                 </span>
                                                             )}
@@ -1423,7 +1423,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                                 onClick={() => navigate('/pro')}
                                                 className="flex items-center gap-1.5 px-2 py-1 bg-yellow-400/10 border border-yellow-400/20 text-yellow-400 cursor-pointer hover:bg-yellow-400/20 transition-all animate-in fade-in slide-in-from-left-2 duration-300 shrink-0"
                                             >
-                                                <Icon icon="pixelarticons:zap" className="text-xs" />
+                                                <Icon icon="pixelarticons:crown" className="text-xs" />
                                                 <span className={`text-[9px] lg:text-[10px] font-bold ${current.fontClass}`}>
                                                     {current.generate.privateTip}
                                                 </span>
@@ -1459,7 +1459,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
 
                                         {isPro ? (
                                             <div className="pt-1.5 border-t border-amber-500/20 flex items-center gap-1.5 text-[10px] text-[#a6df7a]">
-                                                <Icon icon="pixelarticons:zap" className="text-xs shrink-0 text-yellow-400" />
+                                                <Icon icon="pixelarticons:crown" className="text-xs shrink-0 text-yellow-400" />
                                                 <span className="truncate">{current.generate.queueProActiveHint}</span>
                                             </div>
                                         ) : (
@@ -1468,7 +1468,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                                 className="pt-1.5 border-t border-amber-500/20 flex items-center justify-between text-[10px] text-yellow-400 hover:text-yellow-300 cursor-pointer transition-colors group"
                                             >
                                                 <div className="flex items-center gap-1.5 min-w-0">
-                                                    <Icon icon="pixelarticons:zap" className="text-xs shrink-0 group-hover:scale-110 transition-transform text-yellow-400" />
+                                                    <Icon icon="pixelarticons:crown" className="text-xs shrink-0 group-hover:scale-110 transition-transform text-yellow-400" />
                                                     <span className="truncate">{current.generate.queueProUpgradeHint}</span>
                                                 </div>
                                                 <span className="underline shrink-0 opacity-80 group-hover:opacity-100 flex items-center gap-0.5">
@@ -1533,7 +1533,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                           </span>
                                       ) : (modelVersion && modelProStates[modelVersion] && !isPro) ? (
                                           <span key="subscribe" className="flex items-center justify-center gap-1.5">
-                                              <Icon icon="pixelarticons:zap" className="text-black" />
+                                              <Icon icon="pixelarticons:crown" className="text-black" />
                                               <span>{current.generate.btnSubscribePro}</span>
                                           </span>
                                       ) : (

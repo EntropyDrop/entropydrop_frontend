@@ -51,6 +51,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
 
     const [preset, setPreset] = useState<number | null>(MIN_PURCHASE_AMOUNT)
     const [customAmount, setCustomAmount] = useState(MIN_PURCHASE_AMOUNT)
+    const [customAmountError, setCustomAmountError] = useState('')
     const [isProcessing, setIsProcessing] = useState(false)
     const [awardedCredits, setAwardedCredits] = useState<number | null>(null)
 
@@ -178,7 +179,13 @@ export function CreditsPage({ current }: CreditsPageProps) {
         customAmount <= MAX_PURCHASE_AMOUNT
 
     const handlePay = async () => {
-        if (!amountValid || isProcessing) return
+        if (isProcessing || isPaymentUnderMaintenance) return
+        if (!amountValid) {
+            setCustomAmountError(c.customAmountRangeError)
+            customInputRef.current?.focus()
+            return
+        }
+        setCustomAmountError('')
         if (!authSession) {
             alert(current.common.authRequired)
             return
@@ -229,25 +236,21 @@ export function CreditsPage({ current }: CreditsPageProps) {
         }
     }
 
-    const actionLabels: Record<string, keyof typeof c> = {
-        daily_login: 'actionDailyLogin',
-        monthly_login: 'actionMonthlyLogin',
-        generation: 'actionGeneration',
-        refund: 'actionRefund',
-        subscription_grant: 'actionSubscriptionGrant',
-        purchase: 'actionPurchase',
-        system_gift: 'actionSystemGift',
-        dispute_hold: 'actionDisputeHold',
-        dispute_won: 'actionDisputeWon',
-        figure_redemption: 'actionFigureRedemption',
-        figure_redemption_refund: 'actionFigureRedemptionRefund',
+    const actionLabels: Record<string, string> = {
+        daily_login: c.actionDailyLogin,
+        monthly_login: c.actionMonthlyLogin,
+        generation: c.actionGeneration,
+        refund: c.actionRefund,
+        subscription_grant: c.actionSubscriptionGrant,
+        purchase: c.actionPurchase,
+        system_gift: c.actionSystemGift,
+        dispute_hold: c.actionDisputeHold,
+        dispute_won: c.actionDisputeWon,
+        figure_redemption: c.actionFigureRedemption,
+        figure_redemption_refund: c.actionFigureRedemptionRefund,
     }
 
-    const formatActionName = (action: string) => {
-        const key = actionLabels[action]
-        if (key && key in c) return c[key]
-        return action
-    }
+    const formatActionName = (action: string): string => actionLabels[action] ?? action
 
     const filteredItems = items.filter((item) => {
         if (filter === 'income') return item.amount > 0
@@ -362,152 +365,197 @@ export function CreditsPage({ current }: CreditsPageProps) {
                         className="space-y-3 mt-1"
                     >
                         {/* Top-Up Section */}
-                        <div className="border border-white/10 bg-white/5 p-3">
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 mb-2">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <Icon icon="pixelarticons:cart-plus" className="text-base text-white/60" />
-                                    <span className="text-xs font-bold text-white/80">{c.topUpTitle}</span>
-                                    <span className="text-[10px] text-white/45">({c.exchangeRateHint})</span>
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault()
+                                void handlePay()
+                            }}
+                            aria-labelledby="buy-credits-heading"
+                            className="border border-white/10 bg-white/5 p-4 flex flex-col gap-3.5"
+                        >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <Icon icon="pixelarticons:cart-plus" className="text-base text-[#a6df7a]" aria-hidden="true" />
+                                    <h2 id="buy-credits-heading" className="m-0 text-sm font-bold text-white">
+                                        {c.topUpTitle}
+                                    </h2>
                                 </div>
-                                <div className="text-[10px] text-white/40 flex items-center gap-1">
-                                    <Icon icon="pixelarticons:mail" className="text-xs shrink-0" />
+                                <div className="text-[10px] text-white/45 flex items-center gap-1">
+                                    <Icon icon="pixelarticons:mail" className="text-xs shrink-0" aria-hidden="true" />
                                     <span>{c.supportText}</span>
                                     <a
                                         href="mailto:support@entropydrop.com"
-                                        className="text-white/60 hover:text-white transition-colors cursor-pointer underline"
+                                        className="text-white/65 hover:text-white transition-colors cursor-pointer underline"
                                     >
                                         support@entropydrop.com
                                     </a>
                                 </div>
                             </div>
 
-                            {isPaymentUnderMaintenance && (
-                                <div className="flex items-center gap-2 border border-amber-500/30 bg-amber-500/10 p-2 mb-2 text-amber-300 text-xs animate-in fade-in duration-200">
-                                    <Icon icon="pixelarticons:alert" className="text-base shrink-0 text-amber-400" />
-                                    <span>{c.paymentUnderMaintenance}</span>
-                                </div>
-                            )}
+                            <div role="status" aria-live="polite" className="empty:hidden space-y-2">
+                                {isPaymentUnderMaintenance && (
+                                    <div className="flex items-center gap-2 border border-amber-500/30 bg-amber-500/10 p-2 text-amber-300 text-xs">
+                                        <Icon icon="pixelarticons:alert" className="text-base shrink-0 text-amber-400" aria-hidden="true" />
+                                        <span>{c.paymentUnderMaintenance}</span>
+                                    </div>
+                                )}
 
-                            {awardedCredits !== null && (
-                                <motion.div
-                                    initial={{ opacity: 0, y: -6 }}
-                                    animate={{ opacity: 1, y: 0 }}
-                                    className="flex items-center gap-2 border border-[#a6df7a]/30 bg-[#a6df7a]/10 p-2 mb-2 text-[#a6df7a] text-xs"
-                                >
-                                    <Icon icon="pixelarticons:check" className="text-base" />
-                                    <span>{c.purchaseSuccessMsg.replace('{credits}', String(awardedCredits))}</span>
-                                </motion.div>
-                            )}
+                                {awardedCredits !== null && (
+                                    <motion.div
+                                        initial={{ opacity: 0, y: -6 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        className="flex items-center gap-2 border border-[#a6df7a]/30 bg-[#a6df7a]/10 p-2 text-[#a6df7a] text-xs"
+                                    >
+                                        <Icon icon="pixelarticons:check" className="text-base shrink-0" aria-hidden="true" />
+                                        <span>{c.purchaseSuccessMsg.replace('{credits}', String(awardedCredits))}</span>
+                                    </motion.div>
+                                )}
+                            </div>
 
-                            {/* Amount options */}
-                            <div className="flex flex-wrap items-center gap-1.5">
-                                {[MIN_PURCHASE_AMOUNT, 10, 20, 50].map((d) => {
-                                    const active = preset === d
-                                    return (
-                                        <button
-                                            key={d}
-                                            type="button"
-                                            onClick={() => {
-                                                setAwardedCredits(null)
-                                                setPreset(d)
-                                                setCustomAmount(d)
-                                            }}
-                                            className={`relative flex flex-col items-center justify-center h-[42px] px-3 transition-all cursor-pointer border ${
-                                                active
-                                                    ? 'border-[#a6df7a] bg-[#a6df7a]/12 text-[#a6df7a] shadow-[0_0_12px_rgba(166,223,122,0.12)]'
-                                                    : 'border-white/10 bg-transparent text-white/45 hover:border-white/25 hover:text-white/70'
+                            {/* Preset & Custom Amount Choice Cards + Pay Action */}
+                            <div className="flex flex-col lg:flex-row lg:items-start gap-3 lg:gap-6">
+                                <fieldset className="m-0 p-0 border-0 min-w-0 flex-1">
+                                    <legend className="sr-only">{c.customAmountLegend}</legend>
+                                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                                        {[MIN_PURCHASE_AMOUNT, 10, 20, 50].map((d) => {
+                                            const active = preset === d
+                                            return (
+                                                <label
+                                                    key={d}
+                                                    className={`relative flex flex-col items-center justify-center h-[54px] px-2 transition-colors cursor-pointer border whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#a6df7a] ${
+                                                        active
+                                                            ? 'border-[#a6df7a] bg-[#a6df7a]/12 text-[#a6df7a] shadow-[0_0_12px_rgba(166,223,122,0.12)]'
+                                                            : 'border-white/15 bg-black/25 text-white/55 hover:border-white/30 hover:text-white/85'
+                                                    }`}
+                                                >
+                                                    <input
+                                                        type="radio"
+                                                        name="credit_package"
+                                                        value={String(d)}
+                                                        checked={active}
+                                                        onChange={() => {
+                                                            setAwardedCredits(null)
+                                                            setCustomAmountError('')
+                                                            setPreset(d)
+                                                            setCustomAmount(d)
+                                                        }}
+                                                        className="sr-only"
+                                                    />
+                                                    <span className="text-sm font-bold leading-none tabular-nums">
+                                                        ${d} USD
+                                                    </span>
+                                                    <span className="text-[10px] mt-1 opacity-75 tabular-nums">
+                                                        +{d * CREDIT_RATE} credits
+                                                    </span>
+                                                    {active && (
+                                                        <Icon
+                                                            icon="pixelarticons:check"
+                                                            aria-hidden="true"
+                                                            className="absolute top-1 right-1 text-[11px] text-[#a6df7a]"
+                                                        />
+                                                    )}
+                                                </label>
+                                            )
+                                        })}
+
+                                        <label
+                                            htmlFor="custom-credits-amount"
+                                            className={`col-span-2 sm:col-span-1 relative flex flex-col items-center justify-center h-[54px] px-2 transition-colors cursor-text border whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#a6df7a] ${
+                                                preset === null
+                                                    ? customAmountError
+                                                        ? 'border-red-400 bg-red-500/10 text-red-200'
+                                                        : 'border-[#a6df7a] bg-[#a6df7a]/12 text-[#a6df7a] shadow-[0_0_12px_rgba(166,223,122,0.12)]'
+                                                    : 'border-white/15 bg-black/25 text-white/55 hover:border-white/30 hover:text-white/85'
                                             }`}
                                         >
-                                            <span className="text-sm font-bold leading-none font-pixel-hans">
-                                                ${d} USD
+                                            <div className="flex items-center justify-center gap-0.5 leading-none">
+                                                <span className="text-sm font-bold" aria-hidden="true">$</span>
+                                                <input
+                                                    id="custom-credits-amount"
+                                                    ref={customInputRef}
+                                                    name="custom_amount"
+                                                    type="text"
+                                                    inputMode="numeric"
+                                                    enterKeyHint="done"
+                                                    autoComplete="off"
+                                                    pattern="[0-9]*"
+                                                    aria-invalid={Boolean(customAmountError)}
+                                                    aria-describedby={customAmountError ? 'custom-credits-error' : undefined}
+                                                    placeholder="5-200"
+                                                    value={preset === null ? (customAmount || '') : ''}
+                                                    onChange={(e) => {
+                                                        const digits = e.target.value.replace(/\D/g, '')
+                                                        setCustomAmountError('')
+                                                        if (!digits) {
+                                                            setCustomAmount(0)
+                                                            return
+                                                        }
+                                                        const parsed = Math.min(MAX_PURCHASE_AMOUNT, parseInt(digits, 10))
+                                                        setAwardedCredits(null)
+                                                        setPreset(null)
+                                                        setCustomAmount(parsed)
+                                                    }}
+                                                    onFocus={() => {
+                                                        if (preset !== null) {
+                                                            setPreset(null)
+                                                            setCustomAmount(0)
+                                                            setCustomAmountError('')
+                                                        }
+                                                    }}
+                                                    onBlur={() => {
+                                                        if (preset === null && !amountValid) {
+                                                            setCustomAmountError(c.customAmountRangeError)
+                                                        }
+                                                    }}
+                                                    className="bg-transparent w-14 text-center outline-none text-base leading-none font-bold text-inherit placeholder:text-white/30"
+                                                />
+                                            </div>
+                                            <span className="text-[10px] mt-1 opacity-75 tabular-nums">
+                                                <span className="sr-only">{c.customAmountLabel} USD ($5–$200) </span>
+                                                {preset === null && amountValid
+                                                    ? `+${customAmount * CREDIT_RATE} credits`
+                                                    : c.customAmountLabel}
                                             </span>
-                                            <span className="text-[8px] mt-0.5 opacity-60">
-                                                +{d * CREDIT_RATE} credits
-                                            </span>
-                                            {active && (
-                                                <span className="absolute -top-1 -right-1 w-1.5 h-1.5 rounded-full bg-[#a6df7a] shadow-[0_0_6px_rgba(166,223,122,0.6)]" />
+                                            {preset === null && amountValid && (
+                                                <Icon
+                                                    icon="pixelarticons:check"
+                                                    aria-hidden="true"
+                                                    className="absolute top-1 right-1 text-[11px] text-[#a6df7a]"
+                                                />
                                             )}
-                                        </button>
-                                    )
-                                })}
-                                <div
-                                    onClick={() => {
-                                        setAwardedCredits(null)
-                                        setPreset(null)
-                                        if (preset !== null) {
-                                            setCustomAmount(0)
-                                        }
-                                        setTimeout(() => customInputRef.current?.focus(), 100)
-                                    }}
-                                    className={`relative flex flex-col items-center justify-center h-[42px] px-3 transition-all cursor-pointer border ${
-                                        preset === null
-                                            ? 'border-[#a6df7a] bg-[#a6df7a]/12 text-[#a6df7a] shadow-[0_0_12px_rgba(166,223,122,0.12)]'
-                                            : 'border-white/10 bg-transparent text-white/45 hover:border-white/25 hover:text-white/70'
-                                    }`}
-                                >
-                                    <div className="flex items-center justify-center gap-0.5 leading-none">
-                                        <span className="text-sm font-bold font-pixel-hans">$</span>
-                                        <input
-                                            ref={customInputRef}
-                                            type="text"
-                                            inputMode="numeric"
-                                            pattern="[0-9]*"
-                                            aria-label={`${c.customAmountLabel} USD ($${MIN_PURCHASE_AMOUNT}–$${MAX_PURCHASE_AMOUNT})`}
-                                            placeholder="5-200"
-                                            value={preset === null ? (customAmount || '') : ''}
-                                            onChange={(e) => {
-                                                const digits = e.target.value.replace(/\D/g, '')
-                                                if (!digits) {
-                                                    setCustomAmount(0)
-                                                    return
-                                                }
-                                                const parsed = Math.min(MAX_PURCHASE_AMOUNT, parseInt(digits, 10))
-                                                setAwardedCredits(null)
-                                                setCustomAmount(parsed)
-                                            }}
-                                            onFocus={() => {
-                                                if (preset !== null) {
-                                                    setPreset(null)
-                                                    setCustomAmount(0)
-                                                }
-                                            }}
-                                            className="bg-transparent w-12 text-center outline-none text-sm font-bold font-pixel-hans text-inherit placeholder:text-white/25 h-4 py-0"
-                                        />
-                                        <span className="text-[10px] opacity-70">USD</span>
+                                        </label>
                                     </div>
-                                    <span className="text-[8px] mt-0.5 opacity-60">
-                                        +{preset === null && amountValid ? customAmount * CREDIT_RATE : '?'} credits
-                                    </span>
-                                    {preset === null && (
-                                        <span className="absolute -top-1 -right-1 w-1.5 h-1.5 rounded-full bg-[#a6df7a] shadow-[0_0_6px_rgba(166,223,122,0.6)]" />
+                                    {customAmountError && (
+                                        <p id="custom-credits-error" role="alert" className="m-0 mt-2 text-xs text-red-300">
+                                            {customAmountError}
+                                        </p>
                                     )}
-                                </div>
+                                </fieldset>
 
-                                {/* Pay button */}
-                                <div className="w-full sm:w-auto sm:ml-auto flex flex-col gap-0.5 items-end">
+                                {/* Primary Checkout Action */}
+                                <div className="w-full lg:w-auto flex flex-col gap-1 items-stretch lg:items-end shrink-0">
                                     <button
-                                        type="button"
-                                        onClick={handlePay}
-                                        disabled={isProcessing || !amountValid || isPaymentUnderMaintenance}
-                                        className={`w-full sm:w-auto flex items-center justify-center gap-1.5 h-[42px] border px-4 font-bold text-xs transition-all ${
+                                        type="submit"
+                                        disabled={isProcessing || isPaymentUnderMaintenance}
+                                        className={`w-full lg:w-auto flex items-center justify-center gap-1.5 h-[54px] border px-5 font-bold text-xs whitespace-nowrap transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${
                                             isPaymentUnderMaintenance
                                                 ? 'border-white/10 bg-white/5 text-white/30 cursor-not-allowed'
-                                                : 'border-[#a6df7a]/40 bg-[#a6df7a]/12 hover:bg-[#a6df7a]/20 disabled:opacity-40 disabled:pointer-events-none text-[#a6df7a] cursor-pointer hover:shadow-[0_0_12px_rgba(166,223,122,0.15)] animate-in fade-in slide-in-from-left-2 duration-200'
+                                                : 'border-[#a6df7a]/50 bg-[#a6df7a]/15 hover:bg-[#a6df7a]/25 disabled:opacity-40 disabled:pointer-events-none text-[#a6df7a] cursor-pointer hover:shadow-[0_0_12px_rgba(166,223,122,0.15)]'
                                         }`}
                                     >
                                         {isProcessing ? (
                                             <>
-                                                <Icon icon="pixelarticons:reload" className="animate-spin text-sm" />
+                                                <Icon icon="pixelarticons:reload" className="animate-spin text-sm" aria-hidden="true" />
                                                 <span>{c.waitingPayment}</span>
                                             </>
                                         ) : isPaymentUnderMaintenance ? (
                                             <>
-                                                <Icon icon="pixelarticons:lock" className="text-sm" />
+                                                <Icon icon="pixelarticons:lock" className="text-sm" aria-hidden="true" />
                                                 <span>{current.common.paymentUnderMaintenanceBtn}</span>
                                             </>
                                         ) : (
                                             <>
-                                                <Icon icon="pixelarticons:check" className="text-sm" />
+                                                <Icon icon="pixelarticons:check" className="text-sm" aria-hidden="true" />
                                                 <span>
                                                     {amountValid
                                                         ? `${c.stripeButton} · $${customAmount}.00 USD`
@@ -517,7 +565,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                         )}
                                     </button>
                                     {!isProcessing && (
-                                        <div className="flex items-center justify-end gap-1.5 px-1 opacity-75 hover:opacity-100 transition-opacity text-[10px] select-none font-mono">
+                                        <div className="flex items-center justify-end gap-1.5 px-1 opacity-75 text-[10px] select-none">
                                             <span>via</span>
                                             <Icon
                                                 icon="fa6-brands:stripe"
@@ -528,7 +576,23 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                     )}
                                 </div>
                             </div>
-                            <p className="m-0 mt-2.5 pt-2 border-t border-white/10 text-[11px] leading-relaxed text-white/45">
+
+                            {/* Simple 1-line Pro Membership Guide */}
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border border-[#a6df7a]/30 bg-[#a6df7a]/[0.07] px-3 py-2.5">
+                                <p className="m-0 text-xs leading-relaxed text-white/85 flex items-center gap-2">
+                                    <Icon icon="pixelarticons:crown" className="text-base text-[#a6df7a] shrink-0" aria-hidden="true" />
+                                    <span>{user?.is_pro ? c.proUpsell.textActive : c.proUpsell.textFree}</span>
+                                </p>
+                                <Link
+                                    to="/pro"
+                                    className="shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 bg-[#a6df7a] hover:bg-[#b8eb91] text-black font-bold text-xs no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                                >
+                                    <span>{user?.is_pro ? c.proUpsell.ctaActive : c.proUpsell.ctaFree}</span>
+                                    <Icon icon="pixelarticons:arrow-right" className="text-sm shrink-0" aria-hidden="true" />
+                                </Link>
+                            </div>
+
+                            <p className="m-0 pt-2.5 border-t border-white/10 text-[11px] leading-relaxed text-white/45">
                                 {c.purchasePolicyNotice}{' '}
                                 <Link to="/skin/tos" className="underline hover:text-white">
                                     {current.terms.tos}
@@ -538,7 +602,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                     {current.home.footer.links.refundPolicy}
                                 </Link>
                             </p>
-                        </div>
+                        </form>
 
                         {/* History Table */}
                         <div className="flex-1 overflow-hidden border border-white/10 bg-white/5 flex flex-col min-h-[450px]">
@@ -700,7 +764,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                 <div className="space-y-2">
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-2 text-[#a6df7a]">
-                                            <Icon icon="pixelarticons:zap" className="text-xl" />
+                                            <Icon icon="pixelarticons:crown" className="text-xl" />
                                             <h3 className="text-base font-bold text-white">{c.earnProTitle}</h3>
                                         </div>
                                         <span className="border border-purple-400/30 bg-purple-400/10 text-purple-300 px-2 py-0.5 text-[10px] font-bold">

@@ -56,7 +56,7 @@ export function GeneratedLicenseCard({ current, code, isPublic, isPro, hasParent
         <p className="m-0 text-xs leading-relaxed text-white/90 font-pixel-hans">{summary}</p>
         {!isPro && !hasParent && code === 'cc-by-nc-4.0' && <button type="button" onClick={onUpgrade}
             className="pt-1.5 border-t border-white/5 flex items-center gap-1.5 text-xs text-yellow-400 hover:text-yellow-300 cursor-pointer font-pixel-hans transition-colors group text-left">
-            <Icon icon="pixelarticons:zap" className="text-xs shrink-0 group-hover:scale-110 transition-transform" />
+            <Icon icon="pixelarticons:crown" className="text-xs shrink-0 group-hover:scale-110 transition-transform" />
             <span className="font-semibold">{copy.licenseProUpgradeHint}</span>
         </button>}
         <button type="button" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}

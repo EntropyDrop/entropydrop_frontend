@@ -180,7 +180,7 @@ export function CollectionUploadPicker({
 
             {isPrivateUploadDisabled && activeTab === 'private' && (
                 <div className={`flex items-center gap-1.5 border-t border-yellow-400/10 bg-yellow-400/5 px-3 py-2 text-[9px] text-yellow-400/80 ${current.fontClass}`}>
-                    <Icon icon="pixelarticons:zap" className="shrink-0" />
+                    <Icon icon="pixelarticons:crown" className="shrink-0" />
                     {current.generate.privateTip}
                 </div>
             )}
