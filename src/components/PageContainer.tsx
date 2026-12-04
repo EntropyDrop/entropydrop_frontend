@@ -36,9 +36,12 @@ export function PageContainer({
     const handleOuterWheel = (e: React.WheelEvent<HTMLDivElement>) => {
         const inner = innerRef.current
         if (!inner) return
+        const target = e.target as Node | null
+        // Ignore wheel events bubbled across React portals (e.g., modal dialogs/drawers mounted in document.body).
+        if (!target || !e.currentTarget.contains(target)) return
 
         // If the inner card is the scrollable container and the mouse wheel event occurred in the non-center margin, forward the scroll to it
-        if (inner.scrollHeight > inner.clientHeight && !inner.contains(e.target as Node)) {
+        if (inner.scrollHeight > inner.clientHeight && !inner.contains(target)) {
             inner.scrollTop += e.deltaY
         }
     }
