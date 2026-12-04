@@ -422,7 +422,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                             return (
                                                 <label
                                                     key={d}
-                                                    className={`relative flex flex-col items-center justify-center h-[54px] px-2 transition-colors cursor-pointer border whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#a6df7a] ${
+                                                    className={`relative min-w-0 flex flex-col items-center justify-center h-[54px] px-2 transition-colors cursor-pointer border whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#a6df7a] ${
                                                         active
                                                             ? 'border-[#a6df7a] bg-[#a6df7a]/12 text-[#a6df7a] shadow-[0_0_12px_rgba(166,223,122,0.12)]'
                                                             : 'border-white/15 bg-black/25 text-white/55 hover:border-white/30 hover:text-white/85'
@@ -460,7 +460,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
 
                                         <label
                                             htmlFor="custom-credits-amount"
-                                            className={`col-span-2 sm:col-span-1 relative flex flex-col items-center justify-center h-[54px] px-2 transition-colors cursor-text border whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#a6df7a] ${
+                                            className={`col-span-2 sm:col-span-1 relative min-w-0 flex flex-col items-center justify-center h-[54px] px-2 transition-colors cursor-text border whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#a6df7a] ${
                                                 preset === null
                                                     ? customAmountError
                                                         ? 'border-red-400 bg-red-500/10 text-red-200'
@@ -533,11 +533,11 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                 </fieldset>
 
                                 {/* Primary Checkout Action */}
-                                <div className="w-full lg:w-auto flex flex-col gap-1 items-stretch lg:items-end shrink-0">
+                                <div className="w-full lg:w-[240px] flex flex-col gap-1 items-stretch lg:items-end shrink-0">
                                     <button
                                         type="submit"
                                         disabled={isProcessing || isPaymentUnderMaintenance}
-                                        className={`w-full lg:w-auto flex items-center justify-center gap-1.5 h-[54px] border px-5 font-bold text-xs whitespace-nowrap transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${
+                                        className={`w-full flex items-center justify-center gap-1.5 h-[54px] border px-4 font-bold text-xs tabular-nums whitespace-nowrap transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${
                                             isPaymentUnderMaintenance
                                                 ? 'border-white/10 bg-white/5 text-white/30 cursor-not-allowed'
                                                 : 'border-[#a6df7a]/50 bg-[#a6df7a]/15 hover:bg-[#a6df7a]/25 disabled:opacity-40 disabled:pointer-events-none text-[#a6df7a] cursor-pointer hover:shadow-[0_0_12px_rgba(166,223,122,0.15)]'

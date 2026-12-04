@@ -172,7 +172,27 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
     useEffect(() => {
         const element = dialog.current!
         element.showModal()
-        return () => { element.close(); pending.current?.abort() }
+        const onWheel = (event: WheelEvent) => {
+            if (event.ctrlKey) return
+            let node = event.target instanceof HTMLElement ? event.target : null
+            while (node && node !== element) {
+                const { overflowY } = window.getComputedStyle(node)
+                const scrollable = (overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight
+                if (scrollable) {
+                    const atTop = node.scrollTop <= 0 && event.deltaY < 0
+                    const atBottom = node.scrollTop + node.clientHeight >= node.scrollHeight - 1 && event.deltaY > 0
+                    if (!atTop && !atBottom) return
+                }
+                node = node.parentElement
+            }
+            if (event.cancelable) event.preventDefault()
+        }
+        element.addEventListener('wheel', onWheel, { passive: false })
+        return () => {
+            element.removeEventListener('wheel', onWheel)
+            element.close()
+            pending.current?.abort()
+        }
     }, [])
 
     useEffect(() => {
@@ -254,7 +274,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
         finally { submitting.current = false; if (!controller.signal.aborted) setSaving(false) }
     }
 
-    return createPortal(<dialog ref={dialog} aria-labelledby="commission-title" onCancel={event => { event.preventDefault(); if (!busy) onClose() }} className={`fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-full max-w-md overflow-hidden border-l border-white/15 bg-[#131713] p-0 text-white shadow-2xl backdrop:bg-black/50 ${current.fontClass}`}>
+    return createPortal(<dialog ref={dialog} aria-labelledby="commission-title" onCancel={event => { event.preventDefault(); if (!busy) onClose() }} className={`fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-full max-w-md overflow-hidden overscroll-contain border-l border-white/15 bg-[#131713] p-0 text-white shadow-2xl backdrop:bg-black/50 ${current.fontClass}`}>
         <div className="flex h-full min-h-0 flex-col">
             <header className="flex shrink-0 items-center justify-between gap-4 border-b border-white/10 px-6 py-4">
                 <h2 id="commission-title" className="m-0 text-xl">{t.title}</h2>
@@ -341,7 +361,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
                             <span>{t.shipTo}</span>
                             <button type="button" disabled={busy || addressLoading} onClick={() => setAddressOpen(true)} className="cursor-pointer text-[#84c96b] hover:underline">{t.change}</button>
                         </div>
-                        <p className="mb-0 max-h-20 overflow-y-auto break-words text-xs leading-relaxed text-white/65">
+                        <p className="mb-0 max-h-20 overflow-y-auto overscroll-contain break-words text-xs leading-relaxed text-white/65">
                             {addressLoading
                                 ? current.orders.loading
                                 : address

@@ -168,7 +168,7 @@ export default {
         commissionOrder: {
             shipTo: '配送至（仅限美国 US）：',
             usDdpBadge: '中国上海发货 · 美国 DDP 包税直邮（含进口关税）',
-            collectibleBadge: '14+ 收藏摆件 · 非儿童玩具',
+            collectibleBadge: '14+ 收藏摆件',
             addressLoadFailed: '暂时无法加载地址簿。',
             change: '修改',
             noAddress: '暂无美国收货地址，请点击“修改”添加',

@@ -252,21 +252,6 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                         <p className="text-xs sm:text-sm text-white/85 m-0 leading-relaxed max-w-md">
                             {t.empty}
                         </p>
-                        <div className="w-full max-w-xl border border-white/15 bg-black/45 px-3.5 py-2.5 text-left text-[11px] sm:text-xs text-white/80 space-y-1.5">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="font-bold text-white">{t.emptyPricingTitle}</span>
-                                <span className="text-[#a6df7a] font-bold">
-                                    <FigureKitPrice modelType={model.orderModelType} current={current} showSeparator={false} />
-                                </span>
-                            </div>
-                            <p className="m-0 text-white/65 leading-relaxed">{t.emptyPricingSpecs}</p>
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/60 pt-1 border-t border-white/10">
-                                <span className="text-[#a6df7a]">{t.commissionOrder.usDdpBadge}</span>
-                                <Link to="/skin/refund-policy" className="underline hover:text-white">
-                                    {t.commissionOrder.policyLink}
-                                </Link>
-                            </div>
-                        </div>
                         <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 w-full sm:w-auto">
                             <Link
                                 to="/skin/collection"

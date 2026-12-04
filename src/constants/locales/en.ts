@@ -168,7 +168,7 @@ export default {
         commissionOrder: {
             shipTo: 'Ship to (United States only):',
             usDdpBadge: 'Ships from Shanghai, China · US DDP (Import Duties Included)',
-            collectibleBadge: '14+ Collectible · Not a children’s toy',
+            collectibleBadge: '14+ Collectible',
             addressLoadFailed: 'Could not load your address book.',
             change: 'Change',
             noAddress: 'No US shipping address saved yet. Click Change to add one.',
