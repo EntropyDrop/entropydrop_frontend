@@ -143,8 +143,8 @@ export default {
         "discoverSkins": "Discover skins",
         commission: 'Order a Figure Kit',
         commissionIntro: 'Make it yourself with the files below, or',
-        proSupportPrompt: 'If this 3D printing tool helps you, consider subscribing to Pro to support our ongoing development!',
-        proSupportAction: 'Subscribe to Pro',
+        proSupportPrompt: 'If this 3D printing tool helps you, consider getting Pro Membership to support our ongoing development!',
+        proSupportAction: 'Get Pro',
         dismissProPrompt: 'Dismiss notice',
         loginForCommission: 'After signing in, click “Order a Figure Kit” again to continue.',
         source: 'Skin source',
@@ -193,6 +193,18 @@ export default {
             price: 'One kit',
             quantity: 'Quantity',
             total: 'Total',
+            paymentMethodLabel: 'Payment Method',
+            payWithUsd: '${price} USD',
+            payWithCredits: '{credits} Credits',
+            proOnlyBadge: 'PRO',
+            proRequiredHint: '300 Credits redemption is exclusive to active Pro members.',
+            upgradeToProLink: 'View Pro Membership',
+            insufficientCreditsHint: 'Insufficient credits: need {needed} Credits (balance: {balance}).',
+            creditsBalanceHint: 'Your balance: {balance} Credits · Shipping paid via Stripe',
+            creditsExclusiveError: 'Redeeming figures with Credits is exclusive to active Pro members.',
+            insufficientCreditsError: 'Insufficient credits for this figure redemption.',
+            redeemBuyNow: 'Redeem {credits} Credits + ${shipping} USD',
+            redeemFreeShipping: 'Redeem {credits} Credits',
             limitReached: 'An unpaid order can contain up to 10 kits. Reduce the quantity or update your unpaid order.',
             checkout: 'Add to cart',
             submitting: 'Adding to cart…',
@@ -271,7 +283,7 @@ export default {
         xrayModeHint: 'Make floating outer-layer stickers translucent to inspect the triangular prism risers underneath.',
         guideLines: 'Cut & fold lines',
         guideLinesHint: 'Show black cut outlines and dashed fold lines on the A4 PNG sheet (turn off for borderless printing with SVG cutting).',
-        proSupportPrompt: 'If this origami tool helps you, consider subscribing to Pro to support our ongoing development!',
+        proSupportPrompt: 'If this origami tool helps you, consider getting Pro Membership to support our ongoing development!',
         layerType: 'Layer',
         layers: {
             dual: 'DUAL',
@@ -323,9 +335,9 @@ export default {
         commercial: "Account digital commercial license",
         commercialDescription: "EntropyDrop digital commercial rights belong to the licensed account. Once granted, they remain valid after Pro expires; source and third-party restrictions still apply.",
         original: "Original creator rights",
-        originalDescription: "You retain the rights to your original work, regardless of your subscription.",
+        originalDescription: "You retain the rights to your original work, regardless of your membership tier.",
         source: "Subject to source permissions",
-        sourceDescription: "Use is governed by the original permissions. Uploading, editing, or subscribing to Pro does not grant additional rights.",
+        sourceDescription: "Use is governed by the original permissions. Uploading, editing, or getting Pro Membership does not grant additional rights.",
         nonCommercial: "Non-commercial use",
         nonCommercialDescription: "Use, sharing, and adaptation are permitted under CC BY-NC 4.0 with attribution. Pro and private storage do not remove this restriction.",
         unknown: "Unverified source rights",
@@ -514,9 +526,9 @@ export default {
         proTag: 'Pro',
         loadingModels: 'Loading...',
         btnLoadingModel: 'Loading model...',
-        btnSubscribePro: 'Subscribe for PRO Model',
+        btnSubscribePro: 'Get PRO to Unlock Model',
         proModelTitle: 'PRO Exclusive Model',
-        proModelDesc: 'The selected model is exclusive to PRO members. Please subscribe to use it.',
+        proModelDesc: 'The selected model is exclusive to PRO members. Upgrade to Pro Membership to use it.',
         licenseTitle: 'License for Generated Work',
         licenseCommercial: 'Creator Digital Commercial License',
         licenseUnknown: 'Unknown License',
@@ -525,7 +537,7 @@ export default {
         licenseCommercialBadge: 'Digital commercial',
         licenseNonCommercialBadge: 'CC BY-NC 4.0',
         licenseUnknownBadge: 'Unknown',
-        licenseCommercialDesc: 'Works generated during an active Pro subscription enjoy a perpetual creator digital commercial license. If public, others receive only CC BY-NC 4.0.',
+        licenseCommercialDesc: 'Works generated during an active Pro Membership enjoy a perpetual creator digital commercial license. If public, others receive only CC BY-NC 4.0.',
         licenseNonCommercialDesc: 'Works generated under the free tier are offered under CC BY-NC 4.0 for non-commercial use, sharing, and remixing with attribution.',
         licenseParentCommercialOwnerDesc: 'This generation retains your perpetual digital commercial license. If public, other users receive only CC BY-NC 4.0.',
         licenseParentCommercialOtherDesc: 'Generations derived from another user’s work receive only a CC BY-NC 4.0 non-commercial license.',
@@ -537,7 +549,7 @@ export default {
         licenseUnavailableDesc: 'The source license could not be verified. Please reopen the original skin or try again.',
         licensePublicNotice: 'If set to Public, other users receive only CC BY-NC 4.0; digital commercial rights belong solely to your account.',
         licensePrivateNotice: 'If set to Private, this work is not shared publicly and remains accessible only to you.',
-        licenseProUpgradeHint: 'Subscribe to Pro for a perpetual digital commercial license',
+        licenseProUpgradeHint: 'Get Pro Membership for a perpetual digital commercial license',
         licenseTermsLink: 'View CC BY-NC 4.0 terms',
         licenseViewDetails: 'View details',
         licenseHideDetails: 'Hide details',
@@ -616,9 +628,9 @@ export default {
         modeHumanUpload: 'Human Uploaded',
         search: 'Search',
         btnGenerate: 'AI Generate Skin',
-        privateQuotaExceeded: 'Free users have no private quota, please subscribe to Pro',
+        privateQuotaExceeded: 'Free users have no private quota, please upgrade to Pro Membership',
         deleteQuotaExceededTitle: 'Quota Reached',
-        deleteQuotaExceeded: 'Free users can only delete 1 skin per day. Please subscribe to Pro for unlimited deletions.',
+        deleteQuotaExceeded: 'Free users can only delete 1 skin per day. Upgrade to Pro Membership for unlimited deletions.',
         freeDeleteWarning: '\n\n(Note: Free users can only delete 1 skin per day. Pro is unlimited)'
     },
     edit: {
@@ -703,7 +715,7 @@ export default {
             reply: 'replied to your comment',
             dailyLoginReward: 'Daily login reward received!',
             monthlyLoginReward: 'Monthly login reward received!',
-            proReward: 'Pro subscription credits received!',
+            proReward: 'Pro Membership cycle credits received!',
             systemGift: 'System Gift: {reason}',
             viewDetails: 'View details',
             opensInNewTab: 'Opens in a new tab',
@@ -788,7 +800,7 @@ export default {
         preview: 'Preview model',
         removeOne: 'Remove one',
         confirmRemoveOne: 'Remove one kit from this order?',
-        subscription: 'Subscription',
+        subscription: 'Pro Membership',
         creditPurchase: 'Credit purchase',
         purchasedCredits: '{credits} credits',
         partiallyRefunded: 'Partially refunded',
@@ -811,8 +823,15 @@ export default {
             totalPaid: 'Total paid',
             originalPayment: 'Originally paid',
         },
+        requestRefund: 'Request Refund',
+        refundEmailSubject: 'Refund Request - Order {orderId}',
+        refundEmailBody: 'Hello EntropyDrop Support,\n\nI would like to request a refund for the following order:\n- Order ID: {orderId}\n- Item: {itemSummary}\n- Amount Paid: {amount}\n- Stripe Reference: {stripeRef}\n- Reason: \n\nThank you.',
         cancelOrder: 'Cancel Order',
         payNow: 'Pay Now',
+        payShipping: 'Pay Shipping',
+        creditsRedeemedBadge: 'PRO CREDITS',
+        creditsRedeemedAmount: '{credits} Credits',
+        creditsRedeemedRefundNote: 'Cancelling returns {credits} Credits to your balance.',
         paymentUnderMaintenance: 'Payment service is under maintenance. Orders cannot be paid at this time.',
         openingPayment: 'Opening Stripe Checkout…',
         popupBlocked: 'Please allow pop-ups for this website, then try again.',
@@ -837,11 +856,27 @@ export default {
             paid: 'Paid',
             shipping: 'Shipping',
             completed: 'Completed',
-            cancelled: 'Cancelled'
+            cancelled: 'Cancelled',
+            disputed: 'Disputed'
         },
         subscriptions: {
-            'pro-plus': 'PRO Plus',
-            'pro-max': 'PRO Max',
+            'pro-plus': 'Pro-Plus Membership',
+            'pro-max': 'Pro-Max Membership',
+            'pro-plus-1m': 'Pro-Plus Membership (1 Month)',
+            'pro-plus-3m': 'Pro-Plus Membership (3 Months)',
+            'pro-plus-1y': 'Pro-Plus Membership (1 Year)',
+            'pro-max-1m': 'Pro-Max Membership (1 Month)',
+            'pro-max-3m': 'Pro-Max Membership (3 Months)',
+            'pro-max-1y': 'Pro-Max Membership (1 Year)',
+            'pro-plus-30d': 'Pro-Plus Membership (1 Month)',
+            'pro-plus-90d': 'Pro-Plus Membership (3 Months)',
+            'pro-plus-360d': 'Pro-Plus Membership (1 Year)',
+            'pro-plus-365d': 'Pro-Plus Membership (1 Year)',
+            'pro-max-30d': 'Pro-Max Membership (1 Month)',
+            'pro-max-90d': 'Pro-Max Membership (3 Months)',
+            'pro-max-360d': 'Pro-Max Membership (1 Year)',
+            'pro-max-365d': 'Pro-Max Membership (1 Year)',
+            'pro-max-upgrade': 'Prorated Upgrade to Pro-Max',
             pro_1m: 'PRO - Monthly',
             pro_3m: 'PRO - 3 Months',
             pro_6m: 'PRO - 6 Months',
@@ -858,9 +893,9 @@ export default {
         sections: [
             {
                 title: '18.1 Scope',
-                content: `This section applies to the files you can download for making custom physical products yourself, currently the model conversion, part STL, sticker PNG, and cutting SVG files at /figure/3dprint, and to files for other printing or manufacturing methods we may add. Orders you place with us for custom physical products remain subject to Section 11 and their order terms.
+                content: `This section applies to files you can download for making custom physical products yourself—such as model conversion files, 3D mesh or part files (e.g., STL, 3MF, OBJ), sticker or texture files (e.g., PNG), and cutting files (e.g., SVG)—made available through our custom-making download tools, as well as files for other printing or manufacturing methods we may add. Orders you place with us for custom physical products remain subject to Section 11 and their order terms.
 
-Previews do not require sign-in; downloads do.`
+Account sign-in or other eligibility requirements may apply to previews or downloads as indicated in the interface.`
             },
             {
                 title: '18.2 Non-commercial use',
@@ -877,41 +912,47 @@ This section governs your use of this website’s service. It does not replace s
         ],
     },
     pro: {
-        title: 'Pro Subscription',
+        title: 'Pro Membership',
         benefits: 'Unlock Pro Benefits',
         plans: 'Choose Your Plan',
         currentPlan: 'Current Plan',
-        subscribe: 'Subscribe Now',
-        cancel: 'Cancel Subscription',
-        cancelConfirm: 'Are you sure you want to cancel your active Pro subscription? You will still retain your Pro status until the end of your billing cycle.',
-        cancelSuccess: 'Your subscription has been cancelled.',
-        cancelFailed: 'Failed to cancel subscription',
+        subscribe: 'Buy {period}',
+        extend: 'Extend +{period}',
         recommended: 'RECOMMENDED',
         supportText: 'Support & Refunds: ',
-        successMessage: 'Subscription Success! Pro Activated.',
-        upgrade: 'Upgrade',
-        upgradeConfirm: 'Upgrade to Pro-Max ($20.00 USD/month) via Stripe with prorated billing for the current cycle?',
-        autoRenewNotice: 'Billed {price} USD monthly via Stripe. Auto-renews each month until cancelled anytime on this page.',
-        paymentUnderMaintenance: 'Payment service is under maintenance. Subscriptions and upgrades are temporarily unavailable.',
+        successMessage: 'Pro Membership Updated! Your Pro benefits and credits have been applied to your account.',
+        upgrade: 'Upgrade Remaining {days} Days',
+        upgradeConfirm: 'Upgrade your remaining {days} Pro-Plus days to Pro-Max for {price} USD (one-time via Stripe)? Your expiration date stays unchanged, you immediately receive +{credits} Credits, and future cycles grant +280 Credits each.',
+        upgradeFreeFallbackNote: 'Less than 5 days remain on Pro-Plus — buying a new Pro-Max membership upgrades your remaining days for free and stacks the new duration.',
+        upgradeSummaryNote: 'Prorated difference for {days} remaining days (expiration unchanged) · +{credits} Credits immediately · Future cycles grant +280 Credits/cycle.',
+        billingFootnote: 'One-time purchase · No auto-renewal · 31 days per month (93 days / 3 months, 372 days / year; bonus credits granted every 31 days) ·',
+        activeUntil: 'Active until {date} · Manual renewal (no auto-charge)',
+        nextProGrantInfo: 'Next cycle bonus: {date} ({remaining} cycles remaining)',
+        duration1m: '1 Month',
+        duration3m: '3 Months',
+        duration1y: '1 Year',
+        saveBadge: 'Save {percent}%',
+        cannotDowngradeNote: 'Active Pro-Max memberships cannot be downgraded to Pro-Plus until expiration.',
+        paymentUnderMaintenance: 'Payment service is under maintenance. Pro Membership purchases are temporarily unavailable.',
         buyCreditsTip: 'You can purchase Credits directly as needed.',
         buyCreditsBtn: 'Buy Credits Directly',
         monthlyCreditsFormulaTitle: 'Total Monthly Credits',
         formulaPrefix: 'Formula:',
         plansData: {
             free: 'Free',
-            pro_plus: 'Pro-Plus Subscription',
-            pro_max: 'Pro-Max Subscription',
+            pro_plus: 'Pro-Plus Membership',
+            pro_max: 'Pro-Max Membership',
             month: 'Month'
         },
         perks: {
             free: {
                 title: 'Free',
                 price: '0',
-                totalCreditsLabel: 'Total Monthly Credits',
-                totalCreditsValue: '40 Credits',
-                creditFormula: '1 credit daily × 30 days + 10 monthly login credits = 40 credits',
-                dailyLogin: 'Claim 1 credit daily upon login',
-                quota: 'Claim 10 credits monthly.',
+                totalCreditsLabel: 'Monthly Credits',
+                totalCreditsValue: '10 Credits',
+                creditFormula: '10 login credits every 31 days',
+                quota: 'Claim 10 credits every 31 days upon login',
+                figureRedeem: '',
                 collections: 'Public collections only',
                 private: 'No private space',
                 priority: 'Regular priority',
@@ -921,30 +962,30 @@ This section governs your use of this website’s service. It does not replace s
             pro_plus: {
                 title: 'Pro-Plus',
                 price: '8',
-                totalCreditsLabel: 'Total Monthly Credits',
-                totalCreditsValue: '120 Credits',
-                creditFormula: '1 credit daily × 30 days + 10 monthly login credits + 80 extra credits = 120 credits',
-                dailyLogin: 'Claim 1 credit daily upon login',
-                quota: 'Get extra 80 credits monthly.',
+                totalCreditsLabel: 'Monthly Credits',
+                totalCreditsValue: '100 Credits',
+                creditFormula: '10 login credits + 90 Pro bonus credits = 100 credits',
+                quota: 'Get extra 90 credits per 31-day cycle',
+                figureRedeem: 'Redeem custom 3D figures with 300 Credits (excl. shipping)',
                 collections: 'Support private collections',
                 private: '1,000 private skins limit',
                 priority: 'High priority queue',
                 experimental: 'Early access to new features',
-                commercial: 'Skins generated during subscription enjoy permanent digital commercial license.'
+                commercial: 'Skins generated during membership validity enjoy permanent digital commercial license.'
             },
             pro_max: {
                 title: 'Pro-Max',
                 price: '20',
-                totalCreditsLabel: 'Total Monthly Credits',
-                totalCreditsValue: '330 Credits',
-                creditFormula: '4 credits daily × 30 days + 10 monthly login credits + 200 extra credits = 330 credits',
-                dailyLogin: 'Claim 4 credits daily upon login',
-                quota: 'Get extra 200 credits monthly.',
+                totalCreditsLabel: 'Monthly Credits',
+                totalCreditsValue: '290 Credits',
+                creditFormula: '10 login credits + 280 Pro bonus credits = 290 credits',
+                quota: 'Get extra 280 credits per 31-day cycle',
+                figureRedeem: 'Redeem custom 3D figures with 300 Credits (excl. shipping)',
                 collections: 'Support private collections',
                 private: '5,000 private skins limit',
                 priority: 'High priority queue',
                 experimental: 'Early access to new features',
-                commercial: 'Skins generated during subscription enjoy permanent digital commercial license.'
+                commercial: 'Skins generated during membership validity enjoy permanent digital commercial license.'
             }
         }
     },
@@ -973,10 +1014,20 @@ This section governs your use of this website’s service. It does not replace s
         actionMonthlyLogin: 'Monthly Login',
         actionGeneration: 'Generation',
         actionRefund: 'Refund',
-        actionSubscriptionGrant: 'Subscription Grant',
+        actionSubscriptionGrant: 'Pro Membership Bonus',
         actionPurchase: 'Purchase',
         actionSystemGift: 'System Gift',
-        exchangeRateHint: '$1.00 USD = 10 Credits · Min $2 / Max $200 USD',
+        actionDisputeHold: 'Dispute Hold',
+        actionDisputeWon: 'Dispute Restored',
+        actionFigureRedemption: 'Figure Redemption',
+        actionFigureRedemptionRefund: 'Figure Redemption Refund',
+        nextMonthlyRewardLabel: 'Next Monthly Login Bonus (+10 Credits)',
+        nextMonthlyRewardDays: 'In {days} days',
+        nextMonthlyRewardDate: 'Unlocks {date}',
+        nextMonthlyRewardReady: 'Available now on login',
+        nextProGrantNotice: 'Next Pro cycle bonus: {date} ({remaining} left)',
+        purchasePolicyNotice: 'Credits are for in-platform digital use and Pro-exclusive figure redemptions only, have no cash value, cannot be transferred or withdrawn, and are non-refundable except for billing errors or confirmed failures.',
+        exchangeRateHint: '$1.00 USD = 10 Credits · Min $5 / Max $200 USD',
         customAmountLabel: 'Custom',
         paySummaryText: 'Pay ${amount} USD to receive {credits} Credits',
         bestValueBadge: 'BEST VALUE',
@@ -1025,23 +1076,19 @@ This section governs your use of this website’s service. It does not replace s
         security1: 'Stripe Encrypted Checkout',
         security2: 'Real-time Instant Delivery',
         security3: 'Credits Never Expire',
-        minAmountNotice: 'Minimum purchase amount is $2.00 USD',
+        minAmountNotice: 'Minimum purchase amount is $5.00 USD',
         earnSubtitle: 'Explore all channels to accumulate credits for creations and digital usage.',
-        earnDailyTitle: 'Daily Login Bonus',
-        earnDailyReward: '+1 ~ 4 Credits / Day',
-        earnDailyDesc: 'Receive credits automatically upon daily login (Free & Pro-Plus: 1 credit/day, Pro-Max: 4 credits/day).',
-        earnDailyBtn: 'Start Generating',
         earnMonthlyTitle: 'Monthly Login Bonus',
-        earnMonthlyReward: '+10 Credits / Month',
-        earnMonthlyDesc: 'Receive 10 credits automatically upon the first login of each month, available to all users.',
+        earnMonthlyReward: '+10 Credits / 31 Days',
+        earnMonthlyDesc: 'Receive 10 credits automatically upon login every 31 days from your previous claim, available to all users.',
         earnMonthlyBtn: 'Start Generating',
-        earnProTitle: 'Pro Membership Monthly Grants',
-        earnProReward: '+80 ~ 200 Credits / Month',
-        earnProDesc: 'Pro-Plus subscribers receive +80 credits/mo; Pro-Max subscribers receive +200 credits/mo, plus prioritized queues.',
-        earnProBtn: 'Explore Pro Plans',
+        earnProTitle: 'Pro Membership Cycle Grants',
+        earnProReward: '+90 ~ 280 Credits / 31 Days',
+        earnProDesc: 'Pro-Plus memberships grant +90 credits every 31 days; Pro-Max memberships grant +280 credits every 31 days on your personal cycle date, plus prioritized queues and 300-Credit figure redemptions.',
+        earnProBtn: 'Explore Pro Membership',
         earnTopUpTitle: 'Instant Online Top-up',
         earnTopUpReward: '$1.00 USD = 10 Credits',
-        earnTopUpDesc: 'Quickly top up via Stripe with custom or preset tiers ($2–$200 USD). Instantly available with no expiration.',
+        earnTopUpDesc: 'Quickly top up via Stripe with custom or preset tiers ($5–$200 USD). Instantly available with no expiration.',
         earnTopUpBtn: 'Top-up Now',
         earnBugTitle: 'Bug Report',
         earnBugReward: '+100 ~ 600 Credits',
@@ -1123,35 +1170,37 @@ This section governs your use of this website’s service. It does not replace s
         sections: [
             {
                 title: '1. Scope',
-                content: `This policy applies to purchases from EntropyDrop LLC (“EntropyDrop,” “we”) through entropydrop.com: digital items (Credits, Pro subscriptions, and other digital services) and custom physical products (including 3D-printed collectible kits). It is part of the Terms of Service. All prices are quoted and charged in US dollars (USD).`
+                content: `This policy applies to purchases from EntropyDrop LLC (“EntropyDrop,” “we”) through entropydrop.com and our related applications: digital items (Credits, Pro Memberships, passes or subscriptions, and other digital services) and custom physical products (such as 3D-printed collectible figures, kits, and merchandise). It is part of the Terms of Service. Prices are quoted and charged in US dollars (USD) or another supported currency displayed at checkout.`
             },
             {
-                title: '2. Payments, Currency, and Import Duties (US DDP)',
-                content: `Payments are processed exclusively through Stripe. We do not receive or store your full credit or debit card number.
+                title: '2. Payments, Currency, Taxes, and Import Duties',
+                content: `Payments are processed through our supported third-party payment processors (such as Stripe) as displayed at checkout. We do not receive or store your full credit or debit card number.
 
-The amount due is the USD price shown at checkout plus the flat shipping fee. Custom physical orders to the United States are shipped on a Delivered Duty Paid (DDP) basis: import duties, customs clearance fees, and tariffs into the United States are included in your checkout total, with no extra carrier tariff collection upon delivery.`
+The total due is the item price, applicable shipping fee, and any taxes or duties displayed at checkout (or, for eligible Credit redemptions, the applicable Credit amount plus any checkout charges such as shipping). For international shipments, whether an order ships on a Delivered Duty Paid (DDP) basis (import duties, tariffs, and customs clearance included at checkout) or a Delivered at Place (DAP/DDU) basis (recipient responsible for destination import taxes, duties, or customs fees upon delivery) depends on the destination and shipping method and is disclosed at checkout.`
             },
             {
                 title: '3. Digital Purchases',
-                content: `Credits: Credits are non-refundable once purchased, except for a billing error, a duplicate charge, or a Platform failure confirmed by us. Credits returned for a failed generation are handled under Section 5 of the Terms of Service.
+                content: `Credits: Credits are non-refundable once purchased, except for a billing error, a duplicate charge, or a Platform failure confirmed by us. Credits returned for a failed generation are handled under Section 5 of the Terms of Service, and Credits redeemed toward custom physical orders are handled under Sections 4, 6, and 7 below.
 
-Subscriptions: Pro subscriptions renew automatically each month via Stripe until you cancel on the Pro page. After cancellation, your benefits continue through the current paid period and no further renewal charge is made. A billing period that has already begun is not prorated or refunded, except for a billing error, a duplicate charge, or where the law requires otherwise.
+Pro Memberships and Subscriptions: Paid plans (such as Pro Memberships, passes, or subscriptions) are offered with the tier, duration, billing model (one-time manual-renewal membership or, if offered, recurring subscription), upgrade/downgrade eligibility, and bonus Credit schedule displayed on the purchase page and at checkout. One-time manual-renewal memberships never automatically renew. If a recurring subscription is offered and selected, its renewal cadence and cancellation method are disclosed prior to purchase. Once a paid plan period or upgrade is activated, it is generally not refunded or prorated for unused time, except for a billing error, a duplicate charge, or where applicable law requires otherwise.
 
-To request a refund under one of these exceptions, contact support@entropydrop.com within 14 days after the charge.`
+To request a refund under one of these exceptions, use the refund or support option on your Orders page or contact support@entropydrop.com within 14 days after the charge.`
             },
             {
                 title: '4. Custom Physical Products: Orders and Cancellation',
-                content: `Paid orders are reviewed by us before production. If an order is rejected, the whole order is refunded in full via Stripe and the reason is sent to your website mailbox.
+                content: `Paid orders are reviewed by us before production. If an order is rejected, any monetary amount paid is refunded in full to the original payment method, any redeemed Credits are returned to your account balance, and the reason is sent to your website mailbox or account email.
 
 You can cancel an unpaid order on your Orders page. After payment, contact support@entropydrop.com; we can cancel and refund the order only if production has not begun. Once production begins, the order cannot be canceled except as described in Section 6.`
             },
             {
                 title: '5. Shipping and Origin',
-                content: `Custom physical figure kits are manufactured in and shipped from Shanghai, China exclusively to street addresses in the United States (US) on a Delivered Duty Paid (DDP) basis. Shipping is charged once per order at the flat USD fee shown at checkout. We estimate about 2 days for production and about 10 business days for tracked air transit to the United States. These are estimates, not guarantees, and may be affected by customs inspection, carriers, and events beyond our control. Both the shipping carrier and tracking number appear on your order once the package is handed to the carrier.
+                content: `Custom physical products are manufactured and shipped from our designated production and fulfillment facilities (including Shanghai, China, or other fulfillment locations indicated on the product or order page) to supported destinations displayed at checkout. Available shipping methods, shipping fees, and duty/tax terms (such as DDP or DAP/DDU) are displayed at checkout before payment.
 
-Please provide a complete and accurate US street address. We cannot change an address after shipment, and the cost of re-sending a package that is returned or lost because of an incorrect or incomplete address is the buyer’s responsibility.
+Estimated production and transit timeframes vary by product, shipping method, and destination and are displayed on the product page or at checkout. All timeframes are estimates, not guarantees, and may be affected by production volume, customs inspection, carriers, and events beyond our control. Where tracked shipping applies, the shipping carrier and tracking number appear on your order once the package is handed to the carrier.
 
-We currently ship physical orders only to the United States (US), and never to any destination or person restricted by applicable US or international sanctions.`
+Please provide a complete, accurate, and deliverable shipping address for a supported destination (P.O. boxes or certain remote locations may not be supported unless stated at checkout). We cannot guarantee address changes after shipment, and the cost of re-sending a package that is returned, delayed, or lost because of an incorrect, incomplete, or undeliverable address is the buyer’s responsibility.
+
+Supported shipping destinations may change from time to time. We never ship to any destination or person restricted by applicable sanctions or export controls.`
             },
             {
                 title: '6. Returns and Problem Orders',
@@ -1159,21 +1208,21 @@ We currently ship physical orders only to the United States (US), and never to a
 
 If your product arrives damaged, defective, incomplete, or materially different from your order, email support@entropydrop.com within 14 days after delivery with your order number and clear photos. After review, we will remake or replace the item, or refund the affected amount in full or in part. We pay the shipping for any remade, replaced, or re-sent item. We may ask you to return the item; if so, we provide instructions and pay the return shipping.
 
-If your package has not arrived 30 days after it shipped, contact us. We will check with the carrier and re-send the order or refund it.
+If your package has not arrived within 30 days after shipment (or any longer estimated transit window displayed at checkout), contact us. We will check with the carrier and re-send the order or refund it.
 
 Nothing in this policy limits rights you have under mandatory consumer-protection law.`
             },
             {
                 title: '7. Refunds',
-                content: `An approved refund is returned to the original payment method through Stripe, and we initiate it within 5 business days after approval. Your bank or card issuer decides when it appears on your statement, usually within 5 to 10 business days.
+                content: `An approved monetary refund is returned to the original payment method through the applicable payment processor (such as Stripe), and we initiate it within 5 business days after approval. Your bank, card issuer, or payment provider decides when it appears on your statement, usually within 5 to 10 business days. For eligible orders paid in whole or in part with Credits, any approved Credit refund is returned to your account balance.
 
-A refund covers the amount you actually paid for the affected item, and the shipping fee when the whole order is refunded or the problem was ours. Discounts are not paid out in cash.`
+A refund covers the amount (and/or Credits) you actually paid for the affected item, and the shipping fee when the whole order is refunded or the problem was ours. Promotional discounts are not paid out in cash.`
             },
             {
                 title: '8. Payment Disputes',
                 content: `If you do not recognize a charge or have a problem with an order, contact support@entropydrop.com first. We reply within 2 business days.
 
-If you file a dispute or chargeback with your bank, card issuer, or Stripe, we may submit order, delivery, and communication records in response, and may suspend the related order, Credits, subscription benefits, or account while it is reviewed. Benefits obtained through a charge that is reversed may be revoked. We may decline future orders from accounts that repeatedly file unfounded disputes.`
+If you file a dispute or chargeback with your bank, card issuer, or payment processor (such as Stripe), we may submit order, delivery, and communication records in response, and may suspend the related order, Credits, paid plan benefits, or account while it is reviewed. Benefits obtained through a charge that is reversed may be revoked. We may decline future orders from accounts that repeatedly file unfounded disputes.`
             },
             {
                 title: '9. Promotions',
@@ -1189,7 +1238,7 @@ Discounts have no cash value, cannot be transferred, and cannot be combined with
                 title: '11. Contact',
                 content: `EntropyDrop LLC, a Wyoming limited liability company
 Registered Address: 30 N Gould St Ste N, Sheridan, WY 82801, USA
-Manufacturing & Fulfillment Origin: Shanghai, China
+Primary Manufacturing & Fulfillment Origin: Shanghai, China (and other designated fulfillment locations shown at checkout or on your order)
 Email: support@entropydrop.com
 Please include your order number and the email address of your account.
 
@@ -1208,17 +1257,17 @@ EntropyDrop LLC is the seller and manufacturer of custom products sold through t
 
 By clicking “Agree & Continue,” registering an account, purchasing a Service, or continuing to use EntropyDrop, you acknowledge that you have read, understood, and agreed to these Terms and the Privacy Policy. If you do not agree, stop using the Services.
 
-The “Services” include the entropydrop.com website and its AI image, game character skin, and 3D model generation, editing, and conversion tools; content storage, display, search, collections, likes, and sharing; forums and community features; friend connections, Space chat, direct messages, and other social features; the EntropyDrop Space multiplayer world, world editing, programmable entities, and resource marketplace; AI Agents, developer APIs, Credits, Pro subscriptions, custom physical products (including 3D printing); and other related features we may introduce. Some features may be experimental or subject to additional rules displayed in the applicable interface, API documentation, or developer console.
+The “Services” include the entropydrop.com website, its subdomains, and related desktop, mobile, or client applications, together with their AI image, game character skin, and 3D model generation, editing, and conversion tools; content storage, display, search, collections, likes, and sharing; forums and community features; friend connections, Space chat, direct messages, and other social features; the EntropyDrop Space multiplayer world, world editing, programmable entities, and resource marketplace; AI Agents, developer APIs, Credits, Pro Memberships and subscriptions, custom physical products (including 3D printing); and other related features we may introduce. Some features may be experimental or subject to additional rules displayed in the applicable interface, API documentation, or developer console.
 
 EntropyDrop is an independent service. NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT. “Minecraft” and “Mojang” are trademarks of their respective owners.`
             },
             {
                 title: '2. Eligibility and Minors',
-                content: `The Services are generally intended for users who are at least 14 years old.
+                content: `The Services are generally intended for users who are at least 14 years old (or any higher minimum age required by the laws of your jurisdiction).
 
 Users under 18 must review these Terms, use the Services, and make purchases with the consent and guidance of a parent or legal guardian. Guardians should reasonably supervise a minor’s usage time, interactions, and purchases.
 
-We do not knowingly offer account services to children under 14. If we learn that we collected a child’s personal information without valid guardian authorization, we will delete it or take other necessary protective measures. If we later permit children under 14 to use a particular Service, we will publish separate children’s privacy rules and obtain guardian consent.
+We do not knowingly offer account services to children under 14 (or below the applicable minimum age in their jurisdiction). If we learn that we collected a child’s personal information without valid guardian authorization, we will delete it or take other necessary protective measures. If we later permit younger users to access a particular Service, we will publish separate children’s privacy rules and obtain guardian consent.
 
 You may not make purchases through the Services, or have products shipped, if you or the destination are subject to applicable sanctions or export restrictions, including those of the United States.`
             },
@@ -1239,18 +1288,18 @@ If we provide developer APIs, you must follow the API documentation and protect 
 Before publishing, selling, commercially using, or relying on generated content, Agent results, or API outputs, you must review their content, technical suitability, and rights status. Do not use them as the sole basis for medical, legal, financial, personal-safety, or other high-impact decisions. You are responsible for obtaining any necessary permission for content involving a person’s likeness, brand, character, building, artwork, or other third-party material.`
             },
             {
-                title: '5. Credits, Subscriptions, and Virtual Items',
-                content: `Credits are digital benefits usable only for designated EntropyDrop features. They are not currency, have no cash value, and generally may not be transferred, sold, redeemed for cash, or traded outside the Platform. In the future, the Platform may allow you to use Credits to obtain virtual items, resources, or related usage entitlements in the Space marketplace. Unless the purchase page states otherwise, acquiring a virtual item provides only a limited right to use it within the Services under the displayed rules; it does not transfer intellectual-property rights or ownership of real-world property. Virtual items may not be redeemed for cash or traded outside the Platform.
+                title: '5. Credits, Paid Plans, and Virtual Items',
+                content: `Credits are digital benefits usable only for designated EntropyDrop features, Space virtual items or resources, and eligible custom physical product redemptions or discounts as displayed in the Services. Credits are not currency, have no cash value, and generally may not be transferred, sold, redeemed for cash, or traded outside the Platform. Unless the purchase page states otherwise, acquiring a virtual item provides only a limited right to use it within the Services under the displayed rules; it does not transfer intellectual-property rights or ownership of real-world property. Virtual items may not be redeemed for cash or traded outside the Platform.
 
-If a generation fails because of a technical failure confirmed by us, or a marketplace purchase for which Credits were deducted is not delivered because of a Platform failure, we may return the corresponding Credits. Credits used for a successfully processed generation or a properly delivered virtual item are generally non-refundable unless the purchase page states otherwise, a systemic Platform error occurred, or applicable requirements provide otherwise.
+If a generation fails because of a technical failure confirmed by us, or a marketplace purchase for which Credits were deducted is not delivered because of a Platform failure, we may return the corresponding Credits. Credits used for a successfully processed generation or a properly delivered virtual item are generally non-refundable unless the purchase page states otherwise, a systemic Platform error occurred, or applicable requirements provide otherwise. Credits redeemed toward a custom physical product order are governed by our Shipping, Returns & Refunds Policy.
 
-Pro-Plus, Pro-Max, and similar subscriptions renew automatically via Stripe for the period shown at purchase until you cancel. After cancellation, benefits generally continue through the current paid billing period, after which renewal stops. Unless the purchase page, payment-provider rules, or mandatory requirements provide otherwise, a billing period that has already begun is generally not prorated based on unused time.
+Paid plans (such as Pro Memberships, passes, or subscriptions) are processed through our supported payment processors (such as Stripe) with the tier, duration, billing type (one-time manual-renewal membership or, if offered, recurring subscription), upgrade/downgrade rules, and bonus Credit schedule displayed on the purchase page and at checkout. One-time manual-renewal memberships never automatically renew; if a recurring subscription is offered and selected, its renewal and cancellation terms are disclosed prior to purchase. Unless the purchase page, payment-provider rules, or mandatory requirements provide otherwise, a paid plan period or upgrade that has already begun is generally not prorated or refunded based on unused time.
 
 AI Agent or API Services may be billed by request count, input and output volume, compute time, tool calls, storage, bandwidth, or another metric displayed on the purchase page or developer console. Fees charged by third-party tools or services may be billed separately by those providers. Except for billing errors, duplicate charges, a confirmed Service failure, or another applicable exception, Agent or API usage that was actually processed is generally non-refundable.
 
-We may change prices, allowances, or plan features. We will provide reasonable advance notice of material changes to renewal prices or core benefits. We may revoke Credits, subscription benefits, or virtual resources obtained through fraud, chargebacks, exploitation of a vulnerability, or other improper means.
+We may change prices, allowances, or plan features. We will provide reasonable advance notice of material changes to renewal prices or core benefits. We may revoke Credits, paid plan benefits, or virtual resources obtained through fraud, chargebacks, exploitation of a vulnerability, or other improper means.
 
-Refunds, cancellations, shipping, and payment disputes are further described in the Shipping, Returns & Refunds Policy at entropydrop.com/skin/refund-policy.`
+Refunds, cancellations, shipping, and payment disputes are further described in our Shipping, Returns & Refunds Policy (published on our website, currently at entropydrop.com/skin/refund-policy).`
             },
             {
                 title: '6. Licenses for Generated Works',
@@ -1258,9 +1307,9 @@ Refunds, cancellations, shipping, and payment disputes are further described in 
 
 Works generated under the Free plan are offered under CC BY-NC 4.0. To the extent EntropyDrop can grant the relevant rights, the generating user and other users may, with attribution, use, copy, share, and adapt them for personal, educational, research, and other non-commercial purposes. They may not be used directly or indirectly in commercial sales, commercial promotions, paid projects, or other revenue-generating activities.
 
-For a work generated during an active Pro-Plus, Pro-Max, or other paid period expressly marked as including commercial rights, and that is not restricted by an upstream non-commercial or unknown license, the account that generated it receives a perpetual, worldwide, non-exclusive digital commercial license. A digital commercial license already obtained remains valid after the subscription ends. “Digital commercial use” means commercially using the work itself in digital form, such as in games, servers, videos, websites, and other digital content or services. It does not extend to physical goods, custom physical products (including 3D-printed products), or files obtained through the custom product file download service (see Section 18), unless separately agreed. If the work is Public, other users receive only the CC BY-NC 4.0 non-commercial license; public display, viewability, or download access does not grant them commercial-use rights.
+For a work generated during an active Pro Membership, subscription, or other paid plan period expressly marked as including commercial rights, and that is not restricted by an upstream non-commercial or unknown license, the account that generated it receives a perpetual, worldwide, non-exclusive digital commercial license. A digital commercial license already obtained remains valid after the paid plan ends. “Digital commercial use” means commercially using the work itself in digital form, such as in games, servers, videos, websites, and other digital content or services. It does not extend to physical goods, custom physical products (including 3D-printed products), or files obtained through the custom product file download service (see Section 18), unless separately agreed. If the work is Public, other users receive only the CC BY-NC 4.0 non-commercial license; public display, viewability, or download access does not grant them commercial-use rights.
 
-Manual edits inherit the rights available to the editing account. You retain your original creator rights and existing account digital commercial licenses when editing your own work, even if the public receives a non-commercial license. When your permission comes only from a source’s CC BY-NC 4.0 license, an edit or regeneration remains non-commercial. Unknown source rights remain unknown. New AI generations depend on both the current plan and source permissions; subscribing to Pro does not remove source restrictions.
+Manual edits inherit the rights available to the editing account. You retain your original creator rights and existing account digital commercial licenses when editing your own work, even if the public receives a non-commercial license. When your permission comes only from a source’s CC BY-NC 4.0 license, an edit or regeneration remains non-commercial. Unknown source rights remain unknown. New AI generations depend on both the current plan and source permissions; holding a paid plan does not remove source restrictions.
 
 Editor imports and Collection uploads remain subject to their source permissions. Uploading or manually editing a skin does not grant a new EntropyDrop commercial license. Reference images used for AI generation are also subject to source permissions; any source declaration offered in that flow records your statement and does not establish ownership or clear third-party rights.
 
@@ -1274,7 +1323,7 @@ Because of the nature of AI, other users may receive identical or similar output
             },
             {
                 title: '7. Public Content, Private Content, and Platform License',
-                content: `A skin’s Public or Private visibility is chosen when it is created and cannot be changed afterward. When you save a work as “Public,” its output, prompt, source image, intermediate processing results, author name, avatar, model parameters, and related public interactions may be accessed, displayed, or downloaded by anyone through pages, shared links, or public interfaces. Do not make content public if it contains identity documents, contact information, private photographs, information about minors, or other sensitive information.
+                content: `Visibility settings (such as Public or Private) are chosen as supported by the applicable feature; for certain content types (such as skins), visibility may be locked upon creation as indicated in the interface. When you save a work as “Public,” its output, prompt, source image, intermediate processing results, author name, avatar, model parameters, and related public interactions may be accessed, displayed, or downloaded by anyone through pages, shared links, or public interfaces. Do not make content public if it contains identity documents, contact information, private photographs, information about minors, or other sensitive information.
 
 For Public Content, in addition to the user-to-user public license shown on the work detail page, you grant EntropyDrop a worldwide, non-exclusive, royalty-free, sublicensable license to store, reproduce, transform, and display the content; provide search, sharing, recommendation, derivative-creation, and community features; conduct safety review, moderation, and infringement handling; reasonably promote the Services; and evaluate, fine-tune, or train models using Public Content that is expressly identified as eligible for model improvement. A work’s Public status is independent of the generating user’s license; a creator-only commercial license displayed on the detail page does not extend to other users merely because the work is Public.
 
@@ -1329,11 +1378,11 @@ We may act immediately without advance notice in response to an urgent security 
             },
             {
                 title: '11. Custom Physical Products',
-                content: `EntropyDrop’s custom physical products, including 3D-printed products, are “14+ collectibles,” not children’s toys, and are unsuitable for infants or young children.
+                content: `Unless otherwise specified on the product page, EntropyDrop’s custom physical products (including 3D-printed figures and kits) are intended as “14+ collectibles” or hobby items, not children’s toys, and are unsuitable for infants or young children.
 
 Custom products are manufactured from the model you select or upload. Reasonable differences may exist between an on-screen preview and the physical product because of printing or production processes, materials, stickers, display color, and manual assembly. Custom products are made to order and, unless the law requires otherwise, are not eligible for return or refund because you changed your mind. You may still request repair, remanufacture, replacement, return, or refund if the product has a serious quality problem, is incorrect or incomplete, is damaged in transit, or materially fails to match the order.
 
-Once production begins, an order generally cannot be canceled unless otherwise required or agreed by us. Production and delivery times are estimates and may be affected by destination, customs, carriers, or events beyond reasonable control. Shipping, returns, and refunds are further described in the Shipping, Returns & Refunds Policy at entropydrop.com/skin/refund-policy.
+Once production begins, an order generally cannot be canceled unless otherwise required or agreed by us. Production and delivery times are estimates and may be affected by destination, customs, carriers, or events beyond reasonable control. Shipping, returns, and refunds are further described in our Shipping, Returns & Refunds Policy (published on our website, currently at entropydrop.com/skin/refund-policy).
 
 You may order custom products from your own works or from other users’ Public works. A product made from another user’s Public work is for your personal, non-commercial use only and may not be resold or used commercially. The author’s rights in the work are not transferred to you.
 
@@ -1351,7 +1400,7 @@ Third-party services are independently provided and governed by their own terms 
             },
             {
                 title: '13. Service Changes and Availability',
-                content: `We may modify, suspend, or discontinue parts of the Services for upgrades, security, maintenance, compliance, cost, or business reasons. For material changes to core subscription benefits, personal-data processing, or discontinuation of the Services as a whole, we will provide advance notice where reasonably possible and provide necessary export, refund, or other arrangements as applicable.
+                content: `We may modify, suspend, or discontinue parts of the Services for upgrades, security, maintenance, compliance, cost, or business reasons. For material changes to core paid plan benefits, personal-data processing, or discontinuation of the Services as a whole, we will provide advance notice where reasonably possible and provide necessary export, refund, or other arrangements as applicable.
 
 Experimental features may lose data, change compatibility, or be discontinued at any time. Do not rely on an experimental feature as your only critical production environment. AI models, Agent tools, API fields, response formats, and versions may also change as the Services evolve. We will use documentation, versioning, or migration periods where reasonably possible for material breaking changes.`
             },
@@ -1371,7 +1420,7 @@ These Terms do not exclude or restrict any right you have to complain, report, s
                 title: '16. Account Termination and Data Handling',
                 content: `You may stop using the Services and request account deletion by contacting support@entropydrop.com.
 
-After deletion, you will no longer be able to access your works, Credits, subscription benefits, Space state, virtual items, or other account data. Order, payment, tax, security, and dispute records that must be retained may continue to be stored for the necessary period.
+After deletion, you will no longer be able to access your works, Credits, paid plan benefits, Space state, virtual items, or other account data. Order, payment, tax, security, and dispute records that must be retained may continue to be stored for the necessary period.
 
 Termination does not affect payment obligations accrued before termination, valid licenses or usage entitlements already lawfully obtained by third parties, necessary preservation of evidence, or provisions that by their nature should survive.`
             },
@@ -1385,7 +1434,7 @@ We may update these Terms as the Services, our business, or applicable rules cha
 
 Operator: EntropyDrop LLC (a Wyoming limited liability company)
 Registered Address: 30 N Gould St Ste N, Sheridan, WY 82801, USA
-Operations: Shanghai, China
+Primary Operations: Shanghai, China
 Product: EntropyDrop
 Website: entropydrop.com
 Email: support@entropydrop.com`
@@ -1401,22 +1450,22 @@ Email: support@entropydrop.com`
                 title: '1. Scope and Controller',
                 content: `EntropyDrop LLC is the controller of personal information processed in connection with EntropyDrop. We process personal information lawfully, fairly, transparently, and only to the extent reasonably necessary.
 
-This Policy applies to the EntropyDrop website, AI generation services, AI Agents and developer APIs we may offer in the future, friend, chat, direct-message, and other social features, community, Space, subscriptions, Credits, and custom-product services.`
+This Policy applies to the EntropyDrop website, subdomains, and related applications, AI generation services, AI Agents and developer APIs we may offer in the future, friend, chat, direct-message, and other social features, community, Space, Pro Memberships and subscriptions, Credits, and custom-product services.`
             },
             {
                 title: '2. Information We Collect',
                 content: `Depending on the features you use, we may process:
 
 • Browsing and access data: IP address, browser and device type, language, page visits, timestamps, network data, and error information, used to deliver pages, protect security, rate-limit requests, troubleshoot failures, and improve the Services;
-• Google Sign-In data: Google ID, email address, account name, and avatar, used to create and authenticate accounts, send notices, and manage accounts;
+• Account and sign-in data (such as Google Sign-In or other supported sign-in methods): provider account identifier, email address, account name, and avatar, used to create and authenticate accounts, send notices, and manage accounts;
 • Profile data: display name, avatar, game character skin, and character model type, used for author attribution, community profiles, and Space characters;
 • AI generation, editing, and license data: prompts, source images, outputs, intermediate results, model versions, parameters, seeds, visibility settings, license type and version, grant timestamp, commercial licensee, upload-license confirmation, and feedback, used to complete generations, store history, display and enforce licenses, record grants, charge Credits, recover from failures, and improve models;
 • AI Agent and API data: conversations, instructions, context, files, and objects you choose to provide; tool calls and returned results; generated code; execution and action records; API-key identifiers; request and response metadata; usage, quotas, errors, and audit logs, used to understand requests, perform tasks, provide APIs, bill usage, debug failures, audit security, and prevent abuse;
 • Community data: posts, comments, images, video links, collections, likes, reports, and notifications, used to provide community interaction, display content, and address violations;
 • Friend and communications data: friend requests, friend lists, blocks, sender and recipient identifiers, chat and direct-message content and attachments, the relevant Space or channel, sent, delivery, and read status, timestamps, reports, and moderation records, used to establish friend connections, deliver and synchronize messages, provide blocking and reporting, protect safety, and prevent abuse;
 • Space data: user and player identifiers, world identifiers, character position and state, world edits, public resources, scripts, marketplace listings, purchases, downloads, and virtual-item entitlement records, used for multiplayer synchronization, reconnect recovery, world persistence, marketplace operations, virtual-item delivery, and abuse prevention;
-• Subscription and Credit data: plans, Credit balances and history, records of Credits used to obtain virtual items, Stripe session, payment, and subscription identifiers, subscription status, payment amounts, and timestamps, used for payment, entitlement delivery, renewal, refunds, reconciliation, and fraud prevention (we do not receive or store full card numbers, which Stripe handles);
-• Custom-product data: country or region, telephone number, postal code, state or province, city, street address, custom model, order, and shipment status, used for production, delivery, support, and necessary recordkeeping;
+• Paid plan, payment, and Credit data: plans, Credit balances and history, records of Credits used for virtual items or eligible physical redemptions, payment-processor session, payment, and plan identifiers (such as from Stripe), plan status, payment amounts, and timestamps, used for payment, entitlement delivery, renewal, refunds, reconciliation, and fraud prevention (we do not receive or store full card numbers, which are handled by our payment processors);
+• Custom-product data: recipient name, country or region, telephone number, postal code, state or province, city, street address, custom model, order, and shipment status, used for production, delivery, support, and necessary recordkeeping;
 • Analytics data: page visits, interaction events, referrer sources, device and browser type, and approximate region (we use privacy-friendly, cookieless analytics that do not store tracking cookies or collect personally identifiable information), used to understand usage and improve the product; and
 • Support data: email address, message content, attachments, and communication timestamps, used to answer questions, handle complaints, and provide after-sales support.
 
@@ -1433,7 +1482,7 @@ An uploaded image containing a face, identity document, health information, prec
             },
             {
                 title: '4. Purposes and Grounds for Processing',
-                content: `We process personal information only where necessary to create an account, establish friend connections, deliver chats or direct messages, complete a generation, respond to an API request, perform an Agent task you authorize, provide a multiplayer world, or fulfill an order or subscription; where you have provided consent or separate consent; to fulfill necessary obligations; to protect users, the Platform, or the public from threats to personal or property safety; where permitted for cybersecurity, fraud prevention, troubleshooting, and reasonable product improvement; or within a reasonable scope when processing information you made public or that was otherwise lawfully made public.
+                content: `We process personal information only where necessary to create an account, establish friend connections, deliver chats or direct messages, complete a generation, respond to an API request, perform an Agent task you authorize, provide a multiplayer world, or fulfill an order, Pro Membership, or subscription; where you have provided consent or separate consent; to fulfill necessary obligations; to protect users, the Platform, or the public from threats to personal or property safety; where permitted for cybersecurity, fraud prevention, troubleshooting, and reasonable product improvement; or within a reasonable scope when processing information you made public or that was otherwise lawfully made public.
 
 Refusing optional information will not affect basic features. Refusing information required for a specific Service may prevent that Service from functioning.`
             },
@@ -1453,13 +1502,13 @@ A direct-message recipient may save, capture, forward, or report content they re
 
 Space API keys remain only in the current page session and are not persisted to localStorage. When you use a custom AI endpoint, your prompt, necessary game context, and API key are sent directly by your browser to the provider you select and are governed by that provider’s privacy policy.
 
-The website uses privacy-friendly, cookieless analytics services that do not set or read tracking cookies and do not track users across websites. Consequently, the website uses only strictly necessary cookies for authentication and core functionality. When you use specific third-party features, Stripe, Google Sign-In, and embedded YouTube content may set cookies or similar identifiers under their own practices.`
+The website uses privacy-friendly, cookieless analytics services that do not set or read tracking cookies and do not track users across websites. Consequently, the website uses only strictly necessary cookies for authentication and core functionality. When you use specific third-party features, third-party providers (such as payment processors like Stripe, sign-in providers like Google Sign-In, and embedded media platforms like YouTube) may set cookies or similar identifiers under their own practices.`
             },
             {
                 title: '7. Sharing, Service Providers, and Disclosure',
                 content: `We do not sell personal information or provide it to third parties for their independent behavioral advertising.
 
-To provide the Services, we may share the minimum necessary information with Google for account sign-in (not for website analytics); privacy-friendly analytics providers for aggregate cookieless website traffic analytics; AWS for servers, databases, object storage, content delivery, and backups; Stripe for payments, subscriptions, refunds, reconciliation, and fraud prevention; YouTube for user-submitted public videos; production, logistics, and shipping providers (including 3D printing) for custom physical product production and delivery; foundation-model, AI endpoint, tool, or connector providers for a request you submit or an Agent task you authorize; and professional providers supporting security, auditing, legal services, or necessary technical operations.
+To provide the Services, we may share the minimum necessary information with identity and sign-in providers (such as Google, used for account sign-in and not for website analytics); privacy-friendly analytics providers for aggregate cookieless website traffic analytics; cloud infrastructure and hosting providers (such as AWS) for servers, databases, object storage, content delivery, and backups; payment processors (such as Stripe) for payments, paid plans, refunds, reconciliation, and fraud prevention; embedded video or media providers (such as YouTube) for user-submitted public videos; production, logistics, and shipping providers (including 3D printing) for custom physical product production and delivery; foundation-model, AI endpoint, tool, or connector providers for a request you submit or an Agent task you authorize; and professional providers supporting security, auditing, legal services, or necessary technical operations.
 
 An Agent should connect to external services only within the permission scope you authorize. Instructions, content, context, and tool results needed to complete a task may be transferred between EntropyDrop and the relevant third party. You may stop future access by disconnecting a service, revoking authorization, or changing Agent permissions, but this does not affect processing completed before revocation.
 
@@ -1471,7 +1520,7 @@ Public financial pages publish only aggregated cloud infrastructure bills and mo
             },
             {
                 title: '8. International Processing',
-                content: `Because Google, AWS, Stripe, YouTube, and other providers may operate in different countries or regions, your information may be transferred to or stored outside your country or region.
+                content: `Because our service providers (such as Google, AWS, Stripe, YouTube, shipping carriers, and AI providers) may operate in different countries or regions, your information may be transferred to or stored outside your country or region.
 
 We will take appropriate measures such as data minimization, contractual safeguards, security assessments, certification, standard contractual clauses, or separate consent where applicable. Where required, we will provide information about the overseas recipient, processing purpose, data categories, and available methods for exercising your rights.`
             },
@@ -1508,9 +1557,9 @@ Withdrawal does not affect processing completed before the withdrawal. You may e
             },
             {
                 title: '12. Minors',
-                content: `We do not knowingly offer account services to children under 14. If you are at least 14 but under 18, use the Services with the consent and guidance of a parent or legal guardian. A guardian may contact us to request access to, correction of, or deletion of a minor’s information.
+                content: `We do not knowingly offer account services to children under 14 (or below any higher minimum age required by applicable law). If you meet the minimum age but are under 18, use the Services with the consent and guidance of a parent or legal guardian. A guardian may contact us to request access to, correction of, or deletion of a minor’s information.
 
-If we learn that we collected information from a child under 14 without valid authorization, we will promptly stop processing and delete it.`
+If we learn that we collected information from a child below the applicable minimum age without valid authorization, we will promptly stop processing and delete it.`
             },
             {
                 title: '13. Policy Updates and Contact',
@@ -1518,7 +1567,7 @@ If we learn that we collected information from a child under 14 without valid au
 
 Controller: EntropyDrop LLC (a Wyoming limited liability company)
 Registered Address: 30 N Gould St Ste N, Sheridan, WY 82801, USA
-Operations: Shanghai, China
+Primary Operations: Shanghai, China
 Product: EntropyDrop
 Website: entropydrop.com
 Email: support@entropydrop.com`
@@ -2040,7 +2089,7 @@ Email: support@entropydrop.com`
         imageEditToSkinToggleTitle: 'Edit to Skin Maintenance Switch',
         imageEditToSkinToggleDesc: 'Toggle maintenance for Image Edit to Skin. When enabled, the Image Edit to Skin button will be disabled.',
         paymentToggleTitle: 'Payment Service Maintenance Switch',
-        paymentToggleDesc: 'Toggle maintenance for payment services. When enabled, payment buttons across subscription, credits, orders and 3D printing will be disabled and grayed out with a reminder.',
+        paymentToggleDesc: 'Toggle maintenance for payment services. When enabled, payment buttons across Pro Membership, credits, orders and 3D printing will be disabled and grayed out with a reminder.',
         enabled: 'ENABLED',
         disabled: 'DISABLED',
         underMaintenance: 'UNDER MAINTENANCE',
@@ -2058,22 +2107,29 @@ Email: support@entropydrop.com`
         operationFailed: 'Operation failed, please try again',
         networkError: 'Network connection error',
         accountTools: {
-            title: 'Account Lookup and Pro Plus Gifts',
+            title: 'Account Lookup & Membership Expiry',
             emailLabel: 'Account email (required)',
-            lookup: 'Find username',
+            lookup: 'Find account',
             lookingUp: 'Looking up…',
             usernameLabel: 'Username',
             noUsername: 'Not set',
+            currentStatusLabel: 'Membership',
+            noExpiry: 'None',
+            pendingGrantsBadge: '{count} cycle grants pending',
             accountNotFound: 'No account found for this email.',
             ambiguousEmail: 'Multiple accounts match this email.',
-            giftTitle: 'Gift Pro Plus',
-            expiryLabel: 'Expiration date and time (required)',
+            levelLabel: 'Membership level',
+            levelFree: 'Free',
+            expiryLabel: 'Membership expiration date and time (required)',
             localTime: 'Browser time zone ({zone})',
             invalidExpiry: 'Choose a valid date and time in the future.',
-            activeProMax: 'This account already has active Pro Max.',
-            expiryBeforeCurrent: 'Choose an expiry at or after the current membership expiry.',
-            gifting: 'Gifting…',
-            giftSuccess: '{email} now has Pro Plus until {expiry}.',
+            clearPendingGrantsLabel: 'Also clear {count} remaining scheduled cycle credit grants',
+            clearMembershipHint: 'Sets the account back to Free, removes expiration, and clears any remaining scheduled cycle credit grants.',
+            saveAction: 'Save Membership Expiry',
+            clearAction: 'Set to Free',
+            saving: 'Saving…',
+            saveSuccess: '{email} updated to {level} until {expiry}.',
+            clearedSuccess: '{email} has been reset to Free.',
         },
         deleteSkinSuccess: 'Skin {id} and associated resources successfully deleted.',
         deleteSkinFailed: 'Deletion failed: ',

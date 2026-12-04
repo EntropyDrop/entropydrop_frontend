@@ -13,7 +13,7 @@ import { apiFetch, apiResponseJson } from '../utils/api'
 import { SEO } from '../components/SEO'
 import { NotificationActionLink } from '../components/NotificationActionLink'
 
-const MIN_PURCHASE_AMOUNT = 2
+const MIN_PURCHASE_AMOUNT = 5
 const MAX_PURCHASE_AMOUNT = 200
 const CREDIT_RATE = 10 // $1.00 USD = 10 Credits
 
@@ -52,9 +52,10 @@ export function CreditsPage({ current }: CreditsPageProps) {
     const [preset, setPreset] = useState<number | null>(MIN_PURCHASE_AMOUNT)
     const [customAmount, setCustomAmount] = useState(MIN_PURCHASE_AMOUNT)
     const [isProcessing, setIsProcessing] = useState(false)
-    const [purchaseSuccess, setPurchaseSuccess] = useState(false)
+    const [awardedCredits, setAwardedCredits] = useState<number | null>(null)
 
     const customInputRef = useRef<HTMLInputElement>(null)
+    const handledSessionRef = useRef<string | null>(null)
     const c = current.credits
 
     const handleTabChange = (tab: TabType) => {
@@ -93,15 +94,83 @@ export function CreditsPage({ current }: CreditsPageProps) {
     }, [authSession])
 
     useEffect(() => {
-        const params = new URLSearchParams(window.location.search)
-        if (params.get('payment_redirect') === '1') {
-            window.close()
-            return
-        }
-
         if (!authSession) return
         void fetchHistory(page)
     }, [authSession, page, fetchHistory])
+
+    useEffect(() => {
+        if (!authSession) return
+        const returningSessionId = searchParams.get('session_id')
+        const checkoutCancelled = searchParams.get('checkout_cancelled')
+        if (checkoutCancelled === '1') {
+            setSearchParams(
+                (prev) => {
+                    const next = new URLSearchParams(prev)
+                    next.delete('checkout_cancelled')
+                    next.delete('session_id')
+                    next.delete('payment_redirect')
+                    return next
+                },
+                { replace: true },
+            )
+            return
+        }
+        if (!returningSessionId || handledSessionRef.current === returningSessionId) return
+        handledSessionRef.current = returningSessionId
+
+        let active = true
+        setIsProcessing(true)
+        void (async () => {
+            try {
+                const captureRes = await apiFetch('/api/credits/capture', {
+                    method: 'POST',
+                    body: JSON.stringify({ session_id: returningSessionId }),
+                })
+                if (!active) return
+                if (captureRes.ok) {
+                    const result = await apiResponseJson(captureRes)
+                    setUser((previous) =>
+                        previous ? { ...previous, credits: result.new_balance } : previous,
+                    )
+                    window.dispatchEvent(new Event('user-updated'))
+                    setAwardedCredits(Number(result.credits_awarded) || 0)
+                    setCustomAmount(MIN_PURCHASE_AMOUNT)
+                    setPreset(MIN_PURCHASE_AMOUNT)
+                    void fetchHistory(1)
+                } else {
+                    let errMsg = 'Payment confirmation failed'
+                    try {
+                        const err = await apiResponseJson(captureRes)
+                        errMsg = err.detail || errMsg
+                    } catch {
+                        // ignore JSON parse error
+                    }
+                    if (errMsg !== 'Payment not completed') {
+                        alert(errMsg)
+                    }
+                }
+            } catch (e) {
+                console.error('Credit capture after Stripe redirect failed', e)
+            } finally {
+                if (active) {
+                    setIsProcessing(false)
+                    setSearchParams(
+                        (prev) => {
+                            const next = new URLSearchParams(prev)
+                            next.delete('session_id')
+                            next.delete('checkout_cancelled')
+                            next.delete('payment_redirect')
+                            return next
+                        },
+                        { replace: true },
+                    )
+                }
+            }
+        })()
+        return () => {
+            active = false
+        }
+    }, [authSession, fetchHistory, searchParams, setSearchParams, setUser])
 
     const amountValid =
         Number.isInteger(customAmount) &&
@@ -115,26 +184,9 @@ export function CreditsPage({ current }: CreditsPageProps) {
             return
         }
 
-        const width = 600
-        const height = 720
-        const left = window.screenX + (window.innerWidth - width) / 2
-        const top = window.screenY + (window.innerHeight - height) / 2
-        const popup = window.open(
-            '',
-            '_blank',
-            `width=${width},height=${height},left=${left},top=${top}`,
-        )
-        if (!popup) {
-            alert(current.orders.popupBlocked)
-            return
-        }
-
         setIsProcessing(true)
         try {
-            popup.document.title = c.topUpTitle
-            popup.document.body.textContent = current.orders.openingPayment
-
-            const returnUrl = `${window.location.origin}/credits?payment_redirect=1`
+            const returnUrl = `${window.location.origin}/credits`
             const res = await apiFetch('/api/credits/purchase', {
                 method: 'POST',
                 body: JSON.stringify({
@@ -143,59 +195,16 @@ export function CreditsPage({ current }: CreditsPageProps) {
                 }),
             })
             if (!res.ok) {
-                popup.close()
                 const err = await apiResponseJson(res)
                 throw new Error(err.detail || 'Failed to create payment session')
             }
             const data = await apiResponseJson(res)
             const checkoutUrl = isTrustedStripeUrl(data.checkout_url)
             if (!data.session_id || !checkoutUrl) {
-                popup.close()
                 throw new Error('Invalid Stripe checkout session')
             }
-            popup.location.href = checkoutUrl
-
-            const sessionId = data.session_id as string
-            const pollTimer = setInterval(async () => {
-                if (popup.closed) {
-                    clearInterval(pollTimer)
-                    try {
-                        const captureRes = await apiFetch('/api/credits/capture', {
-                            method: 'POST',
-                            body: JSON.stringify({ session_id: sessionId }),
-                        })
-                        if (captureRes.ok) {
-                            const result = await apiResponseJson(captureRes)
-                            setUser((previous) =>
-                                previous ? { ...previous, credits: result.new_balance } : previous,
-                            )
-                            window.dispatchEvent(new Event('user-updated'))
-                            setPurchaseSuccess(true)
-                            setCustomAmount(MIN_PURCHASE_AMOUNT)
-                            setPreset(MIN_PURCHASE_AMOUNT)
-                            void fetchHistory(1)
-                            setTimeout(() => setPurchaseSuccess(false), 5000)
-                        } else {
-                            let errMsg = 'Payment confirmation failed'
-                            try {
-                                const err = await apiResponseJson(captureRes)
-                                errMsg = err.detail || errMsg
-                            } catch {
-                                // ignore JSON parse error
-                            }
-                            if (errMsg !== 'Payment not completed') {
-                                alert(errMsg)
-                            }
-                        }
-                    } catch (e) {
-                        console.error('Capture after popup close failed', e)
-                    } finally {
-                        setIsProcessing(false)
-                    }
-                }
-            }, 500)
+            window.location.assign(checkoutUrl)
         } catch (e) {
-            popup.close()
             alert(e instanceof Error ? e.message : 'Failed to create payment session')
             setIsProcessing(false)
         }
@@ -228,6 +237,10 @@ export function CreditsPage({ current }: CreditsPageProps) {
         subscription_grant: 'actionSubscriptionGrant',
         purchase: 'actionPurchase',
         system_gift: 'actionSystemGift',
+        dispute_hold: 'actionDisputeHold',
+        dispute_won: 'actionDisputeWon',
+        figure_redemption: 'actionFigureRedemption',
+        figure_redemption_refund: 'actionFigureRedemptionRefund',
     }
 
     const formatActionName = (action: string) => {
@@ -263,12 +276,48 @@ export function CreditsPage({ current }: CreditsPageProps) {
                     <p className="text-white/60 text-xs sm:text-sm max-w-xl">{c.pageDesc}</p>
                 </div>
 
-                <div className="border border-white/10 bg-white/5 p-3 flex flex-col justify-between min-w-[180px] shrink-0">
-                    <span className="text-[10px] text-white/40 uppercase tracking-wider">{c.balanceLabel}</span>
-                    <span className="text-2xl sm:text-3xl font-bold text-[#a6df7a] tabular-nums mt-0.5 flex items-center gap-2">
-                        <Icon icon="pixelarticons:zap" className="text-xl sm:text-2xl" />
-                        {currentBalance}
-                    </span>
+                <div className="flex flex-wrap items-stretch gap-2.5 shrink-0">
+                    {user && (
+                        <div className="border border-white/10 bg-white/5 p-3 flex flex-col justify-between min-w-[180px]">
+                            <span className="text-[10px] text-white/45 uppercase tracking-wider flex items-center gap-1.5">
+                                <Icon icon="pixelarticons:calendar-month" className="text-xs text-[#a6df7a]" />
+                                {c.nextMonthlyRewardLabel}
+                            </span>
+                            <span className="text-base sm:text-lg font-bold text-white tabular-nums mt-1">
+                                {(user.next_monthly_login_days ?? 0) > 0
+                                    ? c.nextMonthlyRewardDays.replace('{days}', String(user.next_monthly_login_days))
+                                    : c.nextMonthlyRewardReady}
+                            </span>
+                            {user.next_monthly_login_at && (user.next_monthly_login_days ?? 0) > 0 && (
+                                <span className="text-[10px] text-white/40 mt-0.5">
+                                    {c.nextMonthlyRewardDate.replace(
+                                        '{date}',
+                                        new Date(user.next_monthly_login_at).toLocaleDateString(),
+                                    )}
+                                </span>
+                            )}
+                            {user.is_pro &&
+                                (user.pro_credit_grants_remaining ?? 0) > 0 &&
+                                user.pro_credit_next_grant_at && (
+                                    <span className="text-[10px] text-[#a6df7a]/85 mt-1 pt-1 border-t border-white/10">
+                                        {c.nextProGrantNotice
+                                            .replace(
+                                                '{date}',
+                                                new Date(user.pro_credit_next_grant_at).toLocaleDateString(),
+                                            )
+                                            .replace('{remaining}', String(user.pro_credit_grants_remaining))}
+                                    </span>
+                                )}
+                        </div>
+                    )}
+
+                    <div className="border border-white/10 bg-white/5 p-3 flex flex-col justify-between min-w-[160px]">
+                        <span className="text-[10px] text-white/40 uppercase tracking-wider">{c.balanceLabel}</span>
+                        <span className="text-2xl sm:text-3xl font-bold text-[#a6df7a] tabular-nums mt-0.5 flex items-center gap-2">
+                            <Icon icon="pixelarticons:zap" className="text-xl sm:text-2xl" />
+                            {currentBalance}
+                        </span>
+                    </div>
                 </div>
             </div>
 
@@ -339,27 +388,27 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                 </div>
                             )}
 
-                            {purchaseSuccess && (
+                            {awardedCredits !== null && (
                                 <motion.div
                                     initial={{ opacity: 0, y: -6 }}
                                     animate={{ opacity: 1, y: 0 }}
                                     className="flex items-center gap-2 border border-[#a6df7a]/30 bg-[#a6df7a]/10 p-2 mb-2 text-[#a6df7a] text-xs"
                                 >
                                     <Icon icon="pixelarticons:check" className="text-base" />
-                                    <span>{c.purchaseSuccessMsg.replace('{credits}', '')}</span>
+                                    <span>{c.purchaseSuccessMsg.replace('{credits}', String(awardedCredits))}</span>
                                 </motion.div>
                             )}
 
                             {/* Amount options */}
                             <div className="flex flex-wrap items-center gap-1.5">
-                                {[MIN_PURCHASE_AMOUNT, 5, 10, 20].map((d) => {
+                                {[MIN_PURCHASE_AMOUNT, 10, 20, 50].map((d) => {
                                     const active = preset === d
                                     return (
                                         <button
                                             key={d}
                                             type="button"
                                             onClick={() => {
-                                                setPurchaseSuccess(false)
+                                                setAwardedCredits(null)
                                                 setPreset(d)
                                                 setCustomAmount(d)
                                             }}
@@ -383,7 +432,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                 })}
                                 <div
                                     onClick={() => {
-                                        setPurchaseSuccess(false)
+                                        setAwardedCredits(null)
                                         setPreset(null)
                                         if (preset !== null) {
                                             setCustomAmount(0)
@@ -404,7 +453,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                             inputMode="numeric"
                                             pattern="[0-9]*"
                                             aria-label={`${c.customAmountLabel} USD ($${MIN_PURCHASE_AMOUNT}–$${MAX_PURCHASE_AMOUNT})`}
-                                            placeholder="2-200"
+                                            placeholder="5-200"
                                             value={preset === null ? (customAmount || '') : ''}
                                             onChange={(e) => {
                                                 const digits = e.target.value.replace(/\D/g, '')
@@ -413,7 +462,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                                     return
                                                 }
                                                 const parsed = Math.min(MAX_PURCHASE_AMOUNT, parseInt(digits, 10))
-                                                setPurchaseSuccess(false)
+                                                setAwardedCredits(null)
                                                 setCustomAmount(parsed)
                                             }}
                                             onFocus={() => {
@@ -468,17 +517,27 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                         )}
                                     </button>
                                     {!isProcessing && (
-                                        <div className="flex items-center justify-end gap-1.5 px-1 opacity-60 hover:opacity-90 transition-opacity text-[9px] select-none font-mono">
+                                        <div className="flex items-center justify-end gap-1.5 px-1 opacity-75 hover:opacity-100 transition-opacity text-[10px] select-none font-mono">
                                             <span>via</span>
                                             <Icon
                                                 icon="fa6-brands:stripe"
-                                                className="text-[#635BFF] text-sm shrink-0"
+                                                aria-label="Stripe"
+                                                className="text-[#635BFF] text-2xl shrink-0"
                                             />
-                                            <span className="font-bold text-white/80">Stripe</span>
                                         </div>
                                     )}
                                 </div>
                             </div>
+                            <p className="m-0 mt-2.5 pt-2 border-t border-white/10 text-[11px] leading-relaxed text-white/45">
+                                {c.purchasePolicyNotice}{' '}
+                                <Link to="/skin/tos" className="underline hover:text-white">
+                                    {current.terms.tos}
+                                </Link>{' '}
+                                ·{' '}
+                                <Link to="/skin/refund-policy" className="underline hover:text-white">
+                                    {current.home.footer.links.refundPolicy}
+                                </Link>
+                            </p>
                         </div>
 
                         {/* History Table */}
@@ -620,23 +679,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {/* Method 1: Daily Login */}
-                            <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
-                                <div className="space-y-2">
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-2 text-[#a6df7a]">
-                                            <Icon icon="pixelarticons:calendar" className="text-xl" />
-                                            <h3 className="text-base font-bold text-white">{c.earnDailyTitle}</h3>
-                                        </div>
-                                        <span className="border border-[#a6df7a]/30 bg-[#a6df7a]/10 text-[#a6df7a] px-2 py-0.5 text-[10px] font-bold">
-                                            {c.earnDailyReward}
-                                        </span>
-                                    </div>
-                                    <p className="text-xs text-white/60 leading-relaxed">{c.earnDailyDesc}</p>
-                                </div>
-                            </div>
-
-                            {/* Method 2: Monthly Login */}
+                            {/* Method 1: Monthly Login */}
                             <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
                                 <div className="space-y-2">
                                     <div className="flex items-center justify-between">

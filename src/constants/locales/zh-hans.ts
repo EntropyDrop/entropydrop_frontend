@@ -143,8 +143,8 @@ export default {
         "discoverSkins": "发现皮肤",
         commission: '委托制作',
         commissionIntro: '使用下方文件自行制作，或',
-        proSupportPrompt: '如果 3D 打印工具对你有帮助，欢迎订阅 Pro 支持我们持续开发！',
-        proSupportAction: '订阅 Pro 支持',
+        proSupportPrompt: '如果 3D 打印工具对你有帮助，欢迎开通 Pro 会员支持我们持续开发！',
+        proSupportAction: '开通 Pro 会员',
         dismissProPrompt: '关闭提示',
         loginForCommission: '登录完成后，再次点击“委托制作”继续。',
         source: '皮肤来源',
@@ -193,6 +193,18 @@ export default {
             price: '一套',
             quantity: '数量',
             total: '合计',
+            paymentMethodLabel: '支付方式',
+            payWithUsd: '${price} USD',
+            payWithCredits: '{credits} Credits',
+            proOnlyBadge: 'PRO 专属',
+            proRequiredHint: '300 Credits 兑换手办仅限有效 Pro 会员使用。',
+            upgradeToProLink: '查看 Pro 会员',
+            insufficientCreditsHint: 'Credits 余额不足：需要 {needed} Credits（当前余额 {balance}）。',
+            creditsBalanceHint: '当前余额：{balance} Credits · 运费通过 Stripe 支付',
+            creditsExclusiveError: '使用 Credits 兑换手办仅限有效 Pro 会员。',
+            insufficientCreditsError: 'Credits 余额不足，无法兑换该手办订单。',
+            redeemBuyNow: '兑换 {credits} Credits + ${shipping} USD 运费',
+            redeemFreeShipping: '使用 {credits} Credits 兑换',
             limitReached: '每个待付款订单最多 10 套，请减少数量或调整已有待付款订单。',
             checkout: '加入购物车',
             submitting: '正在加入购物车…',
@@ -271,7 +283,7 @@ export default {
         xrayModeHint: '半透明显示悬浮外层皮肤，查看关键体素底部的三角形支撑。',
         guideLines: '黑边与折线',
         guideLinesHint: '在 A4 图纸 PNG 上显示黑色裁切边与虚线折痕（配合切割机 SVG 使用时可关闭）。',
-        proSupportPrompt: '如果折纸工具对你有帮助，欢迎订阅 Pro 支持我们持续开发！',
+        proSupportPrompt: '如果折纸工具对你有帮助，欢迎开通 Pro 会员支持我们持续开发！',
         layerType: '层数',
         layers: {
             dual: 'DUAL',
@@ -323,9 +335,9 @@ export default {
         commercial: "账户数字商用许可",
         commercialDescription: "EntropyDrop 数字商用许可仅属于获得授权的账户；已获得的许可不随 Pro 到期消失，来源及第三方权利限制仍然适用。",
         original: "原创作者权利",
-        originalDescription: "你保留原创作品自身的权利，不受订阅套餐影响。",
+        originalDescription: "你保留原创作品自身的权利，不受会员套餐影响。",
         source: "依来源授权",
-        sourceDescription: "使用范围由原始授权决定；上传、编辑或订阅 Pro 不会增加授权。",
+        sourceDescription: "使用范围由原始授权决定；上传、编辑或开通 Pro 会员不会增加授权。",
         nonCommercial: "非商用",
         nonCommercialDescription: "按 CC BY-NC 4.0 署名后可非商业使用、分享和修改；Pro 和私有保存不会解除这一限制。",
         unknown: "来源权限未确认",
@@ -361,7 +373,7 @@ export default {
         generate: '生成',
         edit: '编辑',
         collection: '收藏',
-        pro: 'Pro订阅',
+        pro: 'Pro',
         public: '公开',
         about: '关于我们',
         blog: '博客',
@@ -514,9 +526,9 @@ export default {
         proTag: '加速',
         loadingModels: '加载中...',
         btnLoadingModel: '正在加载模型...',
-        btnSubscribePro: '订阅 PRO 解锁该模型',
+        btnSubscribePro: '开通 PRO 会员解锁该模型',
         proModelTitle: 'PRO 专属模型',
-        proModelDesc: '当前选择的模型仅限 PRO 会员使用，请订阅后使用。',
+        proModelDesc: '当前选择的模型仅限 PRO 会员使用，请开通后使用。',
         licenseTitle: '生成作品使用许可',
         licenseCommercial: '生成者永久数字商用许可',
         licenseUnknown: '许可未知',
@@ -537,7 +549,7 @@ export default {
         licenseUnavailableDesc: '无法验证来源许可，请重新打开原皮肤或稍后重试。',
         licensePublicNotice: '作品设为公开后，其他用户仅获得 CC BY-NC 4.0 非商业使用权，数字商用许可仅属于您的账户。',
         licensePrivateNotice: '作品设为私有后，不会向其他用户公开，仅供您个人使用。',
-        licenseProUpgradeHint: '订阅 Pro 即可享有生成者永久数字商用许可',
+        licenseProUpgradeHint: '开通 Pro 会员即可享有生成者永久数字商用许可',
         licenseTermsLink: '查看 CC BY-NC 4.0 完整条款',
         licenseViewDetails: '查看详情',
         licenseHideDetails: '收起详情',
@@ -616,10 +628,10 @@ export default {
         modeHumanUpload: '人类上传',
         search: '搜索',
         btnGenerate: 'AI生成皮肤',
-        privateQuotaExceeded: '免费用户没有私有配额，请升级Pro版',
+        privateQuotaExceeded: '免费用户没有私有配额，请开通 Pro 会员',
         deleteQuotaExceededTitle: '额度受限',
-        deleteQuotaExceeded: '免费用户每天只能删除1张图，请升级Pro版获取无限制删除。',
-        freeDeleteWarning: '\n\n(注意：免费用户每天只能删除1张图，Pro版无限制)'
+        deleteQuotaExceeded: '免费用户每天只能删除 1 张图，请开通 Pro 会员获取无限制删除。',
+        freeDeleteWarning: '\n\n(注意：免费用户每天只能删除 1 张图，Pro 会员无限制)'
     },
     edit: {
         discoverSkins: '发现皮肤',
@@ -659,7 +671,7 @@ export default {
         saveLicenseLoadingDescription: '正在检查来源皮肤，以显示保存后适用的许可。',
         saveLicenseUnavailable: '暂时无法确认许可',
         saveLicenseUnavailableDescription: '无法验证来源许可，请重新打开原皮肤或稍后重试后再保存。',
-        privateProRequired: '保存私有创作需要 Pro 订阅。',
+        privateProRequired: '保存私有创作需要 Pro 会员。',
         fileTooLarge: '文件太大，最大支持 512KB',
         invalidDimensions: '尺寸不正确，必须为 64x64',
         slimMode: '纤细型',
@@ -703,7 +715,7 @@ export default {
             reply: '回复了你的评论',
             dailyLoginReward: '每日登录奖励已到账！',
             monthlyLoginReward: '每月登录奖励已到账！',
-            proReward: '订阅会员奖励已到账！',
+            proReward: 'Pro 会员周期奖励已到账！',
             systemGift: '系统赠送：{reason}',
             viewDetails: '查看详情',
             opensInNewTab: '在新标签页打开',
@@ -788,7 +800,7 @@ export default {
         preview: '预览模型',
         removeOne: '减少一套',
         confirmRemoveOne: '从该订单中减少一套？',
-        subscription: '订阅套餐',
+        subscription: 'Pro 会员',
         creditPurchase: '积分充值',
         purchasedCredits: '{credits} 积分',
         partiallyRefunded: '已部分退款',
@@ -811,8 +823,15 @@ export default {
             totalPaid: '实付金额',
             originalPayment: '原支付金额',
         },
+        requestRefund: '申请退款',
+        refundEmailSubject: '退款申请 - 订单 {orderId}',
+        refundEmailBody: '您好，EntropyDrop 客服团队：\n\n我希望就以下订单申请退款：\n- 订单号：{orderId}\n- 商品内容：{itemSummary}\n- 支付金额：{amount}\n- Stripe 参考号：{stripeRef}\n- 退款原因：\n\n谢谢！',
         cancelOrder: '取消订单',
         payNow: '立即支付',
+        payShipping: '支付运费',
+        creditsRedeemedBadge: 'PRO 积分兑换',
+        creditsRedeemedAmount: '{credits} Credits',
+        creditsRedeemedRefundNote: '取消订单将自动退还 {credits} Credits 至您的账户。',
         paymentUnderMaintenance: '支付服务维护中，暂无法支付订单',
         openingPayment: '正在打开 Stripe 安全收银台…',
         popupBlocked: '请允许此网站打开弹窗，然后重试。',
@@ -837,12 +856,28 @@ export default {
             paid: '已支付',
             shipping: '配送中',
             completed: '已完成',
-            cancelled: '已取消'
+            cancelled: '已取消',
+            disputed: '争议中'
         },
         subscriptions: {
-            'pro-plus': 'PRO Plus 会员',
-            'pro-max': 'PRO Max 会员',
-            pro_1m: 'PRO - 包月订阅',
+            'pro-plus': 'Pro-Plus 会员',
+            'pro-max': 'Pro-Max 会员',
+            'pro-plus-1m': 'Pro-Plus 会员（1 个月）',
+            'pro-plus-3m': 'Pro-Plus 会员（3 个月）',
+            'pro-plus-1y': 'Pro-Plus 会员（1 年）',
+            'pro-max-1m': 'Pro-Max 会员（1 个月）',
+            'pro-max-3m': 'Pro-Max 会员（3 个月）',
+            'pro-max-1y': 'Pro-Max 会员（1 年）',
+            'pro-plus-30d': 'Pro-Plus 会员（1 个月）',
+            'pro-plus-90d': 'Pro-Plus 会员（3 个月）',
+            'pro-plus-360d': 'Pro-Plus 会员（1 年）',
+            'pro-plus-365d': 'Pro-Plus 会员（1 年）',
+            'pro-max-30d': 'Pro-Max 会员（1 个月）',
+            'pro-max-90d': 'Pro-Max 会员（3 个月）',
+            'pro-max-360d': 'Pro-Max 会员（1 年）',
+            'pro-max-365d': 'Pro-Max 会员（1 年）',
+            'pro-max-upgrade': 'Pro-Max 剩余天数补差价升级',
+            pro_1m: 'PRO - 1 个月',
             pro_3m: 'PRO - 3 个月',
             pro_6m: 'PRO - 半年',
             pro_1y: 'PRO - 1 年'
@@ -858,9 +893,9 @@ export default {
         sections: [
             {
                 title: '18.1 适用范围',
-                content: `本条适用于您可下载用于自行制作实物定制商品的文件，目前包括 /figure/3dprint 页面提供的模型转换、部件 STL、贴纸 PNG 和切割 SVG 文件，以及今后可能增加的其他打印或制作方式的文件。您向我们下单的实物定制商品仍适用第 11 条及其订单规则。
+                content: `本条适用于您通过本站实物定制下载工具获取、用于自行制作实物定制商品的文件，例如模型转换文件、3D 网格或部件文件（如 STL、3MF、OBJ）、贴纸或贴图文件（如 PNG）及切割文件（如 SVG），以及今后可能增加的其他打印或制作方式的文件。您向我们下单的实物定制商品仍适用第 11 条及其订单规则。
 
-预览无需登录，下载需要登录。`
+预览或下载是否需要登录账号或满足其他资格条件，以界面提示为准。`
             },
             {
                 title: '18.2 非商业用途限制',
@@ -877,41 +912,47 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         ],
     },
     pro: {
-        title: 'Pro 订阅',
+        title: 'Pro 会员',
         benefits: '解锁 Pro 专属权益',
-        plans: '选择您的订阅计划',
-        currentPlan: '当前套餐',
-        subscribe: '立即订阅',
-        cancel: '取消订阅',
-        cancelConfirm: '确定要取消您的 Pro 订阅吗？在当前计费周期结束前，您仍将保留 Pro 身份。',
-        cancelSuccess: '您的订阅已取消。',
-        cancelFailed: '取消订阅失败',
+        plans: '选择您的 Pro 会员方案',
+        currentPlan: '当前方案',
+        subscribe: '购买 {period}',
+        extend: '续期 +{period}',
         recommended: '官方推荐',
         supportText: '支持与退款：',
-        successMessage: '订阅成功！Pro 会员已激活。',
-        upgrade: '升级',
-        upgradeConfirm: '确认通过 Stripe 升级至 Pro-Max（$20.00 USD/月，当前周期按比例补差价）？',
-        autoRenewNotice: '通过 Stripe 按月自动扣费 {price} USD，可随时在本页取消，取消后下周期不再扣费。',
-        paymentUnderMaintenance: '支付服务维护中，暂无法发起订阅或升级，请稍后再试。',
+        successMessage: 'Pro 会员已生效！相应会员权益与 Credits 已更新至您的账户。',
+        upgrade: '补差价升级剩余 {days} 天',
+        upgradeConfirm: '确认通过 Stripe 一次性补差价 {price} USD，将剩余 {days} 天 Pro-Plus 升级为 Pro-Max？升级后原到期日不变，立即补发 +{credits} Credits，后续待发周期将自动按每期 +280 Credits 发放。',
+        upgradeFreeFallbackNote: '当前 Pro-Plus 剩余不足 5 天，直接购买新的 Pro-Max 会员即可免费升级剩余天数并顺延有效期。',
+        upgradeSummaryNote: '按剩余 {days} 天精准补差价（原到期日不变）· 立即补发 +{credits} Credits · 后续周期自动按 +280/期 发放。',
+        billingFootnote: '一次性买断 · 不自动续费 · 按 31 天/月计（3 个月 93 天、1 年 372 天，赠送 Credits 每 31 天发放 1 期）·',
+        activeUntil: '有效期至 {date} · 手动续费（不自动扣款）',
+        nextProGrantInfo: '下次 Pro 周期赠送：{date}（剩余 {remaining} 期）',
+        duration1m: '1 个月',
+        duration3m: '3 个月',
+        duration1y: '1 年',
+        saveBadge: '立省 {percent}%',
+        cannotDowngradeNote: 'Pro-Max 有效期内不支持降级购买 Pro-Plus，到期后可自由选择方案。',
+        paymentUnderMaintenance: '支付服务维护中，暂无法购买 Pro 会员，请稍后再试。',
         buyCreditsTip: '可以根据需要直接购买 Credits 点数',
         buyCreditsBtn: '直接购买 Credits',
         monthlyCreditsFormulaTitle: '每月可获得的 Credits 总数',
         formulaPrefix: '计算公式：',
         plansData: {
             free: '免费版',
-            pro_plus: 'Pro-Plus 订阅',
-            pro_max: 'Pro-Max 订阅',
+            pro_plus: 'Pro-Plus 会员',
+            pro_max: 'Pro-Max 会员',
             month: '月'
         },
         perks: {
             free: {
                 title: '免费版',
                 price: '0',
-                totalCreditsLabel: '每月可获得 Credits 总数',
-                totalCreditsValue: '40 Credits',
-                creditFormula: '每日 1 credit × 30天 + 每月登录奖励 10 credits = 40 credits',
-                dailyLogin: '每日登录领取 1 Credit 额度',
-                quota: '每月登录领取 10 Credit 额度',
+                totalCreditsLabel: '每月可获得 Credits',
+                totalCreditsValue: '10 Credits',
+                creditFormula: '每 31 天登录领取 10 Credits',
+                quota: '每 31 天登录领取 10 Credit 额度',
+                figureRedeem: '',
                 collections: '仅支持公开收藏夹',
                 private: '不支持私有空间',
                 priority: '普通生成优先级',
@@ -921,30 +962,30 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
             pro_plus: {
                 title: 'Pro-Plus',
                 price: '8',
-                totalCreditsLabel: '每月可获得 Credits 总数',
-                totalCreditsValue: '120 Credits',
-                creditFormula: '每日 1 credit × 30天 + 每月登录奖励 10 credits + 每月额外获得 80 credits = 120 credits',
-                dailyLogin: '每日登录领取 1 Credit 额度',
-                quota: '每月额外获得 80 Credit 额度',
+                totalCreditsLabel: '每月可获得 Credits',
+                totalCreditsValue: '100 Credits',
+                creditFormula: '登录奖励 10 Credits + 会员赠送 90 Credits = 100 Credits',
+                quota: '每 31 天周期额外获得 90 Credit 额度',
+                figureRedeem: '支持使用 300 Credits 兑换定制手办（不含运费）',
                 collections: '支持创建私有收藏夹',
                 private: '1,000 个私有皮肤上限',
                 priority: '高优先级生成队列',
                 experimental: '优先体验新功能',
-                commercial: '订阅期内生成的皮肤拥有永久数字商用许可。'
+                commercial: '会员有效期内生成的皮肤拥有永久数字商用许可。'
             },
             pro_max: {
                 title: 'Pro-Max',
                 price: '20',
-                totalCreditsLabel: '每月可获得 Credits 总数',
-                totalCreditsValue: '330 Credits',
-                creditFormula: '每日 4 credits × 30天 + 每月登录奖励 10 credits + 每月额外获得 200 credits = 330 credits',
-                dailyLogin: '每日登录领取 4 Credit 额度',
-                quota: '每月额外获得 200 Credit 额度',
+                totalCreditsLabel: '每月可获得 Credits',
+                totalCreditsValue: '290 Credits',
+                creditFormula: '登录奖励 10 Credits + 会员赠送 280 Credits = 290 Credits',
+                quota: '每 31 天周期额外获得 280 Credit 额度',
+                figureRedeem: '支持使用 300 Credits 兑换定制手办（不含运费）',
                 collections: '支持创建私有收藏夹',
                 private: '5,000 个私有皮肤上限',
                 priority: '高优先级生成队列',
                 experimental: '优先体验新功能',
-                commercial: '订阅期内生成的皮肤拥有永久数字商用许可。'
+                commercial: '会员有效期内生成的皮肤拥有永久数字商用许可。'
             }
         }
     },
@@ -973,10 +1014,20 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         actionMonthlyLogin: '每月登录奖励',
         actionGeneration: '皮肤生成',
         actionRefund: '失败退款',
-        actionSubscriptionGrant: '订阅赠送',
+        actionSubscriptionGrant: 'Pro 会员赠送',
         actionPurchase: '充值购买',
         actionSystemGift: '系统赠送',
-        exchangeRateHint: '$1.00 USD = 10 Credits · 最低 $2 / 最高 $200 USD',
+        actionDisputeHold: '争议冻结',
+        actionDisputeWon: '争议胜诉返还',
+        actionFigureRedemption: '手办积分兑换',
+        actionFigureRedemptionRefund: '手办兑换退还',
+        nextMonthlyRewardLabel: '下次领取每月登录奖励（+10 Credits）',
+        nextMonthlyRewardDays: '还有 {days} 天',
+        nextMonthlyRewardDate: '将于 {date} 可领',
+        nextMonthlyRewardReady: '登录即可领取',
+        nextProGrantNotice: '下次 Pro 周期赠送：{date}（剩余 {remaining} 期）',
+        purchasePolicyNotice: 'Credits 仅限本站数字功能与 Pro 会员手办兑换使用，不具有现金价值，不可转让或提现，除计费错误或确认故障外不予退款。',
+        exchangeRateHint: '$1.00 USD = 10 Credits · 最低 $5 / 最高 $200 USD',
         customAmountLabel: '自定义',
         paySummaryText: '支付 ${amount} USD 获得 {credits} Credits',
         bestValueBadge: '超值推荐',
@@ -1025,23 +1076,19 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         security1: 'Stripe 官方安全加密支付',
         security2: '秒级充值实时入账',
         security3: '点数永久有效不结清',
-        minAmountNotice: '最低充值金额为 $2.00 USD',
+        minAmountNotice: '最低充值金额为 $5.00 USD',
         earnSubtitle: '掌握以下途径，持续积攒 Credits 额度，用于生成与数字权益。',
-        earnDailyTitle: '每日登录奖励',
-        earnDailyReward: '+1 ~ 4 Credits / 每日',
-        earnDailyDesc: '每日登录网站自动领取生成额度（普通与 Pro-Plus 用户 1 点/天，Pro-Max 用户 4 点/天）。',
-        earnDailyBtn: '立即前往生成',
         earnMonthlyTitle: '每月登录奖励',
-        earnMonthlyReward: '+10 Credits / 每月',
-        earnMonthlyDesc: '每月首次登录网站自动领取 10 Credits 奖励额度，所有用户均可享受。',
+        earnMonthlyReward: '+10 Credits / 每 31 天',
+        earnMonthlyDesc: '自上次领取起每满 31 天，登录网站自动领取 10 Credits 奖励额度，所有用户均可享受。',
         earnMonthlyBtn: '立即前往生成',
-        earnProTitle: 'Pro 会员专属月度赠送',
-        earnProReward: '+80 ~ 200 Credits / 每月',
-        earnProDesc: '订阅 Pro-Plus 每月额外赠送 80 Credits；订阅 Pro-Max 每月额外赠送 200 Credits，尊享专属生成队列。',
-        earnProBtn: '查看 Pro 套餐',
+        earnProTitle: 'Pro 会员周期赠送',
+        earnProReward: '+90 ~ 280 Credits / 每 31 天',
+        earnProDesc: 'Pro-Plus 会员每 31 天按个人周期锚点额外赠送 90 Credits；Pro-Max 会员每 31 天额外赠送 280 Credits，尊享高优生成队列与 300 Credits 兑换手办特权。',
+        earnProBtn: '查看 Pro 会员',
         earnTopUpTitle: '即时在线充值',
         earnTopUpReward: '$1.00 USD = 10 Credits',
-        earnTopUpDesc: '通过 Stripe 快速充值 $2–$200 USD 额度，随充随用，永久有效。',
+        earnTopUpDesc: '通过 Stripe 快速充值 $5–$200 USD 额度，随充随用，永久有效。',
         earnTopUpBtn: '前往充值',
         earnBugTitle: 'Bug Report 漏洞反馈',
         earnBugReward: '+100 ~ 600 Credits',
@@ -1123,35 +1170,37 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         sections: [
             {
                 title: '1. 适用范围',
-                content: `本政策适用于通过 entropydrop.com 向 EntropyDrop LLC（以下称“我们”）购买的数字商品（Credits、Pro 订阅及其他数字服务）和实物定制商品（含 3D 打印收藏摆件套件），是《服务条款》的组成部分。全部商品与服务价格均以美元（USD）报价与结算。`
+                content: `本政策适用于通过 entropydrop.com 及相关客户端向 EntropyDrop LLC（以下称“我们”）购买的数字商品（Credits、Pro 会员、通行证或订阅及其他数字服务）和实物定制商品（如 3D 打印收藏手办、套件及周边商品），是《服务条款》的组成部分。商品与服务价格以美元（USD）或结账页面支持的其他币种报价与结算。`
             },
             {
-                title: '2. 付款、币种与进口关税（美国 DDP）',
-                content: `付款统一由 Stripe 安全处理，我们不接收也不保存您的完整信用卡或借记卡号。
+                title: '2. 付款、币种、税费与进口关税',
+                content: `付款由我们支持的第三方支付服务商（如 Stripe，具体以结账页面展示为准）安全处理，我们不接收也不保存您的完整信用卡或借记卡号。
 
-应付金额为结账页面显示的美元价格加固定整单运费。寄往美国的实物定制订单采用 DDP（Delivered Duty Paid，完税后交货）包税直邮模式：美国海关进口关税、清关费及相关税费已包含在结账总额与运费中，收件人在签收包裹时无需额外支付关税。`
+应付金额为结账页面显示的商品价格、适用运费及代收税费或关税（对于符合条件的 Credits 兑换订单，则为所需 Credits 额度加结账页面所示运费等费用）。跨境实物订单采用 DDP（Delivered Duty Paid，完税后交货，进口关税及清关费已包含在结账总额中）还是 DAP/DDU（目的地交货，收件人需自行承担目的地进口税、关税或清关费用），因目的地和配送方式而异，具体以结账页面公示为准。`
             },
             {
                 title: '3. 数字商品',
-                content: `Credits：Credits 购买后不予退款，计费错误、重复扣费或经我们确认的平台故障除外。因生成失败退还的 Credits 依《服务条款》第 5 条处理。
+                content: `Credits：Credits 购买后不予退款，计费错误、重复扣费或经我们确认的平台故障除外。因生成失败退还的 Credits 依《服务条款》第 5 条处理；用于实物定制订单兑换的 Credits 依本政策第 4、6、7 条处理。
 
-订阅：Pro 订阅通过 Stripe 按月自动续费，您可随时在 Pro 页面取消。取消后，权益持续到当前已付费周期结束，之后不再扣款。已经开始的计费周期不按未使用时间折算退款，计费错误、重复扣费或法律另有要求的除外。
+Pro 会员与订阅：付费方案（如 Pro 会员、通行证或订阅）的具体档位、有效期、计费模式（一次性手动续费会员，或如后续提供自动续费订阅）、升降级规则及赠送 Credits 发放方式，均以购买及结账页面公示为准。一次性手动续费会员绝不自动续费扣款；若后续提供并由您选择自动续费订阅，续费周期与取消方式将在购买前明确告知。付费方案周期或升级一旦生效，通常不按未使用时间折算退款，计费错误、重复扣费或适用法律另有要求的除外。
 
-如需就上述例外申请退款，请在扣款后 14 天内联系 support@entropydrop.com。`
+如需就上述例外申请退款，请通过「我的订单」页面的退款或支持入口提交，或在扣款后 14 天内联系 support@entropydrop.com。`
             },
             {
                 title: '4. 实物定制商品：订单与取消',
-                content: `已付款订单在制作前由我们审核。订单被拒绝时，将通过 Stripe 原路整单全额退款，并通过站内信告知原因。
+                content: `已付款订单在制作前由我们审核。订单被拒绝时，已支付的资金将全额原路退回原支付方式，已抵扣的 Credits 将全额退回账户余额，并通过站内信或账号邮箱告知原因。
 
 未付款订单可在“我的订单”页面取消。付款后请联系 support@entropydrop.com；仅在尚未开始制作时，我们才能取消订单并退款。制作开始后，除本政策第 6 条所述情形外，订单无法取消。`
             },
             {
                 title: '5. 发货地与配送',
-                content: `实物定制手办套件由中国上海生产并发出，目前仅支持以 DDP 包税直邮方式寄往美国（US）境内的街道收货地址。运费按订单一次性收取结账页面所示的固定美元金额。生产预计约 2 天，寄往美国的国际专线空运预计约 10 个工作日。以上均为预计时间而非承诺，可能受海关查验、承运商和不可抗力影响。包裹交给承运商后，承运商名称与物流追踪单号会显示在您的订单详情中。
+                content: `实物定制商品由我们指定的生产与履约地点（包括中国上海，或商品/订单页面标明的其他履约地点）制作并发出，寄往结账页面支持的收货目的地。可选配送方式、运费及关税/税费承担方式（如 DDP 或 DAP/DDU）均在付款前的结账页面明确展示。
 
-请填写完整、准确的美国收货地址。发货后无法修改地址；因地址错误或不完整导致包裹退回或丢失，重新寄送的费用由买家承担。
+生产与运输时间因商品类型、配送方式与收货目的地而异，具体预计时效见商品页或结账页面。所有时效均为预计时间而非承诺，可能受排产、海关查验、承运商及不可抗力影响。在适用可追踪物流时，包裹交给承运商后，承运商名称与物流追踪单号会显示在您的订单详情中。
 
-我们目前仅向美国（US）收货地址寄送实物订单，且绝不向任何受美国或国际制裁限制的地区或主体发货。`
+请在支持的配送范围内填写完整、准确且可妥投的收货地址（除非结账页面另有说明，否则可能不支持邮政信箱 P.O. Box 或部分偏远地区）。发货后无法保证修改地址；因地址错误、不完整或无法投递导致包裹退回、延误或丢失，重新寄送的费用由买家承担。
+
+支持的配送目的地可能随业务调整而变化，但我们绝不向任何受适用制裁或出口管制限制的地区或主体发货。`
             },
             {
                 title: '6. 退换货与问题订单',
@@ -1159,21 +1208,21 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
 
 商品到货时有损坏、缺陷、缺件或与订单明显不符的，请在签收后 14 天内发送邮件至 support@entropydrop.com，并附订单号和清晰照片。审核后，我们将重做或更换商品，或全额或部分退款。重做、更换或补发的运费由我们承担。我们可能要求您寄回商品；如需寄回，我们会提供说明并承担退货运费。
 
-包裹发货 30 天后仍未送达的，请联系我们。我们将向承运商核实，并补发或退款。
+包裹发货 30 天后（或超过结账页面所示更长预计运输时效后）仍未送达的，请联系我们。我们将向承运商核实，并补发或退款。
 
 本政策不限制您依强制性消费者保护法律享有的权利。`
             },
             {
                 title: '7. 退款',
-                content: `获批的退款将通过 Stripe 原路退回原支付方式，我们在批准后 5 个工作日内发起。到账时间由您的银行或发卡机构决定，通常为 5 至 10 个工作日。
+                content: `获批的资金退款将通过相应支付服务商（如 Stripe）原路退回原支付方式，我们在批准后 5 个工作日内发起。到账时间由您的银行、发卡机构或支付机构决定，通常为 5 至 10 个工作日。对于全部或部分使用 Credits 支付的符合条件订单，获批退还的 Credits 将退回至您的账户余额。
 
-退款金额为您就相关商品实际支付的金额；整单退款或问题由我们造成时，包含运费。优惠不折现支付。`
+退款金额为您就相关商品实际支付的资金和/或 Credits；整单退款或问题由我们造成时，包含运费。促销优惠不折现支付。`
             },
             {
                 title: '8. 支付争议',
                 content: `如果您不认识某笔扣款，或对订单有疑问，请先联系 support@entropydrop.com，我们会在 2 个工作日内回复。
 
-如果您向银行、发卡机构或 Stripe 提出争议或拒付，我们可能提交订单、配送和沟通记录进行回应，并在审核期间暂停相关订单、Credits、订阅权益或账号。扣款被撤销的，通过该笔款项获得的权益可能被撤销。对于反复提出无依据争议的账号，我们可以拒绝其后续订单。`
+如果您向银行、发卡机构或支付服务商（如 Stripe）提出争议或拒付，我们可能提交订单、配送和沟通记录进行回应，并在审核期间暂停相关订单、Credits、付费方案权益或账号。扣款被撤销的，通过该笔款项获得的权益可能被撤销。对于反复提出无依据争议的账号，我们可以拒绝其后续订单。`
             },
             {
                 title: '9. 促销优惠',
@@ -1189,7 +1238,7 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
                 title: '11. 联系我们',
                 content: `EntropyDrop LLC（美国怀俄明州有限责任公司）
 注册地址：30 N Gould St Ste N, Sheridan, WY 82801, USA
-生产与发货地：中国上海
+主要生产与发货地：中国上海（及结账或订单页面标明的其他指定履约地点）
 电子邮箱：support@entropydrop.com
 请提供订单号和账号邮箱。
 
@@ -1208,17 +1257,17 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
 
 当您点击“同意并继续”、注册账号、购买服务或继续使用 EntropyDrop，即表示您已阅读、理解并同意本条款及《隐私政策》。若您不同意，请停止使用本服务。
 
-“EntropyDrop 服务”包括 entropydrop.com 网站及其提供的 AI 图片、游戏角色皮肤和 3D 模型生成、编辑与转换，作品保存、展示、搜索、收藏、点赞和分享，论坛与社区，好友关系、Space 聊天、私信及其他社交功能，EntropyDrop Space 多人世界、世界编辑、可编程实体及资源市场，AI Agent、开发者 API、Credits、Pro 订阅、实物定制（含 3D 打印），以及今后推出的其他相关功能。部分功能可能处于测试或实验阶段，并可能适用页面、API 文档或开发者控制台另行公布的规则。
+“EntropyDrop 服务”包括 entropydrop.com 网站、其子域名及相关桌面端、移动端或客户端应用，以及上述服务提供的 AI 图片、游戏角色皮肤和 3D 模型生成、编辑与转换，作品保存、展示、搜索、收藏、点赞和分享，论坛与社区，好友关系、Space 聊天、私信及其他社交功能，EntropyDrop Space 多人世界、世界编辑、可编程实体及资源市场，AI Agent、开发者 API、Credits、Pro 会员与订阅、实物定制（含 3D 打印），以及今后推出的其他相关功能。部分功能可能处于测试或实验阶段，并可能适用页面、API 文档或开发者控制台另行公布的规则。
 
 EntropyDrop 是独立运营的服务。非官方 Minecraft 产品，未获 Mojang 或 Microsoft 批准，亦与其无关联。“Minecraft”和“Mojang”是其各自权利人的商标。`
             },
             {
                 title: '2. 使用资格与未成年人',
-                content: `本服务原则上面向年满 14 周岁的用户。
+                content: `本服务原则上面向年满 14 周岁（或您所在司法辖区适用法律规定的更高最低年龄）的用户。
 
 未满 18 周岁的用户应当在父母或其他监护人同意和指导下阅读本条款、使用服务及进行消费。监护人应合理监督未成年人的使用时间、互动行为和付费行为。
 
-我们不主动面向未满 14 周岁的儿童提供账号服务。若发现我们在未经合法监护人授权的情况下收集了儿童个人信息，我们将删除或采取其他必要保护措施。如果未来允许未满 14 周岁的儿童使用特定服务，我们将另行制定儿童个人信息保护规则并取得监护人同意。
+我们不主动面向未满 14 周岁（或低于其所在司法辖区最低法定年龄）的儿童提供账号服务。若发现我们在未经合法监护人授权的情况下收集了儿童个人信息，我们将删除或采取其他必要保护措施。如果未来允许更低龄用户使用特定服务，我们将另行制定儿童个人信息保护规则并取得监护人同意。
 
 如果您或目的地受适用的制裁或出口限制（包括美国的相关规定）约束，您不得通过本服务购买商品或要求发货。`
             },
@@ -1239,18 +1288,18 @@ EntropyDrop 是独立运营的服务。非官方 Minecraft 产品，未获 Mojan
 您应在发布、销售、商业使用或依赖生成结果、Agent 输出或 API 输出前，自行检查其内容、技术可用性和权利状态。不得将其作为医疗、法律、金融、人身安全或其他高风险决定的唯一依据。对于涉及人物肖像、品牌、角色、建筑、艺术作品或其他第三方素材的内容，您应自行取得必要授权。`
             },
             {
-                title: '5. Credits、订阅与虚拟物品',
-                content: `Credits 是仅用于 EntropyDrop 内部指定功能的数字权益，不是货币，不具有现金价值，原则上不得转让、出售、兑换现金或在平台外交易。平台未来可能允许您使用 Credits 在 Space 市场购买虚拟物品、资源或相应使用权益。除购买页面另有说明外，取得虚拟物品仅代表获得在服务内按照展示规则使用该物品的有限权益，不代表取得相关知识产权或现实财产所有权；虚拟物品不得兑换现金或在平台外交易。
+                title: '5. Credits、付费方案与虚拟物品',
+                content: `Credits 是仅用于 EntropyDrop 内部指定功能、Space 虚拟物品或资源，以及页面展示的符合条件的实物定制商品兑换或抵扣的数字权益。Credits 不是货币，不具有现金价值，原则上不得转让、出售、兑换现金或在平台外交易。除购买页面另有说明外，取得虚拟物品仅代表获得在服务内按照展示规则使用该物品的有限权益，不代表取得相关知识产权或现实财产所有权；虚拟物品不得兑换现金或在平台外交易。
 
-当生成任务因平台确认的技术故障而失败，或已扣除 Credits 的市场购买因平台原因未能交付时，我们可以退还相应 Credits。已经成功处理的生成任务或已正常交付的虚拟物品，除购买页面另有说明、平台存在系统性错误或适用规定另有要求外，已消耗的 Credits 通常不予退还。
+当生成任务因平台确认的技术故障而失败，或已扣除 Credits 的市场购买因平台原因未能交付时，我们可以退还相应 Credits。已经成功处理的生成任务或已正常交付的虚拟物品，除购买页面另有说明、平台存在系统性错误或适用规定另有要求外，已消耗的 Credits 通常不予退还。用于实物定制订单兑换的 Credits 适用我们的《配送、退换与退款政策》。
 
-Pro-Plus、Pro-Max 等订阅通过 Stripe 按购买页面所示周期自动续费，直至您主动取消。取消订阅后，权益通常持续到当前已付费周期结束，之后停止续费。除购买页面、支付服务商规则或强制性规定另有要求外，已经开始的计费周期通常不按未使用时间折算退款。
+付费方案（如 Pro 会员、通行证或订阅）通过我们支持的支付服务商（如 Stripe）处理，其具体档位、有效期、计费模式（一次性手动续费会员，或如后续提供自动续费订阅）、升降级规则及赠送 Credits 发放方式以购买及结账页面公示为准。一次性手动续费会员绝不自动续费；若后续提供并由您选择自动续费订阅，续费与取消规则将在购买前明确告知。除购买页面、支付服务商规则或强制性规定另有要求外，已生效的付费方案周期或升级通常不按未使用时间折算退款。
 
 AI Agent 或 API 服务可以按照请求次数、输入输出量、计算时间、工具调用、存储、带宽或其他在购买页面及开发者控制台展示的计量方式收费。第三方工具或服务产生的费用可能由相应第三方另行收取。除计费错误、重复扣费、平台确认的服务故障或另有规定外，已经实际处理的 Agent 或 API 用量通常不予退还。
 
-我们可以调整价格、额度或套餐内容。涉及续费价格或核心权益的重大调整，将在生效前以合理方式通知您。通过欺诈、支付撤销、漏洞利用或其他不正当方式获得的 Credits、订阅权益或虚拟资源，我们有权撤销。
+我们可以调整价格、额度或套餐内容。涉及续费价格或核心权益的重大调整，将在生效前以合理方式通知您。通过欺诈、支付撤销、漏洞利用或其他不正当方式获得的 Credits、付费方案权益或虚拟资源，我们有权撤销。
 
-退款、取消、配送和支付争议的更多规则见《配送、退换与退款政策》（entropydrop.com/skin/refund-policy）。`
+退款、取消、配送和支付争议的更多规则见我们的《配送、退换与退款政策》（公布于本站，目前位于 entropydrop.com/skin/refund-policy）。`
             },
             {
                 title: '6. 生成作品的使用许可',
@@ -1258,9 +1307,9 @@ AI Agent 或 API 服务可以按照请求次数、输入输出量、计算时间
 
 免费方案下生成的作品适用 CC BY-NC 4.0。在 EntropyDrop 有权授予许可的范围内，生成者及其他用户均可在署名条件下将作品用于个人、学习、研究及其他非商业目的，并可复制、分享和修改；不得直接或间接用于商业销售、商业宣传、付费项目或其他营利活动。
 
-在有效 Pro-Plus、Pro-Max 或页面明确标注具有商用许可的付费周期内生成、且不受上游非商业或未知许可限制的作品，生成该作品的账户获得永久、全球、非独占的数字商用许可。即使之后订阅到期，该期间已经取得的数字商用许可仍然有效。“数字商用”是指以数字形式商业使用作品本身，例如用于游戏、服务器、视频、网站及其他数字内容或数字服务；不包括实体商品或实物定制商品（含 3D 打印制品），也不包括通过实物定制文件下载服务取得的文件（见第 18 条），另有约定的除外。作品设为公开时，其他用户仅获得 CC BY-NC 4.0 非商业许可；公开展示、可查看或可下载不代表其他用户获得商业使用权。
+在有效 Pro 会员、订阅或其他页面明确标注具有商用许可的付费方案有效期内生成、且不受上游非商业或未知许可限制的作品，生成该作品的账户获得永久、全球、非独占的数字商用许可。即使之后付费方案到期，该期间已经取得的数字商用许可仍然有效。“数字商用”是指以数字形式商业使用作品本身，例如用于游戏、服务器、视频、网站及其他数字内容或数字服务；不包括实体商品或实物定制商品（含 3D 打印制品），也不包括通过实物定制文件下载服务取得的文件（见第 18 条），另有约定的除外。作品设为公开时，其他用户仅获得 CC BY-NC 4.0 非商业许可；公开展示、可查看或可下载不代表其他用户获得商业使用权。
 
-手动编辑继承编辑账户已有的权限。编辑自己的作品时，您保留原创作者权利及已获得的账户数字商用许可，即使公众仅获得非商业许可。当您仅依据来源作品的 CC BY-NC 4.0 许可使用时，编辑或再生成结果仍受非商业限制；未知来源权限仍记为未知。新的 AI 生成同时受当前套餐和来源权限约束，订阅 Pro 不会解除来源限制。
+手动编辑继承编辑账户已有的权限。编辑自己的作品时，您保留原创作者权利及已获得的账户数字商用许可，即使公众仅获得非商业许可。当您仅依据来源作品的 CC BY-NC 4.0 许可使用时，编辑或再生成结果仍受非商业限制；未知来源权限仍记为未知。新的 AI 生成同时受当前套餐和来源权限约束，持有付费方案不会解除来源限制。
 
 编辑器导入和 Collection 上传的皮肤依照其来源授权使用；上传或手动编辑不新增 EntropyDrop 商用许可。用于 AI 生成的参考图片同样受来源权限约束；该流程提供的来源声明仅记录您的说明，不确立所有权，也不解除第三方权利限制。
 
@@ -1274,7 +1323,7 @@ AI Agent 或 API 服务可以按照请求次数、输入输出量、计算时间
             },
             {
                 title: '7. 公开内容、私有内容与平台授权',
-                content: `皮肤的公开或私有状态在创建时确定，创建后不可更改。当您将作品保存为“公开”时，其生成结果、提示词、源图片、处理中间结果、作者昵称、头像、模型参数及相关公开互动信息可能被任何人通过页面、分享链接或公开接口访问、展示或下载。请勿将包含身份证件、联系方式、私人照片、未成年人信息或其他敏感信息的内容设为公开。
+                content: `内容的公开或私有可见性按照对应功能支持的方式选择；对于特定类型的内容（如皮肤），可见性可能在创建时即锁定且不可更改，具体以界面提示为准。当您将作品保存为“公开”时，其生成结果、提示词、源图片、处理中间结果、作者昵称、头像、模型参数及相关公开互动信息可能被任何人通过页面、分享链接或公开接口访问、展示或下载。请勿将包含身份证件、联系方式、私人照片、未成年人信息或其他敏感信息的内容设为公开。
 
 对于公开内容，除作品详情页显示的用户间公共许可外，您还授予 EntropyDrop 一项全球范围、非独占、免许可费、可再许可的授权，以便我们存储、复制、转换和展示内容，提供搜索、分享、推荐、派生创作和社区功能，进行安全审查、内容审核和侵权处理，在合理范围内宣传服务，并对明确标注可用于模型改进的公开生成内容进行模型评估、微调或训练。作品的“公开”状态与生成者许可相互独立；详情页显示为生成者专属的商用许可不会因作品公开而扩展给其他用户。
 
@@ -1329,11 +1378,11 @@ Space 市场未来可能允许用户使用 Credits 获取虚拟物品、资源�
             },
             {
                 title: '11. 定制实物商品',
-                content: `EntropyDrop 提供的实物定制商品（含 3D 打印制品）为“14+ 收藏摆件”，并非儿童玩具，不适合婴幼儿使用。
+                content: `除非商品页面另有说明，EntropyDrop 提供的实物定制商品（含 3D 打印手办及套件）定位为“14+ 收藏摆件”或爱好藏品，并非儿童玩具，不适合婴幼儿使用。
 
 定制商品根据您选择或上传的模型制作。屏幕预览与实物之间可能因打印或制作工艺、材料、贴纸、显示器色差和手工装配产生合理差异。定制商品按订单制作，除法律另有要求外，不支持因改变主意而退货或退款。但是，商品存在严重质量问题、错发、漏发、物流破损或不符合订单约定的，您仍可要求修理、重做、更换、退货或退款。
 
-商品进入制作阶段后，除另有规定或我们同意外，通常无法取消。页面显示的生产及配送时间属于预计时间，可能受目的地、海关、承运商和不可抗力影响。配送、退换与退款的更多规则见《配送、退换与退款政策》（entropydrop.com/skin/refund-policy）。
+商品进入制作阶段后，除另有规定或我们同意外，通常无法取消。页面显示的生产及配送时间属于预计时间，可能受目的地、海关、承运商和不可抗力影响。配送、退换与退款的更多规则见我们的《配送、退换与退款政策》（公布于本站，目前位于 entropydrop.com/skin/refund-policy）。
 
 您可以使用自己的作品或其他用户的公开作品定制商品。基于其他用户公开作品制作的商品仅限您个人非商业使用，不得转售或用于商业用途，您也不因此取得该作品作者的权利。
 
@@ -1351,7 +1400,7 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
             },
             {
                 title: '13. 服务变更与可用性',
-                content: `我们可以因技术升级、安全、维护、合规、成本或业务调整而修改、暂停或终止部分服务。对于订阅核心权益、用户数据处理方式或服务整体终止等重大变化，我们将尽可能提前通知，并按适用要求提供必要的数据导出、退款或其他处理方案。
+                content: `我们可以因技术升级、安全、维护、合规、成本或业务调整而修改、暂停或终止部分服务。对于付费方案核心权益、用户数据处理方式或服务整体终止等重大变化，我们将尽可能提前通知，并按适用要求提供必要的数据导出、退款或其他处理方案。
 
 测试功能可能出现数据丢失、兼容性变化或随时下线，请勿将其作为唯一的关键生产环境。AI 模型、Agent 工具、API 字段、响应格式和版本也可能随服务演进而变化；我们会尽可能通过文档、版本号或迁移期管理重大不兼容变更。`
             },
@@ -1371,7 +1420,7 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
                 title: '16. 账号终止与数据处理',
                 content: `您可以停止使用服务，并通过 support@entropydrop.com 申请删除账号。
 
-账号删除后，您将无法继续访问作品、Credits、订阅权益、Space 状态、虚拟物品和其他账号数据。必须保留的订单、支付、税务、安全和争议记录可能在必要期限内继续保留。
+账号删除后，您将无法继续访问作品、Credits、付费方案权益、Space 状态、虚拟物品和其他账号数据。必须保留的订单、支付、税务、安全和争议记录可能在必要期限内继续保留。
 
 账号终止不影响终止前已经产生的付款义务、第三方已经依法取得的有效许可或使用权益、必要证据保存及其他按性质应继续有效的条款。`
             },
@@ -1385,7 +1434,7 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
 
 运营主体：EntropyDrop LLC（美国怀俄明州有限责任公司）
 注册地址：30 N Gould St Ste N, Sheridan, WY 82801, USA
-运营地：中国上海
+主要运营地：中国上海
 产品名称：EntropyDrop
 网站：entropydrop.com
 电子邮箱：support@entropydrop.com`
@@ -1401,22 +1450,22 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
                 title: '1. 适用范围与处理者',
                 content: `EntropyDrop LLC 是 EntropyDrop 相关个人信息的处理者。我们遵循合法、正当、必要、诚信和最小化原则处理个人信息。
 
-本政策适用于 EntropyDrop 网站、AI 生成服务、未来可能提供的 AI Agent 与开发者 API、好友、聊天、私信及其他社交功能、社区、Space、订阅、Credits 和定制商品服务。`
+本政策适用于 EntropyDrop 网站、子域名及相关应用、AI 生成服务、未来可能提供的 AI Agent 与开发者 API、好友、聊天、私信及其他社交功能、社区、Space、Pro 会员与订阅、Credits 和定制商品服务。`
             },
             {
                 title: '2. 我们收集的信息',
                 content: `根据您使用的功能，我们可能处理以下信息：
 
 • 浏览与访问：IP 地址、浏览器和设备类型、语言、页面访问、时间、网络及错误信息，用于加载页面、安全防护、限流、故障排查和服务优化；
-• Google 登录：Google ID、电子邮箱、账号名称和头像，用于创建账号、身份验证、通知和账号管理；
+• 账号与登录（如 Google 登录或其他支持的登录方式）：登录服务商账号标识、电子邮箱、账号名称和头像，用于创建账号、身份验证、通知和账号管理；
 • 个人资料：昵称、头像、游戏角色皮肤及角色模型类型，用于展示作者身份、社区资料和 Space 角色；
 • AI 生成、编辑与许可：提示词、源图片、生成结果、中间结果、模型版本、参数、随机种子、公开状态、许可类型、许可版本、授权时间、商业许可对象、上传许可确认和反馈，用于完成生成、保存历史、展示及执行许可、记录授权、计费、故障恢复和模型改进；
 • AI Agent 与 API：对话、指令、您选择提供的上下文、文件和对象、工具调用及返回结果、生成代码、执行或操作记录、API 密钥标识、请求与响应元数据、用量、配额、错误和审计日志，用于理解请求、执行任务、提供接口、计费、调试、安全审计和防止滥用；
 • 社区：帖子、评论、图片、视频链接、收藏、点赞、举报和通知，用于提供社区互动、展示内容和处理违规；
 • 好友与通信：好友申请、好友列表、屏蔽关系、发送者和接收者标识、聊天及私信内容和附件、所在 Space 或频道、发送、投递、阅读状态、时间、举报及审核记录，用于建立好友关系、投递和同步消息、提供屏蔽与举报功能、维护安全和防止滥用；
 • Space：用户及玩家标识、世界标识、角色位置和状态、世界修改、公开资源、脚本、市场发布、购买、下载及虚拟物品权益记录，用于多人同步、断线恢复、保存世界、运营资源市场、交付虚拟物品和防止滥用；
-• 订阅与 Credits：套餐、Credits 余额及变动、Credits 购买或兑换虚拟物品的记录、Stripe 会话、支付及订阅标识、订阅状态、支付金额和时间，用于完成支付、交付权益、续费、退款、对账和防欺诈（我们不接收也不保存完整银行卡号，银行卡信息由 Stripe 处理）；
-• 定制实物：国家或地区、联系电话、邮编、省州、市、详细地址、定制模型、订单及物流状态，用于制作、配送、售后和履行必要义务；
+• 付费方案、支付与 Credits：方案档位、Credits 余额及变动、Credits 用于虚拟物品或符合条件实物兑换的记录、支付服务商（如 Stripe）的会话、支付及方案标识、方案状态、支付金额和时间，用于完成支付、交付权益、续费、退款、对账和防欺诈（我们不接收也不保存完整银行卡号，银行卡信息由支付服务商处理）；
+• 定制实物：收件人姓名、国家或地区、联系电话、邮编、省州、市、详细地址、定制模型、订单及物流状态，用于制作、配送、售后和履行必要义务；
 • 分析信息：页面访问、交互事件、引荐来源、设备与浏览器类型及大致地区（采用无 Cookie 的隐私友好型统计工具，不写入跟踪 Cookie，不收集个人身份信息），用于统计使用情况并改进产品；
 • 客服：电子邮箱、咨询内容、附件和沟通时间，用于回复问题、处理投诉和售后。
 
@@ -1433,7 +1482,7 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
             },
             {
                 title: '4. 处理目的与依据',
-                content: `我们仅在以下情形处理个人信息：为创建账号、建立好友关系、投递聊天或私信、完成生成、响应 API 请求、执行您授权的 Agent 任务、提供多人世界、履行订单或订阅合同所必需；已取得您的同意或单独同意；为履行必要义务；为保护用户、平台或公众的人身财产安全所必需；在允许的范围内，为网络安全、防欺诈、故障排查及合理产品改进所必需；或在合理范围内处理您自行公开或已经合法公开的信息。
+                content: `我们仅在以下情形处理个人信息：为创建账号、建立好友关系、投递聊天或私信、完成生成、响应 API 请求、执行您授权的 Agent 任务、提供多人世界、履行订单、Pro 会员或订阅合同所必需；已取得您的同意或单独同意；为履行必要义务；为保护用户、平台或公众的人身财产安全所必需；在允许的范围内，为网络安全、防欺诈、故障排查及合理产品改进所必需；或在合理范围内处理您自行公开或已经合法公开的信息。
 
 您拒绝提供非必要信息不会影响基本功能；拒绝提供某项服务所必需的信息，可能导致相应功能无法使用。`
             },
@@ -1453,13 +1502,13 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
 
 Space 的 API 密钥仅保存在当前页面会话中，不会持久写入 localStorage。使用自定义 AI 接口时，提示词、必要游戏上下文和 API 密钥会由浏览器直接发送给您选择的服务商，并适用该服务商的隐私政策。
 
-网站使用隐私友好且不依赖 Cookie 的统计分析服务，统计分析过程不使用、不写入任何跟踪类 Cookie，亦不跨站追踪用户。因此，本站仅在必要时使用用于维护登录和基础功能的必要型 Cookie。在您使用特定第三方功能时，Stripe、Google 登录和 YouTube 嵌入内容可能由相应第三方按其自身规则设置必要的 Cookie 或类似标识符。`
+网站使用隐私友好且不依赖 Cookie 的统计分析服务，统计分析过程不使用、不写入任何跟踪类 Cookie，亦不跨站追踪用户。因此，本站仅在必要时使用用于维护登录和基础功能的必要型 Cookie。在您使用特定第三方功能时，相关第三方服务商（如 Stripe 等支付服务商、Google 登录等身份服务商及 YouTube 等嵌入媒体平台）可能按其自身规则设置必要的 Cookie 或类似标识符。`
             },
             {
                 title: '7. 信息共享、委托处理与披露',
                 content: `我们不会出售您的个人信息，也不会将其提供给第三方用于其独立的行为广告。
 
-为提供服务，我们可能在最小必要范围内向以下接收方提供信息：Google，用于账号登录（不用于网站分析）；用于汇总流量与访问统计且不包含个人身份信息的无 Cookie 统计分析服务商；AWS，用于服务器、数据库、对象存储、内容分发和备份；Stripe，用于付款、订阅、退款、对账及防欺诈；YouTube，用于展示用户提交的公开视频；生产制造（含 3D 打印）、物流和配送服务商，用于制作及寄送实物定制商品；基础模型、AI 接口、工具或连接器提供商，用于处理您主动提交的请求或执行您授权的 Agent 任务；以及提供安全、审计、法律和必要技术支持的专业服务商。
+为提供服务，我们可能在最小必要范围内向以下接收方提供信息：身份与登录服务商（如 Google，用于账号登录，不用于网站分析）；用于汇总流量与访问统计且不包含个人身份信息的无 Cookie 统计分析服务商；云基础设施与托管服务商（如 AWS），用于服务器、数据库、对象存储、内容分发和备份；支付服务商（如 Stripe），用于付款、付费方案、退款、对账及防欺诈；嵌入视频或媒体平台（如 YouTube），用于展示用户提交的公开视频；生产制造（含 3D 打印）、物流和配送服务商，用于制作及寄送实物定制商品；基础模型、AI 接口、工具或连接器提供商，用于处理您主动提交的请求或执行您授权的 Agent 任务；以及提供安全、审计、法律和必要技术支持的专业服务商。
 
 Agent 仅应在您授权的权限范围内连接外部服务。完成任务所需的指令、内容、上下文和工具返回结果可能在 EntropyDrop 与相关第三方之间传输。您可以通过断开连接、撤销授权或调整 Agent 权限停止后续访问，但这不影响撤销前已经完成的处理。
 
@@ -1471,7 +1520,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             },
             {
                 title: '8. 跨境处理',
-                content: `由于 Google、AWS、Stripe、YouTube 及其他服务商可能在不同国家或地区运营，您的信息可能被传输或存储在您所在国家或地区以外。
+                content: `由于我们的服务商（如 Google、AWS、Stripe、YouTube、物流承运商及 AI 服务商）可能在不同国家或地区运营，您的信息可能被传输或存储在您所在国家或地区以外。
 
 我们将根据适用要求采取数据最小化、合同保护、安全评估、认证、标准合同或取得单独同意等必要措施，并在需要时告知境外接收方、处理目的、信息类型及用户行使权利的方式。`
             },
@@ -1508,9 +1557,9 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             },
             {
                 title: '12. 未成年人信息',
-                content: `我们不主动面向未满 14 周岁的儿童提供账号服务。如果您是 14 周岁以上但未满 18 周岁的未成年人，请在监护人同意和指导下使用服务。监护人可以联系我们查询、更正或删除未成年人的信息。
+                content: `我们不主动面向未满 14 周岁（或低于适用法律规定的更高最低年龄）的儿童提供账号服务。如果您已达到最低法定年龄但未满 18 周岁，请在监护人同意和指导下使用服务。监护人可以联系我们查询、更正或删除未成年人的信息。
 
-如我们发现未经合法授权收集了未满 14 周岁儿童的信息，将尽快停止处理并删除。`
+如我们发现未经合法授权收集了低于适用最低年龄儿童的信息，将尽快停止处理并删除。`
             },
             {
                 title: '13. 政策更新与联系我们',
@@ -1518,7 +1567,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
 
 个人信息处理者：EntropyDrop LLC（美国怀俄明州有限责任公司）
 注册地址：30 N Gould St Ste N, Sheridan, WY 82801, USA
-运营地：中国上海
+主要运营地：中国上海
 产品名称：EntropyDrop
 网站：entropydrop.com
 电子邮箱：support@entropydrop.com`
@@ -2053,7 +2102,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
         imageEditToSkinToggleTitle: '编辑生皮肤功能维护开关',
         imageEditToSkinToggleDesc: '控制 Generate 页面的 Image Edit to skin（编辑生皮肤）按钮是否可用。开启维护时按钮将不可用。',
         paymentToggleTitle: '支付服务维护开关',
-        paymentToggleDesc: '控制全局支付服务是否可用。开启维护时，相关支付页面（会员订阅、积分充值、订单支付、3D打印购买等）将显示维护提醒且按钮变灰禁用。',
+        paymentToggleDesc: '控制全局支付服务是否可用。开启维护时，相关支付页面（Pro 会员、积分充值、订单支付、3D打印购买等）将显示维护提醒且按钮变灰禁用。',
         enabled: '功能已开启',
         disabled: '功能已关闭',
         underMaintenance: '维护中',
@@ -2071,22 +2120,29 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
         operationFailed: '操作失败，请重试',
         networkError: '网络连接错误',
         accountTools: {
-            title: '账号查询与 Pro Plus 赠送',
+            title: '账号查询与会员到期时间设置',
             emailLabel: '账号邮箱（必填）',
-            lookup: '查询用户名',
+            lookup: '查询账号',
             lookingUp: '查询中…',
             usernameLabel: '用户名',
             noUsername: '未设置',
+            currentStatusLabel: '当前会员',
+            noExpiry: '无',
+            pendingGrantsBadge: '待发 {count} 期 Credits',
             accountNotFound: '未找到该邮箱对应的账号。',
             ambiguousEmail: '该邮箱匹配到多个账号。',
-            giftTitle: '赠送 Pro Plus',
-            expiryLabel: '到期日期与时间（必填）',
+            levelLabel: '会员等级',
+            levelFree: '免费版',
+            expiryLabel: '会员到期日期与时间（必填）',
             localTime: '按浏览器时区填写（{zone}）',
             invalidExpiry: '请选择有效的未来日期与时间。',
-            activeProMax: '此账号已有生效中的 Pro Max。',
-            expiryBeforeCurrent: '请选择不早于当前会员到期时间的日期与时间。',
-            gifting: '赠送中…',
-            giftSuccess: '已向 {email} 赠送 Pro Plus，有效至 {expiry}。',
+            clearPendingGrantsLabel: '同时清零剩余 {count} 期未发放的周期 Credits',
+            clearMembershipHint: '将账号恢复为免费版，清空会员到期时间及全部未发放的周期 Credits。',
+            saveAction: '保存会员到期时间',
+            clearAction: '恢复为免费版',
+            saving: '保存中…',
+            saveSuccess: '已将 {email} 的会员设置为 {level}，有效至 {expiry}。',
+            clearedSuccess: '已将 {email} 恢复为免费版。',
         },
         deleteSkinSuccess: '成功删除皮肤 {id} 及其相关资源。',
         deleteSkinFailed: '删除失败：',

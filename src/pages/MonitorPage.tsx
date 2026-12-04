@@ -246,7 +246,6 @@ export function MonitorPage({ current }: MonitorPageProps) {
     user_username: string | null;
     user_current_credits: number;
     user_pro_level: string | null;
-    stripe_subscription_id: string | null;
     stripe_checkout_session_id: string | null;
     stripe_payment_intent_id: string | null;
     plan_type: 'pro-plus' | 'pro-max';

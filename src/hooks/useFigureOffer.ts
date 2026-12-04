@@ -5,6 +5,7 @@ export const figurePricingEvent = 'figure-pricing-updated'
 export interface FigureOffer {
     model_type: string
     price: number
+    credits_price?: number | null
     discounted_price?: number
     global_discount_bps?: number
     global_discount_version?: number

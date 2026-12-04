@@ -519,11 +519,6 @@ export function UserMenu({ current }: UserMenuProps) {
                                         </div>
                                         <div className="flex items-center gap-2">
                                             <span className="text-white flex-1 text-[10px]">{new Date(user.pro_expires_at).toLocaleDateString()}</span>
-                                            {user.stripe_subscription_status === 'active' && !user.subscription_cancel_at_period_end && (
-                                                <span className="text-white/60 text-[9px]">
-                                                    Auto renew
-                                                </span>
-                                            )}
                                         </div>
                                     </div>
                                 </div>

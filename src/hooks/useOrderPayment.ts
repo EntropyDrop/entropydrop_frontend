@@ -3,9 +3,7 @@ import type { LangData } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
 
 interface Checkout {
-    popup: Window
     controller: AbortController
-    timer?: number
 }
 
 const ALLOWED_STRIPE_HOSTS = new Set([
@@ -41,40 +39,26 @@ export function useOrderPayment({ authSession, current, onSuccess, onError, onCh
         const active = checkout.current
         checkout.current = null
         if (active) {
-            window.clearInterval(active.timer)
             active.controller.abort()
-            active.popup.close()
         }
     }, [authSession])
 
     const pay = async (orderOrCreate: string | ((signal: AbortSignal) => Promise<string>)) => {
         if (!authSession || checkout.current) return
-        // Open during the click, before the request, so browsers retain user activation.
-        const width = 600, height = 720
-        const left = window.screenX + (window.innerWidth - width) / 2
-        const top = window.screenY + (window.innerHeight - height) / 2
-        const popup = window.open('', '_blank', `width=${width},height=${height},left=${left},top=${top}`)
-        if (!popup) {
-            onError(current.orders.popupBlocked)
-            return
-        }
 
-        const active: Checkout = { popup, controller: new AbortController() }
+        const active: Checkout = { controller: new AbortController() }
         checkout.current = active
         let orderId = typeof orderOrCreate === 'string' ? orderOrCreate : null
         setProcessing({ orderId, session: authSession })
         const isCurrent = () => checkout.current === active && !active.controller.signal.aborted
         const finish = () => {
-            window.clearInterval(active.timer)
             if (checkout.current === active) {
                 checkout.current = null
                 setProcessing(null)
             }
-            popup.close()
         }
 
         const confirmPayment = async (sessionId: string) => {
-            window.clearInterval(active.timer)
             if (!isCurrent() || !orderId) return
             try {
                 const response = await apiFetch(`/api/orders/${encodeURIComponent(orderId)}/pay`, {
@@ -100,16 +84,13 @@ export function useOrderPayment({ authSession, current, onSuccess, onError, onCh
         }
 
         try {
-            popup.document.title = current.modal.payOrder
-            popup.document.body.textContent = current.orders.openingPayment
             if (typeof orderOrCreate === 'function') {
                 orderId = await orderOrCreate(active.controller.signal)
                 if (!isCurrent()) return
                 setProcessing({ orderId, session: authSession })
             }
             if (!orderId) throw new Error(current.orders.paymentFailed)
-            if (popup.closed) { finish(); return }
-            const returnUrl = `${window.location.origin}/credits?payment_redirect=1`
+            const returnUrl = `${window.location.origin}/skin/orders`
             const response = await apiFetch(`/api/orders/${encodeURIComponent(orderId)}/create-checkout-session`, {
                 method: 'POST',
                 signal: active.controller.signal,
@@ -126,15 +107,11 @@ export function useOrderPayment({ authSession, current, onSuccess, onError, onCh
                 await confirmPayment(data.id)
                 return
             }
-            if (popup.closed) { finish(); return }
             const checkoutUrl = isTrustedStripeUrl(data.checkout_url)
             if (!checkoutUrl) {
                 throw new Error(current.orders.paymentFailed)
             }
-            popup.location.href = checkoutUrl
-            active.timer = window.setInterval(() => {
-                if (popup.closed) void confirmPayment(data.id)
-            }, 500)
+            window.location.assign(checkoutUrl)
         } catch (error) {
             if (isCurrent()) onError(error instanceof Error ? error.message : current.orders.paymentFailed)
             finish()

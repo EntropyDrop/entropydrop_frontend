@@ -22,9 +22,10 @@ export interface CurrentUser {
     email: string
     terms_agreed: boolean
     pro_level: string
-    stripe_subscription_id?: string | null
-    stripe_subscription_status?: string | null
-    subscription_cancel_at_period_end?: boolean
+    pro_credit_next_grant_at?: string | null
+    pro_credit_grants_remaining?: number
+    next_monthly_login_at?: string | null
+    next_monthly_login_days?: number
     skin_url?: string | null
     skin_type?: string | null
     text_to_skin_enabled?: boolean

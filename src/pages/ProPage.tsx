@@ -4,8 +4,8 @@ import { usePaymentStatus } from '../hooks/usePaymentStatus'
 import { PageContainer } from '../components/PageContainer'
 import { Footer } from '../components/Footer'
 import { Icon } from '@iconify/react'
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { type LangData } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
 import { activateSubscriptionWithRetry } from '../utils/subscription'
@@ -15,166 +15,215 @@ interface ProPageProps {
     current: LangData
 }
 
-interface Plan {
-    key: string
-    duration: string
-    price: number
-    popular?: boolean
+type DurationDays = 31 | 93 | 372
+
+interface UpgradeQuote {
+    eligible: boolean
+    fallback_to_new_pass?: boolean
+    remaining_days?: number
+    amount_cents?: number
+    amount_usd?: number
+    immediate_bonus_credits?: number
+    future_cycles?: number
+    expires_at?: string
+    reason?: string
 }
 
-const RECOVERY_SUBSCRIPTION_STATUSES = new Set([
-    'checkout_open',
-    'incomplete',
-    'past_due',
-    'unpaid',
-    'paused',
-    'cancellation_pending',
-])
+const PASS_PRICING: Record<'pro_plus' | 'pro_max', Record<DurationDays, { price: number; fullPrice: number; cycles: number }>> = {
+    pro_plus: {
+        31: { price: 8, fullPrice: 8, cycles: 1 },
+        93: { price: 21, fullPrice: 24, cycles: 3 },
+        372: { price: 76, fullPrice: 96, cycles: 12 },
+    },
+    pro_max: {
+        31: { price: 20, fullPrice: 20, cycles: 1 },
+        93: { price: 54, fullPrice: 60, cycles: 3 },
+        372: { price: 192, fullPrice: 240, cycles: 12 },
+    },
+}
 
 export function ProPage({ current }: ProPageProps) {
     const navigate = useNavigate()
+    const [searchParams, setSearchParams] = useSearchParams()
     const { user: userProfile } = useCurrentUser()
     const { isPaymentUnderMaintenance } = usePaymentStatus()
+    const [selectedDurationByTier, setSelectedDurationByTier] = useState<
+        Record<'pro_plus' | 'pro_max', DurationDays>
+    >({
+        pro_plus: 31,
+        pro_max: 31,
+    })
     const [isProcessing, setIsProcessing] = useState(false)
-    const [isCancelling, setIsCancelling] = useState(false)
+    const [purchaseSuccess, setPurchaseSuccess] = useState(false)
+    const [upgradeQuote, setUpgradeQuote] = useState<UpgradeQuote | null>(null)
+    const handledSessionRef = useRef<string | null>(null)
 
-    const plans: Plan[] = [
-        { key: 'pro_plus', duration: current.pro.plansData.pro_plus, price: 8, popular: true },
-        { key: 'pro_max', duration: current.pro.plansData.pro_max, price: 20 },
-    ]
+    const isActiveProPlus = Boolean(userProfile?.is_pro && userProfile?.pro_level === 'pro-plus')
+    const isActiveProMax = Boolean(userProfile?.is_pro && userProfile?.pro_level === 'pro-max')
 
-    const isStripeActive =
-        userProfile?.stripe_subscription_status === 'active' &&
-        !userProfile?.subscription_cancel_at_period_end
+    useEffect(() => {
+        if (!isActiveProPlus) {
+            setUpgradeQuote(null)
+            return
+        }
+        let active = true
+        void (async () => {
+            try {
+                const res = await apiFetch('/api/orders/pro/upgrade-quote', { skipGlobalError: true })
+                if (res.ok && active) {
+                    const data = (await apiResponseJson(res)) as UpgradeQuote
+                    setUpgradeQuote(data)
+                }
+            } catch {
+                if (active) setUpgradeQuote(null)
+            }
+        })()
+        return () => {
+            active = false
+        }
+    }, [isActiveProPlus, userProfile?.pro_expires_at, userProfile?.pro_level])
 
-    const handleSubscribe = async (tier: Pick<Plan, 'key' | 'price'>, isUpgrade: boolean) => {
+    useEffect(() => {
+        const token = localStorage.getItem('token')
+        if (!token) return
+        const returningSessionId = searchParams.get('session_id')
+        const checkoutCancelled = searchParams.get('checkout_cancelled')
+        if (checkoutCancelled === '1') {
+            setSearchParams(
+                (prev) => {
+                    const next = new URLSearchParams(prev)
+                    next.delete('checkout_cancelled')
+                    next.delete('session_id')
+                    return next
+                },
+                { replace: true },
+            )
+            return
+        }
+        if (!returningSessionId || handledSessionRef.current === returningSessionId) return
+        handledSessionRef.current = returningSessionId
+
+        let active = true
+        setIsProcessing(true)
+        void (async () => {
+            try {
+                const activateRes = await activateSubscriptionWithRetry({
+                    sessionId: returningSessionId,
+                })
+                if (!active) return
+                if (activateRes.ok) {
+                    window.dispatchEvent(new Event('user-updated'))
+                    setPurchaseSuccess(true)
+                } else {
+                    const err = await apiResponseJson(activateRes)
+                    if (err.detail !== 'Subscription checkout was not completed') {
+                        alert(err.detail || 'Activation Failed')
+                    }
+                }
+            } catch {
+                if (active) alert('Payment Confirmation Failed')
+            } finally {
+                if (active) {
+                    setIsProcessing(false)
+                    setSearchParams(
+                        (prev) => {
+                            const next = new URLSearchParams(prev)
+                            next.delete('session_id')
+                            next.delete('checkout_cancelled')
+                            return next
+                        },
+                        { replace: true },
+                    )
+                }
+            }
+        })()
+        return () => {
+            active = false
+        }
+    }, [searchParams, setSearchParams])
+
+    const handlePurchaseOrUpgrade = async (
+        tierKey: 'pro_plus' | 'pro_max',
+        action: 'purchase' | 'upgrade',
+    ) => {
         const token = localStorage.getItem('token')
         if (!token) {
             alert(current.common.authRequired)
             return
         }
 
-        if (isUpgrade && !confirm(current.pro.upgradeConfirm)) {
-            return
-        }
-
-        const width = 600
-        const height = 720
-        const left = window.screenX + (window.innerWidth - width) / 2
-        const top = window.screenY + (window.innerHeight - height) / 2
-        const popup = window.open(
-            '',
-            '_blank',
-            `width=${width},height=${height},left=${left},top=${top}`,
-        )
-        if (!popup) {
-            alert(current.orders.popupBlocked)
-            return
+        if (action === 'upgrade' && upgradeQuote?.eligible) {
+            const msg = current.pro.upgradeConfirm
+                .replace('{days}', String(upgradeQuote.remaining_days ?? 0))
+                .replace('{price}', `$${Number(upgradeQuote.amount_usd ?? 0).toFixed(2)}`)
+                .replace('{credits}', String(upgradeQuote.immediate_bonus_credits ?? 0))
+            if (!confirm(msg)) return
         }
 
         setIsProcessing(true)
         try {
-            popup.document.title = current.pro.title
-            popup.document.body.textContent = current.orders.openingPayment
-
-            const returnUrl = window.location.origin + '/credits?payment_redirect=1'
+            const returnUrl = window.location.origin + '/pro'
             const res = await apiFetch('/api/orders/subscription/create', {
                 method: 'POST',
                 body: JSON.stringify({
-                    tier: tier.key,
+                    tier: tierKey,
+                    duration_days: selectedDurationByTier[tierKey],
+                    action,
                     return_url: returnUrl,
                 }),
             })
 
             if (!res.ok) {
-                popup.close()
                 const err = await apiResponseJson(res)
-                throw new Error(err.detail || 'Failed to create subscription')
+                throw new Error(err.detail || 'Failed to create Pro pass checkout')
             }
 
             const data = await apiResponseJson(res)
-            window.dispatchEvent(new Event('user-updated'))
-
-            if (data.upgraded && data.subscription_id) {
-                popup.close()
-                const activateRes = await activateSubscriptionWithRetry({
-                    subscriptionId: data.subscription_id,
-                })
-                if (activateRes.ok) {
-                    window.dispatchEvent(new Event('user-updated'))
-                    alert(current.pro.successMessage)
-                    navigate('/skin/')
-                } else {
-                    const err = await apiResponseJson(activateRes)
-                    alert(err.detail || 'Activation Failed')
-                }
-                setIsProcessing(false)
-                return
-            }
-
             const checkoutUrl = isTrustedStripeUrl(data.checkout_url)
             if (!checkoutUrl) {
-                popup.close()
                 throw new Error('Invalid Stripe checkout URL')
             }
-            popup.location.href = checkoutUrl
-
-            const sessionId = data.session_id as string | undefined
-            const subscriptionId = data.subscription_id as string | undefined
-            const pollTimer = setInterval(async () => {
-                if (popup.closed) {
-                    clearInterval(pollTimer)
-                    try {
-                        const activateRes = await activateSubscriptionWithRetry({
-                            sessionId,
-                            subscriptionId,
-                        })
-
-                        if (activateRes.ok) {
-                            window.dispatchEvent(new Event('user-updated'))
-                            alert(current.pro.successMessage)
-                            navigate('/skin/')
-                        } else {
-                            const err = await apiResponseJson(activateRes)
-                            if (err.detail !== 'Subscription checkout was not completed') {
-                                alert(err.detail || 'Activation Failed')
-                            }
-                        }
-                    } catch {
-                        alert('Payment Confirmation Failed')
-                    } finally {
-                        setIsProcessing(false)
-                    }
-                }
-            }, 800)
+            window.location.assign(checkoutUrl)
         } catch (e) {
-            popup.close()
             alert(e instanceof Error ? e.message : 'Payment initialization failed')
             setIsProcessing(false)
         }
     }
 
-    const handleCancelSubscription = async () => {
-        if (!confirm(current.pro.cancelConfirm)) return
-        setIsCancelling(true)
-        try {
-            const res = await apiFetch('/api/users/me/cancel_subscription', { method: 'POST' })
-            if (res.ok) {
-                alert(current.pro.cancelSuccess)
-                window.dispatchEvent(new Event('user-updated'))
-            } else {
-                const err = await apiResponseJson(res)
-                alert(err.detail || current.pro.cancelFailed)
-            }
-        } catch {
-            alert(current.common.connectError)
-        } finally {
-            setIsCancelling(false)
-        }
-    }
+    const activeExpiryLabel =
+        userProfile?.is_pro && userProfile?.pro_expires_at
+            ? current.pro.activeUntil.replace(
+                  '{date}',
+                  new Date(userProfile.pro_expires_at).toLocaleDateString(),
+              )
+            : null
+
+    const nextProGrantLabel =
+        userProfile?.is_pro &&
+        (userProfile.pro_credit_grants_remaining ?? 0) > 0 &&
+        userProfile.pro_credit_next_grant_at
+            ? current.pro.nextProGrantInfo
+                  .replace('{date}', new Date(userProfile.pro_credit_next_grant_at).toLocaleDateString())
+                  .replace('{remaining}', String(userProfile.pro_credit_grants_remaining))
+            : null
+
+    const durationOptions: { days: DurationDays; label: string }[] = [
+        { days: 31, label: current.pro.duration1m },
+        { days: 93, label: current.pro.duration3m },
+        { days: 372, label: current.pro.duration1y },
+    ]
+
+    const getPeriodLabel = (days: DurationDays) =>
+        days === 31
+            ? current.pro.duration1m
+            : days === 93
+              ? current.pro.duration3m
+              : current.pro.duration1y
+
+    const fontClass = current.fontClass || 'font-pixel-hans'
 
     return (
-        <PageContainer>
+        <PageContainer className={fontClass}>
             <SEO title={current.nav.pro} description={current.pro.benefits} />
 
             {/* Header */}
@@ -182,10 +231,28 @@ export function ProPage({ current }: ProPageProps) {
                 <h1 className={`text-2xl sm:text-3xl font-bold ${current.fontClass}`}>
                     {current.pro.title}
                 </h1>
-                <p className={`text-white/60 text-sm ${current.fontClass}`}>
-                    {current.pro.benefits}
-                </p>
             </div>
+
+            {purchaseSuccess && (
+                <div className="flex items-center gap-3 p-4 my-4 border border-green-500/30 bg-green-500/10 text-green-300 text-sm animate-in fade-in duration-200">
+                    <Icon icon="pixelarticons:check" className="text-xl shrink-0 text-green-400" />
+                    <span className={current.fontClass}>{current.pro.successMessage}</span>
+                </div>
+            )}
+
+            {activeExpiryLabel && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 my-4 border border-white/15 bg-white/5 text-xs text-white/80">
+                    <div className="flex items-center gap-2">
+                        <Icon icon="pixelarticons:zap" className="text-base text-green-400 shrink-0" />
+                        <span className={current.fontClass}>{activeExpiryLabel}</span>
+                    </div>
+                    {nextProGrantLabel && (
+                        <span className={`text-[11px] text-[#a6df7a] ${current.fontClass}`}>
+                            {nextProGrantLabel}
+                        </span>
+                    )}
+                </div>
+            )}
 
             {/* Payment Maintenance Notice */}
             {isPaymentUnderMaintenance && (
@@ -195,24 +262,11 @@ export function ProPage({ current }: ProPageProps) {
                 </div>
             )}
 
-            {RECOVERY_SUBSCRIPTION_STATUSES.has(userProfile?.stripe_subscription_status ?? '') && (
-                <div className="flex justify-end my-4">
-                    <button
-                        type="button"
-                        onClick={handleCancelSubscription}
-                        disabled={isCancelling}
-                        className={`border border-red-400 bg-red-500 px-4 py-3 text-sm font-bold text-black disabled:opacity-50 ${current.fontClass}`}
-                    >
-                        {current.pro.cancel}
-                    </button>
-                </div>
-            )}
-
             {/* Tiers Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8 mb-4">
                 {[
                     {
-                        key: 'free',
+                        key: 'free' as const,
                         perks: current.pro.perks.free,
                         icon: 'pixelarticons:user',
                         isCurrent: !userProfile?.is_pro,
@@ -228,11 +282,10 @@ export function ProPage({ current }: ProPageProps) {
                         },
                     },
                     {
-                        key: 'pro_plus',
+                        key: 'pro_plus' as const,
                         perks: current.pro.perks.pro_plus,
                         icon: 'pixelarticons:zap',
-                        popular: true,
-                        isCurrent: userProfile?.pro_level === 'pro-plus' && isStripeActive,
+                        isCurrent: isActiveProPlus,
                         styles: {
                             border: 'border-green-500/20',
                             bg: 'bg-green-500/5',
@@ -245,10 +298,10 @@ export function ProPage({ current }: ProPageProps) {
                         },
                     },
                     {
-                        key: 'pro_max',
+                        key: 'pro_max' as const,
                         perks: current.pro.perks.pro_max,
                         icon: 'pixelarticons:zap',
-                        isCurrent: userProfile?.pro_level === 'pro-max' && isStripeActive,
+                        isCurrent: isActiveProMax,
                         styles: {
                             border: 'border-purple-500/20',
                             bg: 'bg-purple-500/5',
@@ -261,21 +314,40 @@ export function ProPage({ current }: ProPageProps) {
                         },
                     },
                 ].map((tier) => {
-                    const isUpgrade =
-                        tier.key === 'pro_max' &&
-                        userProfile?.pro_level === 'pro-plus' &&
-                        isStripeActive
-                    const userLevel = isStripeActive
-                        ? userProfile?.pro_level === 'pro-max'
-                            ? 2
-                            : userProfile?.pro_level === 'pro-plus'
-                              ? 1
-                              : 0
-                        : 0
-                    const tierLevel = tier.key === 'pro_max' ? 2 : tier.key === 'pro_plus' ? 1 : 0
-                    const isLowerTier = tierLevel < userLevel
-                    const formattedPrice =
-                        tier.key === 'free' ? '$0' : `$${Number(tier.perks.price).toFixed(2)}`
+                    const isProratedUpgrade = tier.key === 'pro_max' && isActiveProPlus && Boolean(upgradeQuote?.eligible)
+                    const isFreeFallbackUpgrade =
+                        tier.key === 'pro_max' && isActiveProPlus && Boolean(upgradeQuote?.fallback_to_new_pass)
+                    const isLowerTier = tier.key === 'pro_plus' && isActiveProMax
+
+                    const paidTierKey = tier.key === 'free' ? null : tier.key
+                    const tierDuration: DurationDays = paidTierKey ? selectedDurationByTier[paidTierKey] : 31
+                    const periodLabel = getPeriodLabel(tierDuration)
+                    const pricing = paidTierKey ? PASS_PRICING[paidTierKey][tierDuration] : null
+                    const savings = pricing ? pricing.fullPrice - pricing.price : 0
+                    const savePercent =
+                        pricing && pricing.fullPrice > 0 && savings > 0
+                            ? Math.floor((savings / pricing.fullPrice) * 100)
+                            : 0
+
+                    const displayPrice =
+                        tier.key === 'free'
+                            ? '$0'
+                            : isProratedUpgrade
+                              ? `$${Number(upgradeQuote?.amount_usd ?? 0).toFixed(2)}`
+                              : `$${(pricing?.price ?? 0).toFixed(2)}`
+
+                    const unitSuffix =
+                        tier.key === 'free'
+                            ? `USD / ${current.pro.plansData.month}`
+                            : isProratedUpgrade
+                              ? `USD (${upgradeQuote?.remaining_days ?? 0}d)`
+                              : `USD / ${periodLabel}`
+
+                    const actionLabel = isProratedUpgrade
+                        ? current.pro.upgrade.replace('{days}', String(upgradeQuote?.remaining_days ?? 0))
+                        : tier.isCurrent
+                          ? current.pro.extend.replace('{period}', periodLabel)
+                          : current.pro.subscribe.replace('{period}', periodLabel)
 
                     return (
                         <div
@@ -286,14 +358,6 @@ export function ProPage({ current }: ProPageProps) {
                                     : `${tier.styles.border} ${tier.styles.bg} hover:border-white/30`
                             }`}
                         >
-                            {tier.popular && (
-                                <span
-                                    className={`absolute -top-3 left-1/2 -translate-x-1/2 bg-green-500 text-black font-bold text-[10px] px-3 py-1 uppercase tracking-wider ${current.fontClass}`}
-                                >
-                                    {current.pro.recommended}
-                                </span>
-                            )}
-
                             {tier.isCurrent && (
                                 <div
                                     className={`absolute -top-3 right-4 px-2 py-1 flex items-center gap-1 text-black font-bold text-[10px] ${
@@ -324,14 +388,74 @@ export function ProPage({ current }: ProPageProps) {
                                 <h3 className={`text-lg font-bold ${current.fontClass}`}>{tier.perks.title}</h3>
                             </div>
 
-                            <div className="flex items-baseline gap-1.5 mb-6">
+                            <div
+                                className={`flex flex-wrap items-baseline gap-1.5 ${
+                                    paidTierKey && !isProratedUpgrade ? 'mb-4' : 'mb-6'
+                                }`}
+                            >
                                 <span className={`text-3xl font-bold ${current.fontClass} ${tier.styles.text}`}>
-                                    {formattedPrice}
+                                    {displayPrice}
                                 </span>
-                                <span className={`text-white/50 text-xs ${current.fontClass}`}>
-                                    USD / {current.pro.plansData.month}
+                                {!isProratedUpgrade && savings > 0 && pricing && (
+                                    <del className={`text-xs text-white/35 ${fontClass}`}>${pricing.fullPrice}</del>
+                                )}
+                                <span className={`text-white/50 text-xs ${fontClass}`}>
+                                    {unitSuffix}
                                 </span>
+                                {!isProratedUpgrade && savePercent > 0 && (
+                                    <span className={`ml-auto px-1.5 py-0.5 text-[10px] font-bold border border-[#a6df7a]/40 bg-[#a6df7a]/15 text-[#a6df7a] ${fontClass}`}>
+                                        {current.pro.saveBadge.replace('{percent}', String(savePercent))}
+                                    </span>
+                                )}
                             </div>
+
+                            {paidTierKey && !isProratedUpgrade && (
+                                <div className="grid grid-cols-3 gap-1.5 mb-5">
+                                    {durationOptions.map((opt) => {
+                                        const active = tierDuration === opt.days
+                                        const optPricing = PASS_PRICING[paidTierKey][opt.days]
+                                        const optSavings = optPricing.fullPrice - optPricing.price
+                                        const optSavePercent =
+                                            optPricing.fullPrice > 0 && optSavings > 0
+                                                ? Math.floor((optSavings / optPricing.fullPrice) * 100)
+                                                : 0
+                                        return (
+                                            <button
+                                                key={opt.days}
+                                                type="button"
+                                                onClick={() =>
+                                                    setSelectedDurationByTier((prev) => ({
+                                                        ...prev,
+                                                        [paidTierKey]: opt.days,
+                                                    }))
+                                                }
+                                                className={`min-h-[42px] px-1.5 py-1.5 border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                                                    active
+                                                        ? paidTierKey === 'pro_plus'
+                                                            ? 'border-green-500 bg-green-500/15 text-green-300'
+                                                            : 'border-purple-500 bg-purple-500/15 text-purple-300'
+                                                        : 'border-white/15 bg-white/[0.03] text-white/55 hover:border-white/30 hover:text-white'
+                                                } ${current.fontClass}`}
+                                            >
+                                                <span className="text-[11px] font-bold leading-tight">{opt.label}</span>
+                                                {optSavePercent > 0 && (
+                                                    <span
+                                                        className={`text-[10px] leading-tight whitespace-nowrap ${
+                                                            active
+                                                                ? paidTierKey === 'pro_plus'
+                                                                    ? 'text-green-400'
+                                                                    : 'text-purple-300'
+                                                                : 'text-[#a6df7a]/80'
+                                                        }`}
+                                                    >
+                                                        {current.pro.saveBadge.replace('{percent}', String(optSavePercent))}
+                                                    </span>
+                                                )}
+                                            </button>
+                                        )
+                                    })}
+                                </div>
+                            )}
 
                             {/* Monthly Credits Yield & Calculation Formula Box */}
                             <div
@@ -382,15 +506,17 @@ export function ProPage({ current }: ProPageProps) {
                                 <div className="flex items-start gap-3">
                                     <Icon icon="pixelarticons:coin" className={`text-lg mt-0.5 ${tier.styles.icon}`} />
                                     <span className={`text-xs text-white/70 leading-relaxed ${current.fontClass}`}>
-                                        {tier.perks.dailyLogin}
-                                    </span>
-                                </div>
-                                <div className="flex items-start gap-3">
-                                    <Icon icon="pixelarticons:image" className={`text-lg mt-0.5 ${tier.styles.icon}`} />
-                                    <span className={`text-xs text-white/70 leading-relaxed ${current.fontClass}`}>
                                         {tier.perks.quota}
                                     </span>
                                 </div>
+                                {tier.perks.figureRedeem && (
+                                    <div className="flex items-start gap-3">
+                                        <Icon icon="pixelarticons:gift" className={`text-lg mt-0.5 ${tier.styles.icon}`} />
+                                        <span className={`text-xs text-white/70 leading-relaxed ${fontClass}`}>
+                                            {tier.perks.figureRedeem}
+                                        </span>
+                                    </div>
+                                )}
                                 <div className="flex items-start gap-3">
                                     <Icon icon="pixelarticons:lock" className={`text-lg mt-0.5 ${tier.styles.icon}`} />
                                     <span className={`text-xs text-white/70 leading-relaxed ${current.fontClass}`}>
@@ -425,51 +551,41 @@ export function ProPage({ current }: ProPageProps) {
 
                             {tier.key !== 'free' && (
                                 <div className="flex flex-col gap-2 mt-auto">
-                                    <p className={`m-0 text-[11px] leading-relaxed text-white/55 ${current.fontClass}`}>
-                                        {current.pro.autoRenewNotice.replace('{price}', formattedPrice)}{' '}
-                                        <Link to="/skin/tos" className="underline hover:text-white">
-                                            {current.terms.tos}
-                                        </Link>{' '}
-                                        ·{' '}
-                                        <Link to="/skin/refund-policy" className="underline hover:text-white">
-                                            {current.home.footer.links.refundPolicy}
-                                        </Link>
-                                    </p>
+                                    {isProratedUpgrade && (
+                                        <p className={`m-0 text-[11px] leading-relaxed text-purple-200/85 bg-purple-500/10 border border-purple-500/30 p-2 ${current.fontClass}`}>
+                                            {current.pro.upgradeSummaryNote
+                                                .replace('{days}', String(upgradeQuote?.remaining_days ?? 0))
+                                                .replace('{credits}', String(upgradeQuote?.immediate_bonus_credits ?? 0))}
+                                        </p>
+                                    )}
+                                    {isFreeFallbackUpgrade && (
+                                        <p className={`m-0 text-[11px] leading-relaxed text-purple-200/85 bg-purple-500/10 border border-purple-500/30 p-2 ${current.fontClass}`}>
+                                            {current.pro.upgradeFreeFallbackNote}
+                                        </p>
+                                    )}
+                                    {isLowerTier && (
+                                        <p className={`m-0 text-[11px] leading-relaxed text-white/45 ${current.fontClass}`}>
+                                            {current.pro.cannotDowngradeNote}
+                                        </p>
+                                    )}
                                     <button
                                         type="button"
-                                        onClick={() => {
-                                            if (tier.isCurrent) {
-                                                void handleCancelSubscription()
-                                            } else {
-                                                const planData = plans.find((p) => p.key === tier.key) || {
-                                                    key: tier.key,
-                                                    price: tier.key === 'pro_max' ? 20 : 8,
-                                                }
-                                                void handleSubscribe(planData, isUpgrade)
-                                            }
-                                        }}
-                                        disabled={
-                                            isCancelling ||
-                                            isProcessing ||
-                                            isLowerTier ||
-                                            (!tier.isCurrent && isPaymentUnderMaintenance)
+                                        onClick={() =>
+                                            void handlePurchaseOrUpgrade(
+                                                tier.key as 'pro_plus' | 'pro_max',
+                                                isProratedUpgrade ? 'upgrade' : 'purchase',
+                                            )
                                         }
+                                        disabled={isProcessing || isLowerTier || isPaymentUnderMaintenance}
                                         className={`w-full py-3 px-3 font-bold transition-all flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer disabled:cursor-not-allowed ${
-                                            tier.isCurrent
-                                                ? 'bg-red-500 hover:bg-red-600 text-black border border-red-400'
-                                                : !tier.isCurrent && isPaymentUnderMaintenance
-                                                  ? 'bg-white/10 text-white/30 border border-white/10'
-                                                  : isLowerTier
-                                                    ? 'bg-white/5 text-white/30 border border-white/10'
-                                                    : `${tier.styles.button} border border-black/10`
+                                            isPaymentUnderMaintenance
+                                                ? 'bg-white/10 text-white/30 border border-white/10'
+                                                : isLowerTier
+                                                  ? 'bg-white/5 text-white/30 border border-white/10'
+                                                  : `${tier.styles.button} border border-black/10`
                                         } ${current.fontClass}`}
                                     >
-                                        {tier.isCurrent ? (
-                                            <>
-                                                <Icon icon="pixelarticons:close" className={isCancelling ? 'animate-spin' : ''} />
-                                                {current.pro.cancel}
-                                            </>
-                                        ) : isPaymentUnderMaintenance ? (
+                                        {isPaymentUnderMaintenance ? (
                                             <>
                                                 <Icon icon="pixelarticons:lock" />
                                                 {current.common.paymentUnderMaintenanceBtn}
@@ -482,16 +598,18 @@ export function ProPage({ current }: ProPageProps) {
                                                     <Icon icon="pixelarticons:check" />
                                                 )}
                                                 <span>
-                                                    {isUpgrade ? current.pro.upgrade : current.pro.subscribe} · {formattedPrice} USD/
-                                                    {current.pro.plansData.month}
+                                                    {actionLabel} · {displayPrice} USD
                                                 </span>
                                             </>
                                         )}
                                     </button>
-                                    <div className="flex items-center justify-end gap-1.5 px-1.5 py-0.5 opacity-60 hover:opacity-90 transition-opacity text-[10px] select-none font-mono">
+                                    <div className={`flex items-center justify-end gap-1.5 px-1.5 py-0.5 opacity-75 hover:opacity-100 transition-opacity text-[10px] select-none ${fontClass}`}>
                                         <span>via</span>
-                                        <Icon icon="fa6-brands:stripe" className="text-[#635BFF] text-base shrink-0" />
-                                        <span className="font-bold text-white/80">Stripe</span>
+                                        <Icon
+                                            icon="fa6-brands:stripe"
+                                            aria-label="Stripe"
+                                            className="text-[#635BFF] text-2xl shrink-0"
+                                        />
                                     </div>
                                 </div>
                             )}
@@ -499,6 +617,17 @@ export function ProPage({ current }: ProPageProps) {
                     )
                 })}
             </div>
+
+            <p className={`m-0 mb-6 text-[11px] leading-relaxed text-white/45 ${current.fontClass}`}>
+                {current.pro.billingFootnote}{' '}
+                <Link to="/skin/tos" className="underline hover:text-white">
+                    {current.terms.tos}
+                </Link>{' '}
+                ·{' '}
+                <Link to="/skin/refund-policy" className="underline hover:text-white">
+                    {current.home.footer.links.refundPolicy}
+                </Link>
+            </p>
 
             {/* Credits Redirect Tip Banner */}
             <div className="border border-[#a6df7a]/20 bg-[#a6df7a]/5 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mt-0 mb-6 relative overflow-hidden">

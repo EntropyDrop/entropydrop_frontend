@@ -10,7 +10,7 @@ import { getOrderPrintModel, FIGURE_MODELS, getFigureModelName } from './figure/
 import { PageContainer } from '../components/PageContainer'
 import { Footer } from '../components/Footer'
 import { Icon } from '@iconify/react'
-import { lazy, Suspense, useCallback, useState, useEffect } from 'react'
+import { lazy, Suspense, useCallback, useRef, useState, useEffect } from 'react'
 import { FigureOrderStatus } from '../components/FigureOrderStatus'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { type LangData } from '../constants/lang'
@@ -49,6 +49,9 @@ interface Order {
     global_discount_bps?: number
     global_discount_amount?: number
     id: string
+    payment_method?: 'usd' | 'credits' | string
+    credits_charged?: number
+    credits_refunded?: boolean
     address_id?: string
     shipping_source?: 'address_book'
     order_type?: string
@@ -94,8 +97,12 @@ function subscriptionName(current: LangData, modelType: string) {
 export function OrdersPage({ current }: OrdersPageProps) {
     const authSession = useAuthSession()
     const { isPaymentUnderMaintenance } = usePaymentStatus()
-    const [searchParams] = useSearchParams()
+    const [searchParams, setSearchParams] = useSearchParams()
     const linkedOrder = searchParams.get('order')
+    const returningSessionId = searchParams.get('session_id')
+    const returningOrderId = searchParams.get('order_id')
+    const checkoutCancelled = searchParams.get('checkout_cancelled')
+    const handledCheckoutRef = useRef<string | null>(null)
     const ordersRequests = useLatestRequest()
     const receiptRequests = useLatestRequest()
     const [orders, setOrders] = useState<Order[]>([])
@@ -214,10 +221,122 @@ export function OrdersPage({ current }: OrdersPageProps) {
     }, [authSession, linkedOrder, closePreview, fetchOrders, ordersRequests])
 
     useEffect(() => {
+        if (!authSession) return
+        if (checkoutCancelled === '1') {
+            setSearchParams(
+                (prev) => {
+                    const next = new URLSearchParams(prev)
+                    next.delete('checkout_cancelled')
+                    next.delete('order_id')
+                    next.delete('session_id')
+                    return next
+                },
+                { replace: true },
+            )
+            return
+        }
+        if (!returningSessionId || !returningOrderId) return
+        const key = `${returningOrderId}:${returningSessionId}`
+        if (handledCheckoutRef.current === key) return
+        handledCheckoutRef.current = key
+
+        let active = true
+        void (async () => {
+            try {
+                const response = await apiFetch(`/api/orders/${encodeURIComponent(returningOrderId)}/pay`, {
+                    method: 'POST',
+                    auth: 'required',
+                    skipGlobalError: true,
+                    body: JSON.stringify({ session_id: returningSessionId }),
+                })
+                const result = await apiResponseJson(response)
+                if (!active) return
+                if (response.ok) {
+                    window.dispatchEvent(new Event('user-updated'))
+                    setModalConfig({
+                        isOpen: true,
+                        title: current.orders.tip,
+                        message: current.modal.paySuccess,
+                        type: 'success',
+                    })
+                    void fetchOrders()
+                } else if (!(response.status === 400 && result.detail === 'Stripe payment is not completed')) {
+                    setModalConfig({
+                        isOpen: true,
+                        title: current.modal.payOrder,
+                        message: typeof result.detail === 'string' ? result.detail : current.orders.paymentFailed,
+                        type: 'error',
+                    })
+                }
+            } catch {
+                if (active) {
+                    setModalConfig({
+                        isOpen: true,
+                        title: current.modal.payOrder,
+                        message: current.orders.paymentFailed,
+                        type: 'error',
+                    })
+                }
+            } finally {
+                if (active) {
+                    setSearchParams(
+                        (prev) => {
+                            const next = new URLSearchParams(prev)
+                            next.delete('session_id')
+                            next.delete('order_id')
+                            next.delete('checkout_cancelled')
+                            return next
+                        },
+                        { replace: true },
+                    )
+                }
+            }
+        })()
+        return () => {
+            active = false
+        }
+    }, [
+        authSession,
+        checkoutCancelled,
+        current.modal.payOrder,
+        current.modal.paySuccess,
+        current.orders.paymentFailed,
+        current.orders.tip,
+        fetchOrders,
+        returningOrderId,
+        returningSessionId,
+        setSearchParams,
+    ])
+
+    useEffect(() => {
         setDownloadingReceipt(null)
         setReceiptError(null)
         return () => receiptRequests.cancel()
     }, [authSession, linkedOrder, receiptRequests])
+
+    function buildRefundMailto(order: Order) {
+        const refId = order.order_type === 'credits' ? orderReference(order.id) : order.id
+        const itemSummary =
+            order.order_type === 'credits'
+                ? `${current.orders.creditPurchase} (${order.credits ?? 0} Credits)`
+                : order.order_type === 'subscription'
+                  ? subscriptionName(current, order.items?.[0]?.model_type || 'pro-plus')
+                  : (order.items?.map((i) => getFigureModelName(i.model_type)).join(', ') || current.orders.orderItems)
+        const amountStr =
+            order.payment_method === 'credits' && (order.credits_charged ?? 0) > 0
+                ? `${order.credits_charged} Credits${order.total_price ? ` + $${Number(order.total_price).toFixed(2)} USD` : ''}`
+                : order.total_price != null
+                  ? `$${Number(order.total_price).toFixed(2)} USD`
+                  : 'N/A'
+        const stripeRef = order.stripe_payment_intent_id || order.stripe_checkout_session_id || 'N/A'
+        const subject = current.orders.refundEmailSubject.replace('{orderId}', refId)
+        const body = current.orders.refundEmailBody
+            .replace('{orderId}', refId)
+            .replace('{itemSummary}', itemSummary)
+            .replace('{amount}', amountStr)
+            .replace('{stripeRef}', stripeRef)
+        return `mailto:support@entropydrop.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+    }
 
     function paymentStatusLabel(status: string) {
         const labels: Record<string, string> = {
@@ -318,6 +437,7 @@ export function OrdersPage({ current }: OrdersPageProps) {
                 method: 'PUT',
             })
             if (response.ok) {
+                window.dispatchEvent(new Event('user-updated'))
                 setModalConfig({
                     isOpen: true,
                     title: current.orders.tip,
@@ -359,6 +479,7 @@ export function OrdersPage({ current }: OrdersPageProps) {
                 method: 'DELETE',
             })
             if (response.ok) {
+                window.dispatchEvent(new Event('user-updated'))
                 setModalConfig({
                     isOpen: true,
                     title: current.orders.tip,
@@ -400,6 +521,7 @@ export function OrdersPage({ current }: OrdersPageProps) {
                 method: 'DELETE',
             })
             if (response.ok) {
+                window.dispatchEvent(new Event('user-updated'))
                 setModalConfig({
                     isOpen: true,
                     title: current.orders.tip,
@@ -521,6 +643,7 @@ export function OrdersPage({ current }: OrdersPageProps) {
                         {orders.map((order) => {
                             const isCredit = order.order_type === 'credits'
                             const isPhysical = !isCredit && order.order_type !== 'subscription'
+                            const isCreditRedemption = isPhysical && order.payment_method === 'credits'
                             const receiptAvailable =
                                 paidStatuses.has(order.status) && (isCredit || (order.total_price ?? 0) > 0)
                             return (
@@ -530,7 +653,7 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                 >
                                     <div className="flex justify-between items-start">
                                         <div className="flex flex-col gap-1">
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex flex-wrap items-center gap-2">
                                                 <span className="text-white font-bold text-xs">
                                                     {current.orders.orderId}:{' '}
                                                     {isCredit
@@ -538,6 +661,11 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                                         : order.id.split('-')[0].toUpperCase()}
                                                 </span>
                                                 {getStatusBadge(order.status)}
+                                                {isCreditRedemption && (
+                                                    <span className="px-2 py-0.5 text-[10px] border border-[#a6df7a]/35 bg-[#a6df7a]/10 text-[#a6df7a]">
+                                                        {current.orders.creditsRedeemedBadge}
+                                                    </span>
+                                                )}
                                             </div>
                                             <span className="text-white/40 text-[10px]">
                                                 {current.orders.orderTime}: {formatDate(order.created_at)}
@@ -549,10 +677,25 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                             )}
                                         </div>
                                         <div className="flex flex-col items-end">
-                                            {order.total_price != null && (
-                                                <span className="text-green-500 font-bold text-sm">
-                                                    ${Number(order.total_price).toFixed(2)} USD
+                                            {isCreditRedemption ? (
+                                                <span className="text-[#a6df7a] font-bold text-sm">
+                                                    {current.orders.creditsRedeemedAmount.replace(
+                                                        '{credits}',
+                                                        String(order.credits_charged ?? 0),
+                                                    )}
+                                                    {(order.total_price ?? 0) > 0 && (
+                                                        <span className="text-green-500">
+                                                            {' '}
+                                                            + ${Number(order.total_price).toFixed(2)} USD
+                                                        </span>
+                                                    )}
                                                 </span>
+                                            ) : (
+                                                order.total_price != null && (
+                                                    <span className="text-green-500 font-bold text-sm">
+                                                        ${Number(order.total_price).toFixed(2)} USD
+                                                    </span>
+                                                )
                                             )}
                                             {isPhysical && (
                                                 <span className="text-white/40 text-[9px]">
@@ -634,14 +777,27 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                                                                         ?.product_name ||
                                                                                     getFigureModelName(item.model_type)}
                                                                             </div>
-                                                                            <div>
-                                                                                {current.orders.quantity}: {quantity} × $
-                                                                                {item.price.toFixed(2)} USD
-                                                                            </div>
-                                                                            <div>
-                                                                                {current.orders.subtotal}: $
-                                                                                {subtotal.toFixed(2)} USD
-                                                                            </div>
+                                                                            {isCreditRedemption ? (
+                                                                                <>
+                                                                                    <div>
+                                                                                        {current.orders.quantity}: {quantity} × 300 Credits
+                                                                                    </div>
+                                                                                    <div>
+                                                                                        {current.orders.subtotal}: {quantity * 300} Credits
+                                                                                    </div>
+                                                                                </>
+                                                                            ) : (
+                                                                                <>
+                                                                                    <div>
+                                                                                        {current.orders.quantity}: {quantity} × $
+                                                                                        {item.price.toFixed(2)} USD
+                                                                                    </div>
+                                                                                    <div>
+                                                                                        {current.orders.subtotal}: $
+                                                                                        {subtotal.toFixed(2)} USD
+                                                                                    </div>
+                                                                                </>
+                                                                            )}
                                                                         </>
                                                                     )}
                                                                 </div>
@@ -731,10 +887,19 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                     </div>
 
                                     {receiptAvailable && (
-                                        <div className="flex flex-wrap items-center justify-end gap-x-3 border-t border-white/5 pt-3">
+                                        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 border-t border-white/5 pt-3">
                                             <span role="status" className="text-xs text-red-300">
                                                 {receiptError === order.id ? current.orders.receipt.error : ''}
                                             </span>
+                                            {order.status !== 'refunded' && order.status !== 'disputed' && (
+                                                <a
+                                                    href={buildRefundMailto(order)}
+                                                    className="min-h-8 flex items-center gap-1.5 border border-white/15 px-3 py-1.5 text-xs text-white/70 hover:text-white hover:border-white/30 hover:bg-white/10 no-underline transition-colors"
+                                                >
+                                                    <Icon icon="pixelarticons:mail" aria-hidden="true" />
+                                                    <span>{current.orders.requestRefund}</span>
+                                                </a>
+                                            )}
                                             <button
                                                 type="button"
                                                 aria-disabled={downloadingReceipt !== null}
@@ -751,49 +916,58 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                     )}
 
                                     {order.status === 'pending_payment' && (
-                                        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-white/5 pt-3 mt-1">
-                                            <div className="mr-auto flex items-center gap-1.5 text-[10px] text-white/50 font-mono">
-                                                <span>via</span>
-                                                <Icon icon="fa6-brands:stripe" className="text-[#635BFF] text-sm shrink-0" />
-                                                <span className="font-bold text-white/75">Stripe</span>
+                                        <div className="flex flex-col gap-2 border-t border-white/5 pt-3 mt-1">
+                                            {isCreditRedemption && (order.credits_charged ?? 0) > 0 && (
+                                                <p className="m-0 text-[10px] text-[#a6df7a]/80">
+                                                    {current.orders.creditsRedeemedRefundNote.replace(
+                                                        '{credits}',
+                                                        String(order.credits_charged ?? 0),
+                                                    )}
+                                                </p>
+                                            )}
+                                            <div className="flex flex-wrap items-center justify-end gap-2">
+                                                <div className="mr-auto flex items-center gap-1.5 text-[10px] text-white/60 font-mono">
+                                                    <span>via</span>
+                                                    <Icon icon="fa6-brands:stripe" aria-label="Stripe" className="text-[#635BFF] text-2xl shrink-0" />
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    disabled={processingOrderId === order.id}
+                                                    onClick={() => handleCancelOrder(order.id)}
+                                                    className="px-3 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-500 text-[10px] border border-red-500/30 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                                >
+                                                    {current.orders.cancelOrder}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => void pay(order.id)}
+                                                    disabled={processingOrderId !== null || isPaymentUnderMaintenance}
+                                                    className={`px-3 py-1.5 ${
+                                                        isPaymentUnderMaintenance
+                                                            ? 'bg-white/10 text-white/30 border border-white/10 cursor-not-allowed'
+                                                            : 'bg-green-500 hover:bg-green-600 text-black cursor-pointer'
+                                                    } text-[10px] font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1`}
+                                                >
+                                                    {processingOrderId === order.id ? (
+                                                        <>
+                                                            <Icon icon="pixelarticons:reload" className="animate-spin" />
+                                                            {current.credits.waitingPayment}
+                                                        </>
+                                                    ) : isPaymentUnderMaintenance ? (
+                                                        <>
+                                                            <Icon icon="pixelarticons:lock" />
+                                                            {current.common.paymentUnderMaintenanceBtn}
+                                                        </>
+                                                    ) : (
+                                                        <span>
+                                                            {isCreditRedemption ? current.orders.payShipping : current.orders.payNow}
+                                                            {order.total_price != null
+                                                                ? ` · $${Number(order.total_price).toFixed(2)} USD`
+                                                                : ''}
+                                                        </span>
+                                                    )}
+                                                </button>
                                             </div>
-                                            <button
-                                                type="button"
-                                                disabled={processingOrderId === order.id}
-                                                onClick={() => handleCancelOrder(order.id)}
-                                                className="px-3 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-500 text-[10px] border border-red-500/30 cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                                            >
-                                                {current.orders.cancelOrder}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => void pay(order.id)}
-                                                disabled={processingOrderId !== null || isPaymentUnderMaintenance}
-                                                className={`px-3 py-1.5 ${
-                                                    isPaymentUnderMaintenance
-                                                        ? 'bg-white/10 text-white/30 border border-white/10 cursor-not-allowed'
-                                                        : 'bg-green-500 hover:bg-green-600 text-black cursor-pointer'
-                                                } text-[10px] font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1`}
-                                            >
-                                                {processingOrderId === order.id ? (
-                                                    <>
-                                                        <Icon icon="pixelarticons:reload" className="animate-spin" />
-                                                        {current.credits.waitingPayment}
-                                                    </>
-                                                ) : isPaymentUnderMaintenance ? (
-                                                    <>
-                                                        <Icon icon="pixelarticons:lock" />
-                                                        {current.common.paymentUnderMaintenanceBtn}
-                                                    </>
-                                                ) : (
-                                                    <span>
-                                                        {current.orders.payNow}
-                                                        {order.total_price != null
-                                                            ? ` · $${Number(order.total_price).toFixed(2)} USD`
-                                                            : ''}
-                                                    </span>
-                                                )}
-                                            </button>
                                         </div>
                                     )}
 
