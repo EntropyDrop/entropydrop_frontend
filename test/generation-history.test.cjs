@@ -26,10 +26,10 @@ function historyResponse(prompt, status = 'success') {
         page: 1, total_pages: 1 }));
 }
 
-async function mount() {
+async function mount(initialSession = 'user-one') {
     const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/skin/generate' });
     const { window } = dom;
-    let session = 'user-one';
+    let session = initialSession;
     const requests = [], timers = new Set();
     const passthrough = ({ children }) => children;
     const deps = {
@@ -105,4 +105,37 @@ test('switching accounts and unmounting cancel history requests, including late 
         assert.equal(env.requests[2].signal.aborted, false);
     } finally { await env.close(); }
     assert.equal(env.requests[2].signal.aborted, true);
+});
+
+test('shows contextual Discover and Collection links across unauthenticated, empty, queued, and completed states', async () => {
+    const linkHrefs = node => [...node.querySelectorAll('a')].map(link => ({
+        href: link.getAttribute('href'),
+        text: link.textContent.trim(),
+    }));
+
+    const loggedOut = await mount(null);
+    try {
+        const links = linkHrefs(loggedOut.node);
+        assert.deepEqual(links, [{ href: '/skin/', text: 'Discover Public Skins' }]);
+    } finally { await loggedOut.close(); }
+
+    const env = await mount('user-one');
+    try {
+        // Empty history state (before or with 0 records)
+        let links = linkHrefs(env.node);
+        assert.ok(links.some(link => link.href === '/skin/collection' && link.text === 'Manage Skins'));
+        assert.ok(links.some(link => link.href === '/skin/' && link.text === 'Discover Public Skins'));
+
+        // Active queued task shows waiting Discover prompt
+        await env.respond(0, historyResponse('queued skin', 'pending'));
+        links = linkHrefs(env.node);
+        assert.ok(links.some(link => link.href === '/skin/collection' && link.text === 'Manage Skins'));
+        assert.ok(links.some(link => link.href === '/skin/' && link.text === 'Browse public skins while waiting'));
+
+        // Completed history hides waiting Discover prompt while keeping Collection link
+        await React.act(() => { for (const tick of env.timers) tick(); });
+        await env.respond(1, historyResponse('finished skin', 'success'));
+        links = linkHrefs(env.node);
+        assert.deepEqual(links, [{ href: '/skin/collection', text: 'Manage Skins' }]);
+    } finally { await env.close(); }
 });

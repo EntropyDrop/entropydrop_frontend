@@ -7,7 +7,7 @@ import { PageContainer } from '../components/PageContainer';
 import { Footer } from '../components/Footer';
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Icon } from '@iconify/react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { type LangData } from '../constants/lang'
 import { SEO } from '../components/SEO'
 import { Skin2D } from '../components/utils'
@@ -716,6 +716,14 @@ export function GeneratePage({ current }: GeneratePageProps) {
                             {current.generate.loginPrompt}
                         </p>
                     </div>
+                    <Link
+                        to="/skin/"
+                        className={`mt-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/15 hover:border-[#3c8527]/70 text-white/85 hover:text-white text-xs transition-all flex items-center gap-2 no-underline ${current.fontClass}`}
+                    >
+                        <Icon icon="pixelarticons:image-new" className="text-sm text-[#a6df7a]" />
+                        <span>{current.generate.discoverPublicSkins}</span>
+                        <Icon icon="pixelarticons:chevron-right" className="text-xs opacity-70" />
+                    </Link>
                 </div>
                 <Footer current={current} />
             </PageContainer>
@@ -738,15 +746,34 @@ export function GeneratePage({ current }: GeneratePageProps) {
             <div className="flex min-h-full w-full shrink-0 flex-col gap-3 lg:h-full lg:flex-row lg:gap-6">
                 {/* Left: History Sidebar */}
                 <div className="w-full lg:w-80 flex flex-col gap-4 order-last lg:order-first border-t lg:border-t-0 lg:border-r border-white/10 pt-4 lg:pt-0 lg:pr-6 shrink-0 h-auto lg:h-full">
-                    <h3 className={`text-white text-sm lg:text-lg m-0 flex items-center gap-2 opacity-80 lg:opacity-100 ${current.fontClass}`}>
-                        <Icon icon="pixelarticons:book-open" /> {current.generate.historyTitle}
-                    </h3>
+                    <div className="flex items-center justify-between gap-2 shrink-0">
+                        <h3 className={`text-white text-sm lg:text-lg m-0 flex items-center gap-2 opacity-80 lg:opacity-100 min-w-0 truncate ${current.fontClass}`}>
+                            <Icon icon="pixelarticons:book-open" className="shrink-0" /> {current.generate.historyTitle}
+                        </h3>
+                        <Link
+                            to="/skin/collection"
+                            className={`shrink-0 px-2.5 py-1 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-[#3c8527]/60 text-white/75 hover:text-white text-[10px] lg:text-xs transition-all flex items-center gap-1.5 no-underline ${current.fontClass}`}
+                        >
+                            <Icon icon="pixelarticons:folder" className="text-xs lg:text-sm text-[#a6df7a]" />
+                            <span>{current.generate.manageSkins}</span>
+                        </Link>
+                    </div>
 
                     <div className="flex flex-col gap-3 pb-2 custom-scrollbar lg:flex-1 overflow-y-auto">
                         {history.length === 0 ? (
-                            <div className="text-white flex flex-col items-center justify-center h-24 lg:h-full w-full opacity-20 text-[10px] gap-2 shrink-0">
-                                <Icon icon="pixelarticons:notes-delete" className="text-xl lg:text-2xl" />
-                                <span className={current.fontClass}>{current.generate.historyEmpty}</span>
+                            <div className="text-white flex flex-col items-center justify-center py-6 lg:py-0 lg:h-full w-full gap-3 shrink-0">
+                                <div className="flex flex-col items-center gap-2 opacity-25 text-[10px]">
+                                    <Icon icon="pixelarticons:notes-delete" className="text-xl lg:text-2xl" />
+                                    <span className={current.fontClass}>{current.generate.historyEmpty}</span>
+                                </div>
+                                <Link
+                                    to="/skin/"
+                                    className={`px-3 py-1.5 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-[#3c8527]/60 text-white/70 hover:text-white text-[10px] lg:text-xs transition-all flex items-center gap-1.5 no-underline ${current.fontClass}`}
+                                >
+                                    <Icon icon="pixelarticons:image-new" className="text-xs text-[#a6df7a]" />
+                                    <span>{current.generate.discoverPublicSkins}</span>
+                                    <Icon icon="pixelarticons:chevron-right" className="text-xs opacity-70" />
+                                </Link>
                             </div>
                         ) : (
                             <>
@@ -866,6 +893,16 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                                 );
                                             })}
                                         </div>
+                                        <Link
+                                            to="/skin/"
+                                            className={`px-2.5 py-2 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-[#3c8527]/60 text-white/75 hover:text-white text-[10px] transition-all flex items-center justify-between gap-2 no-underline group ${current.fontClass}`}
+                                        >
+                                            <span className="flex items-center gap-1.5 min-w-0">
+                                                <Icon icon="pixelarticons:image-new" className="text-xs text-[#a6df7a] shrink-0" />
+                                                <span className="truncate">{current.generate.discoverWhileWaiting}</span>
+                                            </span>
+                                            <Icon icon="pixelarticons:chevron-right" className="text-xs text-white/50 group-hover:text-white shrink-0" />
+                                        </Link>
                                     </div>
                                 )}
 
