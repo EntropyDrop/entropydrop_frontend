@@ -287,7 +287,27 @@ async function mountEditPage({ initialPixels, openSymmetryFix = false, lang = 'z
     window.HTMLCanvasElement.prototype.getContext = function () {
         const buf = getBuf(this);
         return {
-            clearRect() { buf.fill(0); },
+            fillStyle: '#000000',
+            clearRect(x = 0, y = 0, w = 64, h = 64) {
+                for (let py = y; py < y + h; py++) {
+                    for (let px = x; px < x + w; px++) {
+                        const d = (py * 64 + px) * 4;
+                        buf[d] = buf[d + 1] = buf[d + 2] = buf[d + 3] = 0;
+                    }
+                }
+            },
+            fillRect(x, y, w, h) {
+                const hex = String(this.fillStyle || '#000000').replace('#', '');
+                const r = parseInt(hex.slice(0, 2), 16) || 0;
+                const g = parseInt(hex.slice(2, 4), 16) || 0;
+                const b = parseInt(hex.slice(4, 6), 16) || 0;
+                for (let py = y; py < y + h; py++) {
+                    for (let px = x; px < x + w; px++) {
+                        const d = (py * 64 + px) * 4;
+                        buf[d] = r; buf[d + 1] = g; buf[d + 2] = b; buf[d + 3] = 255;
+                    }
+                }
+            },
             drawImage(src) {
                 if (src && src._pixels) buf.set(src._pixels);
             },
@@ -326,12 +346,14 @@ async function mountEditPage({ initialPixels, openSymmetryFix = false, lang = 'z
 
     const mcSnapshots = [];
     const imageLoads = [];
+    const mcPropsHistory = [];
     const visuals = {
         Icon: ({ icon }) => React.createElement('svg', { 'data-icon': icon }),
-        MC: ({ texture, mode }) => {
-            const pixels = texture?.image ? new Uint8ClampedArray(getBuf(texture.image)) : null;
-            mcSnapshots.push({ mode, pixels });
-            return React.createElement('div', { 'data-mc-preview': mode });
+        MC: props => {
+            mcPropsHistory.push(props);
+            const pixels = props.texture?.image ? new Uint8ClampedArray(getBuf(props.texture.image)) : null;
+            mcSnapshots.push({ mode: props.mode, pixels });
+            return React.createElement('div', { 'data-mc-preview': props.mode });
         },
         CanvasTexture: class {
             constructor(image) { this.image = image; this.needsUpdate = false; }
@@ -417,6 +439,7 @@ async function mountEditPage({ initialPixels, openSymmetryFix = false, lang = 'z
         document: window.document,
         current,
         mcSnapshots,
+        mcPropsHistory,
         getEditorCanvasPixels,
         cleanup: async () => {
             await React.act(async () => root.unmount());
@@ -551,6 +574,56 @@ test('EditPage auto-opens SymmetryFixModal when navigated with openSymmetryFix: 
         assert.ok(reopened);
         assert.equal(reopened.querySelector('[data-symmetry-fix-apply="true"]').disabled, true);
         assert.ok(reopened.textContent.includes(env.current.edit.symmetryFix.headSymmetric));
+    } finally {
+        await env.cleanup();
+    }
+});
+
+test('EditPage color picker shows live original-color preview, picks exact unlit sRGB hex, and never paints during pick', async () => {
+    const initialPixels = makeBaseSkin();
+    // Exact known unlit original sRGB colors on outer head (45, 10) and inner head (9, 11)
+    setPx(initialPixels, 45, 10, [0x8c, 0x48, 0x28, 255]);
+    setPx(initialPixels, 9, 11, [0x2d, 0x6e, 0xd2, 255]);
+
+    const env = await mountEditPage({ initialPixels, openSymmetryFix: false, lang: 'zh' });
+    try {
+        const latestEditorMC = () => env.mcPropsHistory.filter(p => p.mode === 'plane').at(-1);
+
+        // Before switching to picker, simulate a pencil hover preview on (45, 10)
+        await React.act(async () => latestEditorMC().onHover(45, 10));
+        // Switching to picker must immediately restore the hover preview pixel on canvas!
+        const pickerBtn = env.document.querySelector(`button[title="${env.current.edit.colorPicker}"]`);
+        assert.ok(pickerBtn);
+        await React.act(async () => pickerBtn.click());
+        assert.deepEqual(getPx(env.getEditorCanvasPixels(), 45, 10), [0x8c, 0x48, 0x28, 255], 'switching to picker restores hover pixel');
+
+        // In picker mode, onPaint/onHover are disabled and onPick/onPickHover are enabled
+        assert.equal(latestEditorMC().onPaint, undefined);
+        assert.equal(latestEditorMC().onHover, undefined);
+        assert.equal(typeof latestEditorMC().onPick, 'function');
+        assert.equal(typeof latestEditorMC().onPickHover, 'function');
+
+        // Live picker hover shows original hex & layer badge without modifying canvas
+        await React.act(async () => latestEditorMC().onPickHover(45, 10, true));
+        const preview = env.document.querySelector('[data-picker-preview="true"]');
+        assert.ok(preview, 'picker hover readout renders');
+        assert.ok(preview.textContent.includes('#8C4828'));
+        assert.ok(preview.textContent.includes(env.current.edit.pickerOuterLayer));
+
+        // Picking outer pixel sets exact original hex #8c4828, clears preview, and returns to pencil
+        await React.act(async () => latestEditorMC().onPick(45, 10, true));
+        const colorInput = env.document.querySelector('input[type="color"]');
+        assert.equal(colorInput.value, '#8c4828', 'picks exact unlit original sRGB color');
+        assert.equal(env.document.querySelector('[data-picker-preview="true"]'), null);
+        assert.equal(typeof latestEditorMC().onPaint, 'function', 'returns to pencil tool after picking');
+        assert.deepEqual(getPx(env.getEditorCanvasPixels(), 45, 10), [0x8c, 0x48, 0x28, 255], 'picking never mutates skin pixels');
+
+        // Pick inner pixel (9, 11) -> exact original #2d6ed2
+        await React.act(async () => pickerBtn.click());
+        await React.act(async () => latestEditorMC().onPickHover(9, 11, false));
+        assert.ok(env.document.querySelector('[data-picker-preview="true"]').textContent.includes(env.current.edit.pickerInnerLayer));
+        await React.act(async () => latestEditorMC().onPick(9, 11, false));
+        assert.equal(colorInput.value, '#2d6ed2');
     } finally {
         await env.cleanup();
     }

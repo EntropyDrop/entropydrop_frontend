@@ -716,6 +716,8 @@ export default {
         kmeansClusters: 'Target Colors (K)',
         kmeansDescription: 'Merge similar colors using K-Means to make skin colors cleaner and more pixelated.',
         kmeansPalettePreview: 'Palette Preview',
+        pickerOuterLayer: 'Overlay',
+        pickerInnerLayer: 'Base',
         symmetryFix: {
             button: 'Fix Asymmetry',
             buttonHint: 'Fix left-right outer-layer protrusion asymmetry',

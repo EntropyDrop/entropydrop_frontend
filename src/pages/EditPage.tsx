@@ -202,6 +202,7 @@ export function EditPage({ current }: EditPageProps) {
     const [currentColor, setCurrentColor] = useState('#ff0000');
     const [isEmptyModel, setIsEmptyModel] = useState(!passedTextureUrl);
     const [tool, setTool] = useState<'pencil' | 'eraser' | 'picker'>('pencil');
+    const [pickerPreview, setPickerPreview] = useState<{ x: number; y: number; hex: string; isOverlay: boolean } | null>(null);
     const [recentColors, setRecentColors] = useState<string[]>([]);
     const previewMode = 'plane';
     const [previewAction] = useState<'idle' | 'walk' | 'dance'>('idle');
@@ -466,6 +467,7 @@ export function EditPage({ current }: EditPageProps) {
         img.src = passedTextureUrl;
         img.onload = () => {
             setIsEmptyModel(false);
+            c.imageSmoothingEnabled = false;
             c.clearRect(0, 0, 64, 64);
             if (img.width === 64 && img.height === 32) {
                 c.drawImage(img, 0, 0);
@@ -500,6 +502,48 @@ export function EditPage({ current }: EditPageProps) {
         }
     }, [parentSkinId, passedTextureUrl]);
 
+    const readOriginalPixelHex = (x: number, y: number): string | null => {
+        if (!ctx || x < 0 || x >= 64 || y < 0 || y >= 64) return null;
+        const pixel = (hoverRef.current && hoverRef.current.x === x && hoverRef.current.y === y)
+            ? hoverRef.current.savedData.data
+            : ctx.getImageData(x, y, 1, 1).data;
+        if (pixel[3] < 128) return null;
+        const r = pixel[0].toString(16).padStart(2, '0');
+        const g = pixel[1].toString(16).padStart(2, '0');
+        const b = pixel[2].toString(16).padStart(2, '0');
+        return `#${r}${g}${b}`;
+    };
+
+    const pickPixel = (x: number, y: number) => {
+        if (!ctx) return;
+        if (hoverRef.current) {
+            ctx.putImageData(hoverRef.current.savedData, hoverRef.current.x, hoverRef.current.y);
+            hoverRef.current = null;
+            if (texture) {
+                texture.needsUpdate = true;
+                setUpdateTrigger(prev => prev + 1);
+            }
+        }
+        const hex = readOriginalPixelHex(x, y);
+        if (!hex) return;
+        setCurrentColor(hex);
+        setPickerPreview(null);
+        setTool('pencil');
+    };
+
+    const handlePickHover = (x: number, y: number, isOverlay: boolean) => {
+        const hex = readOriginalPixelHex(x, y);
+        if (!hex) {
+            setPickerPreview(prev => (prev ? null : prev));
+            return;
+        }
+        setPickerPreview(prev => (
+            prev && prev.x === x && prev.y === y && prev.hex === hex && prev.isOverlay === isOverlay
+                ? prev
+                : { x, y, hex, isOverlay }
+        ));
+    };
+
     const paintPixel = (x: number, y: number) => {
         if (!ctx) return;
         if (x >= 0 && x < 64 && y >= 0 && y < 64) {
@@ -511,51 +555,19 @@ export function EditPage({ current }: EditPageProps) {
                 hoverRef.current = null;
             }
 
+            if (tool === 'picker') {
+                pickPixel(x, y);
+                return;
+            }
+
             const isOverlay = isOverlayPixel(x, y);
 
             // When overlay is checked, pencil and eraser can ONLY act on outer layer skin (overlay)
-            if (showOverlay && !isOverlay && tool !== 'picker') {
+            if (showOverlay && !isOverlay) {
                 return;
             }
             // When overlay is unchecked, pencil can only act on inner layer
-            if (!showOverlay && isOverlay && tool !== 'picker') {
-                return;
-            }
-
-            if (tool === 'picker') {
-                let pixel = ctx.getImageData(x, y, 1, 1).data;
-
-                if (pixel[3] === 0) {
-                    // If the overlay layer is transparent, try to convert to the corresponding inner layer coordinates for secondary color picking
-                    let pickX = x;
-                    let pickY = y;
-
-                    if (x >= 32 && x < 64 && y >= 0 && y < 16) {
-                        pickX = x - 32; // Head overlay -> Head
-                    } else if (y >= 32 && y < 48) {
-                        if (x >= 0 && x < 16) pickY = y - 16;    // Right leg overlay -> Right leg
-                        else if (x >= 16 && x < 40) pickY = y - 16; // Torso overlay -> Torso
-                        else if (x >= 40 && x < 56) pickY = y - 16; // Right arm overlay -> Right arm
-                    } else if (y >= 48 && y < 64) {
-                        if (x >= 0 && x < 16) pickX = x + 16;    // Left leg overlay -> Left leg
-                        else if (x >= 48 && x < 64) pickX = x - 16; // Left arm overlay -> Left arm
-                    }
-
-                    if (pickX !== x || pickY !== y) {
-                        pixel = ctx.getImageData(pickX, pickY, 1, 1).data;
-                    }
-                }
-
-                if (pixel[3] === 0) {
-                    setTool('eraser');
-                } else {
-                    const r = pixel[0].toString(16).padStart(2, '0');
-                    const g = pixel[1].toString(16).padStart(2, '0');
-                    const b = pixel[2].toString(16).padStart(2, '0');
-                    const hex = `#${r}${g}${b}`;
-                    setCurrentColor(hex);
-                    setTool('pencil');
-                }
+            if (!showOverlay && isOverlay) {
                 return;
             }
 
@@ -709,6 +721,7 @@ export function EditPage({ current }: EditPageProps) {
     };
 
     const handleHoverEnd = () => {
+        setPickerPreview(prev => (prev ? null : prev));
         if (!ctx || !hoverRef.current) return;
         ctx.putImageData(hoverRef.current.savedData, hoverRef.current.x, hoverRef.current.y);
         hoverRef.current = null;
@@ -716,6 +729,11 @@ export function EditPage({ current }: EditPageProps) {
             texture.needsUpdate = true;
             setUpdateTrigger(prev => prev + 1);
         }
+    };
+
+    const selectTool = (nextTool: 'pencil' | 'eraser' | 'picker') => {
+        handleHoverEnd();
+        setTool(nextTool);
     };
 
 
@@ -727,8 +745,10 @@ export function EditPage({ current }: EditPageProps) {
         if (!tempCtx) return;
         tempCanvas.width = img.width;
         tempCanvas.height = img.height;
+        tempCtx.imageSmoothingEnabled = false;
         tempCtx.drawImage(img, 0, 0);
 
+        ctx.imageSmoothingEnabled = false;
         ctx.clearRect(0, 0, 64, 64);
         if (img.height === 32) {
             ctx.drawImage(img, 0, 0);
@@ -947,11 +967,30 @@ export function EditPage({ current }: EditPageProps) {
 
                         {!isEmptyModel && texture && (
                             <>
-                                <MC texture={texture} updateTrigger={updateTrigger} mode={previewMode} action={previewAction} visibleParts={visibleParts} showOverlay={showOverlay} onPaint={paintPixel} onPaintEnd={handlePaintEnd} onHover={handleHover} onHoverEnd={handleHoverEnd} flatLighting={!lightingEnabled} litMaterials={lightingEnabled} unifiedArms />
+                                <MC
+                                    texture={texture}
+                                    updateTrigger={updateTrigger}
+                                    mode={previewMode}
+                                    action={previewAction}
+                                    visibleParts={visibleParts}
+                                    showOverlay={showOverlay}
+                                    onPaint={tool === 'picker' ? undefined : paintPixel}
+                                    onPaintEnd={handlePaintEnd}
+                                    onHover={tool === 'picker' ? undefined : handleHover}
+                                    onHoverEnd={handleHoverEnd}
+                                    onPick={tool === 'picker' ? pickPixel : undefined}
+                                    onPickHover={tool === 'picker' ? handlePickHover : undefined}
+                                    flatLighting={!lightingEnabled}
+                                    litMaterials={lightingEnabled}
+                                    unifiedArms
+                                />
                                 {/* Floating Tools on Left-Center (Desktop) or Bottom-Left Above Palette (Mobile) */}
                                 <div className="absolute z-20 flex flex-col items-start gap-1.5 pointer-events-auto lg:left-4 lg:top-1/2 lg:-translate-y-1/2 max-lg:bottom-20 max-lg:left-4">
                                     <button
-                                        onClick={() => setShowOverlay(!showOverlay)}
+                                        onClick={() => {
+                                            setPickerPreview(null);
+                                            setShowOverlay(!showOverlay);
+                                        }}
                                         className={`p-1.5 px-2 bg-black/60 backdrop-blur-md border text-white cursor-pointer hover:bg-black/80 flex items-center gap-1.5 transition-all outline-none ${current.fontClass} ${showOverlay ? 'border-[#4ea632]/80 bg-[#4ea632]/10' : 'border-white/10'}`}
                                     >
                                         <div className={`w-4 h-4 border flex items-center justify-center transition-all duration-200 ${showOverlay ? 'border-white bg-[#4ea632]' : 'border-white/20 bg-transparent'}`}>
@@ -964,21 +1003,21 @@ export function EditPage({ current }: EditPageProps) {
 
                                     <div className="flex flex-col gap-2 bg-black/60 backdrop-blur-md p-2 border border-white/10">
                                         <button
-                                            onClick={() => setTool('pencil')}
+                                            onClick={() => selectTool('pencil')}
                                             className={`p-2 border cursor-pointer ${tool === 'pencil' ? 'bg-[#3c8527] border-black text-white' : 'bg-white/5 border-white/10 text-white/60 hover:bg-white/10'}`}
                                             title={current.edit.pencil}
                                         >
                                             <Icon icon="pixelarticons:edit" className="text-base" />
                                         </button>
                                         <button
-                                            onClick={() => setTool('eraser')}
+                                            onClick={() => selectTool('eraser')}
                                             className={`p-2 border cursor-pointer ${tool === 'eraser' ? 'bg-[#3c8527] border-black text-white' : 'bg-white/5 border-white/10 text-white/60 hover:bg-white/10'}`}
                                             title={current.edit.eraser}
                                         >
                                             <Icon icon="pixelarticons:eraser" className="text-base" />
                                         </button>
                                         <button
-                                            onClick={() => setTool('picker')}
+                                            onClick={() => selectTool('picker')}
                                             className={`p-2 border cursor-pointer ${tool === 'picker' ? 'bg-[#3c8527] border-black text-white' : 'bg-white/5 border-white/10 text-white/60 hover:bg-white/10'}`}
                                             title={current.edit.colorPicker}
                                         >
@@ -1258,6 +1297,25 @@ export function EditPage({ current }: EditPageProps) {
                                         </>
                                     )}
                                 </div>
+
+                                {tool === 'picker' && pickerPreview && (
+                                    <div
+                                        data-picker-preview="true"
+                                        className={`pointer-events-none absolute bottom-20 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 border border-white/20 bg-black/80 px-2.5 py-1.5 text-[11px] text-white backdrop-blur-md shadow-xl ${current.fontClass}`}
+                                    >
+                                        <span
+                                            className="inline-block w-4 h-4 border border-white/40 shrink-0"
+                                            style={{ backgroundColor: pickerPreview.hex }}
+                                            aria-hidden="true"
+                                        />
+                                        <span className="font-mono tracking-wider text-white/95">
+                                            {pickerPreview.hex.toUpperCase()}
+                                        </span>
+                                        <span className="border border-white/15 bg-white/10 px-1.5 py-0.5 text-[10px] text-white/75">
+                                            {pickerPreview.isOverlay ? current.edit.pickerOuterLayer : current.edit.pickerInnerLayer}
+                                        </span>
+                                    </div>
+                                )}
 
                                 {/* Floating Palette Bottom Center */}
                                 <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-row items-center gap-1.5 bg-black/60 backdrop-blur-md p-1.5 border border-white/10 pointer-events-auto w-[92%] max-w-[300px] sm:w-auto sm:max-w-xl shadow-2xl">

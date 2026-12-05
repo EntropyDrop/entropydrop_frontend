@@ -284,3 +284,130 @@ test('missing limb faces use hidden MeshBasicMaterial instead of MeshStandardMat
     assert.equal(typeof litCanvas.props.onCreated, 'function');
     assert.equal(MC({ flatLighting: true }).props.shadows, false);
 });
+
+function buildThreeSubtree(node) {
+    if (!node || typeof node !== 'object') return null;
+    if (node.type === 'group') {
+        const group = new THREE.Group();
+        if (node.props.position) group.position.set(...node.props.position);
+        if (node.props.scale) {
+            if (Array.isArray(node.props.scale)) group.scale.set(...node.props.scale);
+            else group.scale.setScalar(node.props.scale);
+        }
+        if (node.props.visible !== undefined) group.visible = Boolean(node.props.visible);
+        const children = Array.isArray(node.props.children) ? node.props.children : [node.props.children];
+        for (const child of children.flat(Infinity)) {
+            const built = buildThreeSubtree(child);
+            if (built) group.add(built);
+        }
+        return group;
+    }
+    if (node.type === 'mesh') {
+        let geometry = node.props.geometry;
+        if (!geometry) {
+            const box = findAll(node, n => n.type === 'boxGeometry')[0];
+            if (box) geometry = new THREE.BoxGeometry(...box.props.args);
+        }
+        if (!geometry) return null;
+        const mesh = new THREE.Mesh(geometry, node.props.material);
+        if (node.props.position) mesh.position.set(...node.props.position);
+        if (node.props.visible !== undefined) mesh.visible = Boolean(node.props.visible);
+        if (node.props.userData) mesh.userData = { ...node.props.userData };
+        return mesh;
+    }
+    return null;
+}
+
+test('3D color picker raycasts front-to-back through transparent/overlapping/DoubleSide layers without parallax error', () => {
+    const data = new Uint8ClampedArray(64 * 64 * 4);
+    const setPx = (x, y, rgba) => {
+        const idx = (y * 64 + x) * 4;
+        data[idx] = rgba[0]; data[idx + 1] = rgba[1]; data[idx + 2] = rgba[2]; data[idx + 3] = rgba[3];
+    };
+    // Fill opaque inner head front (8..15, 8..15), body front (20..27, 20..31), leftArm front (36..39, 52..63)
+    for (let y = 8; y < 16; y++) for (let x = 8; x < 16; x++) setPx(x, y, [220, 180, 150, 255]);
+    for (let y = 20; y < 32; y++) for (let x = 20; x < 28; x++) setPx(x, y, [50, 140, 90, 255]);
+    for (let y = 52; y < 64; y++) for (let x = 36; x < 40; x++) setPx(x, y, [200, 90, 90, 255]);
+
+    // 1. Opaque outer bang pixel on head overlay front at (45, 10) [col=5, row=2]
+    setPx(45, 10, [140, 72, 40, 255]);
+    // 2. Ghost semi-transparent pixel (< 128, invisible under WebGL alphaTest: 0.5) on head overlay front at (42, 11)
+    setPx(42, 11, [1, 2, 3, 100]);
+    // 3. Opaque outer pixel on leftArm overlay front (col=0 -> x=52, y=56), while body overlay is transparent
+    setPx(52, 56, [240, 210, 60, 255]);
+    // 4. Opaque outer pixel on head overlay BACK (DoubleSide inside wall) at (63, 8) [col=7, row=0 -> x=0, y=7, z=0]
+    setPx(63, 8, [90, 40, 180, 255]);
+
+    const texture = new THREE.Texture({ width: 64, height: 64, pixels: { width: 64, height: 64, data }, slim: false });
+    const picked = [];
+    const hovered = [];
+    const mountPicker = (overrides = {}) => {
+        const tree = MinecraftCharacterInner({
+            texture,
+            mode: 'plane',
+            unifiedArms: true,
+            showOverlay: true,
+            onPick: (x, y, isOverlay) => picked.push({ x, y, isOverlay }),
+            onPickHover: (x, y, isOverlay) => hovered.push({ x, y, isOverlay }),
+            ...overrides,
+        });
+        const sceneGroup = buildThreeSubtree(tree);
+        sceneGroup.updateMatrixWorld(true);
+        tree.props.ref.current = sceneGroup;
+        const clickHandlerMesh = findAll(tree, n => n.type === 'mesh' && n.props.onClick)[0];
+        return { tree, sceneGroup, clickHandlerMesh };
+    };
+
+    const camOrigin = new THREE.Vector3(25, 25, 25);
+    const firePick = (ctx, target, delta = 0) => {
+        const dir = target.clone().sub(camOrigin).normalize();
+        const ray = new THREE.Ray(camOrigin.clone(), dir);
+        let stopped = false;
+        ctx.clickHandlerMesh.props.onClick({ ray, delta, stopPropagation: () => { stopped = true; } });
+        return stopped;
+    };
+
+    const ctx = mountPicker();
+
+    // Case A: Aim directly at inner face eye (-2.5, 20.5, 4.0) [inner col=1, row=3 -> (9, 11)].
+    // Overlay ray hits col=2, row=3 -> (42, 11) which has ghost alpha=100 (< 128).
+    // Must skip ghost overlay AND avoid parallax shift, landing on exact inner pixel (9, 11)!
+    firePick(ctx, new THREE.Vector3(-2.5, 20.5, 4.0));
+    assert.deepEqual(picked.at(-1), { x: 9, y: 11, isOverlay: false });
+
+    // Case B: Aim at inner face chin (-3.2, 16.5, 4.0) [inner col=0, row=7 -> (8, 15)].
+    // Transparent overlay hits (col=1, row=6) due to parallax, but picker must hit exact inner (8, 15)!
+    firePick(ctx, new THREE.Vector3(-3.2, 16.5, 4.0));
+    assert.deepEqual(picked.at(-1), { x: 8, y: 15, isOverlay: false });
+
+    // Case C: Aim directly at opaque outer bang pixel (col=5, row=2 on 9x9x9 head front: x=+1.6875, y=21.6875, z=4.5).
+    // Must pick outer layer (45, 10) and NEVER penetrate to inner layer!
+    firePick(ctx, new THREE.Vector3(1.6875, 21.6875, 4.5));
+    assert.deepEqual(picked.at(-1), { x: 45, y: 10, isOverlay: true });
+
+    // Case D: Aim at overlapping torso/leftArm overlay seam (3.9, 12.0, 2.25) where bodyOverlay is transparent
+    // and leftArmOverlay is opaque at (52, 56). Must pick leftArmOverlay instead of penetrating to body base!
+    firePick(ctx, new THREE.Vector3(3.9, 12.0, 2.25));
+    assert.deepEqual(picked.at(-1), { x: 52, y: 56, isOverlay: true });
+
+    // Case E: Orbit drag (delta > 5) must NOT trigger a pick
+    const countBeforeDrag = picked.length;
+    firePick(ctx, new THREE.Vector3(1.6875, 21.6875, 4.5), 12);
+    assert.equal(picked.length, countBeforeDrag, 'dragging to orbit in picker mode must not trigger pick');
+
+    // Case F: Live hover readout uses the exact same visible-pixel raycaster
+    const dirHover = new THREE.Vector3(1.6875, 21.6875, 4.5).sub(camOrigin).normalize();
+    ctx.clickHandlerMesh.props.onPointerMove({ ray: new THREE.Ray(camOrigin.clone(), dirHover), buttons: 0, stopPropagation() {} });
+    assert.deepEqual(hovered.at(-1), { x: 45, y: 10, isOverlay: true });
+
+    // Case G: With showOverlay=false, aiming at the outer bang spot skips hidden overlay and hits inner head
+    const noOverlayCtx = mountPicker({ showOverlay: false });
+    firePick(noOverlayCtx, new THREE.Vector3(1.6875, 21.6875, 4.5));
+    assert.equal(picked.at(-1).isOverlay, false, 'hidden overlay must not be picked when showOverlay is false');
+
+    // Case H: With visibleParts.head=false, aiming through hidden head hits visible body behind it
+    const noHeadCtx = mountPicker({ visibleParts: { head: false } });
+    firePick(noHeadCtx, new THREE.Vector3(0, 15.5, 2.0));
+    assert.equal(picked.at(-1).isOverlay, false);
+    assert.ok(picked.at(-1).x >= 20 && picked.at(-1).x < 28 && picked.at(-1).y >= 20 && picked.at(-1).y < 32, 'ray skips hidden head and hits torso');
+});

@@ -716,6 +716,8 @@ export default {
         kmeansClusters: '目标颜色数 (K)',
         kmeansDescription: '通过聚类算法合并相似颜色，使皮肤色彩更干净、像素化更纯粹。',
         kmeansPalettePreview: '调色盘预览',
+        pickerOuterLayer: '外层',
+        pickerInnerLayer: '内层',
         symmetryFix: {
             button: '修复非对称',
             buttonHint: '修复外层左右非对称凸起',

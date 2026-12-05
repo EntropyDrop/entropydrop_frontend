@@ -538,20 +538,74 @@ export type VisibleParts = {
     rightLeg?: boolean;
 };
 
-export function MinecraftCharacter({ textureUrl, texture, mode = 'voxel', action = 'idle', fbxUrl, visibleParts = {}, showOverlay = true, updateTrigger = 0, showEdges = false, litMaterials = false, unifiedArms = false, onPaint, onHover, onHoverEnd }: { textureUrl?: string, texture?: THREE.Texture, mode?: 'voxel' | 'plane' | 'cute', action?: 'idle' | 'walk' | 'walking' | 'dance', fbxUrl?: string, visibleParts?: VisibleParts, showOverlay?: boolean, updateTrigger?: number, showEdges?: boolean, litMaterials?: boolean, unifiedArms?: boolean, onPaint?: (x: number, y: number) => void, onHover?: (x: number, y: number) => void, onHoverEnd?: () => void }) {
+type SkinTextureSource = {
+    width?: number;
+    height?: number;
+    pixels?: ImageData;
+    getContext?: HTMLCanvasElement['getContext'];
+};
+
+type PickHit = {
+    x: number;
+    y: number;
+    isOverlay: boolean;
+};
+
+type RayHitLike = {
+    object?: THREE.Object3D;
+    face?: THREE.Face | null;
+    faceIndex?: number | null;
+    uv?: THREE.Vector2;
+};
+
+const SKIN_ALPHA_TEST_CUTOFF = 128;
+
+function readSourceRgbaData(texture: THREE.Texture): { data: Uint8ClampedArray; width: number; height: number } | null {
+    const img = texture.image as SkinTextureSource | undefined;
+    if (!img) return null;
+    if (typeof img.getContext === 'function') {
+        const width = img.width || 64;
+        const height = img.height || 64;
+        if (width <= 0 || height <= 0) return null;
+        const ctx = img.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return null;
+        const imageData = ctx.getImageData(0, 0, width, height);
+        return { data: imageData.data, width: imageData.width || width, height: imageData.height || height };
+    }
+    if (img.pixels?.data) {
+        return {
+            data: img.pixels.data,
+            width: img.pixels.width || img.width || 64,
+            height: img.pixels.height || img.height || 64,
+        };
+    }
+    return null;
+}
+
+function isObjectVisibleInTree(object: THREE.Object3D | null | undefined, stopAt: THREE.Object3D | null): boolean {
+    let current: THREE.Object3D | null | undefined = object;
+    while (current) {
+        if (current.visible === false) return false;
+        if (current === stopAt) break;
+        current = current.parent;
+    }
+    return true;
+}
+
+export function MinecraftCharacter({ textureUrl, texture, mode = 'voxel', action = 'idle', fbxUrl, visibleParts = {}, showOverlay = true, updateTrigger = 0, showEdges = false, litMaterials = false, unifiedArms = false, onPaint, onHover, onHoverEnd, onPick, onPickHover }: { textureUrl?: string, texture?: THREE.Texture, mode?: 'voxel' | 'plane' | 'cute', action?: 'idle' | 'walk' | 'walking' | 'dance', fbxUrl?: string, visibleParts?: VisibleParts, showOverlay?: boolean, updateTrigger?: number, showEdges?: boolean, litMaterials?: boolean, unifiedArms?: boolean, onPaint?: (x: number, y: number) => void, onHover?: (x: number, y: number) => void, onHoverEnd?: () => void, onPick?: (x: number, y: number, isOverlay: boolean) => void, onPickHover?: (x: number, y: number, isOverlay: boolean) => void }) {
     if (texture) {
-        return <MinecraftCharacterInner texture={texture} mode={mode} action={action} fbxUrl={fbxUrl} visibleParts={visibleParts} showOverlay={showOverlay} updateTrigger={updateTrigger} showEdges={showEdges} litMaterials={litMaterials} unifiedArms={unifiedArms} onPaint={onPaint} onHover={onHover} onHoverEnd={onHoverEnd} />
+        return <MinecraftCharacterInner texture={texture} mode={mode} action={action} fbxUrl={fbxUrl} visibleParts={visibleParts} showOverlay={showOverlay} updateTrigger={updateTrigger} showEdges={showEdges} litMaterials={litMaterials} unifiedArms={unifiedArms} onPaint={onPaint} onHover={onHover} onHoverEnd={onHoverEnd} onPick={onPick} onPickHover={onPickHover} />
     }
     if (!textureUrl) return null
-    return <MinecraftCharacterWithUrl textureUrl={textureUrl} mode={mode} action={action} fbxUrl={fbxUrl} visibleParts={visibleParts} showOverlay={showOverlay} showEdges={showEdges} litMaterials={litMaterials} unifiedArms={unifiedArms} onPaint={onPaint} onHover={onHover} onHoverEnd={onHoverEnd} />
+    return <MinecraftCharacterWithUrl textureUrl={textureUrl} mode={mode} action={action} fbxUrl={fbxUrl} visibleParts={visibleParts} showOverlay={showOverlay} showEdges={showEdges} litMaterials={litMaterials} unifiedArms={unifiedArms} onPaint={onPaint} onHover={onHover} onHoverEnd={onHoverEnd} onPick={onPick} onPickHover={onPickHover} />
 }
 
-function MinecraftCharacterWithUrl({ textureUrl, mode, action, fbxUrl, visibleParts, showOverlay = true, showEdges = false, litMaterials = false, unifiedArms = false, onPaint, onHover, onHoverEnd }: { textureUrl: string, mode: 'voxel' | 'plane' | 'cute', action: 'idle' | 'walk' | 'walking' | 'dance', fbxUrl?: string, visibleParts: VisibleParts, showOverlay?: boolean, showEdges?: boolean, litMaterials?: boolean, unifiedArms?: boolean, onPaint?: (x: number, y: number) => void, onHover?: (x: number, y: number) => void, onHoverEnd?: () => void }) {
+function MinecraftCharacterWithUrl({ textureUrl, mode, action, fbxUrl, visibleParts, showOverlay = true, showEdges = false, litMaterials = false, unifiedArms = false, onPaint, onHover, onHoverEnd, onPick, onPickHover }: { textureUrl: string, mode: 'voxel' | 'plane' | 'cute', action: 'idle' | 'walk' | 'walking' | 'dance', fbxUrl?: string, visibleParts: VisibleParts, showOverlay?: boolean, showEdges?: boolean, litMaterials?: boolean, unifiedArms?: boolean, onPaint?: (x: number, y: number) => void, onHover?: (x: number, y: number) => void, onHoverEnd?: () => void, onPick?: (x: number, y: number, isOverlay: boolean) => void, onPickHover?: (x: number, y: number, isOverlay: boolean) => void }) {
     const loadedTexture = useTexture(textureUrl);
-    return <MinecraftCharacterInner texture={loadedTexture} mode={mode} action={action} fbxUrl={fbxUrl} visibleParts={visibleParts} showOverlay={showOverlay} showEdges={showEdges} litMaterials={litMaterials} unifiedArms={unifiedArms} onPaint={onPaint} onHover={onHover} onHoverEnd={onHoverEnd} />
+    return <MinecraftCharacterInner texture={loadedTexture} mode={mode} action={action} fbxUrl={fbxUrl} visibleParts={visibleParts} showOverlay={showOverlay} showEdges={showEdges} litMaterials={litMaterials} unifiedArms={unifiedArms} onPaint={onPaint} onHover={onHover} onHoverEnd={onHoverEnd} onPick={onPick} onPickHover={onPickHover} />
 }
 
-export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idle', fbxUrl, visibleParts = {}, showOverlay = true, updateTrigger = 0, showEdges = false, litMaterials = false, unifiedArms = false, onPaint, onHover, onHoverEnd }: { texture: THREE.Texture, mode?: 'voxel' | 'plane' | 'cute', action?: 'idle' | 'walk' | 'walking' | 'dance', fbxUrl?: string, visibleParts?: VisibleParts, showOverlay?: boolean, updateTrigger?: number, showEdges?: boolean, litMaterials?: boolean, unifiedArms?: boolean, onPaint?: (x: number, y: number) => void, onHover?: (x: number, y: number) => void, onHoverEnd?: () => void }) {
+export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idle', fbxUrl, visibleParts = {}, showOverlay = true, updateTrigger = 0, showEdges = false, litMaterials = false, unifiedArms = false, onPaint, onHover, onHoverEnd, onPick, onPickHover }: { texture: THREE.Texture, mode?: 'voxel' | 'plane' | 'cute', action?: 'idle' | 'walk' | 'walking' | 'dance', fbxUrl?: string, visibleParts?: VisibleParts, showOverlay?: boolean, updateTrigger?: number, showEdges?: boolean, litMaterials?: boolean, unifiedArms?: boolean, onPaint?: (x: number, y: number) => void, onHover?: (x: number, y: number) => void, onHoverEnd?: () => void, onPick?: (x: number, y: number, isOverlay: boolean) => void, onPickHover?: (x: number, y: number, isOverlay: boolean) => void }) {
     const isCute = mode === 'cute';
     const useUnifiedArms = unifiedArms && mode === 'plane' && action !== 'dance';
     const armSegmentHeight = useUnifiedArms ? 12 : isCute ? 4 : 6;
@@ -564,7 +618,8 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
     };
 
     const isMouseDownOnMesh = useRef(false);
-    const interactive = Boolean(onPaint || onHover);
+    const pickRaycasterRef = useRef<THREE.Raycaster | null>(null);
+    const interactive = Boolean(onPaint || onHover || onPick || onPickHover);
 
     useEffect(() => {
         const handleMouseUp = () => { isMouseDownOnMesh.current = false; };
@@ -572,14 +627,14 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
         return () => window.removeEventListener('mouseup', handleMouseUp);
     }, []);
 
-    const resolvePixelCoords = (part: CharacterPart, e: ThreeEvent<PointerEvent>, isOverlay = false): [number, number] | null => {
+    const resolvePixelCoordsForHit = (part: CharacterPart, hit: RayHitLike, isOverlay = false): [number, number] | null => {
         const actualIsOverlay = showOverlay ? isOverlay : false;
 
-        if (e.object?.userData?.cell && actualIsOverlay) {
-            const cell = e.object.userData.cell;
-            const faceIndex = (e.face && typeof e.face.materialIndex === 'number')
-                ? e.face.materialIndex
-                : (e.face ? Math.floor((e.faceIndex ?? 0) / 2) : 0);
+        if (hit.object?.userData?.cell && actualIsOverlay) {
+            const cell = hit.object.userData.cell;
+            const faceIndex = (hit.face && typeof hit.face.materialIndex === 'number')
+                ? hit.face.materialIndex
+                : (hit.face ? Math.floor((hit.faceIndex ?? 0) / 2) : 0);
             const faces = ['left', 'right', 'top', 'bottom', 'front', 'back'] as const;
             const faceName = faces[faceIndex];
             const u_px = cell[`${faceName}_u`];
@@ -587,9 +642,9 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
             if (u_px !== undefined && v_px !== undefined) return [u_px, v_px];
         }
 
-        const faceIndex = (e.face && typeof e.face.materialIndex === 'number')
-            ? e.face.materialIndex
-            : (e.face ? Math.floor((e.faceIndex ?? 0) / 2) : 0);
+        const faceIndex = (hit.face && typeof hit.face.materialIndex === 'number')
+            ? hit.face.materialIndex
+            : (hit.face ? Math.floor((hit.faceIndex ?? 0) / 2) : 0);
         const faces = ['left', 'right', 'top', 'bottom', 'front', 'back'] as const;
         const faceName = faces[faceIndex] as FaceName;
         const uvConfig = charData.uvMaps[part];
@@ -608,17 +663,109 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
 
         if (!uvMap) return null;
         const [u, v, w, h, x_flip, y_flip] = uvMap;
-        const uvCoords = e.uv;
+        const uvCoords = hit.uv;
         if (!uvCoords) return null;
-        let u_val = uvCoords.x;
-        let v_val = uvCoords.y;
+        // Mirror createFaceMaterials' eps inset and clamp to [0, w-1] / [0, h-1] so resolved
+        // coordinates match the exact texel rendered by WebGL even on pixel boundaries.
+        const eps = 0.01;
+        let u_val = Math.min(1, Math.max(0, uvCoords.x));
+        let v_val = Math.min(1, Math.max(0, uvCoords.y));
         if (x_flip) u_val = 1 - u_val;
         if (y_flip) v_val = 1 - v_val;
-        return [Math.floor(u + u_val * w), Math.floor(v + (1 - v_val) * h)];
+        const localX = Math.min(w - 1, Math.max(0, Math.floor(eps + u_val * (w - 2 * eps))));
+        const localY = Math.min(h - 1, Math.max(0, Math.floor(eps + (1 - v_val) * (h - 2 * eps))));
+        return [Math.floor(u) + localX, Math.floor(v) + localY];
+    };
+
+    /**
+     * Walks every ray intersection front-to-back (including DoubleSide back faces via
+     * raycaster.intersectObject) and returns the first visually opaque skin pixel
+     * (alpha >= 128, matching WebGL alphaTest: 0.5). This avoids parallax offsets and
+     * transparent overlay boxes hijacking clicks or penetrating to the wrong layer.
+     */
+    const resolveVisiblePickHit = (
+        e: ThreeEvent<PointerEvent | MouseEvent>,
+        fallbackPart: CharacterPart,
+        fallbackIsOverlay: boolean,
+    ): PickHit | null => {
+        let hits: readonly RayHitLike[];
+        if (e.ray && characterRef.current) {
+            if (!pickRaycasterRef.current) pickRaycasterRef.current = new THREE.Raycaster();
+            const raycaster = pickRaycasterRef.current;
+            raycaster.ray.copy(e.ray);
+            if (e.camera) raycaster.camera = e.camera;
+            hits = raycaster.intersectObject(characterRef.current, true);
+        } else if (Array.isArray(e.intersections) && e.intersections.length > 0) {
+            hits = e.intersections;
+        } else {
+            hits = [e];
+        }
+
+        const source = readSourceRgbaData(texture);
+
+        for (const hit of hits) {
+            const meta = hit.object?.userData as { skinPart?: CharacterPart; isOverlay?: boolean; cell?: unknown } | undefined;
+            let hitPart = meta?.skinPart;
+            let hitIsOverlay = Boolean(meta?.isOverlay);
+
+            if (!hitPart) {
+                // Only fall back to the handler's own part when no real scene object is attached
+                // (e.g. lightweight synthetic unit-test events).
+                if (hit.object) continue;
+                hitPart = fallbackPart;
+                hitIsOverlay = fallbackIsOverlay;
+            }
+
+            const basePart = hitPart.replace('Low', '') as keyof VisibleParts;
+            if (visibleParts[basePart] === false) continue;
+            if (hitIsOverlay && !showOverlay) continue;
+            if (hit.object && !isObjectVisibleInTree(hit.object, characterRef.current)) continue;
+
+            // Skip hidden internal cap materials (e.g. knee/hip seams with visible: false).
+            const mesh = hit.object as THREE.Mesh | undefined;
+            const faceIdx = hit.face?.materialIndex;
+            if (mesh && Array.isArray(mesh.material) && typeof faceIdx === 'number') {
+                const faceMat = mesh.material[faceIdx];
+                if (faceMat && faceMat.visible === false) continue;
+            }
+
+            const coords = resolvePixelCoordsForHit(hitPart, hit, hitIsOverlay);
+            if (!coords) continue;
+            const [px, py] = coords;
+            if (px < 0 || py < 0 || px >= 64 || py >= 64) continue;
+
+            if (source) {
+                if (px >= source.width || py >= source.height) continue;
+                const alpha = source.data[(py * source.width + px) * 4 + 3];
+                if (alpha < SKIN_ALPHA_TEST_CUTOFF) continue;
+            }
+
+            return { x: px, y: py, isOverlay: hitIsOverlay };
+        }
+
+        return null;
+    };
+
+    const handle3DPickClick = (part: CharacterPart, e: ThreeEvent<MouseEvent>, isOverlay = false) => {
+        if (!onPick) return;
+        // Ignore orbit drags so the user can rotate the model freely while in picker mode.
+        if (typeof e.delta === 'number' && e.delta > 5) return;
+        e.stopPropagation();
+        const picked = resolveVisiblePickHit(e, part, isOverlay);
+        if (picked) onPick(picked.x, picked.y, picked.isOverlay);
     };
 
     const handle3DClick = (part: CharacterPart, e: ThreeEvent<PointerEvent>, isOverlay = false, isDown = false) => {
-        // Check if the part is visible before interaction
+        // Live hover readout for color picker (uses full visible-pixel raycast across both layers)
+        if (e.buttons === 0 && onPickHover) {
+            e.stopPropagation();
+            const picked = resolveVisiblePickHit(e, part, isOverlay);
+            if (picked) onPickHover(picked.x, picked.y, picked.isOverlay);
+            else onHoverEnd?.();
+            return;
+        }
+
+        // Check if the part is visible before paint/pencil hover interaction
         const basePart = part.replace('Low', '') as keyof VisibleParts;
         if (visibleParts[basePart] === false) return;
         if (isOverlay && !showOverlay) return;
@@ -627,7 +774,7 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
         // Hover preview (no button pressed)
         if (e.buttons === 0 && onHover) {
             e.stopPropagation();
-            const coords = resolvePixelCoords(part, e, isOverlay);
+            const coords = resolvePixelCoordsForHit(part, e, isOverlay);
             if (coords) onHover(coords[0], coords[1]);
             return;
         }
@@ -642,14 +789,18 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
             return;
         }
 
-        const coords = resolvePixelCoords(part, e, isOverlay);
+        const coords = resolvePixelCoordsForHit(part, e, isOverlay);
         if (coords) onPaint(coords[0], coords[1]);
     };
 
-    const pointerHandlers = (part: CharacterPart, overlay = false) => interactive ? {
-        onPointerDown: (event: ThreeEvent<PointerEvent>) => handle3DClick(part, event, overlay, true),
-        onPointerMove: (event: ThreeEvent<PointerEvent>) => handle3DClick(part, event, overlay),
-    } : {};
+    const pointerHandlers = (part: CharacterPart, overlay = false) => ({
+        userData: { skinPart: part, isOverlay: overlay },
+        ...(interactive ? {
+            onPointerDown: (event: ThreeEvent<PointerEvent>) => handle3DClick(part, event, overlay, true),
+            onPointerMove: (event: ThreeEvent<PointerEvent>) => handle3DClick(part, event, overlay),
+            ...(onPick ? { onClick: (event: ThreeEvent<MouseEvent>) => handle3DPickClick(part, event, overlay) } : {}),
+        } : {}),
+    });
 
     // 2. 纹理和身型处理 (Steve or Alex)
     const processedTexture = useMemo(() => {
@@ -1271,7 +1422,7 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
     );
 }
 
-export function MC({ textureUrl, texture, mode = 'voxel', action = 'idle', visibleParts = {}, showOverlay = true, updateTrigger = 0, showEdges = false, litMaterials = false, unifiedArms = false, onPaint, onPaintEnd, onHover, onHoverEnd, flatLighting = false }: { textureUrl?: string, texture?: THREE.Texture, mode?: 'voxel' | 'plane' | 'cute', action?: 'idle' | 'walk' | 'walking' | 'dance', visibleParts?: VisibleParts, showOverlay?: boolean, updateTrigger?: number, showEdges?: boolean, litMaterials?: boolean, unifiedArms?: boolean, onPaint?: (x: number, y: number) => void, onPaintEnd?: () => void, onHover?: (x: number, y: number) => void, onHoverEnd?: () => void, flatLighting?: boolean }) {
+export function MC({ textureUrl, texture, mode = 'voxel', action = 'idle', visibleParts = {}, showOverlay = true, updateTrigger = 0, showEdges = false, litMaterials = false, unifiedArms = false, onPaint, onPaintEnd, onHover, onHoverEnd, onPick, onPickHover, flatLighting = false }: { textureUrl?: string, texture?: THREE.Texture, mode?: 'voxel' | 'plane' | 'cute', action?: 'idle' | 'walk' | 'walking' | 'dance', visibleParts?: VisibleParts, showOverlay?: boolean, updateTrigger?: number, showEdges?: boolean, litMaterials?: boolean, unifiedArms?: boolean, onPaint?: (x: number, y: number) => void, onPaintEnd?: () => void, onHover?: (x: number, y: number) => void, onHoverEnd?: () => void, onPick?: (x: number, y: number, isOverlay: boolean) => void, onPickHover?: (x: number, y: number, isOverlay: boolean) => void, flatLighting?: boolean }) {
     const isPaintingRef = useRef(false);
     const controlsRef = useRef<OrbitControlsInstance>(null);
     const handleCanvasCreated = useCanvasContextHandlers();
@@ -1330,6 +1481,8 @@ export function MC({ textureUrl, texture, mode = 'voxel', action = 'idle', visib
                         } : undefined}
                         onHover={onHover}
                         onHoverEnd={onHoverEnd}
+                        onPick={onPick}
+                        onPickHover={onPickHover}
                     />
                 </Stage>
             </Suspense>
