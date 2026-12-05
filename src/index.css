@@ -371,3 +371,45 @@
   background: rgb(0 0 0 / 75%);
   backdrop-filter: blur(4px);
 }
+
+.head-symmetry-dialog[open],
+.symmetry-fix-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.head-symmetry-dialog:modal,
+.symmetry-fix-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.head-symmetry-dialog::backdrop,
+.symmetry-fix-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(0 0 0 / 72%);
+  backdrop-filter: blur(4px);
+}
+
+@keyframes head-symmetry-breath {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.head-symmetry-breath-dot {
+  opacity: 0.92;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: head-symmetry-breath 1.8s ease-in-out infinite;
+  }
+}
+
+.head-symmetry-breath-dot[data-paused="true"] {
+  animation-play-state: paused;
+  opacity: 0.92;
+}

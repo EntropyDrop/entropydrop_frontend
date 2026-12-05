@@ -3,7 +3,7 @@ import { ConfirmModal } from '../components/ConfirmModal'
 import { useSaveLicensePreview } from './edit/useSaveLicensePreview'
 import { PageContainer } from '../components/PageContainer';
 import { Icon } from '@iconify/react'
-import { useState, useEffect, useRef, type ChangeEvent } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback, type ChangeEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { type LangData } from '../constants/lang'
 import { MC } from '../components/MC'
@@ -11,6 +11,8 @@ import { Skin2D, isSlim, convertSkinLayout } from '../components/utils'
 import * as THREE from 'three'
 import { showAlert, showError } from '../utils/alert'
 import { apiFetch } from '../utils/api'
+import { analyzeBodyOuterSymmetry, type SymmetryScope } from '../utils/skinSymmetry'
+import { SymmetryFixModal } from './edit/SymmetryFixModal'
 
 function isOverlayPixel(x: number, y: number): boolean {
     return (
@@ -180,6 +182,7 @@ export function EditPage({ current }: EditPageProps) {
     const location = useLocation();
     const navigate = useNavigate();
     const passedTextureUrl = location.state?.textureUrl;
+    const openSymmetryFixOnLoad = location.state?.openSymmetryFix === true;
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [ctx, setCtx] = useState<CanvasRenderingContext2D | null>(null);
     const [texture, setTexture] = useState<THREE.CanvasTexture | null>(null);
@@ -222,6 +225,8 @@ export function EditPage({ current }: EditPageProps) {
     const [isLocalImport, setIsLocalImport] = useState(false);
     const [isAdjustPanelOpen, setIsAdjustPanelOpen] = useState(false);
     const [lightingEnabled, setLightingEnabled] = useState(true);
+    const [symmetryModalState, setSymmetryModalState] = useState<{ pixels: Uint8ClampedArray; initialScope: SymmetryScope } | null>(null);
+    const autoOpenedSymmetryRef = useRef<string | null>(null);
     const [hsb, setHsb] = useState({ h: 0, s: 0, b: 0, c: 0 });
     const originalImageDataRef = useRef<ImageData | null>(null);
     const startHsbRef = useRef({ h: 0, s: 0, b: 0, c: 0 });
@@ -800,6 +805,74 @@ export function EditPage({ current }: EditPageProps) {
         saveState();
     };
 
+    const currentCommittedImageData = history.index >= 0 ? history.list[history.index]?.data : undefined;
+    const symmetryReport = useMemo(() => {
+        if (isEmptyModel || !currentCommittedImageData) return null;
+        try {
+            return analyzeBodyOuterSymmetry(currentCommittedImageData.data, {
+                width: currentCommittedImageData.width,
+                height: currentCommittedImageData.height,
+                isSlim: modelType === 'alex',
+            });
+        } catch {
+            return null;
+        }
+    }, [currentCommittedImageData, isEmptyModel, modelType]);
+
+    const openSymmetryFixModal = useCallback((preferredScope?: SymmetryScope) => {
+        if (!ctx || isEmptyModel) return;
+        if (hoverRef.current) {
+            ctx.putImageData(hoverRef.current.savedData, hoverRef.current.x, hoverRef.current.y);
+            hoverRef.current = null;
+            if (texture) {
+                texture.needsUpdate = true;
+                setUpdateTrigger(prev => prev + 1);
+            }
+        }
+        const snapshot = new Uint8ClampedArray(ctx.getImageData(0, 0, 64, 64).data);
+        const defaultScope: SymmetryScope = preferredScope
+            ?? (!symmetryReport || symmetryReport.headMissingCount > 0 || symmetryReport.totalMissingCount === 0
+                ? 'head'
+                : 'full');
+        setSymmetryModalState({ pixels: snapshot, initialScope: defaultScope });
+    }, [ctx, isEmptyModel, symmetryReport, texture]);
+
+    const closeSymmetryFixModal = useCallback(() => {
+        setSymmetryModalState(null);
+    }, []);
+
+    useEffect(() => {
+        if (!openSymmetryFixOnLoad || isEmptyModel || !ctx || !texture) return;
+        if (autoOpenedSymmetryRef.current === location.key) return;
+        autoOpenedSymmetryRef.current = location.key;
+        openSymmetryFixModal('head');
+    }, [openSymmetryFixOnLoad, isEmptyModel, ctx, texture, location.key, openSymmetryFixModal]);
+
+    const handleApplySymmetryFix = (repairedPixels: Uint8ClampedArray) => {
+        if (!ctx) return;
+        if (hoverRef.current) {
+            ctx.putImageData(hoverRef.current.savedData, hoverRef.current.x, hoverRef.current.y);
+            hoverRef.current = null;
+        }
+        let nextImageData: ImageData;
+        if (typeof ctx.createImageData === 'function') {
+            nextImageData = ctx.createImageData(64, 64);
+            nextImageData.data.set(repairedPixels);
+        } else if (typeof ImageData !== 'undefined') {
+            nextImageData = new ImageData(new Uint8ClampedArray(repairedPixels), 64, 64);
+        } else {
+            nextImageData = { data: new Uint8ClampedArray(repairedPixels), width: 64, height: 64 } as ImageData;
+        }
+        ctx.putImageData(nextImageData, 0, 0);
+        setShowOverlay(true);
+        setIsEmptyModel(false);
+        if (texture) {
+            texture.needsUpdate = true;
+            setUpdateTrigger(prev => prev + 1);
+        }
+        saveState();
+    };
+
     const handleSave = () => {
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -1223,8 +1296,32 @@ export function EditPage({ current }: EditPageProps) {
                                     </div>
                                 </div>
 
-                                {/* Simplified Character Toggler (Desktop Bottom-Right, Mobile Above Palette) */}
-                                <div className="absolute z-20 flex flex-col items-center gap-2 pointer-events-auto lg:bottom-4 lg:right-4 max-lg:bottom-20 max-lg:right-4">
+                                {/* Simplified Character Toggler & Symmetry Fix (Desktop Bottom-Right, Mobile Above Palette) */}
+                                <div className="absolute z-20 flex flex-col items-end gap-2 pointer-events-auto lg:bottom-4 lg:right-4 max-lg:bottom-20 max-lg:right-4">
+                                    <button
+                                        type="button"
+                                        data-symmetry-fix-button="true"
+                                        onClick={() => openSymmetryFixModal()}
+                                        title={current.edit.symmetryFix.buttonHint}
+                                        className={`flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] backdrop-blur-md border cursor-pointer transition-colors active:translate-y-px ${current.fontClass} ${
+                                            symmetryReport && !symmetryReport.isSymmetric
+                                                ? 'border-amber-400/60 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30'
+                                                : 'border-white/15 bg-black/60 text-white/80 hover:bg-black/80 hover:text-white'
+                                        }`}
+                                    >
+                                        <Icon
+                                            icon="pixelarticons:sparkles"
+                                            className={`text-sm shrink-0 ${symmetryReport && !symmetryReport.isSymmetric ? 'text-amber-300' : 'text-[#84c96b]'}`}
+                                            aria-hidden="true"
+                                        />
+                                        <span>{current.edit.symmetryFix.button}</span>
+                                        {symmetryReport && !symmetryReport.isSymmetric && (
+                                            <span className="px-1 py-0.5 text-[9px] leading-none border border-amber-300/45 bg-amber-400/20 text-amber-200">
+                                                {symmetryReport.totalMissingCount}
+                                            </span>
+                                        )}
+                                    </button>
+
                                     <div className="flex bg-black/60 backdrop-blur-md border border-white/10 p-0.5">
                                         <button
                                             onClick={() => convertModel('steve')}
@@ -1296,6 +1393,17 @@ export function EditPage({ current }: EditPageProps) {
                     title={current.skinLicense.publicTitle} message={current.edit.publicSaveRightsMessage}
                     onClose={() => setPublicConfirmationKey(null)}
                     onConfirm={() => { if (!isPublicSaveDisabled) void handleSaveToCreation(true); }} />
+                {symmetryModalState && (
+                    <SymmetryFixModal
+                        sourcePixels={symmetryModalState.pixels}
+                        isSlim={modelType === 'alex'}
+                        initialScope={symmetryModalState.initialScope}
+                        lightingEnabled={lightingEnabled}
+                        current={current}
+                        onClose={closeSymmetryFixModal}
+                        onApply={handleApplySymmetryFix}
+                    />
+                )}
                 <canvas ref={canvasRef} style={{ display: 'none' }} />
             </div>
         </PageContainer>

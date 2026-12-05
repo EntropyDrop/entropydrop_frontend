@@ -17,8 +17,11 @@ import { useOrderProductionSource } from './figure/print/useOrderProductionSourc
 import { useFigureSourceById } from './figure/print/useFigureSourceById'
 import { getOrderPrintModel, FIGURE_MODELS, type FigureModel } from './figure/print/figureModels'
 import { FigureKitPrice } from './figure/print/FigureKitPrice'
+import { analyzeHeadSymmetryFromSource, type HeadSymmetryReport } from './figure/headSymmetry'
+import { HeadSymmetryWarning } from './figure/HeadSymmetryWarning'
 
 const FigureCommissionDialog = lazy(() => import('./figure/print/FigureCommissionDialog').then(m => ({ default: m.FigureCommissionDialog })))
+const HeadSymmetryModal = lazy(() => import('./figure/HeadSymmetryModal').then(m => ({ default: m.HeadSymmetryModal })))
 
 interface PrintSource { textureUrl?: string; name?: string; source?: unknown }
 type DownloadTarget = { kind: 'part'; id: string } | { kind: 'sticker' | 'cutter' }
@@ -84,11 +87,25 @@ export function FigurePrintPage({ current }: { current: LangData }) {
     const [previewFailed, setPreviewFailed] = useState(false)
     const [pendingDownload, setPendingDownload] = useState<{ output: FigureOutput; target: DownloadTarget } | null>(null)
     const [commissionSource, setCommissionSource] = useState<FigureSkinSource | null>(null)
+    const [headSymmetryState, setHeadSymmetryState] = useState<{ textureUrl: string; report: HeadSymmetryReport } | null>(null)
+    const [ignoredSymmetryUrl, setIgnoredSymmetryUrl] = useState<string | null>(null)
+    const [symmetryModalUrl, setSymmetryModalUrl] = useState<string | null>(null)
     const downloadAbortRef = useRef<AbortController | null>(null)
     const canDownload = !!output && !busy
     const closeDownload = useCallback(() => setPendingDownload(null), [])
     const onPreviewError = useCallback(() => setPreviewFailed(true), [])
     const closeCommission = useCallback(() => setCommissionSource(null), [])
+    const headSymmetry = !production.active && headSymmetryState?.textureUrl === textureUrl ? headSymmetryState.report : null
+    const showHeadSymmetryWarning = !!headSymmetry && !headSymmetry.isSymmetric && ignoredSymmetryUrl !== textureUrl
+    const showHeadSymmetryModal = !!headSymmetry && !headSymmetry.isSymmetric && symmetryModalUrl === textureUrl
+    const openSymmetryDetails = useCallback(() => {
+        if (textureUrl) setSymmetryModalUrl(textureUrl)
+    }, [textureUrl])
+    const closeSymmetryDetails = useCallback(() => setSymmetryModalUrl(null), [])
+    const ignoreSymmetryWarning = useCallback(() => {
+        if (textureUrl) setIgnoredSymmetryUrl(textureUrl)
+        setSymmetryModalUrl(null)
+    }, [textureUrl])
 
     useEffect(() => {
         const controller = new AbortController()
@@ -113,6 +130,12 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                 controller.signal.throwIfAborted()
                 stage = 'invalidSkin'
                 if (source.width !== 64 || ![32, 64].includes(source.height)) throw new Error('Invalid skin dimensions')
+                if (!production.active) {
+                    const symmetryReport = analyzeHeadSymmetryFromSource(source)
+                    if (symmetryReport && !controller.signal.aborted) {
+                        setHeadSymmetryState({ textureUrl, report: symmetryReport })
+                    }
+                }
                 stage = 'buildFailed'
                 result = await generateFigure(source, controller.signal, setProgress, stickerInfo, { modelType: printModelType })
                 if (controller.signal.aborted) { disposeFigure(result); result = null; return }
@@ -131,7 +154,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
             downloadAbortRef.current?.abort()
             if (result) disposeFigure(result)
         }
-    }, [textureUrl, retry, stickerInfo, printModelType])
+    }, [textureUrl, retry, stickerInfo, printModelType, production.active])
 
     function requestDownload(target: DownloadTarget) {
         if (output && !busy) setPendingDownload({ output, target })
@@ -342,6 +365,15 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                     </div>
                 </div>
             )}
+            {showHeadSymmetryWarning && headSymmetry && (
+                <HeadSymmetryWarning
+                    report={headSymmetry}
+                    current={current}
+                    editState={{ textureUrl, name, passedLogId: source?.id, isPublic: source?.isPublic }}
+                    onViewDetails={openSymmetryDetails}
+                    onIgnore={ignoreSymmetryWarning}
+                />
+            )}
             {failure && <div role="alert" className="flex flex-wrap items-center gap-3 border border-red-400/25 bg-red-400/10 p-3 text-xs text-red-200 shrink-0"><span className="flex-1">{t[failure]}</span>{textureUrl && !busy && <button type="button" className={buttonClass} onClick={production.active ? production.retry : () => setRetry(value => value + 1)}>{t.retry}</button>}</div>}
             {busy && <div role="status" className="shrink-0"><div className="flex justify-between text-xs text-white/60 mb-2"><span>{busyLabel || t.generating}</span><span>{progress}%</span></div><div role="progressbar" aria-label={busyLabel || t.generating} aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} className="h-1 bg-white/10"><div className="h-full bg-[#4ea632] transition-[width]" style={{ width: `${progress}%` }} /></div></div>}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 min-h-0 lg:min-h-[430px] max-lg:flex-none">
@@ -374,5 +406,16 @@ export function FigurePrintPage({ current }: { current: LangData }) {
         </div>
         {pendingDownload && pendingDownload.output === output && !busy && <FigureDownloadDialog current={current} onClose={closeDownload} onDownload={completeDownload} />}
         {commissionSource && commissionSource === source && canDownload && <Suspense fallback={null}><FigureCommissionDialog key={model.id} current={current} source={commissionSource} model={model} onClose={closeCommission} /></Suspense>}
+        {showHeadSymmetryModal && headSymmetry && (
+            <Suspense fallback={null}>
+                <HeadSymmetryModal
+                    report={headSymmetry}
+                    current={current}
+                    editState={{ textureUrl, name, passedLogId: source?.id, isPublic: source?.isPublic }}
+                    onClose={closeSymmetryDetails}
+                    onIgnore={ignoreSymmetryWarning}
+                />
+            </Suspense>
+        )}
     </PageContainer>
 }

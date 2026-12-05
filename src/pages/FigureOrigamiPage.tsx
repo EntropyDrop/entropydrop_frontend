@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { PageContainer } from '../components/PageContainer'
@@ -25,6 +25,10 @@ import {
     type OrigamiOutput,
 } from './figure/origami/origamiEngine'
 import { OrigamiPreview } from './figure/origami/OrigamiPreview'
+import { analyzeHeadSymmetryFromSource, type HeadSymmetryReport } from './figure/headSymmetry'
+import { HeadSymmetryWarning } from './figure/HeadSymmetryWarning'
+
+const HeadSymmetryModal = lazy(() => import('./figure/HeadSymmetryModal').then(m => ({ default: m.HeadSymmetryModal })))
 
 interface OrigamiSourceState {
     textureUrl?: string
@@ -108,6 +112,9 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
     const [retry, setRetry] = useState(0)
     const [previewFailed, setPreviewFailed] = useState(false)
     const [pendingDownload, setPendingDownload] = useState<{ output: OrigamiOutput; target: DownloadTarget; pageIndex: number } | null>(null)
+    const [headSymmetryState, setHeadSymmetryState] = useState<{ textureUrl: string; report: HeadSymmetryReport } | null>(null)
+    const [ignoredSymmetryUrl, setIgnoredSymmetryUrl] = useState<string | null>(null)
+    const [symmetryModalUrl, setSymmetryModalUrl] = useState<string | null>(null)
     const downloadAbortRef = useRef<AbortController | null>(null)
 
     const sheets = output?.sheets ?? []
@@ -118,6 +125,17 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
     const canDownload = !!output && !busy
     const closeDownload = useCallback(() => setPendingDownload(null), [])
     const onPreviewError = useCallback(() => setPreviewFailed(true), [])
+    const headSymmetry = headSymmetryState?.textureUrl === textureUrl ? headSymmetryState.report : null
+    const showHeadSymmetryWarning = !!headSymmetry && !headSymmetry.isSymmetric && ignoredSymmetryUrl !== textureUrl
+    const showHeadSymmetryModal = !!headSymmetry && !headSymmetry.isSymmetric && symmetryModalUrl === textureUrl
+    const openSymmetryDetails = useCallback(() => {
+        if (textureUrl) setSymmetryModalUrl(textureUrl)
+    }, [textureUrl])
+    const closeSymmetryDetails = useCallback(() => setSymmetryModalUrl(null), [])
+    const ignoreSymmetryWarning = useCallback(() => {
+        if (textureUrl) setIgnoredSymmetryUrl(textureUrl)
+        setSymmetryModalUrl(null)
+    }, [textureUrl])
 
     useEffect(() => {
         const controller = new AbortController()
@@ -142,6 +160,10 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                 controller.signal.throwIfAborted()
                 stage = 'invalidSkin'
                 if (img.width !== 64 || ![32, 64].includes(img.height)) throw new Error('Invalid skin dimensions')
+                const symmetryReport = analyzeHeadSymmetryFromSource(img)
+                if (symmetryReport && !controller.signal.aborted) {
+                    setHeadSymmetryState({ textureUrl, report: symmetryReport })
+                }
                 stage = 'buildFailed'
                 result = await generateOrigami(img, controller.signal, setProgress, stickerInfo, {
                     modelId: model.id,
@@ -437,6 +459,16 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                     </div>
                 )}
 
+                {showHeadSymmetryWarning && headSymmetry && (
+                    <HeadSymmetryWarning
+                        report={headSymmetry}
+                        current={current}
+                        editState={{ textureUrl, name, passedLogId: source?.id, isPublic: source?.isPublic }}
+                        onViewDetails={openSymmetryDetails}
+                        onIgnore={ignoreSymmetryWarning}
+                    />
+                )}
+
                 {failure && (
                     <div role="alert" className="flex flex-wrap items-center gap-3 border border-red-400/25 bg-red-400/10 p-3 text-xs text-red-200 shrink-0">
                         <span className="flex-1">{failure === 'buildFailed' ? t.buildFailed : failure === 'exportFailed' ? t.exportFailed : printT[failure]}</span>
@@ -668,6 +700,18 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
 
             {pendingDownload && pendingDownload.output === output && !busy && (
                 <FigureDownloadDialog current={current} onClose={closeDownload} onDownload={completeDownload} />
+            )}
+
+            {showHeadSymmetryModal && headSymmetry && (
+                <Suspense fallback={null}>
+                    <HeadSymmetryModal
+                        report={headSymmetry}
+                        current={current}
+                        editState={{ textureUrl, name, passedLogId: source?.id, isPublic: source?.isPublic }}
+                        onClose={closeSymmetryDetails}
+                        onIgnore={ignoreSymmetryWarning}
+                    />
+                </Suspense>
             )}
         </PageContainer>
     )
