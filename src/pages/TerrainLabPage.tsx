@@ -3427,10 +3427,15 @@ def sample_height(self, world_x: int, world_z: int) -> int:
             <span>Space</span>
           </Link>
           <div className="flex items-center gap-2">
-            <span className="font-bold text-white text-sm tracking-wide hidden xl:flex items-center gap-1.5 whitespace-nowrap">
-              <Icon icon="mdi:terrain" className="text-[#70be51] text-lg" />
-              EntropyDrop · Terrain Lab
-            </span>
+            <Link
+              to="/"
+              aria-label="EntropyDrop - Home"
+              className="brand-home-link relative font-bold text-white text-sm tracking-wide flex items-center gap-1.5 whitespace-nowrap no-underline"
+            >
+              <Icon icon="mdi:terrain" className="text-[#70be51] text-lg shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">EntropyDrop · Terrain Lab</span>
+              <span className="sm:hidden">EntropyDrop</span>
+            </Link>
             <span className="hidden 2xl:block px-2 py-0.5 text-[10px] font-semibold bg-[#70be51]/20 text-[#abdf9f] border border-[#70be51]/30 rounded">
               VOXEL ALGORITHM WORKBENCH
             </span>

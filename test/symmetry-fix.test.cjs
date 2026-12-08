@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { build, buildSync } = require('esbuild');
@@ -483,6 +484,24 @@ test('EditPage right-side Fix Asymmetry button previews head vs full-body repair
         const headingId = dialog.getAttribute('aria-labelledby');
         assert.equal(env.document.getElementById(headingId).tagName, 'H1');
 
+        // Mobile scrollability & reachable footer guarantees
+        assert.ok(dialog.className.includes('overflow-y-auto'), 'dialog allows vertical scrolling instead of clipping');
+        assert.ok(!dialog.className.split(/\s+/).includes('overflow-hidden'), 'dialog must not clip overflowing footer with overflow-hidden');
+        const scrollBody = dialog.querySelector('[data-symmetry-fix-body="true"]');
+        const previewStage = dialog.querySelector('[data-symmetry-fix-preview="true"]');
+        const footer = dialog.querySelector('footer');
+        assert.ok(scrollBody && scrollBody.className.includes('overflow-y-auto'), 'scrollable body container wraps upper sections');
+        assert.ok(scrollBody.contains(env.document.getElementById(headingId)), 'header sits inside scrollable body');
+        assert.ok(scrollBody.contains(previewStage), '3D preview sits inside scrollable body');
+        assert.ok(!previewStage.className.split(/\s+/).includes('flex-1'), '3D preview uses explicit clamped height instead of conflicting flex-1');
+        assert.ok(footer && !scrollBody.contains(footer), 'footer with confirm action remains pinned outside inner scroll region');
+        assert.ok(footer.className.includes('shrink-0'), 'footer never shrinks out of view');
+        assert.ok(footer.contains(dialog.querySelector('[data-symmetry-fix-apply="true"]')), 'confirm button lives in pinned footer');
+
+        const css = fs.readFileSync(path.join(projectRoot, 'src/index.css'), 'utf8');
+        assert.match(css, /\.symmetry-fix-dialog\s*\{[^}]*max-block-size:[^}]*safe-area-inset-bottom/s);
+        assert.match(css, /@media\s*\(pointer:\s*coarse\)\s*\{[\s\S]*\.symmetry-fix-dialog\s*:where\(button\)[\s\S]*min-block-size:\s*44px/s);
+
         // Default tab is head repair: voxel preview has repaired head back (62, 11) but NOT head face (46, 10) or body (26, 40)
         const headTab = dialog.querySelector('[data-symmetry-scope="head"]');
         const fullTab = dialog.querySelector('[data-symmetry-scope="full"]');
@@ -573,7 +592,17 @@ test('EditPage auto-opens SymmetryFixModal when navigated with openSymmetryFix: 
         const reopened = env.document.querySelector('dialog[data-symmetry-fix-modal="true"]');
         assert.ok(reopened);
         assert.equal(reopened.querySelector('[data-symmetry-fix-apply="true"]').disabled, true);
-        assert.ok(reopened.textContent.includes(env.current.edit.symmetryFix.headSymmetric));
+        assert.equal(
+            reopened.textContent.split(env.current.edit.symmetryFix.headSymmetric).length - 1,
+            1,
+            'symmetric head message is rendered once, not duplicated in footer',
+        );
+        await React.act(async () => reopened.querySelector('[data-symmetry-scope="full"]').click());
+        assert.equal(
+            reopened.textContent.split(env.current.edit.symmetryFix.fullSymmetric).length - 1,
+            1,
+            'symmetric full-body message is rendered once, not duplicated in footer',
+        );
     } finally {
         await env.cleanup();
     }

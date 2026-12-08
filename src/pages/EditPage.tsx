@@ -9,10 +9,11 @@ import { type LangData } from '../constants/lang'
 import { MC } from '../components/MC'
 import { Skin2D, isSlim, convertSkinLayout } from '../components/utils'
 import * as THREE from 'three'
-import { showAlert, showError } from '../utils/alert'
+import { showError } from '../utils/alert'
 import { apiFetch } from '../utils/api'
 import { analyzeBodyOuterSymmetry, type SymmetryScope } from '../utils/skinSymmetry'
 import { SymmetryFixModal } from './edit/SymmetryFixModal'
+import { SaveSuccessModal } from './edit/SaveSuccessModal'
 
 function isOverlayPixel(x: number, y: number): boolean {
     return (
@@ -218,10 +219,10 @@ export function EditPage({ current }: EditPageProps) {
     const [showOverlay, setShowOverlay] = useState(true);
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [isSavingToCreation, setIsSavingToCreation] = useState(false);
+    const [showSaveSuccessModal, setShowSaveSuccessModal] = useState(false);
     const importRequestRef = useRef(0);
     const [pendingImport, setPendingImport] = useState<{ image: HTMLImageElement; requestId: number; name: string } | null>(null);
-    const [publicConfirmationKey, setPublicConfirmationKey] = useState<string | null>(null);
-    const { saveLicensePreview, isProUser, parentIsPrivate, policyKey } = useSaveLicensePreview(parentSkinId);
+    const { saveLicensePreview, isProUser, parentIsPrivate } = useSaveLicensePreview(parentSkinId);
     const sourceIsPrivate = parentIsPrivate ?? isParentPrivate;
     const [isLocalImport, setIsLocalImport] = useState(false);
     const [isAdjustPanelOpen, setIsAdjustPanelOpen] = useState(false);
@@ -393,7 +394,6 @@ export function EditPage({ current }: EditPageProps) {
         const canvas = canvasRef.current;
         if (!canvas || !isSaveLicenseReady || (isPublic ? sourceIsPrivate : !isProUser)) return;
 
-        setPublicConfirmationKey(null);
         setIsSavingToCreation(true);
         canvas.toBlob(async (blob) => {
             if (!blob) {
@@ -418,7 +418,7 @@ export function EditPage({ current }: EditPageProps) {
                     body: formData
                 });
                 if (res.ok) {
-                    showAlert(current.edit.saveSuccess);
+                    setShowSaveSuccessModal(true);
                     setIsDropdownOpen(false);
                 } else {
                     showError(current.edit.saveFailed);
@@ -773,7 +773,6 @@ export function EditPage({ current }: EditPageProps) {
         setIsParentPrivate(false);
         setIsLocalImport(true);
         setSkinName(pendingImport.name);
-        setPublicConfirmationKey(null);
         setBasedOnSkinRenderUrl(null);
         setModelType(isSlim(img) ? 'alex' : 'steve');
         const imageData = ctx.getImageData(0, 0, 64, 64);
@@ -789,7 +788,6 @@ export function EditPage({ current }: EditPageProps) {
         const requestId = ++importRequestRef.current;
         setPendingImport(null);
         setIsDropdownOpen(false);
-        setPublicConfirmationKey(null);
         const reader = new FileReader();
         reader.onload = (event) => {
             if (requestId !== importRequestRef.current) return;
@@ -919,6 +917,8 @@ export function EditPage({ current }: EditPageProps) {
         <PageContainer
             innerPadding="p-0"
             gap="gap-4"
+            outerSpacing={current.subtitle ? 'p-1 sm:p-2 lg:p-3 pt-16 sm:pt-28 lg:pt-32' : 'p-1 sm:p-2 lg:p-3 pt-16 sm:pt-24 lg:pt-32'}
+            outerClassName="max-h-dvh"
             overflow="overflow-visible lg:overflow-hidden"
             animate="animate-in fade-in zoom-in duration-300"
         >
@@ -1186,7 +1186,7 @@ export function EditPage({ current }: EditPageProps) {
                                 </div>
 
                                 {/* Floating Controls Top Right */}
-                                <div className="absolute top-4 right-4 z-40 flex gap-1.5 bg-black/60 backdrop-blur-md p-1 border border-white/10 items-center">
+                                <div className="absolute top-2.5 right-2.5 sm:top-4 sm:right-4 z-40 flex gap-1.5 bg-black/60 backdrop-blur-md p-1 border border-white/10 items-center">
                                     {!isEmptyModel && (
                                         <>
                                             <button
@@ -1257,7 +1257,7 @@ export function EditPage({ current }: EditPageProps) {
                                                                 <p className="m-0 text-white/55">{current.edit.privateSaveLicenseNotice}</p>
                                                             </div> : <SkinLicenseNotice current={current} code={saveLicensePreview} />}
                                                             <button
-                                                                onClick={() => !isPublicSaveDisabled && setPublicConfirmationKey(policyKey)}
+                                                                onClick={() => !isPublicSaveDisabled && void handleSaveToCreation(true)}
                                                                 disabled={isPublicSaveDisabled}
                                                                 className={`text-left p-1.5 text-[10px] flex items-center gap-1 transition-colors ${isPublicSaveDisabled
                                                                     ? 'opacity-40 cursor-not-allowed bg-white/5 border border-white/5 text-white/30'
@@ -1417,7 +1417,7 @@ export function EditPage({ current }: EditPageProps) {
                     </div>
 
                     {parentSkinId && (
-                        <div className="absolute z-30 bg-black/60 backdrop-blur-md p-1.5 border border-white/10 flex items-center gap-2 pointer-events-auto lg:top-10 lg:left-10 max-lg:top-16 max-lg:right-4">
+                        <div className="absolute z-30 bg-black/60 backdrop-blur-md p-1.5 border border-white/10 flex items-center gap-2 pointer-events-auto lg:top-10 lg:left-10 max-lg:top-14 max-lg:right-2.5 sm:max-lg:top-16 sm:max-lg:right-4">
                             {basedOnSkinRenderUrl ? (
                                 <div key="based-on-image" className="w-10 h-10 bg-black/40 border border-white/5 overflow-hidden flex items-center justify-center">
                                     <img
@@ -1447,10 +1447,16 @@ export function EditPage({ current }: EditPageProps) {
                     confirmText={current.edit.confirmImport}
                     onClose={() => { importRequestRef.current += 1; setPendingImport(null); }}
                     onConfirm={confirmImport} />
-                <ConfirmModal isOpen={publicConfirmationKey === policyKey} current={current}
-                    title={current.skinLicense.publicTitle} message={current.edit.publicSaveRightsMessage}
-                    onClose={() => setPublicConfirmationKey(null)}
-                    onConfirm={() => { if (!isPublicSaveDisabled) void handleSaveToCreation(true); }} />
+                {showSaveSuccessModal && (
+                    <SaveSuccessModal
+                        current={current}
+                        onContinue={() => setShowSaveSuccessModal(false)}
+                        onGoToCollections={() => {
+                            setShowSaveSuccessModal(false);
+                            navigate('/skin/collection');
+                        }}
+                    />
+                )}
                 {symmetryModalState && (
                     <SymmetryFixModal
                         sourcePixels={symmetryModalState.pixels}

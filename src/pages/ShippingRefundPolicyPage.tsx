@@ -1,3 +1,4 @@
+import { PolicyBrandHeader } from '../components/PolicyBrandHeader'
 import { type LangData } from '../constants/lang'
 
 interface ShippingRefundPolicyPageProps {
@@ -9,7 +10,8 @@ export function ShippingRefundPolicyPage({ current }: ShippingRefundPolicyPagePr
 
     return (
         <div className="fixed inset-0 overflow-y-auto bg-white">
-            <div className="text-black p-8 sm:p-16 max-w-4xl mx-auto font-sans leading-relaxed pb-32">
+            <PolicyBrandHeader current={current} />
+            <div className="text-black p-6 sm:p-16 max-w-4xl mx-auto font-sans leading-relaxed pb-32">
                 <h1 className="text-4xl font-black mb-12 tracking-tight">
                     {data.title}
                 </h1>

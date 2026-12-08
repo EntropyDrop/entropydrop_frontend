@@ -47,6 +47,18 @@ test('Layout.tsx wraps the brand logo in a link pointing to / and handles isHome
     const layoutSource = readFileSync(join(__dirname, '../src/components/Layout.tsx'), 'utf8');
     assert.match(layoutSource, /const isHomeSection = location\.pathname === '\/'/);
     assert.match(layoutSource, /<Link\s+to="\/"[^>]*>\s*<h1/);
+    assert.match(layoutSource, /aria-current=\{isHomeSection \? 'page' : undefined\}/);
+});
+
+test('Standalone policy and lab pages also expose a top-left brand link back to /', () => {
+    const headerSource = readFileSync(join(__dirname, '../src/components/PolicyBrandHeader.tsx'), 'utf8');
+    assert.match(headerSource, /<Link[\s\S]*to="\/"/);
+    for (const file of ['PrivacyPolicyPage.tsx', 'TermsOfServicePage.tsx', 'ShippingRefundPolicyPage.tsx']) {
+        const pageSource = readFileSync(join(__dirname, `../src/pages/${file}`), 'utf8');
+        assert.match(pageSource, /<PolicyBrandHeader\s+current=\{current\}\s*\/>/, file);
+    }
+    const terrainLabSource = readFileSync(join(__dirname, '../src/pages/TerrainLabPage.tsx'), 'utf8');
+    assert.match(terrainLabSource, /<Link[\s\S]*to="\/"[\s\S]*EntropyDrop/);
 });
 
 test('HomePage.tsx introduces the 3 business lines with direct CTA links', () => {

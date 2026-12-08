@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { PolicyBrandHeader } from '../components/PolicyBrandHeader'
 import { type LangData } from '../constants/lang'
 import { useLocation } from 'react-router-dom'
 import { FIGURE_PRINT_TERMS, TERMS_OF_SERVICE_VERSION } from '../constants/figurePrintTerms'
@@ -21,8 +22,9 @@ export function TermsOfServicePage({ current }: TermsOfServicePageProps) {
     }, [hash]);
 
     return (
-        <div className="fixed inset-0 overflow-y-auto bg-white">
-            <div className="text-black p-8 sm:p-16 max-w-4xl mx-auto font-sans leading-relaxed pb-32">
+        <div className="fixed inset-0 overflow-y-auto scroll-pt-20 bg-white">
+            <PolicyBrandHeader current={current} />
+            <div className="text-black p-6 sm:p-16 max-w-4xl mx-auto font-sans leading-relaxed pb-32">
                 <h1 className="text-4xl font-black mb-4 tracking-tight">
                     {data.title}
                 </h1>
@@ -36,7 +38,7 @@ export function TermsOfServicePage({ current }: TermsOfServicePageProps) {
                             </p>
                         </div>
                     ))}
-                    <section id={FIGURE_PRINT_TERMS.anchor} className="scroll-mt-8">
+                    <section id={FIGURE_PRINT_TERMS.anchor} className="scroll-mt-20">
                         <h2 className="text-xl font-bold mb-4">{printTerms.sectionTitle}</h2>
                         <div className="flex flex-col gap-6">
                             {printTerms.sections.map(section => (

@@ -6,7 +6,7 @@ const { build } = require('esbuild');
 const { JSDOM } = require('jsdom');
 const React = require('react');
 const { createRoot } = require('react-dom/client');
-const { MemoryRouter } = require('react-router-dom');
+const { MemoryRouter, Route, Routes } = require('react-router-dom');
 
 const compiled = build({
     stdin: {
@@ -76,7 +76,11 @@ async function mount({ isPro = true, parent = null, previewFails = false, confir
     const root = createRoot(window.document.getElementById('root'));
     const state = parent ? { textureUrl: 'https://cdn.example.test/skin.png', passedLogId: parent.id, isPublic: parent.is_public, name: parent.name } : undefined;
     await React.act(() => root.render(React.createElement(MemoryRouter,
-        { initialEntries: [{ pathname: '/skin/edit', state }] }, React.createElement(EditPage, { current }))));
+        { initialEntries: [{ pathname: '/skin/edit', state }] },
+        React.createElement(Routes, null,
+            React.createElement(Route, { path: '/skin/edit', element: React.createElement(EditPage, { current }) }),
+            React.createElement(Route, { path: '/skin/collection', element: React.createElement('div', { 'data-collections-page': 'true' }, 'Collections') }),
+        ))));
     await React.act(async () => { await new Promise(resolve => setImmediate(resolve)); });
     const env = {
         node: window.document.getElementById('root'), window, current, writes,
@@ -127,9 +131,7 @@ for (const isPro of [false, true]) {
             assert.equal(env.node.querySelector('[role="radiogroup"]'), null);
             assert.equal(env.node.textContent.includes(env.current.skinLicense.sourceTitle), false);
             await click(env, env.current.edit.saveAsPublic);
-            assert.equal(env.writes.length, 0, 'Publication awaits explicit confirmation');
-            assert.ok(env.node.textContent.includes(env.current.edit.publicSaveRightsMessage));
-            await click(env, env.current.modal.confirm);
+            assert.equal(env.node.querySelector('[role="dialog"]'), null, 'Public save submits directly without a redundant confirmation modal');
             assert.equal(env.writes.length, 1);
             assert.equal(env.writes[0].path, '/api/collections/creations_public/upload');
             assert.equal(env.writes[0].body.get('mode'), 'human_upload');
@@ -231,7 +233,7 @@ for (const isPublic of [false, true]) {
             assert.equal(input.maxLength, 100);
             assert.ok(input.closest('label').textContent.includes(env.current.edit.nameLabel));
             await click(env, isPublic ? env.current.edit.saveAsPublic : env.current.edit.saveAsPrivate);
-            if (isPublic) await click(env, env.current.modal.confirm);
+            assert.equal(env.node.querySelector('[role="dialog"]'), null);
             assert.equal(env.writes.length, 1);
             assert.equal(env.writes[0].body.get('name'), '森林冒险家 v2');
             assert.equal(env.writes[0].body.get('parent'), 'named-parent');
@@ -285,5 +287,33 @@ test('editor lighting starts enabled and toggles without clearing source attribu
         await click(env, env.current.edit.collect);
         await click(env, env.current.edit.saveAsPrivate);
         assert.equal(env.writes[0].body.get('parent'), 'lighting-parent');
+    } finally { await env.close(); }
+});
+
+test('saving shows a success dialog with Continue (stays in editor) and Go to Collections (navigates to /skin/collection)', async () => {
+    const env = await mount({ isPro: true });
+    try {
+        await click(env, env.current.edit.collect);
+        await click(env, env.current.edit.saveAsPublic);
+
+        const dialog = env.node.querySelector('dialog[data-save-success-modal="true"]');
+        assert.ok(dialog, 'save success modal opens as native <dialog>');
+        assert.equal(dialog.getAttribute('role'), null);
+        assert.equal(dialog.getAttribute('aria-modal'), null);
+        assert.ok(dialog.textContent.includes(env.current.edit.saveSuccess));
+        assert.ok(dialog.textContent.includes(env.current.edit.continueEditing));
+        assert.ok(dialog.textContent.includes(env.current.edit.goToCollections));
+
+        // Clicking Continue dismisses modal and stays in editor
+        await click(env, env.current.edit.continueEditing);
+        assert.equal(env.node.querySelector('dialog[data-save-success-modal="true"]'), null);
+        assert.equal(env.node.querySelector('[data-collections-page="true"]'), null);
+
+        // Saving again and clicking Go to Collections navigates to /skin/collection
+        await click(env, env.current.edit.collect);
+        await click(env, env.current.edit.saveAsPrivate);
+        assert.ok(env.node.querySelector('dialog[data-save-success-modal="true"]'));
+        await click(env, env.current.edit.goToCollections);
+        assert.ok(env.node.querySelector('[data-collections-page="true"]'), 'navigates to /skin/collection');
     } finally { await env.close(); }
 });

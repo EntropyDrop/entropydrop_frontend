@@ -65,6 +65,19 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
 
 
 
+    const handleBrandClick = () => {
+        if (!isHomeSection) return
+        const behavior: ScrollBehavior = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+        document.querySelectorAll<HTMLElement>('.overflow-y-auto').forEach((scroller) => {
+            if (scroller.scrollTop > 0) {
+                scroller.scrollTo({ top: 0, behavior })
+            }
+        })
+        if (window.scrollY > 0) {
+            window.scrollTo({ top: 0, behavior })
+        }
+    }
+
     return (
         <div className="relative w-screen h-screen bg-[#111] overflow-x-hidden overflow-y-auto overscroll-y-none">
             {/* Top Navigation: intentionally no z-index here so UserMenu can stack above MCModal while navbar elements stay below it */}
@@ -72,10 +85,14 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
                 <div className="max-w-7xl mx-auto px-4 sm:px-8 flex flex-row justify-between items-center gap-4">
                     <Link
                         to="/"
-                        className={`relative z-[9999] text-white text-left ${current.fontClass} flex flex-col justify-center pointer-events-auto no-underline group transition-opacity hover:opacity-90`}
+                        onClick={handleBrandClick}
+                        aria-label={`${current.title} - ${current.nav.home}`}
+                        aria-current={isHomeSection ? 'page' : undefined}
+                        title={current.nav.home}
+                        className={`brand-home-link relative z-[9999] text-white text-left ${current.fontClass} flex flex-col justify-center min-h-10 sm:min-h-0 pointer-events-auto cursor-pointer no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400`}
                         style={{ textShadow: '2px 2px 0px #000' }}
                     >
-                        <h1 className="m-0 text-xl sm:text-5xl leading-tight group-hover:text-emerald-400 transition-colors">{current.title}</h1>
+                        <h1 className="m-0 text-xl sm:text-5xl leading-tight">{current.title}</h1>
                         <h2 className="m-0 text-base sm:text-2xl text-gray-400 hidden sm:block">{current.subtitle}</h2>
                     </Link>
 

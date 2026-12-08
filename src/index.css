@@ -378,17 +378,37 @@
   flex-direction: column;
 }
 
+.symmetry-fix-dialog {
+  max-block-size: min(92dvh, calc(100dvh - 1.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+}
+
 .head-symmetry-dialog:modal,
-.symmetry-fix-dialog:modal {
+.symmetry-fix-dialog:modal,
+.save-success-dialog:modal {
   overscroll-behavior: contain;
 }
 
 .head-symmetry-dialog::backdrop,
-.symmetry-fix-dialog::backdrop {
+.symmetry-fix-dialog::backdrop,
+.save-success-dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
   background: rgb(0 0 0 / 72%);
   backdrop-filter: blur(4px);
+}
+
+@media (pointer: coarse) {
+  .brand-home-link::after {
+    content: "";
+    position: absolute;
+    inset: -6px -8px;
+  }
+
+  .symmetry-fix-dialog :where(button),
+  .save-success-dialog :where(button) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
 }
 
 @keyframes head-symmetry-breath {
