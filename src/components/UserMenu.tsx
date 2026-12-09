@@ -61,6 +61,10 @@ function getNotificationActionLabel(current: LangData, type: string) {
     return ''
 }
 
+function isCreditNotification(type: string) {
+    return type === 'daily_login' || type === 'monthly_login' || type === 'subscription_grant' || type === 'system_gift'
+}
+
 export function UserMenu({ current }: UserMenuProps) {
     const [menuOpen, setIsOpen] = useState(false)
     const [isRetryingProfile, startProfileRetry] = useTransition()
@@ -291,7 +295,7 @@ export function UserMenu({ current }: UserMenuProps) {
                                                     setIsNotifOpen(false);
                                                     if (n.orderId) {
                                                         navigate(`/skin/orders?order=${encodeURIComponent(n.orderId)}`);
-                                                    } else if (n.type === 'daily_login' || n.type === 'monthly_login' || n.type === 'subscription_grant' || n.type === 'system_gift') {
+                                                    } else if (isCreditNotification(n.type)) {
                                                         navigate('/credits');
                                                     } else if (n.postId) {
                                                         navigate(`/figure?postId=${n.postId}`);
@@ -300,16 +304,26 @@ export function UserMenu({ current }: UserMenuProps) {
                                                 }}
                                                 className={`p-3 border-b border-white/5 hover:bg-white/5 flex gap-2.5 items-start cursor-pointer transition-colors ${!n.isRead ? 'bg-white/5' : ''} ${current.fontClass}`}
                                             >
-                                                <SkinAvatarImage
-                                                    textureUrl={n.senderSkinUrl}
-                                                    fallbackSrc={n.senderAvatar}
-                                                    alt="avatar"
-                                                    className="w-6 h-6"
-                                                    framed={false}
-                                                />
+                                                {n.orderId || isCreditNotification(n.type) ? (
+                                                    <span
+                                                        role="img"
+                                                        aria-label={current.user.notifications.systemNotification}
+                                                        className="grid size-6 shrink-0 place-items-center border border-emerald-400/20 bg-emerald-400/10 text-emerald-300"
+                                                    >
+                                                        <Icon icon="pixelarticons:bell" className="text-base" aria-hidden="true" />
+                                                    </span>
+                                                ) : (
+                                                    <SkinAvatarImage
+                                                        textureUrl={n.senderSkinUrl}
+                                                        fallbackSrc={n.senderAvatar}
+                                                        alt=""
+                                                        className="size-6"
+                                                        framed={false}
+                                                    />
+                                                )}
                                                 <div className="flex-1 flex flex-col gap-0.5 min-w-0">
                                                     <p className="text-[11px] text-white/90 leading-tight m-0 break-words">
-                                                        {n.orderId ? <FigureOrderNotification current={current} notification={n} /> : n.type === 'daily_login' || n.type === 'monthly_login' || n.type === 'subscription_grant' || n.type === 'system_gift' ? (
+                                                        {n.orderId ? <FigureOrderNotification current={current} notification={n} /> : isCreditNotification(n.type) ? (
                                                             <span>
                                                                 {n.type === 'daily_login'
                                                                     ? current.user.notifications.dailyLoginReward

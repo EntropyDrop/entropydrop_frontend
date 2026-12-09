@@ -768,6 +768,7 @@ export default {
         googleSignInLoading: '正在加载 Google 登录…',
         notifications: {
             title: '消息通知',
+            systemNotification: '系统通知',
             markAllRead: '全部已读',
             empty: '暂无消息',
             like: '点赞了你的帖子',

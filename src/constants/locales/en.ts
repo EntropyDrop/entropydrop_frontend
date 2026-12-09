@@ -768,6 +768,7 @@ export default {
         googleSignInLoading: 'Loading Google sign-in…',
         notifications: {
             title: 'Notifications',
+            systemNotification: 'System notification',
             markAllRead: 'Mark all as read',
             empty: 'No notifications',
             like: 'liked your post',

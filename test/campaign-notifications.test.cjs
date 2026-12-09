@@ -17,7 +17,7 @@ const compiled = build({
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
     external: ['react', 'react-dom', 'react/jsx-runtime', 'react-router-dom', '@react-oauth/google', '@iconify/react', 'recharts', 'framer-motion'],
     plugins: [{ name: 'campaign-boundaries', setup(build) {
-        build.onResolve({ filter: /\/utils\/(api|httpClient|authClient|creatorReferral|skinPreview)$|\/hooks\/(useCurrentUser|useAuthSession|usePaymentStatus)$|\/(SkinAvatarImage|GoogleSignInButton|ProfileSkinPreview)$/ }, args => ({ path: args.path, external: true }));
+        build.onResolve({ filter: /\/utils\/(api|httpClient|authClient|creatorReferral|skinPreview)$|\/hooks\/(useCurrentUser|useAuthSession|usePaymentStatus)$|\/(GoogleSignInButton|ProfileSkinPreview)$/ }, args => ({ path: args.path, external: true }));
     } }],
 }).then(result => result.outputFiles[0].text);
 
@@ -73,7 +73,7 @@ async function fixture(check, notifications = [], history = []) {
             if (name.endsWith('/hooks/useCurrentUser')) return { useCurrentUser: () => ({ user, setUser }) };
             if (name.endsWith('/hooks/useAuthSession')) return { useAuthSession: () => 'test-session' };
             if (name.endsWith('/hooks/usePaymentStatus')) return { usePaymentStatus: () => ({ isPaymentUnderMaintenance: false }) };
-            if (/\/(SkinAvatarImage|GoogleSignInButton|ProfileSkinPreview)$/.test(name)) return new Proxy({}, { get: () => () => null });
+            if (/\/(GoogleSignInButton|ProfileSkinPreview)$/.test(name)) return new Proxy({}, { get: () => () => null });
             return require(name);
         },
     });
@@ -162,6 +162,31 @@ test('notification action opens a new tab and marks read without triggering the 
         await click([...document.querySelectorAll('p')].find(node => node.textContent.includes('Legacy')));
         assert.deepEqual(navigations, ['/credits'], 'clicking a legacy gift still opens credits');
         assert.equal(requests.filter(request => request.url.endsWith('/legacy/read')).length, 1);
+    }, notifications);
+});
+
+test('mailbox uses a system icon for rewards and orders and the sender avatar for forum activity', async () => {
+    const senderAvatar = 'https://example.com/sender.png';
+    const notifications = [
+        { type: 'daily_login' },
+        { type: 'monthly_login' },
+        { type: 'subscription_grant' },
+        { type: 'system_gift' },
+        { type: 'figure_shipped', orderId: 'order-1' },
+        { type: 'comment', senderAvatar, senderName: 'OtherMaker' },
+    ].map((notification, id) => ({
+        id, senderName: 'System', senderAvatar: null, createdAt: 'Just now', isRead: true, ...notification,
+    }));
+
+    await fixture(async ({ render, click }) => {
+        await render('UserMenu');
+        await click(document.querySelector('[data-icon="pixelarticons:mail"]').closest('button'));
+
+        const systemIcons = document.querySelectorAll('[role="img"][aria-label="System notification"] [data-icon="pixelarticons:bell"]');
+        assert.equal(systemIcons.length, 5);
+        assert.ok(document.querySelector(`img[src="${senderAvatar}"]`).parentElement.parentElement.textContent.includes('@OtherMaker'));
+        assert.equal(document.querySelectorAll('img[src="/images/default-avatar.png"]').length, 1);
+        assert.ok(document.querySelector('button[aria-label="CampaignUser"] img[src="/images/default-avatar.png"]'));
     }, notifications);
 });
 
