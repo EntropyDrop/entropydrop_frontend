@@ -207,13 +207,13 @@ export interface SupportFoldSegment {
 }
 
 export interface SupportCutPiece {
-    /** Single closed 13-vertex equilateral triangular prism cut outline in A4 sheet millimetres. */
+    /** Single closed triangular prism cut outline in A4 sheet millimetres. */
     cutPolygon: Point2D[]
-    /** 5 all-mountain fold lines (3 equal 60° walls + self-glue tab + top & bottom 60° glue flaps). */
+    /** Mountain folds for the wall strip, the two end flaps and their glue tabs. */
     foldLines: SupportFoldSegment[]
     /** Combined 3-wall vertical strip rect (3 equal sides) tinted with the key voxel color on PNG. */
     wallRect: RectMm
-    /** Light-tinted glue-tab polygons (top 60° flap, bottom 60° flap, and right-end self-glue tab). */
+    /** Light-tinted end flaps, their side tabs and the wall seam tab. */
     glueTabPolygons: Point2D[][]
 }
 
@@ -884,7 +884,7 @@ function getSupportStripDims(anchor: SupportAnchor) {
     const selfGlueW = Number(Math.min(2.2, Math.max(1.0, s * 0.72)).toFixed(2))
     const H = anchor.standoffMm
     const foot = Number(Math.min(anchor.footMm, s * TRI_ALT_RATIO * 0.72).toFixed(2))
-    const inset = Number((foot / SQRT3).toFixed(2))
+    const inset = foot / SQRT3
     const tabBevel = Number(Math.min(H * 0.18, 0.22).toFixed(2))
     return { s, selfGlueW, H, foot, inset, tabBevel }
 }
@@ -894,7 +894,7 @@ function getSupportStripDims(anchor: SupportAnchor) {
  *   [side 1 (s)] : [side 2 (s)] : [side 3 (s)] : [self-glue tab]
  * All 3 vertical walls share equal width `s` and identical 60° folds; gluing the right-end
  * self-glue tab onto the inside of side 1 locks the prism rigidly at exact height `standoffMm`,
- * with symmetric 60° beveled top & bottom glue flaps tucked strictly inside the triangle opening.
+ * with top and bottom flaps secured to adjacent walls by tabs on their free edges.
  */
 function buildPlacedSupport(anchor: SupportAnchor, ox: number, oy: number): PlacedSupport {
     const { s, selfGlueW, H, foot, inset, tabBevel } = getSupportStripDims(anchor)
@@ -909,18 +909,28 @@ function buildPlacedSupport(anchor: SupportAnchor, ox: number, oy: number): Plac
     const y2 = y1 + H
     const y3 = y2 + foot
 
-    const topFlapPoly: Point2D[] = [
-        [x0, y1],
-        [x0 + inset, y0],
-        [x1 - inset, y0],
-        [x1, y1],
-    ]
-    const botFlapPoly: Point2D[] = [
-        [x1, y2],
-        [x2, y2],
-        [x2 - inset, y3],
-        [x1 + inset, y3],
-    ]
+    function buildEndFlap(left: number, right: number, wallY: number, tipY: number) {
+        const leftBase: Point2D = [left, wallY]
+        const rightBase: Point2D = [right, wallY]
+        const leftTip: Point2D = [left + inset, tipY]
+        const rightTip: Point2D = [right - inset, tipY]
+        // Keep the folded tab inside the wall height and bevel it clear of the prism corner.
+        const tabWidth = Math.min(H, foot)
+        const tab: Point2D[] = [
+            rightTip,
+            [rightTip[0] + tabWidth, tipY],
+            [right - inset / 2 + tabWidth, (wallY + tipY) / 2],
+            rightBase,
+        ]
+        const folds: SupportFoldSegment[] = [
+            { from: leftBase, to: rightBase, kind: 'mountain' },
+            { from: rightTip, to: rightBase, kind: 'mountain' },
+        ]
+        return { face: [leftBase, leftTip, rightTip, rightBase], tab, folds, outline: [leftBase, leftTip, ...tab] }
+    }
+
+    const top = buildEndFlap(x0, x1, y1, y0)
+    const bottom = buildEndFlap(x1, x2, y2, y3)
     const selfGluePoly: Point2D[] = [
         [x3, y1],
         [x4, y1 + tabBevel],
@@ -930,29 +940,20 @@ function buildPlacedSupport(anchor: SupportAnchor, ox: number, oy: number): Plac
 
     const piece: SupportCutPiece = {
         cutPolygon: [
-            [x0, y1],
-            [x0 + inset, y0],
-            [x1 - inset, y0],
-            [x1, y1],
-            [x3, y1],
-            [x4, y1 + tabBevel],
-            [x4, y2 - tabBevel],
-            [x3, y2],
-            [x2, y2],
-            [x2 - inset, y3],
-            [x1 + inset, y3],
-            [x1, y2],
+            ...top.outline,
+            ...selfGluePoly,
+            ...bottom.outline.reverse(),
             [x0, y2],
         ],
         foldLines: [
             { from: [x1, y1], to: [x1, y2], kind: 'mountain' }, // 60° corner 1
             { from: [x2, y1], to: [x2, y2], kind: 'mountain' }, // 60° corner 2
             { from: [x3, y1], to: [x3, y2], kind: 'mountain' }, // 60° self-glue fold
-            { from: [x0, y1], to: [x1, y1], kind: 'mountain' }, // top 60° glue flap
-            { from: [x1, y2], to: [x2, y2], kind: 'mountain' }, // bottom 60° glue flap
+            ...top.folds,
+            ...bottom.folds,
         ],
         wallRect: { x: x0, y: y1, width: 3 * s, height: H },
-        glueTabPolygons: [topFlapPoly, botFlapPoly, selfGluePoly],
+        glueTabPolygons: [top.face, bottom.face, selfGluePoly, top.tab, bottom.tab],
     }
 
     const totalW = x4 - x0

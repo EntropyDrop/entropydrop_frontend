@@ -101,6 +101,14 @@ function rectsOverlap(a, b) {
     return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
+function edgeKey(a, b) {
+    return [a.join(','), b.join(',')].sort().join('|');
+}
+
+function polygonEdges(points) {
+    return points.map((p, i) => edgeKey(p, points[(i + 1) % points.length]));
+}
+
 for (const isSlim of [false, true]) {
     test(`classic ${isSlim ? 'slim (Alex)' : 'standard (Steve)'} PAPER-STD-10cm A4 layout fits safely with zero overlap`, () => {
         const layout = engine.buildOrigamiLayout(isSlim, 'paper-std-10cm');
@@ -425,14 +433,26 @@ for (const modelId of ['paper-std-10cm', 'paper-std-13cm', 'paper-cute-10cm', 'p
             }
             for (const placed of page.supports) {
                 assert.equal(placed.pieces.length, 1, 'triangle support is 1 unfolded piece');
-                assert.equal(placed.pieces[0].cutPolygon.length, 13, 'self-gluing equilateral triangle support polygon has 13 vertices');
-                assert.equal(placed.pieces[0].foldLines.length, 5, 'triangle support has 5 mountain fold lines (3 equal sides, self-glue tab, top & bottom flaps)');
-                assert.equal(placed.pieces[0].glueTabPolygons.length, 3, 'triangle support has top flap, bottom flap, and self-glue tab');
-                assert.ok(placed.pieces[0].foldLines.every(l => l.kind === 'mountain'));
+                const [piece] = placed.pieces;
+                assert.equal(piece.foldLines.length, 7);
+                assert.ok(piece.foldLines.every(l => l.kind === 'mountain'));
+                assert.equal(piece.glueTabPolygons.length, 5, 'two end flaps, one seam tab and two auxiliary glue tabs');
+                const [top, bottom, , topTab, bottomTab] = piece.glueTabPolygons;
+                const cuts = new Set(polygonEdges(piece.cutPolygon));
+                const folds = new Set(piece.foldLines.map(line => edgeKey(line.from, line.to)));
+                for (const [end, tab] of [[top, topTab], [bottom, bottomTab]]) {
+                    const endEdges = polygonEdges(end);
+                    const shared = polygonEdges(tab).filter(edge => endEdges.includes(edge));
+                    assert.equal(shared.length, 1, 'each auxiliary tab shares one edge with its end flap');
+                    assert.ok(folds.has(shared[0]) && !cuts.has(shared[0]), 'the tab stays attached at its fold');
+                    assert.ok(polygonEdges(tab).every(edge => edge === shared[0] || cuts.has(edge)), 'all exposed tab edges are cut');
+                }
                 const expectedWallW = 3 * placed.anchor.sideMm;
                 assert.ok(Math.abs(placed.pieces[0].wallRect.width - expectedWallW) < 0.02, 'wall strip consists of 3 equal equilateral sides');
                 assert.ok(placed.bounds.width > expectedWallW + 0.9, 'bounds extend past 3-wall strip with the extra self-gluing segment');
-                for (const [x, y] of placed.pieces[0].cutPolygon) {
+                for (const [x, y] of piece.cutPolygon) {
+                    assert.ok(x >= placed.bounds.x - 1e-6 && x <= placed.bounds.x + placed.bounds.width + 1e-6);
+                    assert.ok(y >= placed.bounds.y - 1e-6 && y <= placed.bounds.y + placed.bounds.height + 1e-6);
                     assert.ok(x >= engine.PAGE_MARGIN_X_MM - 1e-6 && x <= 210 - engine.PAGE_MARGIN_X_MM + 1e-6);
                     assert.ok(y >= engine.CUT_SAFE_TOP_MM && y <= engine.CUT_SAFE_BOTTOM_MM);
                 }

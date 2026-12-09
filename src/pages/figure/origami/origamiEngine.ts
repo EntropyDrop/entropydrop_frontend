@@ -54,8 +54,8 @@ export const DEFAULT_SHEET_LABELS: OrigamiSheetLabels = {
     tipFold: '2. Cut solid lines, score & fold dashed lines away.',
     tipGlue: '3. Glue tabs inside, then join head, arms & legs with wooden sticks or glue.',
     dualOverlayTitle: 'Outer Layer Stickers & Triangle Supports',
-    dualTriangleLegend: 'Triangle Support: 1 pc, 5 mountain folds (3 equal walls + self-glue tab + top/bottom flaps)',
-    dualTip: 'Glue self-tab to close #N triangle support, attach to number N on base sheet, then glue outer sticker on top.',
+    dualTriangleLegend: 'Triangle support · 7 mountain folds. Each end has a glue tab on its sloping edge.',
+    dualTip: 'Glue the side seam of support #N. Fold the tabs on the top and bottom flaps inward and glue them to the inside walls. Glue the bottom to N on the base sheet and the outer piece to the top.',
     dualEmptyOverlay: 'This skin has no opaque outer-layer pixels; only base sheets are needed.',
 }
 
