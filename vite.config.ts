@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -7,6 +8,23 @@ import { devTutorialLevel } from '../entropydrop_space/client/tools/dev-tutorial
 
 const spaceClientRoot = fileURLToPath(new URL('../entropydrop_space/client', import.meta.url))
 const spaceIndexPath = fileURLToPath(new URL('../entropydrop_space/client/index.html', import.meta.url))
+const spaceOfflineDistRoot = fileURLToPath(new URL('../entropydrop_space/dist/itchio', import.meta.url))
+
+const OFFLINE_MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+}
 
 function validateAnalyticsBuild(): Plugin {
   return {
@@ -52,6 +70,41 @@ function spaceDevMount(): Plugin {
       server.middlewares.use(async (request, response, next) => {
         const requestUrl = request.url || '/'
         const url = new URL(requestUrl, 'http://vite.local')
+
+        if (url.pathname === '/space/offline') {
+          response.statusCode = 307
+          response.setHeader('Location', `/space/offline/${url.search}`)
+          response.end()
+          return
+        }
+
+        if (url.pathname.startsWith('/space/offline/')) {
+          const relativePath = decodeURIComponent(url.pathname.slice('/space/offline/'.length)) || 'index.html'
+          const filePath = path.resolve(spaceOfflineDistRoot, relativePath)
+          const normalizedRoot = spaceOfflineDistRoot.endsWith(path.sep) ? spaceOfflineDistRoot : `${spaceOfflineDistRoot}${path.sep}`
+          if (filePath !== spaceOfflineDistRoot && !filePath.startsWith(normalizedRoot)) {
+            response.statusCode = 403
+            response.end('Forbidden')
+            return
+          }
+          try {
+            const info = await stat(filePath)
+            if (!info.isFile()) {
+              response.statusCode = 404
+              response.end('Not found')
+              return
+            }
+            const ext = path.extname(filePath).toLowerCase()
+            response.statusCode = 200
+            response.setHeader('Content-Type', OFFLINE_MIME_TYPES[ext] || 'application/octet-stream')
+            response.end(await readFile(filePath))
+          } catch {
+            response.statusCode = 404
+            response.setHeader('Content-Type', 'text/plain; charset=utf-8')
+            response.end('Offline Space bundle not built yet. Run: npm run build:space-offline')
+          }
+          return
+        }
 
         if (url.pathname !== '/space/app' && url.pathname !== '/space/app/' && url.pathname !== '/space/app/index.html') {
           next()

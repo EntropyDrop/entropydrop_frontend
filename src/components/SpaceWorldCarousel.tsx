@@ -23,14 +23,26 @@ export function SpaceWorldBackground({ world }: { world: SpaceEntranceWorld }) {
     )
 }
 
-export function SpaceWorldControls({ current, world, launchUrl, onSelect, onPauseChange }: {
+export function SpaceWorldControls({
+    current,
+    world,
+    launchUrl,
+    offlineLaunchUrl,
+    onSelect,
+    onPauseChange,
+    underMaintenance = false,
+}: {
     current: LangData,
     world: SpaceEntranceWorld,
     launchUrl: string,
+    offlineLaunchUrl: string,
     onSelect: (world: SpaceEntranceWorld) => void,
     onPauseChange: (paused: boolean) => void,
+    underMaintenance?: boolean,
 }) {
     const fontClass = current.fontClass || 'font-pixel-hans'
+    const cardLaunchUrl = underMaintenance ? offlineLaunchUrl : launchUrl
+    const cardCtaLabel = underMaintenance ? current.space_page.offlineCta : current.space_page.primaryCta
     return (
         <div
             className={`space-world-controls ${fontClass}`}
@@ -66,13 +78,13 @@ export function SpaceWorldControls({ current, world, launchUrl, onSelect, onPaus
                     </button>
                     {entry.slug === world ? (
                         <a
-                            href={launchUrl}
-                            className={`space-world-play ${fontClass}`}
-                            aria-label={`${current.space_page.primaryCta} · ${entry.name}`}
+                            href={cardLaunchUrl}
+                            className={`space-world-play ${underMaintenance ? 'is-offline' : ''} ${fontClass}`}
+                            aria-label={`${cardCtaLabel} · ${entry.name}`}
                         >
-                            <Icon icon="pixelarticons:play" className="text-xl" />
-                            <span>{current.space_page.primaryCta}</span>
-                            <Icon icon="pixelarticons:arrow-right" className="text-lg" />
+                            <Icon icon="pixelarticons:play" className="text-xl shrink-0" aria-hidden="true" />
+                            <span>{cardCtaLabel}</span>
+                            <Icon icon="pixelarticons:arrow-right" className="text-lg shrink-0" aria-hidden="true" />
                         </a>
                     ) : null}
                 </div>

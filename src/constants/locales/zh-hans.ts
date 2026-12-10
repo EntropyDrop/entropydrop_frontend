@@ -1762,6 +1762,9 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
         tagline: '一起建造、编程与探索体素世界',
         description: '与其他玩家一起探索 Aether Archipelago、Nature 和 Copper Metropolis。雕刻地形、组装物理机械、添加外观细节，并借助 AI 编写控制脚本。世界中的地形修改和实体会在线保存。',
         primaryCta: '开始游玩',
+        offlineCta: '离线游玩',
+        maintenanceCta: '在线模式 · 维护中',
+        maintenanceNotice: 'Space 在线服务器临时维护中，您仍可进入离线模式体验。',
         secondaryCta: '核心特性',
         worldCarousel: { label: '世界背景轮播', select: '切换至 {world}' },
         stats: {

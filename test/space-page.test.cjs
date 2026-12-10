@@ -34,10 +34,10 @@ test('main site does not expose /space/apikeys route or page', () => {
   assert.doesNotMatch(introSource, /\/space\/apikeys/);
 });
 
-test('Space welcome page does not expose offline mode entries', () => {
+test('Space welcome page exposes isolated offline mode entry for all worlds', () => {
   const source = readFileSync(join(__dirname, '../src/pages/SpacePage.tsx'), 'utf8');
-  assert.doesNotMatch(source, /offlineSpaceAppUrl/);
-  assert.doesNotMatch(source, /data\.offlineCta/);
+  assert.match(source, /spaceOfflineWorldLaunchUrl/);
+  assert.match(source, /data\.offlineCta/);
 });
 
 test('Space intro presents the donut world as the only terrain mode', () => {

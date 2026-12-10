@@ -1762,6 +1762,9 @@ Email: support@entropydrop.com`
         tagline: 'Build, Program & Explore Voxel Worlds Together',
         description: 'Explore Aether Archipelago, Nature, and Copper Metropolis with other players. Sculpt terrain, assemble physical machines, add visual details, and use AI to help write their control scripts. World edits and entities are saved online.',
         primaryCta: 'Play',
+        offlineCta: 'Play Offline',
+        maintenanceCta: 'Online · Under Maintenance',
+        maintenanceNotice: 'Online Space servers are temporarily under maintenance. You can still play in Offline Mode.',
         secondaryCta: 'Core Features',
         worldCarousel: { label: 'World background', select: 'Show {world}' },
         stats: {

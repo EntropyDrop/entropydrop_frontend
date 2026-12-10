@@ -1,4 +1,5 @@
 export const SPACE_DEFAULT_ENTRANCE_WORLD = 'aether-archipelago' as const
+export const SPACE_OFFLINE_APP_PATH = '/space/offline/'
 
 export const SPACE_ENTRANCE_WORLDS = [
     { slug: 'aether-archipelago', name: 'Aether Archipelago', image: '/images/space_world_aether.webp' },
@@ -16,6 +17,11 @@ export function spaceWorldLaunchUrl(spaceAppUrl: string, world: SpaceEntranceWor
     fragment.delete('token')
     destination.hash = fragment.toString()
     return `/space/login?destination=${encodeURIComponent(destination.href)}`
+}
+
+export function spaceOfflineWorldLaunchUrl(world: SpaceEntranceWorld, basePath = SPACE_OFFLINE_APP_PATH): string {
+    const normalizedBase = basePath.endsWith('/') ? basePath : `${basePath}/`
+    return `${normalizedBase}?world=${encodeURIComponent(world)}`
 }
 
 export function spaceEntranceWorldName(world: string | null): string | null {

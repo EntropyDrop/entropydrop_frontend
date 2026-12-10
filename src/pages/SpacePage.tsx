@@ -1,11 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Icon } from '@iconify/react'
 import { spaceAgentConnection, spaceAgentPrompt } from '@entropydrop/space/agent-guide'
 
 import { PageContainer } from '../components/PageContainer'
 import { Footer } from '../components/Footer'
 import { SpaceWorldBackground, SpaceWorldControls } from '../components/SpaceWorldCarousel'
-import { SPACE_DEFAULT_ENTRANCE_WORLD, SPACE_ENTRANCE_WORLDS, spaceWorldLaunchUrl, type SpaceEntranceWorld } from '../utils/spaceWorlds'
+import {
+    SPACE_DEFAULT_ENTRANCE_WORLD,
+    SPACE_ENTRANCE_WORLDS,
+    spaceOfflineWorldLaunchUrl,
+    spaceWorldLaunchUrl,
+    type SpaceEntranceWorld,
+} from '../utils/spaceWorlds'
 import { SEO } from '../components/SEO'
 import { type LangData } from '../constants/lang'
 import { API_BASE_URL } from '../utils/api'
@@ -15,6 +21,7 @@ interface SpacePageProps {
 }
 
 const SPACE_WORLD_CAROUSEL_MS = 5_000
+const SPACE_LAUNCH_UNDER_MAINTENANCE = true
 
 interface SpaceImageSlotProps {
     src?: string
@@ -100,12 +107,14 @@ export function SpacePage({ current }: SpacePageProps) {
     const [selectedWorld, setSelectedWorld] = useState<SpaceEntranceWorld>(SPACE_DEFAULT_ENTRANCE_WORLD)
     const worldName = SPACE_ENTRANCE_WORLDS.find(world => world.slug === selectedWorld)!.name
     const getSpaceLaunchUrl = () => spaceWorldLaunchUrl(spaceAppUrl, selectedWorld, window.location.href)
+    const offlineSpaceLaunchUrl = spaceOfflineWorldLaunchUrl(selectedWorld)
 
     const agentOrigin = new URL(import.meta.env.VITE_SPACE_API_BASE_URL || API_BASE_URL, window.location.href).origin
     const agentConnection = spaceAgentConnection(agentOrigin, selectedWorld)
     const agentPrompt = spaceAgentPrompt(agentConnection.origin, agentConnection.worldSelector)
     const [agentCopyMessage, setAgentCopyMessage] = useState('')
     const [worldCarouselPaused, setWorldCarouselPaused] = useState(false)
+    const maintenanceNoticeId = useId()
 
     useEffect(() => {
         if (worldCarouselPaused) return
@@ -209,12 +218,49 @@ export function SpacePage({ current }: SpacePageProps) {
                     current={current}
                     world={selectedWorld}
                     launchUrl={getSpaceLaunchUrl()}
+                    offlineLaunchUrl={offlineSpaceLaunchUrl}
+                    underMaintenance={SPACE_LAUNCH_UNDER_MAINTENANCE}
                     onPauseChange={setWorldCarouselPaused}
                     onSelect={world => {
                         setSelectedWorld(world)
                         setAgentCopyMessage('')
                     }}
                 />
+
+                {SPACE_LAUNCH_UNDER_MAINTENANCE ? (
+                    <div className="flex flex-col gap-3 max-w-[560px]">
+                        <div className="flex flex-wrap items-center gap-3">
+                            <button
+                                type="button"
+                                aria-disabled="true"
+                                aria-describedby={maintenanceNoticeId}
+                                onClick={event => event.preventDefault()}
+                                className={`inline-flex min-h-11 items-center justify-center gap-2 border border-amber-400/40 bg-black/60 px-4 py-2 text-xs sm:text-sm font-bold text-amber-200/85 cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${fontClass}`}
+                            >
+                                <Icon icon="pixelarticons:lock" className="text-base shrink-0 text-amber-300" aria-hidden="true" />
+                                <span>{data.maintenanceCta}</span>
+                            </button>
+                        </div>
+
+                        <div
+                            id={maintenanceNoticeId}
+                            className="flex items-start gap-2 border border-amber-500/40 bg-black/65 px-4 py-3 text-xs sm:text-sm text-amber-200 backdrop-blur-sm"
+                        >
+                            <Icon icon="pixelarticons:alert" className="text-base shrink-0 mt-0.5 text-amber-300" aria-hidden="true" />
+                            <span className={`leading-relaxed ${fontClass}`}>{data.maintenanceNotice}</span>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="flex flex-wrap items-center gap-3 max-w-[560px]">
+                        <a
+                            href={offlineSpaceLaunchUrl}
+                            className={`inline-flex min-h-11 items-center justify-center gap-2 border border-emerald-400/45 bg-emerald-950/60 px-4 py-2 text-xs sm:text-sm font-bold text-emerald-200 hover:bg-emerald-900/70 transition-colors no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${fontClass}`}
+                        >
+                            <Icon icon="pixelarticons:play" className="text-base shrink-0" aria-hidden="true" />
+                            <span>{data.offlineCta} · {worldName}</span>
+                        </a>
+                    </div>
+                )}
             </section>
 
 
@@ -534,7 +580,7 @@ export function SpacePage({ current }: SpacePageProps) {
                         <div className="flex items-center gap-2">
                             <span className="h-2 w-2 bg-green-400 animate-pulse" />
                             <span className="text-xs uppercase tracking-widest text-green-400 font-bold">
-                                LAUNCH PROTOTYPE
+                                {SPACE_LAUNCH_UNDER_MAINTENANCE ? 'OFFLINE PLAYABLE · ONLINE MAINTENANCE' : 'LAUNCH PROTOTYPE'}
                             </span>
                         </div>
                         <h2 className={`m-0 text-2xl sm:text-4xl font-bold text-white ${fontClass}`}>
@@ -546,14 +592,46 @@ export function SpacePage({ current }: SpacePageProps) {
                     </div>
 
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-                        <a
-                            href={getSpaceLaunchUrl()}
-                            className={`group inline-flex min-h-12 items-center justify-center gap-2.5 border-2 border-black bg-[#3c8527] px-7 py-3 text-base font-bold text-white shadow-[4px_4px_0_rgba(0,0,0,0.55)] transition-all hover:bg-[#4ea632] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none no-underline ${fontClass}`}
-                        >
-                            <Icon icon="pixelarticons:play" className="text-xl" />
-                            <span>{data.primaryCta} · {worldName}</span>
-                            <Icon icon="pixelarticons:chevron-right" className="text-lg transition-transform group-hover:translate-x-1" />
-                        </a>
+                        {SPACE_LAUNCH_UNDER_MAINTENANCE ? (
+                            <>
+                                <a
+                                    href={offlineSpaceLaunchUrl}
+                                    className={`group inline-flex min-h-12 items-center justify-center gap-2.5 border-2 border-black bg-[#3c8527] px-7 py-3 text-base font-bold text-white shadow-[4px_4px_0_rgba(0,0,0,0.55)] transition-all hover:bg-[#4ea632] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${fontClass}`}
+                                >
+                                    <Icon icon="pixelarticons:play" className="text-xl" aria-hidden="true" />
+                                    <span>{data.offlineCta} · {worldName}</span>
+                                    <Icon icon="pixelarticons:chevron-right" className="text-lg transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                                </a>
+                                <button
+                                    type="button"
+                                    aria-disabled="true"
+                                    aria-describedby={maintenanceNoticeId}
+                                    onClick={event => event.preventDefault()}
+                                    className={`inline-flex min-h-12 items-center justify-center gap-2 border-2 border-white/20 bg-white/10 px-5 py-3 text-sm font-bold text-white/65 cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${fontClass}`}
+                                >
+                                    <Icon icon="pixelarticons:lock" className="text-base shrink-0" aria-hidden="true" />
+                                    <span>{data.maintenanceCta}</span>
+                                </button>
+                            </>
+                        ) : (
+                            <>
+                                <a
+                                    href={getSpaceLaunchUrl()}
+                                    className={`group inline-flex min-h-12 items-center justify-center gap-2.5 border-2 border-black bg-[#3c8527] px-7 py-3 text-base font-bold text-white shadow-[4px_4px_0_rgba(0,0,0,0.55)] transition-all hover:bg-[#4ea632] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${fontClass}`}
+                                >
+                                    <Icon icon="pixelarticons:play" className="text-xl" aria-hidden="true" />
+                                    <span>{data.primaryCta} · {worldName}</span>
+                                    <Icon icon="pixelarticons:chevron-right" className="text-lg transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                                </a>
+                                <a
+                                    href={offlineSpaceLaunchUrl}
+                                    className={`inline-flex min-h-12 items-center justify-center gap-2 border-2 border-emerald-400/45 bg-emerald-950/60 px-5 py-3 text-sm font-bold text-emerald-200 hover:bg-emerald-900/70 transition-colors no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${fontClass}`}
+                                >
+                                    <Icon icon="pixelarticons:device-laptop" className="text-base shrink-0" aria-hidden="true" />
+                                    <span>{data.offlineCta} · {worldName}</span>
+                                </a>
+                            </>
+                        )}
                     </div>
                 </div>
 

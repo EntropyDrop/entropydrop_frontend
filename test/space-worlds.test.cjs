@@ -59,6 +59,14 @@ for (const world of ['aether-archipelago', 'nature', 'copper-metropolis']) {
         assert.equal(result.searchParams.get('force_pc'), '1');
         assert.equal(result.hash, '');
     });
+
+    test(`${world} builds a direct no-login offline launch URL`, () => {
+        const { spaceOfflineWorldLaunchUrl } = load('src/utils/spaceWorlds.ts');
+        const launch = new URL(spaceOfflineWorldLaunchUrl(world), 'https://entropydrop.com');
+        assert.equal(launch.pathname, '/space/offline/');
+        assert.equal(launch.searchParams.get('world'), world);
+        assert.equal(launch.searchParams.has('token'), false);
+    });
 }
 
 test('configured development origin is preserved for all published worlds', () => {
@@ -98,11 +106,19 @@ for (const locale of ['en', 'zh-hans']) {
         assert.equal(hero.querySelectorAll('a').length, 1);
         assert.equal(hero.querySelectorAll('h1').length, 1);
         assert.equal(dom.window.document.querySelector('.space-worlds-grid'), null);
-        const play = hero.querySelector('a');
-        assert.ok(play.textContent.includes(current.space_page.primaryCta));
+        const play = hero.querySelector('.space-world-play');
+        assert.ok(play);
+        assert.equal(play.getAttribute('href'), '/space/offline/?world=aether-archipelago');
+        assert.ok(play.textContent.includes(current.space_page.offlineCta));
         assert.ok(play.getAttribute('aria-label').includes('Aether Archipelago'));
         assert.equal(play.closest('.space-world-choice').querySelector('button').getAttribute('aria-pressed'), 'true');
-        assert.equal(new URL(new URL(play.href, 'https://entropydrop.com').searchParams.get('destination')).searchParams.get('world'), 'aether-archipelago');
+        const maintenanceButton = hero.querySelector('button[aria-disabled="true"]');
+        assert.ok(maintenanceButton);
+        assert.ok(maintenanceButton.textContent.includes(current.space_page.maintenanceCta));
+        const noticeId = maintenanceButton.getAttribute('aria-describedby');
+        assert.ok(noticeId);
+        const noticeText = hero.querySelector(`[id="${noticeId}"]`).textContent;
+        assert.ok(noticeText.includes(current.space_page.maintenanceNotice));
         assert.equal(hero.querySelectorAll('[aria-pressed]').length, 3);
         dom.window.close();
     });
@@ -131,14 +147,15 @@ for (const reducedMotion of [false, true]) {
             const active = browser.document.querySelector('.space-world-select[aria-pressed="true"]');
             assert.equal(browser.document.querySelectorAll('.space-world-select[aria-pressed="true"]').length, 1);
             assert.ok(browser.document.querySelector('.space-world-background .is-active').src.endsWith(`space_world_${image}.webp`));
-            const heroPlay = browser.document.querySelector('.space-world-hero a');
+            const heroPlay = browser.document.querySelector('.space-world-hero .space-world-play');
             assert.equal(heroPlay.parentElement, active.parentElement);
-            const playButtons = [...browser.document.querySelectorAll('a[href^="/space/login?"]')];
-            assert.equal(playButtons.length, 2);
-            for (const button of playButtons) {
-                const destination = new URL(new URL(button.href).searchParams.get('destination'));
-                assert.equal(destination.searchParams.get('world'), slug);
-            }
+            assert.equal(heroPlay.getAttribute('href'), `/space/offline/?world=${slug}`);
+            assert.equal(browser.document.querySelectorAll('a[href^="/space/login?"]').length, 0);
+            const offlineLinks = [...browser.document.querySelectorAll('a[href^="/space/offline/?"]')];
+            assert.equal(offlineLinks.length, 2);
+            offlineLinks.forEach(link => assert.equal(link.getAttribute('href'), `/space/offline/?world=${slug}`));
+            const maintenanceButtons = [...browser.document.querySelectorAll('button[aria-disabled="true"]')];
+            assert.equal(maintenanceButtons.length, 2);
             assert.equal(browser.document.querySelector('#space-agent-external pre').textContent, spaceAgentPrompt('https://api.example.test', slug));
         };
         const tick = async () => {

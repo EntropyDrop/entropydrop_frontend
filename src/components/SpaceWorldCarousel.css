@@ -127,6 +127,12 @@
     box-shadow: none;
 }
 
+.space-world-play.is-offline {
+    font-size: 13px;
+    line-height: 1.15;
+    text-align: center;
+}
+
 @media (max-width: 639px) {
     .space-world-controls {
         gap: 8px;
@@ -139,6 +145,10 @@
     .space-world-play {
         gap: 4px;
         font-size: 12px;
+    }
+
+    .space-world-play.is-offline {
+        font-size: 10px;
     }
 }
 
