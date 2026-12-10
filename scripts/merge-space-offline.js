@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(scriptDir, '..')
-const source = path.resolve(rootDir, '../entropydrop_space/dist/itchio')
+const source = path.resolve(rootDir, '../entropydrop_space/dist/offline')
 const destination = path.join(rootDir, 'dist', 'space', 'offline')
 
 if (!fs.existsSync(source)) {

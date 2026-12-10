@@ -8,7 +8,7 @@ import { devTutorialLevel } from '../entropydrop_space/client/tools/dev-tutorial
 
 const spaceClientRoot = fileURLToPath(new URL('../entropydrop_space/client', import.meta.url))
 const spaceIndexPath = fileURLToPath(new URL('../entropydrop_space/client/index.html', import.meta.url))
-const spaceOfflineDistRoot = fileURLToPath(new URL('../entropydrop_space/dist/itchio', import.meta.url))
+const spaceOfflineDistRoot = fileURLToPath(new URL('../entropydrop_space/dist/offline', import.meta.url))
 
 const OFFLINE_MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
