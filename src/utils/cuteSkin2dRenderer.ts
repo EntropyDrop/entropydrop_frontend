@@ -42,7 +42,7 @@ export function renderCuteSkin(
             if (outer) {
                 add('back', [[w, h, -d], [-w, h, -d], [-w, -h, -d], [w, -h, -d]], short)
                 add('right', [[-w, h, -d], [-w, h, d], [-w, -h, d], [-w, -h, -d]], short)
-                add('bottom', [[-w, -h, d], [w, -h, d], [w, -h, -d], [-w, -h, -d]])
+                add('bottom', [[-w, -h, -d], [w, -h, -d], [w, -h, d], [-w, -h, d]])
             }
         }
     }

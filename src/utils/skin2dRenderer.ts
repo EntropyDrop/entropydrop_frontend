@@ -28,18 +28,36 @@ export type BoxUV = {
     bottom: FaceUV
 }
 
-type PartDrawInfo = {
+type Point3 = [number, number, number]
+
+type StandardPartSpec = {
     inner: BoxUV
     outer: BoxUV | null
-    x: number
-    y: number
-    width: number
-    height: number
+    center: Point3
+    size: Point3
+    outerInflation: number
+}
+
+type ProjectedFace = {
+    a: Point3
+    b: Point3
+    c: Point3
+    d: Point3
+    uv: FaceUV
+}
+
+type TranslucentHit = {
     depth: number
+    pixel: number
+    from: number
+    order: number
 }
 
 const DEPTH_RATIO = 0.5
-const HEAD_FORWARD = 2
+const DEPTH_EPSILON = 1e-5
+// Slight algebraically independent sample bias avoids double-blending or cracks on shared edges.
+const SAMPLE_BIAS_X = 0.5 + 1e-5
+const SAMPLE_BIAS_Y = 0.5 + 1.37e-5
 
 function createBoxUV(x: number, y: number, width: number, height: number, depth: number): BoxUV {
     const rightU1 = x
@@ -190,239 +208,205 @@ function drawFace(
     )
 }
 
-function drawBackFace(
-    context: CanvasRenderingContext2D,
-    texture: HTMLCanvasElement,
-    textureScale: number,
-    uv: FaceUV,
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    depth: number,
-    scale: number,
-) {
-    const scaledDepth = depth * scale * DEPTH_RATIO
-    drawFace(
-        context,
-        texture,
-        textureScale,
-        uv,
-        x + scaledDepth,
-        y - 0.5 * scaledDepth,
-        width * scale,
-        height * scale,
-    )
+function projectPoint([x, y, z]: Point3): Point3 {
+    return [
+        x - z * DEPTH_RATIO,
+        -y + z * DEPTH_RATIO * 0.5,
+        x * DEPTH_RATIO + y * DEPTH_RATIO * 0.5 + z,
+    ]
 }
 
-function drawRightFace(
-    context: CanvasRenderingContext2D,
-    texture: HTMLCanvasElement,
-    textureScale: number,
+function addProjectedFace(
+    faces: ProjectedFace[],
+    center: Point3,
+    p0: Point3,
+    p1: Point3,
+    p3: Point3,
     uv: FaceUV,
-    x: number,
-    y: number,
-    height: number,
-    depth: number,
-    scale: number,
 ) {
-    const scaledDepth = depth * scale * DEPTH_RATIO
-
-    context.save()
-    context.setTransform(1, -0.5, 0, 1, x, y)
-    drawFace(context, texture, textureScale, uv, 0, 0, scaledDepth, height * scale)
-    context.restore()
+    const a = projectPoint([center[0] + p0[0], center[1] + p0[1], center[2] + p0[2]])
+    const b = projectPoint([center[0] + p1[0], center[1] + p1[1], center[2] + p1[2]])
+    const d = projectPoint([center[0] + p3[0], center[1] + p3[1], center[2] + p3[2]])
+    const c: Point3 = [b[0] + d[0] - a[0], b[1] + d[1] - a[1], b[2] + d[2] - a[2]]
+    faces.push({ a, b, c, d, uv })
 }
 
-function drawBottomFace(
-    context: CanvasRenderingContext2D,
-    texture: HTMLCanvasElement,
-    textureScale: number,
-    uv: FaceUV,
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    depth: number,
-    scale: number,
+function addBoxFaces(
+    faces: ProjectedFace[],
+    center: Point3,
+    [width, height, depth]: Point3,
+    uv: BoxUV,
+    includeHidden: boolean,
 ) {
-    const scaledDepth = depth * scale * DEPTH_RATIO
+    const hw = width * 0.5
+    const hh = height * 0.5
+    const hd = depth * 0.5
 
-    context.save()
-    context.setTransform(1, 0, -1, 0.5, x + scaledDepth, y + height * scale - 0.5 * scaledDepth)
-    drawFace(context, texture, textureScale, uv, 0, 0, width * scale, scaledDepth)
-    context.restore()
-}
-
-function drawSideFace(
-    context: CanvasRenderingContext2D,
-    texture: HTMLCanvasElement,
-    textureScale: number,
-    uv: FaceUV,
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    depth: number,
-    scale: number,
-) {
-    const scaledDepth = depth * scale * DEPTH_RATIO
-
-    context.save()
-    context.setTransform(1, -0.5, 0, 1, x + width * scale, y)
-    drawFace(context, texture, textureScale, uv, 0, 0, scaledDepth, height * scale)
-    context.restore()
-}
-
-function drawTopFace(
-    context: CanvasRenderingContext2D,
-    texture: HTMLCanvasElement,
-    textureScale: number,
-    uv: FaceUV,
-    x: number,
-    y: number,
-    width: number,
-    depth: number,
-    scale: number,
-) {
-    const scaledDepth = depth * scale * DEPTH_RATIO
-
-    context.save()
-    context.setTransform(1, 0, -1, 0.5, x + scaledDepth, y - 0.5 * scaledDepth)
-    drawFace(context, texture, textureScale, uv, 0, 0, width * scale, scaledDepth)
-    context.restore()
-}
-
-function drawHiddenFaces(
-    context: CanvasRenderingContext2D,
-    texture: HTMLCanvasElement,
-    textureScale: number,
-    parts: PartDrawInfo[],
-    scale: number,
-    inflated: boolean,
-) {
-    for (const part of parts) {
-        if (!part.outer) continue
-
-        const inflation = inflated ? 1 : 0
-        const offset = inflated ? scale * 0.5 : 0
-        const x = part.x - offset
-        const y = part.y - offset
-        const width = part.width + inflation
-        const height = part.height + inflation
-        const depth = part.depth + inflation
-
-        drawBackFace(context, texture, textureScale, part.outer.back, x, y, width, height, depth, scale)
-        drawRightFace(context, texture, textureScale, part.outer.right, x, y, height, depth, scale)
-        drawBottomFace(context, texture, textureScale, part.outer.bottom, x, y, width, height, depth, scale)
+    if (includeHidden) {
+        // Hidden back-facing outer faces visible through transparent front/side/top regions.
+        // Back runs +X -> -X across u; right runs -Z -> +Z across u; bottom runs -Z -> +Z across v.
+        addProjectedFace(faces, center, [hw, hh, -hd], [-hw, hh, -hd], [hw, -hh, -hd], uv.back)
+        addProjectedFace(faces, center, [-hw, hh, -hd], [-hw, hh, hd], [-hw, -hh, -hd], uv.right)
+        addProjectedFace(faces, center, [-hw, -hh, -hd], [hw, -hh, -hd], [-hw, -hh, hd], uv.bottom)
+        return
     }
+
+    addProjectedFace(faces, center, [hw, hh, hd], [hw, hh, -hd], [hw, -hh, hd], uv.left)
+    addProjectedFace(faces, center, [-hw, hh, -hd], [hw, hh, -hd], [-hw, hh, hd], uv.top)
+    addProjectedFace(faces, center, [-hw, hh, hd], [hw, hh, hd], [-hw, -hh, hd], uv.front)
 }
 
-function drawSideFaces(
-    context: CanvasRenderingContext2D,
+function renderStandardIsometric(
+    canvas: HTMLCanvasElement,
     texture: HTMLCanvasElement,
+    textureContext: CanvasRenderingContext2D,
     textureScale: number,
-    parts: PartDrawInfo[],
-    scale: number,
-    inflated: boolean,
+    slim: boolean,
+    uv: ReturnType<typeof getSkinUV>,
+    options: Skin2DRenderOptions,
 ) {
+    const armWidth = slim ? 3 : 4
+    const outer = (value: BoxUV) => options.showOverlay ? value : null
+    const inflated = options.overlayInflated
+    // Ordered back-to-front along the viewing direction (+0.5, +0.25, +1) so coplanar ties
+    // resolve naturally (body over legs, left arm over torso, head over shoulders).
+    const parts: StandardPartSpec[] = [
+        { inner: uv.rightLeg.inner, outer: outer(uv.rightLeg.outer), center: [-2, 6, 0], size: [4, 12, 4], outerInflation: inflated ? 0.5 : 0 },
+        { inner: uv.leftLeg.inner, outer: outer(uv.leftLeg.outer), center: [2, 6, 0], size: [4, 12, 4], outerInflation: inflated ? 0.5 : 0 },
+        { inner: uv.rightArm.inner, outer: outer(uv.rightArm.outer), center: [-4 - armWidth * 0.5, 18, 0], size: [armWidth, 12, 4], outerInflation: inflated ? 0.5 : 0 },
+        { inner: uv.body.inner, outer: outer(uv.body.outer), center: [0, 18, 0], size: [8, 12, 4], outerInflation: inflated ? 0.5 : 0 },
+        { inner: uv.leftArm.inner, outer: outer(uv.leftArm.outer), center: [4 + armWidth * 0.5, 18, 0], size: [armWidth, 12, 4], outerInflation: inflated ? 0.5 : 0 },
+        { inner: uv.head.inner, outer: outer(uv.head.outer), center: [0, 28, 0], size: [8, 8, 8], outerInflation: inflated ? 1 : 0 },
+    ]
+
+    const faces: ProjectedFace[] = []
     for (const part of parts) {
-        drawSideFace(
-            context,
-            texture,
-            textureScale,
-            part.inner.left,
-            part.x,
-            part.y,
-            part.width,
-            part.height,
-            part.depth,
-            scale,
-        )
-
-        if (!part.outer) continue
-        const inflation = inflated ? 1 : 0
-        const offset = inflated ? scale * 0.5 : 0
-        drawSideFace(
-            context,
-            texture,
-            textureScale,
-            part.outer.left,
-            part.x - offset,
-            part.y - offset,
-            part.width + inflation,
-            part.height + inflation,
-            part.depth + inflation,
-            scale,
-        )
+        if (part.outer) {
+            const outerSize: Point3 = [
+                part.size[0] + part.outerInflation,
+                part.size[1] + part.outerInflation,
+                part.size[2] + part.outerInflation,
+            ]
+            addBoxFaces(faces, part.center, outerSize, part.outer, true)
+            addBoxFaces(faces, part.center, part.size, part.inner, false)
+            addBoxFaces(faces, part.center, outerSize, part.outer, false)
+        } else {
+            addBoxFaces(faces, part.center, part.size, part.inner, false)
+        }
     }
-}
 
-function drawTopFaces(
-    context: CanvasRenderingContext2D,
-    texture: HTMLCanvasElement,
-    textureScale: number,
-    parts: PartDrawInfo[],
-    scale: number,
-    inflated: boolean,
-) {
-    for (const part of parts) {
-        drawTopFace(
-            context,
-            texture,
-            textureScale,
-            part.inner.top,
-            part.x,
-            part.y,
-            part.width,
-            part.depth,
-            scale,
-        )
-
-        if (!part.outer) continue
-        const inflation = inflated ? 1 : 0
-        const offset = inflated ? scale * 0.5 : 0
-        drawTopFace(
-            context,
-            texture,
-            textureScale,
-            part.outer.top,
-            part.x - offset,
-            part.y - offset,
-            part.width + inflation,
-            part.depth + inflation,
-            scale,
-        )
+    let minX = Infinity
+    let minY = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
+    for (const face of faces) {
+        for (const point of [face.a, face.b, face.c, face.d]) {
+            if (point[0] < minX) minX = point[0]
+            if (point[0] > maxX) maxX = point[0]
+            if (point[1] < minY) minY = point[1]
+            if (point[1] > maxY) maxY = point[1]
+        }
     }
-}
 
-function drawFrontFaces(
-    context: CanvasRenderingContext2D,
-    texture: HTMLCanvasElement,
-    textureScale: number,
-    parts: PartDrawInfo[],
-    scale: number,
-    outer: boolean,
-    inflated: boolean,
-) {
-    for (const part of parts) {
-        const face = outer ? part.outer?.front : part.inner.front
-        if (!face) continue
+    const width = Math.ceil((maxX - minX) * options.scale)
+    const height = Math.ceil((maxY - minY) * options.scale)
+    canvas.width = width
+    canvas.height = height
+    const context = getPixelatedContext(canvas)
+    const source = textureContext.getImageData(0, 0, texture.width, texture.height).data
+    const output = context.createImageData(width, height)
+    const outData = output.data
+    const depths = new Float32Array(width * height).fill(-Infinity)
+    const translucent: TranslucentHit[] = []
+    const texWidth = texture.width
+    const scale = options.scale
 
-        const shouldInflate = outer && inflated
-        const inflation = shouldInflate ? 1 : 0
-        const offset = shouldInflate ? scale * 0.5 : 0
-        drawFace(
-            context,
-            texture,
-            textureScale,
-            face,
-            part.x - offset,
-            part.y - offset,
-            (part.width + inflation) * scale,
-            (part.height + inflation) * scale,
-        )
+    for (let faceIndex = 0; faceIndex < faces.length; faceIndex++) {
+        const face = faces[faceIndex]
+        const ax = (face.a[0] - minX) * scale
+        const ay = (face.a[1] - minY) * scale
+        const az = face.a[2]
+        const ux = (face.b[0] - face.a[0]) * scale
+        const uy = (face.b[1] - face.a[1]) * scale
+        const uz = face.b[2] - az
+        const vx = (face.d[0] - face.a[0]) * scale
+        const vy = (face.d[1] - face.a[1]) * scale
+        const vz = face.d[2] - az
+        const det = ux * vy - uy * vx
+        if (Math.abs(det) < 1e-8) continue
+
+        const invDet = 1 / det
+        const bx = ax + ux
+        const by = ay + uy
+        const cx = bx + vx
+        const cy = by + vy
+        const dx = ax + vx
+        const dy = ay + vy
+        const left = Math.max(0, Math.floor(Math.min(ax, bx, cx, dx)))
+        const right = Math.min(width - 1, Math.ceil(Math.max(ax, bx, cx, dx)))
+        const top = Math.max(0, Math.floor(Math.min(ay, by, cy, dy)))
+        const bottom = Math.min(height - 1, Math.ceil(Math.max(ay, by, cy, dy)))
+
+        const duDx = vy * invDet
+        const duDy = -vx * invDet
+        const dvDx = -uy * invDet
+        const dvDy = ux * invDet
+        const u0 = face.uv.u1 * textureScale
+        const v0 = face.uv.v1 * textureScale
+        const uSpan = (face.uv.u2 - face.uv.u1) * textureScale
+        const vSpan = (face.uv.v2 - face.uv.v1) * textureScale
+
+        for (let py = top; py <= bottom; py++) {
+            const ry = py + SAMPLE_BIAS_Y - ay
+            const rx0 = left + SAMPLE_BIAS_X - ax
+            let u = rx0 * duDx + ry * duDy
+            let v = rx0 * dvDx + ry * dvDy
+            let pixel = py * width + left
+
+            for (let px = left; px <= right; px++, pixel++, u += duDx, v += dvDx) {
+                if (u >= 0 && u < 1 && v >= 0 && v < 1) {
+                    const depth = az + u * uz + v * vz
+                    if (depth < depths[pixel] - DEPTH_EPSILON) continue
+
+                    const sx = (u0 + u * uSpan) | 0
+                    const sy = (v0 + v * vSpan) | 0
+                    const from = (sy * texWidth + sx) << 2
+                    const sa = source[from + 3]
+                    if (sa === 0) continue
+
+                    if (sa === 255) {
+                        const to = pixel << 2
+                        outData[to] = source[from]
+                        outData[to + 1] = source[from + 1]
+                        outData[to + 2] = source[from + 2]
+                        outData[to + 3] = 255
+                        depths[pixel] = depth
+                    } else {
+                        translucent.push({ depth, pixel, from, order: faceIndex })
+                    }
+                }
+            }
+        }
     }
+
+    if (translucent.length > 0) {
+        translucent.sort((a, b) => (Math.abs(a.depth - b.depth) > DEPTH_EPSILON ? a.depth - b.depth : a.order - b.order))
+        for (let i = 0; i < translucent.length; i++) {
+            const hit = translucent[i]
+            if (hit.depth < depths[hit.pixel] - DEPTH_EPSILON) continue
+            const to = hit.pixel << 2
+            const alpha = source[hit.from + 3] / 255
+            const behind = (outData[to + 3] / 255) * (1 - alpha)
+            const combined = alpha + behind
+            if (combined <= 0) continue
+            outData[to] = (source[hit.from] * alpha + outData[to] * behind) / combined
+            outData[to + 1] = (source[hit.from + 1] * alpha + outData[to + 1] * behind) / combined
+            outData[to + 2] = (source[hit.from + 2] * alpha + outData[to + 2] * behind) / combined
+            outData[to + 3] = combined * 255
+        }
+    }
+
+    context.putImageData(output, 0, 0)
 }
 
 export function renderSkinIsometricFast(
@@ -437,95 +421,7 @@ export function renderSkinIsometricFast(
         renderCuteSkin(canvas, texture, slim, [uv.head, uv.body, uv.leftArm, uv.rightArm, uv.leftLeg, uv.rightLeg], options)
         return
     }
-    const armWidth = slim ? 3 : 4
-    const inflate = options.showOverlay && options.overlayInflated ? 1 : 0
-    const paddingX = inflate * 0.5 * options.scale
-    const headOffsetX = -HEAD_FORWARD * DEPTH_RATIO * options.scale
-    const headOffsetY = HEAD_FORWARD * DEPTH_RATIO * 0.5 * options.scale
-    const headRightEdge = armWidth + 8 + (8 - HEAD_FORWARD) * DEPTH_RATIO
-    const leftArmRightEdge = 2 * armWidth + 8 + 4 * DEPTH_RATIO
-    const canvasWidth = (Math.max(headRightEdge, leftArmRightEdge) + 2 * inflate) * options.scale
-    const shearHeight = (8 - HEAD_FORWARD) * DEPTH_RATIO * 0.5 + inflate
-    const canvasHeight = Math.ceil((32 + shearHeight + inflate * 0.5) * options.scale)
-
-    canvas.width = Math.ceil(canvasWidth)
-    canvas.height = canvasHeight
-    const context = getPixelatedContext(canvas)
-    context.clearRect(0, 0, canvas.width, canvas.height)
-
-    const baseY = Math.ceil(shearHeight * options.scale)
-    const bodyX = armWidth * options.scale + paddingX
-    const outer = <T extends BoxUV>(value: T) => options.showOverlay ? value : null
-    const leftArm: PartDrawInfo = {
-        inner: uv.leftArm.inner,
-        outer: outer(uv.leftArm.outer),
-        x: bodyX + 8 * options.scale,
-        y: baseY + 8 * options.scale,
-        width: armWidth,
-        height: 12,
-        depth: 4,
-    }
-    const leftLeg: PartDrawInfo = {
-        inner: uv.leftLeg.inner,
-        outer: outer(uv.leftLeg.outer),
-        x: bodyX + 4 * options.scale,
-        y: baseY + 20 * options.scale,
-        width: 4,
-        height: 12,
-        depth: 4,
-    }
-    const body: PartDrawInfo = {
-        inner: uv.body.inner,
-        outer: outer(uv.body.outer),
-        x: bodyX,
-        y: baseY + 8 * options.scale,
-        width: 8,
-        height: 12,
-        depth: 4,
-    }
-    const rightLeg: PartDrawInfo = {
-        inner: uv.rightLeg.inner,
-        outer: outer(uv.rightLeg.outer),
-        x: bodyX,
-        y: baseY + 20 * options.scale,
-        width: 4,
-        height: 12,
-        depth: 4,
-    }
-    const rightArm: PartDrawInfo = {
-        inner: uv.rightArm.inner,
-        outer: outer(uv.rightArm.outer),
-        x: paddingX,
-        y: baseY + 8 * options.scale,
-        width: armWidth,
-        height: 12,
-        depth: 4,
-    }
-    const head: PartDrawInfo = {
-        inner: uv.head.inner,
-        outer: outer(uv.head.outer),
-        x: bodyX + headOffsetX,
-        y: baseY + headOffsetY,
-        width: 8,
-        height: 8,
-        depth: 8,
-    }
-    const bodyParts = [leftArm, leftLeg, body, rightLeg, rightArm]
-    const limbParts = [leftArm, leftLeg, rightLeg, rightArm]
-    const inflated = options.overlayInflated
-
-    drawHiddenFaces(context, texture, textureScale, bodyParts, options.scale, inflated)
-    drawSideFaces(context, texture, textureScale, bodyParts, options.scale, inflated)
-    drawTopFaces(context, texture, textureScale, bodyParts, options.scale, inflated)
-    drawFrontFaces(context, texture, textureScale, bodyParts, options.scale, false, inflated)
-    drawFrontFaces(context, texture, textureScale, limbParts, options.scale, true, inflated)
-    drawFrontFaces(context, texture, textureScale, [body], options.scale, true, inflated)
-
-    drawHiddenFaces(context, texture, textureScale, [head], options.scale, inflated)
-    drawSideFaces(context, texture, textureScale, [head], options.scale, inflated)
-    drawTopFaces(context, texture, textureScale, [head], options.scale, inflated)
-    drawFrontFaces(context, texture, textureScale, [head], options.scale, false, inflated)
-    drawFrontFaces(context, texture, textureScale, [head], options.scale, true, inflated)
+    renderStandardIsometric(canvas, texture, textureContext, textureScale, slim, uv, options)
 }
 
 export function renderSkinAvatarFast(

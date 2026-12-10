@@ -117,7 +117,7 @@ function renderPreview(imgSrc: string, options: Skin2DOptions, avatar: boolean) 
         const context = square.getContext('2d')
         if (!context) throw new Error('Failed to create square canvas context')
         context.imageSmoothingEnabled = false
-        context.drawImage(canvas, (size - canvas.width) / 2, (size - canvas.height) / 2)
+        context.drawImage(canvas, Math.floor((size - canvas.width) / 2), Math.floor((size - canvas.height) / 2))
         return square
     })
 }
