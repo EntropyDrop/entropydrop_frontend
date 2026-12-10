@@ -164,7 +164,7 @@ export default {
             source: '皮肤',
         },
         emptyPricingTitle: 'CUTE-10cm 可动手办 DIY 套件',
-        emptyPricingSpecs: '高精度树脂白模部件 + 2 份预切防水贴纸（含 1 份备用）+ 辅助工具 · 约 2 天制作，约 10 个工作日送达美国',
+        emptyPricingSpecs: '3D 打印白模部件 + 2 份预切贴纸（防轻微泼溅，含 1 份备用）+ 辅助工具 · 约 2 天制作，约 10 个工作日送达美国',
         commissionOrder: {
             shipTo: '配送至（仅限美国 US）：',
             usDdpBadge: '中国上海发货 · 美国 DDP 包税直邮（含进口关税）',
@@ -1101,46 +1101,11 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         },
         paySummaryText: '支付 ${amount} USD 获得 {credits} Credits',
         bestValueBadge: '超值推荐',
-        tabRedeem: '兑换商城',
         tabTopUp: '快速充值',
         tabEarn: '获取途径',
         tabHistory: '变动明细',
         heroSubtitle: '通用数字额度 · 支持 AI 皮肤生成、模型高精导出与实物手办定制',
         quickTopUpBtn: '立即充值',
-        quickRedeemBtn: '去兑换',
-        redeemHeroProgress: '距离兑换手办还差 {count} 积分',
-        redeemHeroCompleted: '已满足手办兑换门槛！',
-        storeSubtitle: '将您的 Credits 转化为高精度实物手办、周边礼品与会员数字特权。更多专属好物持续上新中！',
-        storeWishNotice: '💡 更多兑换商品（实体键帽、限定数码藏品等）正在紧密筹备中，欢迎前往社区提交兑换愿望清单！',
-        categoryAll: '全部商品',
-        categoryPhysical: '实体手办',
-        categoryMerch: '限定周边',
-        categoryDigital: '数字特权',
-        itemFigureTitle: '10cm 全彩 3D 打印定制实体手办',
-        itemFigureTag: '旗舰实物',
-        itemFigureCost: '600 Credits',
-        itemFigureDesc: '将您的专属皮肤或模型 1:1 3D 打印制作成高精度全彩实物手办，包含精美底座与礼盒包装，全球直邮。',
-        itemFigureF1: '10cm 全彩高精 3D 打印实体件，色彩细节 1:1 还原',
-        itemFigureF2: '含原创模型专属透明底座与防震礼盒包装',
-        itemFigureF3: '支持任意个人或公开皮肤模型定制，全球直邮',
-        itemVoucherTitle: '3D 打印工坊现金抵扣券 (50元 / $7 USD)',
-        itemVoucherTag: '实体抵扣',
-        itemVoucherCost: '300 Credits',
-        itemVoucherDesc: '用于 EntropyDrop 3D 实体打印工坊下单制作任意尺寸手办时无门槛直接抵扣制作费用。',
-        itemVoucherF1: '全场任意打印规格通用，无使用门槛',
-        itemVoucherF2: '可与 Pro 会员专属折扣叠加使用',
-        itemBadgeTitle: '创作者限定金属烤漆像素徽章礼盒',
-        itemBadgeTag: '限定周边',
-        itemBadgeCost: '150 Credits',
-        itemBadgeDesc: 'EntropyDrop 官方定制金属烤漆像素艺术徽章 + 镭射贴纸套组，附带独立收藏编号。',
-        itemBadgeF1: '锌合金黑镍镀层烤漆工艺，收藏级做工',
-        itemBadgeF2: '包含 3 款经典角色像素徽章 + 镭射纪念卡',
-        itemProWeekTitle: 'Pro 会员体验周卡 (7 天)',
-        itemProWeekTag: '数字权益',
-        itemProWeekCost: '100 Credits',
-        itemProWeekDesc: '激活 7 天 Pro 会员特权，享受高优先级生成队列与数字商用授权支持。',
-        itemProWeekF1: '专属加速队列，极速生成不排队',
-        itemProWeekF2: '享有生成者永久数字商用许可',
         topUpSubtitle: '官方固定汇率：$1.00 USD = 10 Credits，点数即充即用，永久有效无过期时间。',
         securityTitle: '官方安全支付保证',
         security1: 'Stripe 官方安全加密支付',
@@ -1997,7 +1962,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             title: '关于我们',
             company: 'EntropyDrop LLC',
             jurisdiction: '美国怀俄明州有限责任公司',
-            desc: '致力于构建根信任基础设施与开放生产体系',
+            desc: '专注于 AI 创意软件、开源生成模型与定制 3D 打印体素手办套件，致力于构建可验证的根信任基础设施与开放生产体系。',
             registeredAddressLabel: '注册地址',
             registeredAddress: '30 N Gould St Ste N, Sheridan, WY 82801, USA',
             operationsLabel: '运营地',
@@ -2102,7 +2067,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                 fullData: '公开财务数据仓库',
                 fullDataUrl: 'https://github.com/EntropyDrop/financial',
                 bankLedger: '银行实时总账正在开发中',
-                betaNotice: '目前处于测试阶段，数据可能不准确',
+                betaNotice: '出于工程透明目的公开。2026 年 11 月前的云服务账单为 EntropyDrop LLC 成立前的项目研发阶段基础设施支出。',
                 headers: {
                     date: '月份 / 日期',
                     type: '类型',
@@ -2265,7 +2230,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             step3: {
                 step: '03',
                 title: '实体定格',
-                desc: '阻尼可动关节，免胶咬合实体手办。'
+                desc: '多关节可动，模块化拼装实体手办。'
             }
         },
         services: {
@@ -2319,10 +2284,10 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             figure: {
                 tag: '实体手办定制',
                 title: '像素，触手可及。',
-                desc: '阻尼可动关节，免胶卡扣咬合。',
+                desc: '多关节可动，模块化 DIY 拼装。',
                 features: [
                     { title: '一键工程拆解', desc: '精密零件' },
-                    { title: '免胶咬合关节', desc: '多姿可动' },
+                    { title: '多关节可动', desc: '多姿可动' },
                     { title: '高精度背胶贴纸', desc: '质感还原' },
                     { title: '代工或自印', desc: '灵活定制' }
                 ],
@@ -2334,7 +2299,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                 customCraft: {
                     tag: '实体工艺',
                     title: '全套手办定制',
-                    desc: '精密工程分件 + 激光裁切贴膜 + 阻尼关节装配',
+                    desc: '模块化 3D 打印分件 + 预切背胶贴纸 + DIY 可动装配',
                     cta: '立即定制'
                 },
                 ctaPrimary: '定制手办',
@@ -2394,9 +2359,9 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                 },
                 figure: {
                     badge: '物理手办',
-                    title: '全彩高精度 3D 打印桌面手办',
-                    desc: '免胶卡扣咬合 · 实体桌面级收藏',
-                    imageAlt: '彩色体素 3D 打印实体手办',
+                    title: '可动 3D 打印 DIY 手办套件',
+                    desc: '3D 打印部件 + 预切背胶贴纸 · 可动 DIY 拼装收藏',
+                    imageAlt: '可动 3D 打印 DIY 体素手办套件',
                     ctaText: '定制实物手办'
                 }
             },
@@ -2447,18 +2412,18 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                 lineup: {
                     title: '实物合影',
                     badge: '全员集结 ➔ 阻尼可动',
-                    desc: '高韧树脂，多姿态悬停定格',
+                    desc: '耐用 3D 打印件，多姿态悬停定格',
                     imageAlt: '四员实物合影'
                 },
                 trio: {
                     title: '三员特写',
-                    badge: '分件咬合 ➔ 耐磨贴膜',
-                    desc: '立体发丝分件，免胶咬合关节',
+                    badge: '模块化分件 ➔ 耐磨贴膜',
+                    desc: '立体发丝分件，可动关节拼装',
                     imageAlt: '三员实物特写'
                 },
                 duo: {
                     title: '双子特写',
-                    badge: '高韧光固化 ➔ 阻尼关节',
+                    badge: '3D 打印 ➔ 阻尼关节',
                     desc: '暗夜与翠绿对峙，多姿态可动',
                     imageAlt: '双子实物特写'
                 }

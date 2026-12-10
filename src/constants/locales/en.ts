@@ -164,7 +164,7 @@ export default {
             source: 'Skin',
         },
         emptyPricingTitle: 'CUTE-10cm Articulated DIY Kit',
-        emptyPricingSpecs: 'White resin parts + 2 pre-cut waterproof vinyl decal sheets + assembly tools · ~2d production, ~10 business days US transit',
+        emptyPricingSpecs: 'White 3D-printed parts + 2 pre-cut decal sheets (light splash-resistant) + assembly tools · ~2d production, ~10 business days US transit',
         commissionOrder: {
             shipTo: 'Ship to (United States only):',
             usDdpBadge: 'Ships from Shanghai, China · US DDP (Import Duties Included)',
@@ -1101,46 +1101,11 @@ This section governs your use of this website’s service. It does not replace s
         },
         paySummaryText: 'Pay ${amount} USD to receive {credits} Credits',
         bestValueBadge: 'BEST VALUE',
-        tabRedeem: 'Redeem Store',
         tabTopUp: 'Instant Top-up',
         tabEarn: 'How to Earn',
         tabHistory: 'Transaction Logs',
         heroSubtitle: 'Universal digital credits for AI generation, 3D printing exports, and physical figure redemption.',
         quickTopUpBtn: 'Top-up Now',
-        quickRedeemBtn: 'Redeem Store',
-        redeemHeroProgress: '{count} credits left to unlock figure',
-        redeemHeroCompleted: 'Figure redemption goal reached!',
-        storeSubtitle: 'Convert your credits into custom 3D physical figures, vouchers, and elite digital privileges.',
-        storeWishNotice: '💡 More items (custom keycaps, digital collectibles, etc.) are in preparation. Stay tuned!',
-        categoryAll: 'All Items',
-        categoryPhysical: 'Physical Figures',
-        categoryMerch: 'Merchandise',
-        categoryDigital: 'Digital Perks',
-        itemFigureTitle: '10cm Full-Color 3D Printed Custom Figure',
-        itemFigureTag: 'Flagship Physical',
-        itemFigureCost: '600 Credits',
-        itemFigureDesc: 'Turn any custom skin into a high-precision full-color 3D physical figure with an exclusive display base and shockproof collector box. Worldwide shipping included.',
-        itemFigureF1: '10cm high-precision full-color 3D print with 1:1 pixel fidelity',
-        itemFigureF2: 'Includes custom clear display stand & collector box',
-        itemFigureF3: 'Supports any custom or public skin model',
-        itemVoucherTitle: '3D Workshop Cash Voucher ($7 USD)',
-        itemVoucherTag: 'Workshop Voucher',
-        itemVoucherCost: '300 Credits',
-        itemVoucherDesc: 'Directly deducts cash production costs when ordering custom 3D printed physical figures.',
-        itemVoucherF1: 'Valid across all 3D print specs with no minimum order',
-        itemVoucherF2: 'Stackable with Pro membership discounts',
-        itemBadgeTitle: 'Creator Edition Enamel Pixel Badge Set',
-        itemBadgeTag: 'Collector Merch',
-        itemBadgeCost: '150 Credits',
-        itemBadgeDesc: 'Official EntropyDrop hard enamel pixel art badge set and holographic stickers with serial number.',
-        itemBadgeF1: 'Zinc alloy black nickel plating with collector-grade craft',
-        itemBadgeF2: 'Includes 3 classic pixel badges & holographic collector card',
-        itemProWeekTitle: 'Pro Membership 7-Day Pass',
-        itemProWeekTag: 'Digital Perk',
-        itemProWeekCost: '100 Credits',
-        itemProWeekDesc: 'Unlock 7 days of Pro perks, including high-priority generation queues and digital commercial licenses.',
-        itemProWeekF1: 'Dedicated accelerated queue with zero waiting',
-        itemProWeekF2: 'Permanent creator digital commercial license granted',
         topUpSubtitle: 'Official fixed rate: $1.00 USD = 10 Credits. Instantly credited, never expires.',
         securityTitle: 'Official Secure Payment Guarantee',
         security1: 'Stripe Encrypted Checkout',
@@ -1984,7 +1949,7 @@ Email: support@entropydrop.com`
             title: 'About Us',
             company: 'EntropyDrop LLC',
             jurisdiction: 'Wyoming Limited Liability Company, USA',
-            desc: 'Committed to building root trust infrastructure and an open production system.',
+            desc: 'Building AI creative software, open-source generative models, and custom 3D-printed voxel figure kits—grounded in verifiable trust infrastructure and an open production system.',
             registeredAddressLabel: 'Registered Address',
             registeredAddress: '30 N Gould St Ste N, Sheridan, WY 82801, USA',
             operationsLabel: 'Operations',
@@ -2089,7 +2054,7 @@ Email: support@entropydrop.com`
                 fullData: 'Public financial data repository',
                 fullDataUrl: 'https://github.com/EntropyDrop/financial',
                 bankLedger: 'Real-time bank ledger integration is in development',
-                betaNotice: 'Currently in beta, data may be inaccurate',
+                betaNotice: 'Published for engineering transparency. Cloud bills prior to November 2026 reflect pre-incorporation R&D infrastructure before EntropyDrop LLC assumed operations.',
                 headers: {
                     date: 'Month / Date',
                     type: 'Type',
@@ -2252,7 +2217,7 @@ Email: support@entropydrop.com`
             step3: {
                 step: '03',
                 title: 'Hold Physical',
-                desc: 'Articulated snap-fit figures with damped joints.'
+                desc: 'Articulated modular figures with posable joints.'
             }
         },
         services: {
@@ -2306,11 +2271,11 @@ Email: support@entropydrop.com`
             figure: {
                 tag: 'PHYSICAL REALITY',
                 title: 'Pixels in your hands.',
-                desc: 'Damped articulated joints, snap-fit assembly.',
+                desc: 'Posable articulated joints, modular assembly.',
                 features: [
                     { title: 'One-Click STL', desc: 'Topology breakdown' },
-                    { title: 'Glue-Free Articulation', desc: 'Damped joints' },
-                    { title: 'Precision Vinyl Decals', desc: 'Adhesive textures' },
+                    { title: 'Articulated Joints', desc: 'Posable design' },
+                    { title: 'Pre-Cut Decals', desc: 'Adhesive textures' },
                     { title: 'Turnkey or Free STL', desc: 'DIY print or order' }
                 ],
                 stats: [
@@ -2321,7 +2286,7 @@ Email: support@entropydrop.com`
                 customCraft: {
                     tag: 'CUSTOM CRAFT',
                     title: 'Articulated Figure Customization',
-                    desc: 'Precision modular parts + laser-cut decals + snap-fit assembly.',
+                    desc: 'Modular 3D-printed parts + pre-cut decals + DIY assembly.',
                     cta: 'Order'
                 },
                 ctaPrimary: '3D Print Figure',
@@ -2381,9 +2346,9 @@ Email: support@entropydrop.com`
                 },
                 figure: {
                     badge: 'MineFigure',
-                    title: 'Full-Color 3D Printed Desktop Figures',
-                    desc: 'Snap-fit assembly · Physical collectible',
-                    imageAlt: 'Color 3D Printed Voxel Figures',
+                    title: 'Articulated 3D-Printed DIY Figure Kits',
+                    desc: '3D-printed parts + pre-cut adhesive decals · Posable DIY collectible',
+                    imageAlt: 'Articulated 3D-Printed DIY Voxel Figure Kits',
                     ctaText: '3D Print Figure'
                 }
             },
@@ -2434,18 +2399,18 @@ Email: support@entropydrop.com`
                 lineup: {
                     title: 'Physical Lineup',
                     badge: 'Full Lineup ➔ Articulated',
-                    desc: 'Tough photopolymer resin, stable posing',
+                    desc: 'Durable 3D-printed parts, stable posing',
                     imageAlt: 'Physical figure squad'
                 },
                 trio: {
                     title: 'Trio Studio',
-                    badge: 'Snap-Fit ➔ Vinyl Wrap',
-                    desc: 'Modular hair parts, snap-fit joints',
+                    badge: 'Modular Parts ➔ Pre-Cut Decals',
+                    desc: 'Modular parts with posable joints',
                     imageAlt: 'Trio figure studio showcase'
                 },
                 duo: {
                     title: 'Duo Focus',
-                    badge: 'Tough Resin ➔ Snap Joints',
+                    badge: '3D Printed ➔ Articulated Joints',
                     desc: 'Contrasting colorways with articulation',
                     imageAlt: 'Duo figure studio showcase'
                 }
