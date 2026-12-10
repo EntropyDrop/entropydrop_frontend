@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { LoadingPlaceholder } from './LoadingPlaceholder'
-import { Skin2DImg } from './Skin2DImg'
+import { CanvasImage } from './CanvasImage'
 import { fetchDiscoveryItems } from '../utils/discovery'
+import { Skin2D } from '../utils/skinPreview'
 import type { LangData } from '../constants/lang'
 import type { GenerationLogItem, GenerationLogItemBrief } from '../types/log'
 import './HomeSkinWaterfall.css'
@@ -19,6 +20,38 @@ const examples = [
 ]
 
 type WaterfallSkin = GenerationLogItemBrief & Partial<Pick<GenerationLogItem, 'name'>>
+type PreparedSkin = { skin: WaterfallSkin; canvas: HTMLCanvasElement }
+
+const WaterfallCard = memo(function WaterfallCard({ example, preview, label, tabIndex, onSelect }: {
+    example: string
+    preview?: PreparedSkin
+    label: string
+    tabIndex: number
+    onSelect: (skin: WaterfallSkin) => void
+}) {
+    return (
+        <div className="home-skin-waterfall__card" data-ready={!!preview}>
+            <div className="home-skin-waterfall__example">
+                <img src={example} alt="" loading="lazy" decoding="async" />
+            </div>
+            <button
+                type="button"
+                className="home-skin-waterfall__skin"
+                disabled={!preview}
+                tabIndex={tabIndex}
+                aria-haspopup="dialog"
+                aria-label={preview?.skin.name ? `${label} · ${preview.skin.name}` : label}
+                onClick={event => {
+                    if (!preview) return
+                    event.currentTarget.focus({ preventScroll: true })
+                    onSelect(preview.skin)
+                }}
+            >
+                {preview && <CanvasImage source={preview.canvas} className="home-skin-waterfall__preview" />}
+            </button>
+        </div>
+    )
+})
 
 export function HomeSkinWaterfall({ current }: { current: LangData }) {
     const data = current.home.skinWaterfall
@@ -26,7 +59,7 @@ export function HomeSkinWaterfall({ current }: { current: LangData }) {
     const sectionRef = useRef<HTMLElement>(null)
     const stageRef = useRef<HTMLDivElement>(null)
     const dialogRef = useRef<HTMLDialogElement>(null)
-    const [skins, setSkins] = useState<WaterfallSkin[]>([])
+    const [previews, setPreviews] = useState<(PreparedSkin | undefined)[]>([])
     const [selected, setSelected] = useState<WaterfallSkin | null>(null)
     const [nearby, setNearby] = useState(() => typeof IntersectionObserver === 'undefined')
 
@@ -34,34 +67,49 @@ export function HomeSkinWaterfall({ current }: { current: LangData }) {
         const section = sectionRef.current
         if (!section) return
         const controller = new AbortController()
-        let requested = false
+        const { signal } = controller
+        const loadSkins = async () => {
+            const items = await fetchDiscoveryItems(signal).catch(() => [])
+            const publicSkins = new Map<string, WaterfallSkin>()
+            for (const item of items) {
+                if (item.is_public && !publicSkins.has(item.result)) publicSkins.set(item.result, item)
+                if (publicSkins.size === columnCount * cardsPerColumn) break
+            }
 
-        const loadSkins = () => {
-            if (requested) return
-            requested = true
-            void fetchDiscoveryItems(controller.signal).then(items => {
-                if (controller.signal.aborted) return
-                const publicSkins = new Map<string, WaterfallSkin>()
-                for (const item of items) {
-                    if (item.is_public && !publicSkins.has(item.result)) publicSkins.set(item.result, item)
-                    if (publicSkins.size === columnCount * cardsPerColumn) break
+            // Both loop copies use the same finished canvas. Keep slow or failed skins in their own slots.
+            const prepared = new Array<PreparedSkin | undefined>(publicSkins.size)
+            const pending = [...publicSkins.values()].entries()
+            const prepare = async () => {
+                for (const [index, skin] of pending) {
+                    if (signal.aborted) return
+                    const canvas = await Skin2D(skin.result, { scale: 5 }).catch(() => null)
+                    if (signal.aborted) return
+                    if (canvas) {
+                        prepared[index] = { skin, canvas }
+                        setPreviews([...prepared])
+                    }
                 }
-                setSkins([...publicSkins.values()])
-            }).catch(() => {
-                // The homepage can continue showing its bundled examples if Discover is unavailable.
-            })
+            }
+            await Promise.all(Array.from({ length: Math.min(4, publicSkins.size) }, prepare))
         }
 
         if (typeof IntersectionObserver === 'undefined') {
-            loadSkins()
+            void loadSkins()
             return () => controller.abort()
         }
+        const root = section.closest('.overflow-y-auto')
+        const preloadObserver = new IntersectionObserver(([entry]) => {
+            if (!entry.isIntersecting) return
+            preloadObserver.disconnect()
+            void loadSkins()
+        }, { root, rootMargin: '1400px 0px' })
         const observer = new IntersectionObserver(([entry]) => {
             setNearby(entry.isIntersecting)
-            if (entry.isIntersecting) loadSkins()
-        }, { rootMargin: '180px 0px' })
+        }, { root, rootMargin: '180px 0px' })
+        preloadObserver.observe(section)
         observer.observe(section)
         return () => {
+            preloadObserver.disconnect()
             observer.disconnect()
             controller.abort()
         }
@@ -69,7 +117,7 @@ export function HomeSkinWaterfall({ current }: { current: LangData }) {
 
     useEffect(() => {
         const stage = stageRef.current
-        if (!stage || !skins.length || typeof IntersectionObserver === 'undefined') return
+        if (!stage || typeof IntersectionObserver === 'undefined') return
 
         // Only give previews that are visibly inside the moving field a tab stop.
         const observer = new IntersectionObserver(entries => {
@@ -79,7 +127,12 @@ export function HomeSkinWaterfall({ current }: { current: LangData }) {
         }, { threshold: 0.55, rootMargin: '-28px' })
         stage.querySelectorAll('button').forEach(button => observer.observe(button))
         return () => observer.disconnect()
-    }, [skins])
+    }, [])
+
+    const selectSkin = useCallback((skin: WaterfallSkin) => {
+        dialogRef.current?.showModal()
+        setSelected(skin)
+    }, [])
 
     return (
         <section ref={sectionRef} className="home-skin-waterfall" aria-labelledby="home-skin-waterfall-title">
@@ -95,7 +148,7 @@ export function HomeSkinWaterfall({ current }: { current: LangData }) {
                 ref={stageRef}
                 className="home-skin-waterfall__stage"
                 style={stageStyle}
-                aria-hidden={!skins.length || undefined}
+                aria-hidden={!previews.length || undefined}
                 data-moving={nearby && !selected}
             >
                 <div className="home-skin-waterfall__grid">
@@ -109,32 +162,16 @@ export function HomeSkinWaterfall({ current }: { current: LangData }) {
                                     {/* Identical groups let the track loop at the exact halfway point. */}
                                     {[0, 1].map(copy => (
                                         <div className="home-skin-waterfall__group" key={copy}>
-                                            {cards.map(index => {
-                                                const skin = skins.length ? skins[index % skins.length] : undefined
-                                                if (!skin) return (
-                                                    <div className="home-skin-waterfall__card" key={index}>
-                                                        <img src={examples[index % examples.length]} alt="" loading="lazy" decoding="async" className="home-skin-waterfall__example" />
-                                                    </div>
-                                                )
-                                                return (
-                                                    <div className="home-skin-waterfall__card" key={index}>
-                                                        <button
-                                                            type="button"
-                                                            className="home-skin-waterfall__skin"
-                                                            tabIndex={typeof IntersectionObserver === 'undefined' && copy === 0 ? 0 : -1}
-                                                            aria-haspopup="dialog"
-                                                            aria-label={skin.name ? `${data.preview} · ${skin.name}` : data.preview}
-                                                            onClick={event => {
-                                                                event.currentTarget.focus({ preventScroll: true })
-                                                                dialogRef.current?.showModal()
-                                                                setSelected(skin)
-                                                            }}
-                                                        >
-                                                            <Skin2DImg src={skin.result} scale={5} className="home-skin-waterfall__preview" />
-                                                        </button>
-                                                    </div>
-                                                )
-                                            })}
+                                            {cards.map(index => (
+                                                <WaterfallCard
+                                                    key={index}
+                                                    example={examples[index % examples.length]}
+                                                    preview={previews.length ? previews[index % previews.length] : undefined}
+                                                    label={data.preview}
+                                                    tabIndex={typeof IntersectionObserver === 'undefined' && copy === 0 ? 0 : -1}
+                                                    onSelect={selectSkin}
+                                                />
+                                            ))}
                                         </div>
                                     ))}
                                 </div>

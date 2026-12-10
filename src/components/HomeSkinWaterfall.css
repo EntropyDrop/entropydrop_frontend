@@ -177,9 +177,16 @@
   aspect-ratio: 1 / 0.9;
 }
 
-.home-skin-waterfall__card:has(> .home-skin-waterfall__example) {
+.home-skin-waterfall__example {
+  position: absolute;
+  inset: 0;
   overflow: hidden;
   mask-image: radial-gradient(ellipse, #000 38%, transparent 70%);
+  pointer-events: none;
+}
+
+.home-skin-waterfall__card[data-ready='true'] .home-skin-waterfall__example {
+  opacity: 0;
 }
 
 .home-skin-waterfall__preview {
@@ -202,6 +209,11 @@
   height: clamp(2.75rem, 82%, 14rem);
   cursor: pointer;
   pointer-events: auto;
+}
+
+.home-skin-waterfall__skin:disabled {
+  visibility: hidden;
+  opacity: 0;
 }
 
 .home-skin-waterfall__skin::before {
@@ -250,7 +262,7 @@
   overscroll-behavior: contain;
 }
 
-.home-skin-waterfall__example {
+.home-skin-waterfall__example img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -266,6 +278,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .home-skin-waterfall__example,
+  .home-skin-waterfall__skin {
+    transition: opacity 280ms ease-in-out;
+  }
+
   .home-skin-waterfall__track {
     animation: home-skin-waterfall-rise var(--duration) linear var(--phase) infinite var(--direction) paused;
   }
