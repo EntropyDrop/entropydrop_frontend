@@ -1992,11 +1992,6 @@ Email: support@entropydrop.com`
             supportLabel: 'Support',
             supportEmail: 'support@entropydrop.com',
         },
-        vision: {
-            title: 'Our Vision',
-            content: 'Our vision is to build a verifiable, auditable, and community-governed open production system—from code and algorithms to automated production lines, and from decision-making processes to financials and assets, eliminating every single black box. Through decentralized decision-making protocols, the community will jointly participate in the long-term evolution of the platform. The motivation for all this is extremely simple: Life feeds on negative entropy.',
-            moreLabel: 'More',
-        },
         roadmap: {
             title: 'Open Evolution Roadmap',
             activeStatuses: ['Active', '进行中'],
@@ -2024,7 +2019,7 @@ Email: support@entropydrop.com`
                     title: 'Assets',
                     icon: 'pixelarticons:briefcase',
                     items: [
-                        { title: 'Financial Status', desc: 'An overview of platform revenue streams, operating expenditures, funds flow, and total assets.', status: 'In Development' },
+                        { title: 'Financial Status', desc: 'An overview of platform revenue and operating expenses, as well as total assets.', status: 'In Development' },
                         { title: 'Fixed Assets', desc: 'A list of computing nodes, physical manufacturing equipment, and assets.', status: 'In Development' },
                         { title: 'Public Ledger', desc: 'Aggregated cloud infrastructure costs and monthly operating totals.', status: 'Active', link: '/public/ledger' }
                     ]

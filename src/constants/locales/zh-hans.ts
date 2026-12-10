@@ -2005,11 +2005,6 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             supportLabel: '客服邮箱',
             supportEmail: 'support@entropydrop.com',
         },
-        vision: {
-            title: '我们的愿景',
-            content: '我们的愿景是构建一套可验证、可审计、可共同治理的开放生产体系——从代码、算法到自动化产线，从决策过程到财务与资产，消除每一个黑盒。通过去中心化决策协议，社区将共同参与平台的长期演进。这一切的动机非常简单：生命以负熵为食。',
-            moreLabel: 'More',
-        },
         roadmap: {
             title: '开源演变路线',
             activeStatuses: ['进行中', 'Active'],
@@ -2037,7 +2032,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                     title: '财产 (Assets)',
                     icon: 'pixelarticons:briefcase',
                     items: [
-                        { title: '财务状况', desc: '平台营收流、运营支出、资金流向及总资产的概览。', status: '开发中' },
+                        { title: '财务状况', desc: '平台营收、运营支出及总资产的概览。', status: '开发中' },
                         { title: '固定资产', desc: '计算节点、实物加工设备及资产列表。', status: '开发中' },
                         { title: '公开账本', desc: '按月公开云基础设施账单与运营收支汇总。', status: '进行中', link: '/public/ledger' }
                     ]
