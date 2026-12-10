@@ -142,5 +142,8 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
 
+# OS metadata
+.DS_Store
+
 # Generated at build time by scripts/generate-sitemap.js
 public/sitemap.xml

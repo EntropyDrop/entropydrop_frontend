@@ -247,7 +247,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
             {/* Background Physical Figure Showcase spanning entire screen from behind nav down */}
             <div className="fixed inset-0 pointer-events-none select-none overflow-hidden" aria-hidden="true">
                 <img
-                    src="/images/figure_physical_showcase.jpg?v=2"
+                    src="/images/figure_physical_showcase.webp"
                     alt="Physical 3D printed voxel figures"
                     className="w-full h-full object-cover object-center filter brightness-[0.98] contrast-[1.02]"
                     loading="eager"

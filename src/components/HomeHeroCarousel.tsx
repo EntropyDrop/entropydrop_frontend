@@ -302,7 +302,8 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
                                 <img
                                     src={slide.image}
                                     alt={slide.imageAlt}
-                                    loading="eager"
+                                    loading={isFar ? 'lazy' : 'eager'}
+                                    fetchPriority={index === 3 ? 'high' : isFar ? 'low' : undefined}
                                     decoding="async"
                                     className={`w-full h-full object-cover object-center ${
                                         isCycleActive ? 'group-hover/carousel:scale-[1.015]' : ''

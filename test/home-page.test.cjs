@@ -80,7 +80,7 @@ test('HomePage.tsx introduces the 3 business lines with direct CTA links', () =>
 test('HomePage.tsx uses smooth horizontal translucent Aether background (sides transparent, center semi-transparent) and physical figure photo', () => {
     const homeSource = readFileSync(join(__dirname, '../src/pages/HomePage.tsx'), 'utf8');
     assert.match(homeSource, /\/images\/space_world_aether\.webp/);
-    assert.match(homeSource, /\/images\/figure_physical_showcase\.jpg/);
+    assert.match(homeSource, /\/images\/figure_physical_showcase\.webp/);
     assert.match(homeSource, /linear-gradient\(90deg,\s*rgba\(6,11,8,0\)\s*0%/);
     assert.match(homeSource, /bg-\[\#1b2420\]/);
 });

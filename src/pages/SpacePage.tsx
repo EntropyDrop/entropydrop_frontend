@@ -50,6 +50,7 @@ function SpaceImageSlot({
                     alt={alt}
                     className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
                     loading="lazy"
+                    decoding="async"
                 />
             </div>
         )
@@ -121,9 +122,9 @@ export function SpacePage({ current }: SpacePageProps) {
 
     // Pre-allocated image slots:
     const IMAGE_SLOTS = {
-        FEATURE_VOXEL: '/images/space_feature_drone.png',
-        FEATURE_PHYSICS: '/images/space_feature_vehicle.png',
-        FEATURE_AI: '/images/space_feature_entity_editor.png',
+        FEATURE_VOXEL: '/images/space_feature_drone.webp',
+        FEATURE_PHYSICS: '/images/space_feature_vehicle.webp',
+        FEATURE_AI: '/images/space_feature_entity_editor.webp',
         FEATURE_TORUS: '/images/space_world_copper.webp',
     }
 

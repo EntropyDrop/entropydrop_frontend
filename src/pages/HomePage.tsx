@@ -417,7 +417,7 @@ export function HomePage({ current }: HomePageProps) {
                             data={data.carousels.figure}
                             fontClass={fontClass}
                             ctaText={data.services.figure.ctaPrimary}
-                            previewImage="/images/figure_physical_showcase.jpg"
+                            previewImage="/images/figure_physical_showcase.webp"
                         />
                     </ScrollReveal>
 

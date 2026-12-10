@@ -31,23 +31,23 @@
 
 输入任意角色参考图：
 
-![输入角色参考图|240](/articles/images/input24.png)
+![输入角色参考图|240](/articles/images/input24.webp)
 
 阶段一生成规范化的 Minecraft 前后视图：
 
-![规范化前后视图|480](/articles/images/img24_template41_51_52.png)
+![规范化前后视图|480](/articles/images/img24_template41_51_52.webp)
 
 阶段二依次执行前景分割、几何候选、语义路由与 UV 重建：
 
-![前景分割|480](/articles/images/img24_cutout.png)
+![前景分割|480](/articles/images/img24_cutout.webp)
 
-![固定几何候选|480](/articles/images/img24_geo.png)
+![固定几何候选|480](/articles/images/img24_geo.webp)
 
-![语义路由|480](/articles/images/img24_routed.png)
+![语义路由|480](/articles/images/img24_routed.webp)
 
-![初始 UV|480](/articles/images/parser_only_uv.png)
+![初始 UV|480](/articles/images/parser_only_uv.webp)
 
-![内层补全后的 UV|480](/articles/images/parser_pred_uv_simple_inpainting.png)
+![内层补全后的 UV|480](/articles/images/parser_pred_uv_simple_inpainting.webp)
 
 ## 一、相关工作与方案演进
 
@@ -97,9 +97,9 @@
 - 使用纯色背景，同时接受生成结果存在轻微边缘混色；
 - 保持固定的 `front_left`、`back_left` 顺序。
 
-![模板 41|240](/articles/images/template41.png)
-![模板 42|240](/articles/images/template42.png)
-![模板 43|240](/articles/images/template43.png)
+![模板 41|240](/articles/images/template41.webp)
+![模板 42|240](/articles/images/template42.webp)
+![模板 43|240](/articles/images/template43.webp)
 
 固定视图使第二阶段可以使用预计算几何映射。它也构成明显限制：如果第一阶段改变相机、姿态或比例，后续语义模型无法凭空恢复正确的 UV 对应关系。
 
@@ -164,7 +164,7 @@ v101 保留原 v61 主网络参数，并逐步加入受限的头部判断：
 
 逐像素分类很容易把同一圈帽带切成内外两层，或只识别皇冠的一部分。v101 将前后视图证据汇总后，为同一个人物的帽身、帽带和皇冠统一决定层级。只有两视图证据达到门槛，才允许改变最终分层。
 
-![v101 帽带与皇冠分层对比|720](/articles/images/v101_headwear_comparison.png)
+![v101 帽带与皇冠分层对比|720](/articles/images/v101_headwear_comparison.webp)
 
 这是一种受限的对象一致性，并不是任意实例分割。当前实现按一个人物的一件帽身、一圈帽带和一顶皇冠汇总；多个重叠头饰仍可能产生歧义。
 
@@ -200,7 +200,7 @@ v101 保留原 v61 主网络参数，并逐步加入受限的头部判断：
 
 下图展示了额头外层误分和耳机颜色串入内层头发的修复。图中百分比和颜色计数是指定开发案例的诊断，不是通用准确率。
 
-![v101 额头与耳机串色修复|720](/articles/images/v101_layer_comparison.png)
+![v101 额头与耳机串色修复|720](/articles/images/v101_layer_comparison.webp)
 
 ## 八、皇冠顶面：用重渲染证据修正几何
 
@@ -208,7 +208,7 @@ v101 保留原 v61 主网络参数，并逐步加入受限的头部判断：
 
 最终 v101 使用 `rendered_semantics`：在整顶皇冠检测通过后，固定其他几何，逐格比较保留或删除外层头顶格的双视图渲染。损失同时考虑皇冠语义概率与前景轮廓；每次删除后重新计算可见性。只有删除能改善证据时才执行。
 
-![v101 皇冠顶面修复|720](/articles/images/v101_crown_geometry_comparison.png)
+![v101 皇冠顶面修复|720](/articles/images/v101_crown_geometry_comparison.webp)
 
 这一步没有颜色阈值、指定人物规则或“皇冠顶部必须全空”的假设。它只会删除缺乏支持的外层头顶格，不会补造缺失的皇冠侧面。该修复没有重新训练权重：386 个模型张量与上一版相同，变化来自配套推理算法。
 

@@ -10,35 +10,35 @@
 
 以下是当前模型在若干参考输入上的 Minecraft 皮肤生成效果：
 
-![girl3原图|240](/articles/images/girl3_original.jpg)
-![girl3皮肤生成结果|240](/articles/images/girl3_gen.jpg)
-![cat2原图|240](/articles/images/cat2_original.jpg)
-![cat2皮肤生成结果|240](/articles/images/cat2_gen.jpg)
+![girl3原图|240](/articles/images/girl3_original.webp)
+![girl3皮肤生成结果|240](/articles/images/girl3_gen.webp)
+![cat2原图|240](/articles/images/cat2_original.webp)
+![cat2皮肤生成结果|240](/articles/images/cat2_gen.webp)
 
-![boy原图|240](/articles/images/boy_original.jpg)
-![boy皮肤生成结果|240](/articles/images/boy_gen.jpg)
-![女孩原图|240](/articles/images/girl_original.jpg)
-![女孩皮肤生成结果|240](/articles/images/girl_gen.jpg)
+![boy原图|240](/articles/images/boy_original.webp)
+![boy皮肤生成结果|240](/articles/images/boy_gen.webp)
+![女孩原图|240](/articles/images/girl_original.webp)
+![女孩皮肤生成结果|240](/articles/images/girl_gen.webp)
 
-![zx原图|240](/articles/images/zx_original.jpg)
-![zx皮肤生成结果|240](/articles/images/zx_gen.jpg)
-![boy2原图|240](/articles/images/boy2_original.jpg)
-![boy2皮肤生成结果|240](/articles/images/boy2_gen.jpg)
+![zx原图|240](/articles/images/zx_original.webp)
+![zx皮肤生成结果|240](/articles/images/zx_gen.webp)
+![boy2原图|240](/articles/images/boy2_original.webp)
+![boy2皮肤生成结果|240](/articles/images/boy2_gen.webp)
 
-![linux原图|240](/articles/images/linux_original.jpg)
-![linux皮肤生成结果|240](/articles/images/linux_gen.jpg)
-![粉色角色原图|240](/articles/images/pink_original.jpg)
-![粉色角色皮肤生成结果|240](/articles/images/pink_gen.jpg)
+![linux原图|240](/articles/images/linux_original.webp)
+![linux皮肤生成结果|240](/articles/images/linux_gen.webp)
+![粉色角色原图|240](/articles/images/pink_original.webp)
+![粉色角色皮肤生成结果|240](/articles/images/pink_gen.webp)
 
-![beethoven原图|240](/articles/images/beethoven_original.jpg)
-![beethoven皮肤生成结果|240](/articles/images/beethoven_gen.jpg)
-![boy3原图|240](/articles/images/boy3_original.jpg)
-![boy3皮肤生成结果|240](/articles/images/boy3_gen.jpg)
+![beethoven原图|240](/articles/images/beethoven_original.webp)
+![beethoven皮肤生成结果|240](/articles/images/beethoven_gen.webp)
+![boy3原图|240](/articles/images/boy3_original.webp)
+![boy3皮肤生成结果|240](/articles/images/boy3_gen.webp)
 
-![小狗原图|240](/articles/images/dog_original.jpg)
-![小狗皮肤生成结果|240](/articles/images/dog_gen.jpg)
-![小猫原图|240](/articles/images/cat_original.jpg)
-![小猫皮肤生成结果|240](/articles/images/cat_gen.jpg)
+![小狗原图|240](/articles/images/dog_original.webp)
+![小狗皮肤生成结果|240](/articles/images/dog_gen.webp)
+![小猫原图|240](/articles/images/cat_original.webp)
+![小猫皮肤生成结果|240](/articles/images/cat_gen.webp)
 
 从这些样例可以看到，模型能够较稳定地捕捉参考图中的关键视觉特征，并将其压缩到 Minecraft 皮肤的像素表达中。人物的面部轮廓、发型、服装配色和部分表情神态得到了保留；对于猫、狗、企鹅等非典型角色，模型也能在有限分辨率内生成具有可辨识度的皮肤结果。
 
@@ -56,7 +56,7 @@
 Minecraft 皮肤本质上是一张包含 RGBA 四个通道的纹理贴图，常见规格为 64×64 像素（早期版本为 64×32 像素）。
 贴图被划分为多个区域，这些区域按照特定方式展开，对应模型的某个部位的一个面。
 
-![Minecraft 皮肤 UV 贴图|900](/articles/images/skingen_uv_map.jpg)
+![Minecraft 皮肤 UV 贴图|900](/articles/images/skingen_uv_map.webp)
 
 每个部位又分为内层和外层两种类型：内层通常用来表示基本身体，外层通常用来表现头发的层次感、外套或盔甲（也有例外，当立体结构比较复杂时，内层也可能用于装饰层的补充）。
 外层皮肤在尺寸上略大于内层，配合透明像素的支持，它能够刻画出具有 3D 层次感的发型、服饰轮廓以及丰富的细节装饰。
@@ -65,7 +65,7 @@ Minecraft 皮肤本质上是一张包含 RGBA 四个通道的纹理贴图，常�
 - **躯干**：内/外层均为 8×12×4。外层像素宽度为内层的 8.5/8 倍，高度为内层的 12.5/12 倍，使其在各方向上突出 0.25 像素。
 - **手臂与腿部**：内/外层均为 4×12×4。外层像素宽度为内层的 4.5/4 倍（如果是细手臂的正面和背面，则是 3.5/3 倍），高度为内层的 12.5/12 倍，使其在各方向上突出 0.25 像素。
 
-![Minecraft 皮肤内外层尺寸示意|800](/articles/images/skingen_layers.jpg)
+![Minecraft 皮肤内外层尺寸示意|800](/articles/images/skingen_layers.webp)
 
 需要注意的是，所有内层皮肤均由等宽的正方形像素块组成，但躯干和四肢的外层皮肤为了保持比例协调，并非完全由正方形像素块组成。而且，头部、躯干、四肢外层皮肤的缩放比例也存在细微差别。
 这种复杂的空间映射逻辑，以及不同视角下内外层皮肤的结构约束，使通用 AI 难以稳定生成可直接使用的皮肤贴图。
@@ -82,21 +82,21 @@ Minecraft 皮肤本质上是一张包含 RGBA 四个通道的纹理贴图，常�
 
 我们以吸血鬼角色为例进行测试。参考图如下：
 
-![吸血鬼参考图|800](/articles/images/dracula_original.jpg)
+![吸血鬼参考图|800](/articles/images/dracula_original.webp)
 
 在测试中，我们尝试过多种提示方式：直接要求模型生成 64×64 UV 贴图；提供 Minecraft 皮肤 UV 结构说明；要求保留透明通道；让模型先描述头部、身体、手臂、腿部的贴图区域，再根据描述生成图像。即使结合这些提示词工程技巧，最终结果依然难以达到稳定可用的标准。
 
 **Nano Banana 2** 的生成结果：
 
-![Nano Banana 2 的生成结果|800](/articles/images/nano_banana2_dracula.jpg)
+![Nano Banana 2 的生成结果|800](/articles/images/nano_banana2_dracula.webp)
 
 **GPT Image2** 的生成结果：
 
-![GPT Image2 的生成结果|800](/articles/images/gpt_image2_dracula.jpg)
+![GPT Image2 的生成结果|800](/articles/images/gpt_image2_dracula.webp)
 
 **我们的模型** 的生成结果：
 
-![我们的模型生成结果|800](/articles/images/ours_dracula.jpg)
+![我们的模型生成结果|800](/articles/images/ours_dracula.webp)
 
 从视觉观感上看，通用模型有时能够生成“像 Minecraft 皮肤”的图像，甚至能保留一部分角色气质。但仔细一看，他们甚至不能生成严格的64x64像素的皮肤贴图。更不用说能将 UV 布局、各部位方向关系和透明像素等细节处理得当了。
 
@@ -129,7 +129,7 @@ Minecraft 外层皮肤可使用透明通道来表达哪些像素的显示和不�
 
 在探索过程中，我们注意到了 Cory Spencer 在 Monadical 网站上公开的 Minecraft 皮肤生成系列文章。该方案设计了一种复合输出图像布局：一部分是 UV 贴图，另一部分是 3D 渲染图。这种设计有助于引导模型学习二维 UV 贴图与三维立体模型之间的对应关系，并在一定程度上缓解像素级结构生成和复杂三维结构理解的问题。在我们的测试中，单独训练 UV 贴图生成或单独训练立体模型渲染图，效果都不够稳定；将二者结合后，模型在这个任务上的表现有明显提升。
 
-![Monadical 方案示意|800](/articles/images/monadical.jpg)
+![Monadical 方案示意|800](/articles/images/monadical.webp)
 
 不过，该方案也存在一些局限性。“文生皮肤（Text-to-Skin）”是基于“文生图（Text-to-Image）”基础模型微调而来的，这类模型很难直接迁移到“图生皮肤（Image-to-Skin）”任务中，因为我们很难用纯文本完整描述一张图片的所有细节。但“图生皮肤”功能对实际工作流很关键：一旦实现，我们就能进一步构建“文生图 → 图生皮肤”的完整链路。因此，我们需要选择具备图生图能力的基础模型作为底模进行微调。
 
@@ -146,11 +146,11 @@ Minecraft 外层皮肤可使用透明通道来表达哪些像素的显示和不�
 
 - **控制图像**：采用主体的前后写实照片。左侧为正面全身立像，右侧为背面全身像，为模型提供完整的特征条件参考。得益于 Flux2 Klein 相对较强的图像理解能力，在模型推理时，即使只传入正面照片，也有机会生成合理的皮肤背面。
 
-![控制图像示例|800](/articles/images/8880005_control_img.jpg)
+![控制图像示例|800](/articles/images/8880005_control_img.webp)
 
 - **目标图像**：作为模型学习的最终目标。为了提升生成皮肤在 3D 空间中的一致性和细节表现，它集成了核心 UV 贴图与多视角的 3D 渲染图。
 
-![目标图像示例|800](/articles/images/8880005.jpg)
+![目标图像示例|800](/articles/images/8880005.webp)
 
 目标图像的布局设计如下：
 
@@ -178,24 +178,24 @@ Minecraft 外层皮肤可使用透明通道来表达哪些像素的显示和不�
    
    影响学习效果的因素很多，其中渲染参数的影响尤其明显：Voxel 模式 / Plane 模式；透视 / 正交投影；只渲染内层 / 只渲染外层 / 内外层；人物姿态；各组件的旋转角度；光照开关；网格开关等。
 
-   ![Plane 模式渲染示例|300](/articles/images/8880005_plane.jpg)
-   ![Voxel 模式渲染示例|300](/articles/images/8880005_voxel.jpg)
+   ![Plane 模式渲染示例|300](/articles/images/8880005_plane.webp)
+   ![Voxel 模式渲染示例|300](/articles/images/8880005_voxel.webp)
    
    Plane 模式与 Voxel 模式的区别在外层皮肤的渲染方式，Plane 模式把外层皮肤渲染成一个悬浮的平面，而 Voxel 模式把外层皮肤的每个像素渲染成一个方块。
    
-   ![正交投影渲染示例|300](/articles/images/8880005_ortho.jpg)
-   ![透视投影渲染示例|300](/articles/images/8880005_perspective.jpg)
+   ![正交投影渲染示例|300](/articles/images/8880005_ortho.webp)
+   ![透视投影渲染示例|300](/articles/images/8880005_perspective.webp)
    
    正交投影对比透视投影，透视投影近大远小，正交投影大小不变。或许是这个原因，透视投影能提供深度信息作为补充，更容易让模型学习到皮肤在三维空间的映射关系。
    
-   ![关闭光照的渲染示例|300](/articles/images/8880005_light_off.jpg)
-   ![开启光照的渲染示例|300](/articles/images/8880005_perspective.jpg)
+   ![关闭光照的渲染示例|300](/articles/images/8880005_light_off.webp)
+   ![开启光照的渲染示例|300](/articles/images/8880005_perspective.webp)
    
    光照开关对比，光照关闭时（左图），每个像素块显示原本的颜色，这使得相邻的同色像素块之间没有明显区别；光照开启后的阴影让渲染效果更立体，模型更容易学习到映射关系。虽然高光和反光会影响一些区域的色彩准确性（比如肩部），但在我们的观察中，开启光照后的结果更稳定。
    
-   ![仅渲染内层皮肤|300](/articles/images/8880005_inner.jpg)
-   ![仅渲染外层皮肤|300](/articles/images/8880005_overlay.jpg)
-   ![同时渲染内外层皮肤|300](/articles/images/8880005_both.jpg)
+   ![仅渲染内层皮肤|300](/articles/images/8880005_inner.webp)
+   ![仅渲染外层皮肤|300](/articles/images/8880005_overlay.webp)
+   ![同时渲染内外层皮肤|300](/articles/images/8880005_both.webp)
 
    内外层的渲染方式、视角：内外层的渲染方式、视角也会影响模型对纹理映射的学习，应尽可能无死角地展示所有体素。（从左至右）仅渲染内层皮肤；仅渲染外层皮肤；同时渲染两层皮肤。我们需要结合每一种渲染方式，以帮助模型充分理解皮肤的结构和纹理。
 
@@ -224,31 +224,31 @@ Minecraft 外层皮肤可使用透明通道来表达哪些像素的显示和不�
 #### 1. 早期阶段（500 - 2000 步）：初步布局学习与混沌阶段
 在此期间，模型开始摸索输出的整体排版。前 1000 步的输出基本为模糊的色块与凌乱的线条，UV 贴图与渲染图的界限极度混乱。到 2000 步时，模型初步确立了“左上角为 UV 贴图、其余区域为 3D 渲染图”的复合布局规则，但细节结构依然处于混沌状态。
 
-![train_500|180](/articles/images/train_500.jpg)
-![train_1000|180](/articles/images/train_1000.jpg)
-![train_1500|180](/articles/images/train_1500.jpg)
-![train_2000|180](/articles/images/train_2000.jpg)
+![train_500|180](/articles/images/train_500.webp)
+![train_1000|180](/articles/images/train_1000.webp)
+![train_1500|180](/articles/images/train_1500.webp)
+![train_2000|180](/articles/images/train_2000.webp)
 
 #### 2. 中期阶段（2500 - 4000 步）：结构确立与色彩映射
 在此阶段，模型快速吸收了 UV 贴图的网格对齐特征。3D 角色的基本身体组件（头部、躯干、四肢）轮廓变得清晰，服装的主体色彩（如红蓝、黑白配色）也开始正确映射到对应组件上。尽管像素边缘依然模糊且有一定噪点，但整体骨架已经基本定型。
 
-![train_2500|180](/articles/images/train_2500.jpg)
-![train_3000|180](/articles/images/train_3000.jpg)
-![train_3500|180](/articles/images/train_3500.jpg)
-![train_4000|180](/articles/images/train_4000.jpg)
+![train_2500|180](/articles/images/train_2500.webp)
+![train_3000|180](/articles/images/train_3000.webp)
+![train_3500|180](/articles/images/train_3500.webp)
+![train_4000|180](/articles/images/train_4000.webp)
 
 #### 3. 后期阶段（6000 - 12000 步）：细节浮现与内外层分化
 随着步数的增加，模型开始进入精细化特征的学习。五官轮廓、服饰小配件以及内外层皮肤（如发型层次、外套边缘）的立体结构被逐渐建立。用于后处理提取的透明像素标记（Alpha Marker）点阵开始呈现出规律的几何排布，生成的质量和一致性显著提升。
 
-![train_6000|180](/articles/images/train_6000.jpg)
-![train_8000|180](/articles/images/train_8000.jpg)
-![train_12000|180](/articles/images/train_12000.jpg)
-![train_16000|180](/articles/images/train_16000.jpg)
+![train_6000|180](/articles/images/train_6000.webp)
+![train_8000|180](/articles/images/train_8000.webp)
+![train_12000|180](/articles/images/train_12000.webp)
+![train_16000|180](/articles/images/train_16000.webp)
 
 #### 4. 收敛阶段（18000 步及以后）：像素级收敛与高保真拟合
 在 18000 步左右，图像的模糊感逐渐消除，像素点变得锐利，网格边界清晰。角色的面部神态、精细的服饰纹理（如衣领褶皱、鞋包）达到了比较高的拟合度。Alpha Marker 规律且清晰。
 
-![train_18000|500](/articles/images/train_18000.jpg)
+![train_18000|500](/articles/images/train_18000.webp)
 
 从 500 步到 18000 步的渐进式演变表明，大模型并非一蹴而就地生成完美皮肤，而是先学习宏观的“布局与结构映射”，再细化“特征与多维一致性”，最后收敛至可用的皮肤模型。
 
@@ -282,7 +282,7 @@ Minecraft 外层皮肤可使用透明通道来表达哪些像素的显示和不�
 由于扩散模型默认生成的图像为 RGB 格式，原生不包含透明通道，我们需要从生成结果中精确提取出 64×64 的像素皮肤贴图，并恢复外层皮肤的透明信息。
 在训练时，如果将渲染图的背景统一设置为灰色（128, 128, 128），当生成的皮肤本身包含相近的灰色元素时，会导致部分前景像素被误判为背景。此外，生成图像在前景与背景的交界处往往会出现色彩的渐变融合，使得常规的纯色阈值提取法难以奏效。
 
-![透明像素特征标记示例|400](/articles/images/8880005_alpha.jpg)
+![透明像素特征标记示例|400](/articles/images/8880005_alpha.webp)
 
 **解决方案：透明像素特征标记（Alpha Marker）**
 

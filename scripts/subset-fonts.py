@@ -14,7 +14,7 @@ from fontTools.ttLib import TTFont
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "public/fonts/fusion-pixel-12px-proportional-zh_hans.ttf.woff2"
+SOURCE = ROOT / "public/fonts/fusion-pixel-12px-proportional-zh_hans.ttf"
 LOCALE = ROOT / "src/constants/locales/zh-hans.ts"
 OUTPUT = ROOT / "public/fonts/fusion-pixel"
 CSS = ROOT / "src/styles/fonts.css"

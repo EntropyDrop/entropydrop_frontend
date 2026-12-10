@@ -29,23 +29,23 @@ The following images illustrate intermediate artifacts from an early example. Th
 
 Character reference:
 
-![Character reference|240](/articles/images/input24.png)
+![Character reference|240](/articles/images/input24.webp)
 
 Normalized Minecraft front and back views:
 
-![Normalized front and back views|480](/articles/images/img24_template41_51_52.png)
+![Normalized front and back views|480](/articles/images/img24_template41_51_52.webp)
 
 Foreground, fixed geometry, semantic routing, and UV reconstruction:
 
-![Foreground cutout|480](/articles/images/img24_cutout.png)
+![Foreground cutout|480](/articles/images/img24_cutout.webp)
 
-![Fixed geometry candidates|480](/articles/images/img24_geo.png)
+![Fixed geometry candidates|480](/articles/images/img24_geo.webp)
 
-![Semantic routing|480](/articles/images/img24_routed.png)
+![Semantic routing|480](/articles/images/img24_routed.webp)
 
-![Observed UV|480](/articles/images/parser_only_uv.png)
+![Observed UV|480](/articles/images/parser_only_uv.webp)
 
-![UV after inner-layer completion|480](/articles/images/parser_pred_uv_simple_inpainting.png)
+![UV after inner-layer completion|480](/articles/images/parser_pred_uv_simple_inpainting.webp)
 
 ## 1. Related Work and the Evolution of the Pipeline
 
@@ -93,9 +93,9 @@ In practice, literal yaw, pitch, or FOV values in text do not reliably control a
 - a solid background, while tolerating small generated boundary mixtures;
 - a fixed `front_left`, `back_left` ordering.
 
-![Template 41|240](/articles/images/template41.png)
-![Template 42|240](/articles/images/template42.png)
-![Template 43|240](/articles/images/template43.png)
+![Template 41|240](/articles/images/template41.webp)
+![Template 42|240](/articles/images/template42.webp)
+![Template 43|240](/articles/images/template43.webp)
 
 Fixed views make precomputed geometry possible. They are also a hard boundary: if Stage One changes the camera, pose, or proportions, the semantic model cannot invent the correct UV correspondence afterward.
 
@@ -160,7 +160,7 @@ Labels come from authored objects and explicit semantic relationships, not direc
 
 Independent pixel classification can split one hat band across both layers or detect only fragments of a crown. v101 aggregates evidence across both views, then chooses one layer for the character's hat body, band, or crown. A layer change is allowed only when the cross-view evidence passes its gate.
 
-![v101 hat-band and crown layer comparison|720](/articles/images/v101_headwear_comparison.png)
+![v101 hat-band and crown layer comparison|720](/articles/images/v101_headwear_comparison.webp)
 
 This is scoped object consistency rather than general instance segmentation. The implementation aggregates one hat body, one band, and one crown per character; multiple overlapping pieces can remain ambiguous.
 
@@ -196,7 +196,7 @@ Creating or deleting an outer texel changes visibility. A pixel previously attri
 
 The next image shows the scoped fixes for a forehead promoted into glasses and headphone color leaking into inner hair. The percentage and color counts are diagnostics for those development cases, not universal accuracy estimates.
 
-![v101 forehead and headphone-color correction|720](/articles/images/v101_layer_comparison.png)
+![v101 forehead and headphone-color correction|720](/articles/images/v101_layer_comparison.webp)
 
 ## 8. Crown Tops: Correct Geometry with Re-Rendering Evidence
 
@@ -204,7 +204,7 @@ Crowns expose a problem pixel semantics cannot solve alone. A camera ray may fir
 
 Final v101 enables `rendered_semantics`. Once whole-crown detection passes, it keeps other geometry fixed and compares two-view renders with each candidate outer head-top texel kept or removed. The loss uses crown probability and foreground silhouette evidence, and visibility is recomputed after every deletion. A cell is removed only if the rendered evidence improves.
 
-![v101 crown-top geometry correction|720](/articles/images/v101_crown_geometry_comparison.png)
+![v101 crown-top geometry correction|720](/articles/images/v101_crown_geometry_comparison.webp)
 
 There is no color threshold, per-character exception, or rule that crown tops must always be empty. This step removes unsupported outer head-top cells; it does not invent missing crown walls. No weights were retrained: all 386 model tensors match the preceding release, while the paired inference algorithm changed.
 

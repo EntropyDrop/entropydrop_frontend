@@ -28,7 +28,7 @@ export function FigureShowcaseCarousel({ data, fontClass, ctaText }: FigureShowc
             title: data.lineup.title,
             badge: data.lineup.badge,
             desc: data.lineup.desc,
-            image: '/images/figure_physical_showcase.jpg',
+            image: '/images/figure_physical_showcase.webp',
             imageAlt: data.lineup.imageAlt
         },
         {
@@ -36,7 +36,7 @@ export function FigureShowcaseCarousel({ data, fontClass, ctaText }: FigureShowc
             title: data.trio.title,
             badge: data.trio.badge,
             desc: data.trio.desc,
-            image: '/images/figure_trio_showcase.jpg',
+            image: '/images/figure_trio_showcase.webp',
             imageAlt: data.trio.imageAlt
         },
         {
@@ -44,7 +44,7 @@ export function FigureShowcaseCarousel({ data, fontClass, ctaText }: FigureShowc
             title: data.duo.title,
             badge: data.duo.badge,
             desc: data.duo.desc,
-            image: '/images/figure_duo_showcase.jpg',
+            image: '/images/figure_duo_showcase.webp',
             imageAlt: data.duo.imageAlt
         }
     ]
@@ -256,7 +256,7 @@ export function FigureShowcaseCarousel({ data, fontClass, ctaText }: FigureShowc
                             <img
                                 src={slide.image}
                                 alt={slide.imageAlt}
-                                loading="eager"
+                                loading="lazy"
                                 decoding="async"
                                 className={`w-full h-full object-cover object-center ${
                                     isCycleActive ? 'group-hover/figure-carousel:scale-[1.015]' : ''

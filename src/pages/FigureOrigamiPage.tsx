@@ -290,7 +290,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                 <SEO title={t.title} description={t.description} />
                 <div className="fixed inset-0 pointer-events-none select-none overflow-hidden" aria-hidden="true">
                     <img
-                        src="/images/figure_physical_showcase.jpg?v=2"
+                        src="/images/figure_physical_showcase.webp"
                         alt={t.heroAlt}
                         className="w-full h-full object-cover object-center filter brightness-[0.98] contrast-[1.02]"
                         loading="eager"

@@ -10,35 +10,35 @@ Turning a reference image into a 64x64 skin that can be imported directly into M
 
 Below are Minecraft skin generation results from the current model on several reference inputs:
 
-![Original girl3|240](/articles/images/girl3_original.jpg)
-![Generated girl3 Skin|240](/articles/images/girl3_gen.jpg)
-![Original cat2|240](/articles/images/cat2_original.jpg)
-![Generated cat2 Skin|240](/articles/images/cat2_gen.jpg)
+![Original girl3|240](/articles/images/girl3_original.webp)
+![Generated girl3 Skin|240](/articles/images/girl3_gen.webp)
+![Original cat2|240](/articles/images/cat2_original.webp)
+![Generated cat2 Skin|240](/articles/images/cat2_gen.webp)
 
-![Original boy|240](/articles/images/boy_original.jpg)
-![Generated boy Skin|240](/articles/images/boy_gen.jpg)
-![Original Girl|240](/articles/images/girl_original.jpg)
-![Generated Girl Skin|240](/articles/images/girl_gen.jpg)
+![Original boy|240](/articles/images/boy_original.webp)
+![Generated boy Skin|240](/articles/images/boy_gen.webp)
+![Original Girl|240](/articles/images/girl_original.webp)
+![Generated Girl Skin|240](/articles/images/girl_gen.webp)
 
-![Original zx|240](/articles/images/zx_original.jpg)
-![Generated zx Skin|240](/articles/images/zx_gen.jpg)
-![Original boy2|240](/articles/images/boy2_original.jpg)
-![Generated boy2 Skin|240](/articles/images/boy2_gen.jpg)
+![Original zx|240](/articles/images/zx_original.webp)
+![Generated zx Skin|240](/articles/images/zx_gen.webp)
+![Original boy2|240](/articles/images/boy2_original.webp)
+![Generated boy2 Skin|240](/articles/images/boy2_gen.webp)
 
-![Original Linux Character|240](/articles/images/linux_original.jpg)
-![Generated Linux Character Skin|240](/articles/images/linux_gen.jpg)
-![Original Pink Character|240](/articles/images/pink_original.jpg)
-![Generated Pink Character Skin|240](/articles/images/pink_gen.jpg)
+![Original Linux Character|240](/articles/images/linux_original.webp)
+![Generated Linux Character Skin|240](/articles/images/linux_gen.webp)
+![Original Pink Character|240](/articles/images/pink_original.webp)
+![Generated Pink Character Skin|240](/articles/images/pink_gen.webp)
 
-![Original Beethoven|240](/articles/images/beethoven_original.jpg)
-![Generated Beethoven Skin|240](/articles/images/beethoven_gen.jpg)
-![Original boy3|240](/articles/images/boy3_original.jpg)
-![Generated boy3 Skin|240](/articles/images/boy3_gen.jpg)
+![Original Beethoven|240](/articles/images/beethoven_original.webp)
+![Generated Beethoven Skin|240](/articles/images/beethoven_gen.webp)
+![Original boy3|240](/articles/images/boy3_original.webp)
+![Generated boy3 Skin|240](/articles/images/boy3_gen.webp)
 
-![Original Dog|240](/articles/images/dog_original.jpg)
-![Generated Dog Skin|240](/articles/images/dog_gen.jpg)
-![Original Cat|240](/articles/images/cat_original.jpg)
-![Generated Cat Skin|240](/articles/images/cat_gen.jpg)
+![Original Dog|240](/articles/images/dog_original.webp)
+![Generated Dog Skin|240](/articles/images/dog_gen.webp)
+![Original Cat|240](/articles/images/cat_original.webp)
+![Generated Cat Skin|240](/articles/images/cat_gen.webp)
 
 From these examples, we can see that the model can capture key visual features from reference images with reasonable stability and compress them into the pixel expression of a Minecraft skin. Facial contours, hairstyles, clothing colors, and parts of the characters' expressions and demeanor are preserved. For atypical characters such as cats, dogs, and penguins, the model can also generate recognizable skin results within the limited resolution.
 
@@ -56,7 +56,7 @@ If you are also interested in training a dedicated Minecraft skin generation mod
 A Minecraft skin is essentially a texture map with four RGBA channels. Its common size is 64x64 pixels, while earlier versions used 64x32 pixels.
 The texture map is divided into multiple regions. These regions are unfolded in a specific way, and each corresponds to one face of a certain model part.
 
-![Minecraft Skin UV Map|900](/articles/images/skingen_uv_map.jpg)
+![Minecraft Skin UV Map|900](/articles/images/skingen_uv_map.webp)
 
 Each body part is divided into two types: an inner layer and an outer layer. The inner layer is usually used to represent the base body, while the outer layer is usually used to express layered hair, coats, or armor. There are exceptions: when a 3D structure is relatively complex, the inner layer may also supplement the decorative layer.
 The outer skin layer is slightly larger than the inner layer. With support for transparent pixels, it can describe 3D layered hairstyles, clothing silhouettes, and rich decorative details.
@@ -65,7 +65,7 @@ The outer skin layer is slightly larger than the inner layer. With support for t
 - **Torso**: Both inner and outer layers are 8x12x4. The pixel width of the outer layer is 8.5/8 that of the inner layer, and its height is 12.5/12 that of the inner layer, making it protrude by 0.25 pixels in every direction.
 - **Arms and legs**: Both inner and outer layers are 4x12x4. The pixel width of the outer layer is 4.5/4 that of the inner layer. For the front and back faces of slim arms, it is 3.5/3. Its height is 12.5/12 that of the inner layer, making it protrude by 0.25 pixels in every direction.
 
-![Minecraft Skin Inner and Outer Layer Dimensions|800](/articles/images/skingen_layers.jpg)
+![Minecraft Skin Inner and Outer Layer Dimensions|800](/articles/images/skingen_layers.webp)
 
 It is worth noting that all inner-layer skins are composed of equal-width square pixel blocks. However, to keep proportions visually balanced, the outer layers of the torso and limbs are not composed entirely of square pixel blocks. The scaling ratios for the outer layers of the head, torso, and limbs also differ slightly.
 This complex spatial mapping logic, along with the structural constraints of inner and outer skins from different viewing angles, makes it difficult for general-purpose AI to consistently generate directly usable skin texture maps.
@@ -82,21 +82,21 @@ The goal of this step was not to compare the models' aesthetic ability, but to v
 
 We used a vampire character as the test case. The reference image is shown below:
 
-![Vampire Reference Image|800](/articles/images/dracula_original.jpg)
+![Vampire Reference Image|800](/articles/images/dracula_original.webp)
 
 During testing, we tried many prompt strategies: directly asking the model to generate a 64x64 UV map, providing a Minecraft skin UV structure explanation, asking it to preserve the alpha channel, and having it first describe the texture regions for the head, body, arms, and legs before generating the image. Even when combined with these prompt engineering techniques, the final results still struggled to meet a stable usable standard.
 
 **Nano Banana 2** generation result:
 
-![Nano Banana 2 Generation Result|800](/articles/images/nano_banana2_dracula.jpg)
+![Nano Banana 2 Generation Result|800](/articles/images/nano_banana2_dracula.webp)
 
 **GPT Image2** generation result:
 
-![GPT Image2 Generation Result|800](/articles/images/gpt_image2_dracula.jpg)
+![GPT Image2 Generation Result|800](/articles/images/gpt_image2_dracula.webp)
 
 **Our model** generation result:
 
-![Our Model Generation Result|800](/articles/images/ours_dracula.jpg)
+![Our Model Generation Result|800](/articles/images/ours_dracula.webp)
 
 Visually, general-purpose models can sometimes generate images that "look like Minecraft skins" and may even preserve part of the character's feel. But on closer inspection, they cannot even generate a strict 64x64 pixel skin texture map. That is before considering whether details such as the UV layout, direction relationships between parts, and transparent pixels are handled properly.
 
@@ -130,7 +130,7 @@ Prompt engineering alone is not enough for skin generation, so we turned to fine
 
 During exploration, we noticed Cory Spencer's public series of articles on Minecraft skin generation on the Monadical website. That approach designed a composite output image layout: one part is a UV map, and the other part is a 3D render. This design helps guide the model to learn the correspondence between a 2D UV map and a 3D model, and it partially alleviates the problems of pixel-level structural generation and complex 3D structure understanding. In our tests, training UV map generation alone or training 3D model render generation alone was not stable enough. Combining the two led to a clear improvement in the model's performance on this task.
 
-![Monadical Approach Diagram|800](/articles/images/monadical.jpg)
+![Monadical Approach Diagram|800](/articles/images/monadical.webp)
 
 However, this approach also has limitations. "Text-to-Skin" is fine-tuned from a "Text-to-Image" base model. This type of model is difficult to transfer directly to an "Image-to-Skin" task, because it is hard to fully describe every detail of an image using text alone. But "Image-to-Skin" is crucial for practical workflows: once it works, we can further build a complete "Text-to-Image -> Image-to-Skin" pipeline. Therefore, we needed to choose a base model with image-to-image capabilities for fine-tuning.
 
@@ -146,11 +146,11 @@ The dataset consists of paired **Control Images** and **Target Images**.
 
 - **Control Image**: Realistic front and back photos of the subject. The left side is a full-body front-facing standing portrait, and the right side is a full-body rear view, providing complete feature references for the model. Thanks to Flux2 Klein's relatively strong image understanding ability, even if only a front-facing photo is provided during inference, the model still has a chance to generate a reasonable back side of the skin.
 
-![Control Image Example|800](/articles/images/8880005_control_img.jpg)
+![Control Image Example|800](/articles/images/8880005_control_img.webp)
 
 - **Target Image**: The final learning target for the model. To improve the generated skin's consistency and detail expression in 3D space, it integrates the core UV map with multi-view 3D renders.
 
-![Target Image Example|800](/articles/images/8880005.jpg)
+![Target Image Example|800](/articles/images/8880005.webp)
 
 The target image layout is designed as follows:
 
@@ -178,24 +178,24 @@ Although fine-tuning still involves a degree of empiricism, after dozens of iter
 
    Many factors affect learning results. Rendering parameters are especially important: Voxel mode / Plane mode; perspective / orthographic projection; rendering only the inner layer / only the outer layer / both layers; character pose; rotation angles of each component; lighting on/off; wireframe on/off; and so on.
 
-   ![Plane Mode Rendering Example|300](/articles/images/8880005_plane.jpg)
-   ![Voxel Mode Rendering Example|300](/articles/images/8880005_voxel.jpg)
+   ![Plane Mode Rendering Example|300](/articles/images/8880005_plane.webp)
+   ![Voxel Mode Rendering Example|300](/articles/images/8880005_voxel.webp)
 
    The difference between Plane mode and Voxel mode lies in how the outer skin layer is rendered. Plane mode renders the outer layer as a floating plane, while Voxel mode renders each pixel of the outer layer as a block.
 
-   ![Orthographic Projection Rendering Example|300](/articles/images/8880005_ortho.jpg)
-   ![Perspective Projection Rendering Example|300](/articles/images/8880005_perspective.jpg)
+   ![Orthographic Projection Rendering Example|300](/articles/images/8880005_ortho.webp)
+   ![Perspective Projection Rendering Example|300](/articles/images/8880005_perspective.webp)
 
    In orthographic projection versus perspective projection, perspective projection makes near objects look larger and far objects smaller, while orthographic projection keeps object size unchanged. Perhaps for this reason, perspective projection can provide additional depth information and makes it easier for the model to learn the mapping relationship between the skin and 3D space.
 
-   ![Rendering Example with Lighting Off|300](/articles/images/8880005_light_off.jpg)
-   ![Rendering Example with Lighting On|300](/articles/images/8880005_perspective.jpg)
+   ![Rendering Example with Lighting Off|300](/articles/images/8880005_light_off.webp)
+   ![Rendering Example with Lighting On|300](/articles/images/8880005_perspective.webp)
 
    Comparing lighting on and off: when lighting is off, as shown on the left, each pixel block displays its original color. This makes adjacent blocks of the same color hard to distinguish. Shadows with lighting enabled make the render more three-dimensional and make it easier for the model to learn the mapping relationship. Although highlights and reflections can affect color accuracy in some areas, such as the shoulders, our observations show that enabling lighting produces more stable results.
 
-   ![Inner Layer Only|300](/articles/images/8880005_inner.jpg)
-   ![Outer Layer Only|300](/articles/images/8880005_overlay.jpg)
-   ![Both Inner and Outer Layers|300](/articles/images/8880005_both.jpg)
+   ![Inner Layer Only|300](/articles/images/8880005_inner.webp)
+   ![Outer Layer Only|300](/articles/images/8880005_overlay.webp)
+   ![Both Inner and Outer Layers|300](/articles/images/8880005_both.webp)
 
    Rendering methods and viewing angles for the inner and outer layers also affect how the model learns texture mapping. All voxels should be displayed as completely as possible. From left to right: inner layer only, outer layer only, and both layers together. We need to combine these rendering methods to help the model fully understand the skin's structure and texture.
 
@@ -224,31 +224,31 @@ During the LoRA fine-tuning process, we recorded the model's outputs at various 
 #### 1. Early Phase (Steps 500 - 2000): Layout Learning & Chaos
 During this initial period, the model begins to explore the macro layout of the output. The outputs in the first 1000 steps are largely blurry color blocks and chaotic lines, where boundaries between the UV map and the renders are highly scrambled. By step 2000, the model starts to grasp the composite layout rule (UV map on the top left, 3D renders elsewhere), but fine structural details remain completely absent.
 
-![train_500|180](/articles/images/train_500.jpg)
-![train_1000|180](/articles/images/train_1000.jpg)
-![train_1500|180](/articles/images/train_1500.jpg)
-![train_2000|180](/articles/images/train_2000.jpg)
+![train_500|180](/articles/images/train_500.webp)
+![train_1000|180](/articles/images/train_1000.webp)
+![train_1500|180](/articles/images/train_1500.webp)
+![train_2000|180](/articles/images/train_2000.webp)
 
 #### 2. Mid Phase (Steps 2500 - 4000): Structure & Color Mapping
 During this stage, the model rapidly absorbs the grid-alignment characteristics of the UV map. The silhouettes of the basic 3D body parts (head, torso, limbs) become recognizable, and the primary colors of the clothing (e.g., red/blue, black/white) map correctly to their corresponding components. While pixel edges remain blurry with visible noise, the overall structural framework is firmly established.
 
-![train_2500|180](/articles/images/train_2500.jpg)
-![train_3000|180](/articles/images/train_3000.jpg)
-![train_3500|180](/articles/images/train_3500.jpg)
-![train_4000|180](/articles/images/train_4000.jpg)
+![train_2500|180](/articles/images/train_2500.webp)
+![train_3000|180](/articles/images/train_3000.webp)
+![train_3500|180](/articles/images/train_3500.webp)
+![train_4000|180](/articles/images/train_4000.webp)
 
 #### 3. Late Phase (Steps 6000 - 12000): Detail & Layer Differentiation
 With more training steps, the model refines intricate features. Facial contours, clothing accessories, and the 3D spatial hierarchies of the outer layer (such as hair layers and coat borders) are gradually established. The grid of transparent pixel markers (Alpha Markers) used for post-processing extraction starts to exhibit regular geometric patterns, and the generation quality and consistency improve significantly.
 
-![train_6000|180](/articles/images/train_6000.jpg)
-![train_8000|180](/articles/images/train_8000.jpg)
-![train_12000|180](/articles/images/train_12000.jpg)
-![train_16000|180](/articles/images/train_16000.jpg)
+![train_6000|180](/articles/images/train_6000.webp)
+![train_8000|180](/articles/images/train_8000.webp)
+![train_12000|180](/articles/images/train_12000.webp)
+![train_16000|180](/articles/images/train_16000.webp)
 
 #### 4. Convergence Phase (Step 18000 & Beyond): Pixel-Level Convergence & High-Fidelity Fitting
 Around step 18000, the blurriness of the image gradually disappears, the pixels become sharp, and the grid boundaries are clear. The character's facial expressions and fine clothing textures (such as collar folds and accessories) achieve a relatively high level of fit. The Alpha Markers are regular and clear.
 
-![train_18000|500](/articles/images/train_18000.jpg)
+![train_18000|500](/articles/images/train_18000.webp)
 
 The progressive evolution from step 500 to 18000 demonstrates that the model does not generate perfect skins instantly. Instead, it first learns the macro "layout and structural mapping", then refines "features and multi-dimensional consistency", and finally converges to a usable skin model.
 
@@ -284,7 +284,7 @@ This closed-loop mechanism allows us to quickly identify weak scenarios and perf
 Because diffusion models generate RGB images by default and do not natively include an alpha channel, we need to accurately extract the 64x64 pixel skin texture map from the generated result and restore the transparency information of the outer skin layer.
 During training, if the render background is uniformly set to gray (128, 128, 128), then when the generated skin itself contains similar gray elements, some foreground pixels may be misclassified as background. In addition, generated images often contain color blending gradients at the boundary between foreground and background, making conventional solid-color threshold extraction unreliable.
 
-![Transparent Pixel Feature Marker Example|400](/articles/images/8880005_alpha.jpg)
+![Transparent Pixel Feature Marker Example|400](/articles/images/8880005_alpha.webp)
 
 **Solution: Transparent Pixel Feature Marker (Alpha Marker)**
 

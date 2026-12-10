@@ -9,7 +9,14 @@ interface ArticleMarkdownProps {
 }
 
 type MarkdownElementProps = {
-    node?: unknown
+    node?: {
+        tagName?: string
+        position?: {
+            start?: {
+                line?: number
+            }
+        }
+    }
     children?: React.ReactNode
 }
 
@@ -103,7 +110,9 @@ export function ArticleMarkdown({ content, allowRawHtml = false }: ArticleMarkdo
                 },
                 blockquote: (props) => <blockquote className="border-l-4 border-green-500/30 pl-4 italic text-white/60 my-6" {...stripNode(props)} />,
                 img: (props) => {
-                    const { alt, ...rest } = stripNode(props)
+                    const startLine = props.node?.position?.start?.line
+                    const isBelowFold = typeof startLine === 'number' && startLine > 25
+                    const { alt, loading, decoding, ...rest } = stripNode(props)
                     const [cleanAlt, size] = (alt || '').split('|')
                     const style: React.CSSProperties = {
                         maxWidth: '100%',
@@ -125,7 +134,15 @@ export function ArticleMarkdown({ content, allowRawHtml = false }: ArticleMarkdo
                         }
                     }
 
-                    return <img alt={cleanAlt} style={style} {...rest} />
+                    return (
+                        <img
+                            alt={cleanAlt}
+                            style={style}
+                            loading={loading ?? (isBelowFold ? 'lazy' : undefined)}
+                            decoding={decoding ?? 'async'}
+                            {...rest}
+                        />
+                    )
                 },
                 table: (props) => (
                     <div className="overflow-x-auto my-8 border border-white/10 rounded-lg">

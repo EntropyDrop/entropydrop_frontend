@@ -255,7 +255,7 @@ export function SkinShowcaseCarousel({ data, fontClass, ctaText }: SkinShowcaseC
                             <img
                                 src={slide.image}
                                 alt={slide.imageAlt}
-                                loading="eager"
+                                loading="lazy"
                                 decoding="async"
                                 className={`w-full h-full object-cover object-center ${
                                     isCycleActive ? 'group-hover/skin-carousel:scale-[1.015]' : ''
