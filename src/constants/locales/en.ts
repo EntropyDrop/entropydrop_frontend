@@ -2008,7 +2008,7 @@ Email: support@entropydrop.com`
                     items: [
                         { title: 'System Architecture', desc: 'Architectural design, covering the systematic collaborative design of frontend, backend, and AI inference architectures.', status: 'Active', link: 'https://github.com/EntropyDrop' },
                         { title: 'Algorithms, Models, and Datasets', desc: 'Disclosing model weights, training methods, datasets, and the full data processing workflow.', status: 'Active', link: 'https://huggingface.co/EntropyDrop' },
-                        { title: 'Decision Protocols', desc: 'Decentralized decision-making protocol based on Byzantine Fault Tolerance, ensuring all decision details are public, laying the foundation for community co-governance.', status: 'In Development' }
+                        { title: 'Open RFC & Change Logs', desc: 'Public engineering proposals, versioned release logs, and transparent product roadmap discussions so community members can review and give feedback on major changes.', status: 'In Development' }
                     ]
                 },
                 {
@@ -2017,7 +2017,7 @@ Email: support@entropydrop.com`
                     items: [
                         { title: '3D Printing Production Line', desc: 'From parametric design, intelligent slicing, automated material feeding, unmanned operations, to automated post-processing, building a smart 3D printing factory.', status: 'Active' },
                         { title: 'Industrial Automation', desc: 'Based on simulation and reinforcement learning, driving multi-agent collaboration to build fully autonomous AI-native manufacturing units.', status: 'Planned' },
-                        { title: 'Trusted Devices', desc: 'Based on Trusted Execution Environments and open hardware, ensuring data usage, algorithm execution, and production processes are verifiable, auditable, and support community governance.', status: 'Planned' }
+                        { title: 'Trusted Devices', desc: 'Based on Trusted Execution Environments and open hardware, ensuring data usage, algorithm execution, and production processes remain verifiable and auditable.', status: 'Planned' }
                     ]
                 },
                 {

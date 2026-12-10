@@ -137,15 +137,6 @@ export function LedgerPage({ current }: LedgerPageProps) {
                     <p className={`text-white/60 text-sm sm:text-base max-w-3xl ${current.fontClass}`}>
                         {pageData.desc}
                     </p>
-                    <a
-                        href={pageData.fullDataUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-white/35 hover:text-yellow-400 transition-colors self-start"
-                    >
-                        <Icon icon="simple-icons:github" className="text-sm" />
-                        <span>{pageData.fullData}</span>
-                    </a>
                     <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-white/35">
                         <Icon icon="pixelarticons:building" className="text-sm text-blue-400" />
                         <span>{pageData.bankLedger}</span>
