@@ -2,6 +2,7 @@ import { getPreferredLang, type LangData, type LangKey } from '../constants/lang
 
 const FALLBACK_LOADING_TEXT: Record<LangKey, string> = {
     'zh-hans': '加载中...',
+    'zh-hant': '載入中...',
     en: 'Loading...',
     ja: '読み込み中...',
     ko: '로딩 중...',

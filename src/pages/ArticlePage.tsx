@@ -12,6 +12,7 @@ const ArticleMarkdown = lazy(() => import('../components/ArticleMarkdown').then(
 
 const ARTICLE_UI_LABELS: Record<LangKey, { backToBlog: string; loading: string; notFound: string }> = {
     'zh-hans': { backToBlog: '返回博客', loading: '正在加载文章...', notFound: '文章不存在或加载失败。' },
+    'zh-hant': { backToBlog: '返回部落格', loading: '正在載入文章...', notFound: '文章不存在或載入失敗。' },
     en: { backToBlog: 'Back to Blog', loading: 'Loading article...', notFound: 'Article not found or failed to load.' },
     ja: { backToBlog: 'ブログに戻る', loading: '記事を読み込み中...', notFound: '記事が見つからないか、読み込みに失敗しました。' },
     ko: { backToBlog: '블로그로 돌아가기', loading: '게시글을 불러오는 중...', notFound: '게시글을 찾을 수 없거나 불러오지 못했습니다.' },
@@ -45,10 +46,13 @@ export function ArticlePage({ current }: ArticlePageProps) {
             setLoading(true)
             setError(false)
             try {
-                // Try localized markdown first, then fall back to English, then unlocalized default.
+                // Try localized markdown first, fall back to Simplified Chinese for zh-hant, then English, then unlocalized default.
                 const candidates: { url: string; lang: string }[] = [
                     { url: `/articles/${id}.${current.lang}.md`, lang: current.lang },
                 ]
+                if (current.lang === 'zh-hant') {
+                    candidates.push({ url: `/articles/${id}.zh-hans.md`, lang: 'zh-hans' })
+                }
                 if (current.lang !== 'en') {
                     candidates.push({ url: `/articles/${id}.en.md`, lang: 'en' })
                 }

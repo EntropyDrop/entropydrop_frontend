@@ -7,7 +7,7 @@ const { build } = require('esbuild');
 const { JSDOM } = require('jsdom');
 
 const root = path.resolve(__dirname, '..');
-const EXPECTED_LANGS = ['zh-hans', 'en', 'ja', 'ko', 'es', 'ru', 'fr', 'de'];
+const EXPECTED_LANGS = ['zh-hans', 'zh-hant', 'en', 'ja', 'ko', 'es', 'ru', 'fr', 'de'];
 
 const compiled = build({
     stdin: {
@@ -20,6 +20,7 @@ const compiled = build({
             export { Footer } from './src/components/Footer';
             export { default as en } from './src/constants/locales/en';
             export { default as zhHans } from './src/constants/locales/zh-hans';
+            export { default as zhHant } from './src/constants/locales/zh-hant';
             export { default as ja } from './src/constants/locales/ja';
             export { default as ko } from './src/constants/locales/ko';
             export { default as es } from './src/constants/locales/es';
@@ -51,7 +52,7 @@ function compareLocale(enNode, targetNode, lang, trail = '', errors = []) {
         return errors;
     }
     if (typeof enNode === 'string') {
-        if (enNode.length > 0 && targetNode.trim().length === 0 && !(lang === 'zh-hans' && trail === 'subtitle')) {
+        if (enNode.length > 0 && targetNode.trim().length === 0 && !((lang === 'zh-hans' || lang === 'zh-hant') && trail === 'subtitle')) {
             errors.push(`${lang}:${trail} is empty`);
         }
         const enPh = placeholders(enNode);
@@ -93,11 +94,12 @@ function compareLocale(enNode, targetNode, lang, trail = '', errors = []) {
     return errors;
 }
 
-test('SUPPORTED_LANGUAGES exposes all 8 languages with labels and locale mappers', async () => {
+test('SUPPORTED_LANGUAGES exposes all 9 languages with labels and locale mappers', async () => {
     const m = await compiled;
     assert.deepEqual([...m.SUPPORTED_LANGUAGES], EXPECTED_LANGS);
     assert.deepEqual(m.LANGUAGE_LABELS, {
         'zh-hans': '简体中文',
+        'zh-hant': '繁體中文',
         en: 'English',
         ja: '日本語',
         ko: '한국어',
@@ -107,6 +109,7 @@ test('SUPPORTED_LANGUAGES exposes all 8 languages with labels and locale mappers
         de: 'Deutsch',
     });
     assert.equal(m.getHtmlLang('zh-hans'), 'zh-Hans');
+    assert.equal(m.getHtmlLang('zh-hant'), 'zh-Hant');
     assert.equal(m.getHtmlLang('ja'), 'ja');
     assert.equal(m.getHtmlLang('ko'), 'ko');
     assert.equal(m.getHtmlLang('es'), 'es');
@@ -114,9 +117,11 @@ test('SUPPORTED_LANGUAGES exposes all 8 languages with labels and locale mappers
     assert.equal(m.getHtmlLang('fr'), 'fr');
     assert.equal(m.getHtmlLang('de'), 'de');
     assert.equal(m.getGoogleSignInLocale('zh-hans'), 'zh-CN');
+    assert.equal(m.getGoogleSignInLocale('zh-hant'), 'zh-TW');
     assert.equal(m.getGoogleSignInLocale('ja'), 'ja');
     assert.equal(m.getGoogleSignInLocale('ru'), 'ru');
     assert.equal(m.getPdfLang('zh-hans'), 'zh-CN');
+    assert.equal(m.getPdfLang('zh-hant'), 'zh-TW');
     assert.equal(m.getPdfLang('en'), 'en-US');
     for (const lang of ['ja', 'ko', 'es', 'ru', 'fr', 'de']) {
         assert.equal(m.getPdfLang(lang), lang);
@@ -126,9 +131,16 @@ test('SUPPORTED_LANGUAGES exposes all 8 languages with labels and locale mappers
 test('matchLangTag resolves regional tags accurately without matching unrelated ISO-639-3 codes', async () => {
     const m = await compiled;
     const cases = [
+        ['zh', 'zh-hans'],
         ['zh-CN', 'zh-hans'],
-        ['zh-TW', 'zh-hans'],
+        ['zh-SG', 'zh-hans'],
         ['zh-Hans-SG', 'zh-hans'],
+        ['zh-TW', 'zh-hant'],
+        ['zh-HK', 'zh-hant'],
+        ['zh-MO', 'zh-hant'],
+        ['zh-Hant', 'zh-hant'],
+        ['zh-Hant-TW', 'zh-hant'],
+        ['zh-Hant-HK', 'zh-hant'],
         ['ja', 'ja'],
         ['ja-JP', 'ja'],
         ['ko', 'ko'],
@@ -155,10 +167,11 @@ test('matchLangTag resolves regional tags accurately without matching unrelated 
     }
 });
 
-test('loadLangData dynamically resolves all 8 locales with full schema, placeholder, and compliance parity', async () => {
+test('loadLangData dynamically resolves all 9 locales with full schema, placeholder, and compliance parity', async () => {
     const m = await compiled;
     const locales = {
         'zh-hans': m.zhHans,
+        'zh-hant': m.zhHant,
         en: m.en,
         ja: m.ja,
         ko: m.ko,
@@ -222,8 +235,8 @@ test('loadLangData dynamically resolves all 8 locales with full schema, placehol
 
         // Legal section details
         assert.match(loaded.termsOfService.sections[14].content, /100\.00 USD/);
-        assert.match(loaded.termsOfService.sections[16].content, /Wyoming|怀俄明|ワイオミング|와이오밍|Вайоминг/);
-        assert.match(loaded.termsOfService.sections[16].content, /Sheridan|谢里登|シェリダン|셰리던|Шеридан/);
+        assert.match(loaded.termsOfService.sections[16].content, /Wyoming|怀俄明|懷俄明|ワイオミング|와이오밍|Вайоминг/);
+        assert.match(loaded.termsOfService.sections[16].content, /Sheridan|谢里登|謝里登|シェリダン|셰리던|Шеридан/);
         assert.ok(loaded.termsOfService.sections[4].content.includes('entropydrop.com/skin/refund-policy'));
         assert.ok(loaded.shippingRefundPolicy.sections[10].content.includes(regAddr));
         assert.ok(loaded.termsOfService.sections[16].content.includes(regAddr));
@@ -231,7 +244,7 @@ test('loadLangData dynamically resolves all 8 locales with full schema, placehol
     }
 });
 
-test('countries catalog provides localized names for all 8 languages', async () => {
+test('countries catalog provides localized names for all 9 languages', async () => {
     const m = await compiled;
     const us = m.countries.find(c => c.code === 'US');
     assert.ok(us);
@@ -239,6 +252,7 @@ test('countries catalog provides localized names for all 8 languages', async () 
         const name = m.getCountryName(us, lang);
         assert.ok(typeof name === 'string' && name.length > 0, `US name missing for ${lang}`);
     }
+    assert.equal(m.getCountryName(us, 'zh-hant'), '美國');
     assert.notEqual(m.getCountryName(us, 'ja'), m.getCountryName(us, 'en'));
     assert.notEqual(m.getCountryName(us, 'ko'), m.getCountryName(us, 'en'));
     assert.notEqual(m.getCountryName(us, 'ru'), m.getCountryName(us, 'en'));
@@ -248,7 +262,7 @@ test('countries catalog provides localized names for all 8 languages', async () 
     assert.ok(m.countries.every(c => EXPECTED_LANGS.every(lang => Boolean(c.localizedNames[lang]))));
 });
 
-test('Footer renders all 8 languages with native labels and matching option lang attributes', async () => {
+test('Footer renders all 9 languages with native labels and matching option lang attributes', async () => {
     const m = await compiled;
     const html = m.renderToStaticMarkup(
         m.createElement(m.MemoryRouter, { initialEntries: ['/'] },
@@ -360,6 +374,102 @@ test('ArticlePage falls back to English markdown and marks fallback language whe
         const article = dom.window.document.querySelector('article');
         assert.ok(article, 'Article element should render');
         assert.equal(article.getAttribute('lang'), 'en');
+    } finally {
+        await React.act(async () => rootEl.unmount());
+        global.window = prevWin;
+        global.document = prevDoc;
+        delete global.IS_REACT_ACT_ENVIRONMENT;
+        dom.window.close();
+        initialDOM.window.close();
+    }
+});
+
+test('ArticlePage falls back from zh-hant to zh-hans markdown with lang="zh-Hans"', async () => {
+    const initialDOM = new JSDOM('<div></div>');
+    const prevWin = global.window;
+    const prevDoc = global.document;
+    global.window = initialDOM.window;
+    global.document = initialDOM.window.document;
+    const React = require('react');
+    const { createRoot } = require('react-dom/client');
+
+    const bundle = (await build({
+        stdin: {
+            contents: `
+                export { ArticlePage } from './src/pages/ArticlePage';
+                export { MemoryRouter, Routes, Route } from 'react-router-dom';
+                export { default as zhHant } from './src/constants/locales/zh-hant';
+            `,
+            resolveDir: root,
+            loader: 'tsx',
+        },
+        bundle: true,
+        write: false,
+        platform: 'node',
+        format: 'cjs',
+        jsx: 'automatic',
+        external: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@iconify/react'],
+    })).outputFiles[0].text;
+
+    const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/public/blog/skingen' });
+    global.window = dom.window;
+    global.document = dom.window.document;
+    global.IS_REACT_ACT_ENVIRONMENT = true;
+    const fetchedUrls = [];
+    const mockFetch = async (url) => {
+        fetchedUrls.push(url);
+        if (url === '/articles/skingen.zh-hant.md') {
+            return new Response('<!doctype html><html></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+        }
+        if (url === '/articles/skingen.zh-hans.md') {
+            return new Response('# 简体中文文章\n\n正文。', { status: 200, headers: { 'content-type': 'text/markdown' } });
+        }
+        return new Response('Not found', { status: 404 });
+    };
+
+    const mod = { exports: {} };
+    vm.runInNewContext(bundle, {
+        module: mod,
+        exports: mod.exports,
+        console,
+        document: dom.window.document,
+        window: dom.window,
+        fetch: mockFetch,
+        Response,
+        Headers,
+        URL,
+        URLSearchParams,
+        TextEncoder,
+        TextDecoder,
+        setTimeout,
+        clearTimeout,
+        require(name) {
+            if (name === '@iconify/react') return { Icon: () => null };
+            return require(name);
+        },
+    });
+
+    const rootEl = createRoot(dom.window.document.getElementById('root'));
+    try {
+        await React.act(async () => {
+            rootEl.render(
+                React.createElement(mod.exports.MemoryRouter, { initialEntries: ['/public/blog/skingen'] },
+                    React.createElement(mod.exports.Routes, null,
+                        React.createElement(mod.exports.Route, {
+                            path: '/public/blog/:id',
+                            element: React.createElement(mod.exports.ArticlePage, { current: mod.exports.zhHant }),
+                        }),
+                    ),
+                ),
+            );
+        });
+        await React.act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 50));
+        });
+        assert.deepEqual(fetchedUrls, ['/articles/skingen.zh-hant.md', '/articles/skingen.zh-hans.md']);
+        const article = dom.window.document.querySelector('article');
+        assert.ok(article, 'Article element should render');
+        assert.equal(article.getAttribute('lang'), 'zh-Hans');
     } finally {
         await React.act(async () => rootEl.unmount());
         global.window = prevWin;

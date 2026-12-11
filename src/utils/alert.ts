@@ -2,6 +2,7 @@ import { getPreferredLang, type LangKey } from '../constants/lang';
 
 const NOTICE_TITLES: Record<LangKey, string> = {
     'zh-hans': '提示',
+    'zh-hant': '提示',
     en: 'Notice',
     ja: 'お知らせ',
     ko: '알림',
@@ -13,6 +14,7 @@ const NOTICE_TITLES: Record<LangKey, string> = {
 
 const ERROR_TITLES: Record<LangKey, string> = {
     'zh-hans': '错误',
+    'zh-hant': '錯誤',
     en: 'Error',
     ja: 'エラー',
     ko: '오류',

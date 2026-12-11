@@ -1,10 +1,11 @@
 import type en from './locales/en'
 
-export const SUPPORTED_LANGUAGES = ['zh-hans', 'en', 'ja', 'ko', 'es', 'ru', 'fr', 'de'] as const;
+export const SUPPORTED_LANGUAGES = ['zh-hans', 'zh-hant', 'en', 'ja', 'ko', 'es', 'ru', 'fr', 'de'] as const;
 export type LangKey = typeof SUPPORTED_LANGUAGES[number];
 
 export const LANGUAGE_LABELS: Record<LangKey, string> = {
     'zh-hans': '简体中文',
+    'zh-hant': '繁體中文',
     en: 'English',
     ja: '日本語',
     ko: '한국어',
@@ -16,6 +17,7 @@ export const LANGUAGE_LABELS: Record<LangKey, string> = {
 
 const HTML_LANG_MAP: Record<LangKey, string> = {
     'zh-hans': 'zh-Hans',
+    'zh-hant': 'zh-Hant',
     en: 'en',
     ja: 'ja',
     ko: 'ko',
@@ -27,6 +29,7 @@ const HTML_LANG_MAP: Record<LangKey, string> = {
 
 const INTL_LOCALE_MAP: Record<LangKey, string> = {
     'zh-hans': 'zh-CN',
+    'zh-hant': 'zh-TW',
     en: 'en',
     ja: 'ja',
     ko: 'ko',
@@ -38,6 +41,7 @@ const INTL_LOCALE_MAP: Record<LangKey, string> = {
 
 const GOOGLE_LOCALE_MAP: Record<LangKey, string> = {
     'zh-hans': 'zh-CN',
+    'zh-hant': 'zh-TW',
     en: 'en',
     ja: 'ja',
     ko: 'ko',
@@ -49,6 +53,7 @@ const GOOGLE_LOCALE_MAP: Record<LangKey, string> = {
 
 const PDF_LANG_MAP = {
     'zh-hans': 'zh-CN',
+    'zh-hant': 'zh-TW',
     en: 'en-US',
     ja: 'ja',
     ko: 'ko',
@@ -66,9 +71,13 @@ export function isLangKey(value: string | null | undefined): value is LangKey {
 
 export function matchLangTag(tag: string | null | undefined): LangKey | null {
     if (!tag) return null;
-    const primary = tag.trim().toLowerCase().split(/[-_]/)[0];
+    const parts = tag.trim().toLowerCase().split(/[-_]/).filter(Boolean);
+    const primary = parts[0];
     switch (primary) {
         case 'zh':
+            if (parts.includes('hant') || parts.includes('tw') || parts.includes('hk') || parts.includes('mo')) {
+                return 'zh-hant';
+            }
             return 'zh-hans';
         case 'ja':
             return 'ja';
@@ -155,6 +164,8 @@ export const loadLangData = async (lang: LangKey): Promise<LangData> => {
     switch (lang) {
         case 'zh-hans':
             return (await import('./locales/zh-hans')).default;
+        case 'zh-hant':
+            return (await import('./locales/zh-hant')).default;
         case 'ja':
             return (await import('./locales/ja')).default;
         case 'ko':

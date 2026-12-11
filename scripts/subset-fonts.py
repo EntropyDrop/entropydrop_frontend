@@ -99,12 +99,14 @@ def main():
     # Per-script UI subsets keep each supported language to 1-3 tiny WOFF2 files.
     # User names, articles and rare characters load only their relevant remaining block(s).
     ui = locale_chars("zh-hans.ts") - latin
-    ui_ja = locale_chars("ja.ts") - latin - ui
-    ui_ko = locale_chars("ko.ts") - latin - ui - ui_ja
-    ui_ru = locale_chars("ru.ts") - latin - ui - ui_ja - ui_ko
+    ui_zh_hant = locale_chars("zh-hant.ts") - latin - ui
+    ui_ja = locale_chars("ja.ts") - latin - ui - ui_zh_hant
+    ui_ko = locale_chars("ko.ts") - latin - ui - ui_zh_hant - ui_ja
+    ui_ru = locale_chars("ru.ts") - latin - ui - ui_zh_hant - ui_ja - ui_ko
     groups = [
         ("latin", latin),
         ("ui", ui),
+        ("ui-zh-hant", ui_zh_hant),
         ("ui-ja", ui_ja),
         ("ui-ko", ui_ko),
         ("ui-ru", ui_ru),
@@ -153,7 +155,7 @@ def main():
     for filename in set(old_files) - current_files:
         if Path(filename).name == filename and filename.endswith(".woff2"):
             (OUTPUT / filename).unlink(missing_ok=True)
-    for entry in entries[:5]:
+    for entry in entries[:6]:
         print(f"{entry['file']}: {entry['glyphs']} glyphs, {entry['bytes']:,} bytes")
     print(f"Preserved {len(supported):,} characters in {len(entries)} subsets.")
 
