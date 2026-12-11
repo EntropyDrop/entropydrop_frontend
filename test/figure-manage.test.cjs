@@ -36,6 +36,16 @@ async function fixture(options, check) {
             if (name.endsWith('/hooks/useCurrentUser')) return { useCurrentUser: () => ({ user: { id: session, is_admin: options.admin !== false && !!session } }) };
             if (name.endsWith('/utils/api')) return { apiResponseJson: response => response.json(), apiFetch: async (url, init = {}) => {
                 requests.push({ url, ...init });
+                if (url.endsWith('/item-prices') && init.method === 'PATCH') {
+                    if (server.pending) await server.pending;
+                    if (server.status === 200) {
+                        const { items } = JSON.parse(init.body);
+                        order.items = order.items.map(item => ({ ...item, price: items.find(i => i.id === item.id).price }));
+                        const cents = items.reduce((sum, i) => sum + Math.round(i.price * 100), 0);
+                        order.total_price = (cents - Math.round(cents * order.global_discount_bps / 10000) + Math.round(order.shipping_fee * 100)) / 100;
+                    }
+                    return { ok: server.status === 200, status: server.status, json: async () => order };
+                }
                 if (url === '/api/figure/models/shipping') {
                     if (init.method === 'PATCH' && server.pending) await server.pending;
                     if (init.method === 'PATCH' && server.shippingStatus === 200) {
@@ -106,6 +116,55 @@ async function fixture(options, check) {
 test('ordinary users cannot fetch the admin queue', async () => fixture({admin:false}, async e => {
     assert.equal(e.requests.length, 0);
     assert.ok(document.body.textContent.includes(e.t.restricted));
+}));
+
+const cart = {
+    status: 'pending_payment', goods_status: null, figure_review_status: null,
+    checkout_mode: 'cart', payment_method: 'usd', can_edit_cart_prices: true,
+    global_discount_bps: 5000, shipping_fee: 10, total_price: 40,
+    items: ['kit-a', 'kit-b'].map(id => ({ id, model_type: 'Cute DIY Kit', price: 30 })),
+};
+
+for (const lang of ['en', 'zh']) test(`${lang}: find an unpaid cart, adjust one unit and see the saved total`, async () => fixture({ lang, order: cart }, async e => {
+    await e.click(e.button(e.t.filters.cart));
+    await e.edit('cart-lookup', 'customer');
+    await e.click(e.button(e.t.cartPrices.search));
+    assert.match(e.requests.at(-1).url, /stage=cart&page=1&cart_lookup=customer$/);
+    await e.click(e.button(e.t.cartPrices.edit));
+    assert.equal(e.button(e.t.models.save).disabled, true);
+    await e.edit('price-kit-a', '1.234');
+    await e.click(e.button(e.t.models.save));
+    assert.equal(e.requests.some(r => r.method === 'PATCH'), false);
+    await e.edit('price-kit-a', '19.99');
+    assert.ok(document.querySelector('dialog').textContent.includes('$34.99 USD'));
+    await e.click(e.button(e.t.models.save));
+    const patch = e.requests.find(r => r.method === 'PATCH');
+    assert.equal(patch.url, '/api/figure/orders/order-test/item-prices');
+    assert.equal(patch.auth, 'required');
+    assert.deepEqual(JSON.parse(patch.body), { items: [
+        { id: 'kit-a', expected_price: 30, price: 19.99 },
+        { id: 'kit-b', expected_price: 30, price: 30 },
+    ] });
+    assert.equal(document.querySelector('dialog'), null);
+    assert.ok(document.querySelector('article').textContent.includes('$34.99 USD'));
+    assert.ok(document.body.textContent.includes(e.t.cartPrices.saved.replace('{id}', 'order-test')));
+}));
+
+test('a stale cart reports the conflict and keeps the displayed order total', async () => fixture({ order: cart }, async e => {
+    await e.click(e.button(e.t.cartPrices.edit));
+    await e.edit('price-kit-a', '5');
+    e.server.status = 409;
+    await e.click(e.button(e.t.models.save));
+    assert.ok(document.querySelector('dialog [role=alert]').textContent.includes(e.t.cartPrices.changed));
+    assert.ok(document.querySelector('article').textContent.includes('$40.00 USD'));
+}));
+
+test('a credit redemption in the unpaid queue shows credits and shipping without a USD item editor', async () => fixture({
+    order: { ...cart, payment_method: 'credits', credits_charged: 600, total_price: 10, can_edit_cart_prices: false }
+}, async e => {
+    await e.click(e.button(e.t.filters.cart));
+    assert.equal(e.button(e.t.cartPrices.edit), undefined);
+    assert.ok(document.querySelector('article').textContent.includes('600 Credits + $10.00 USD'));
 }));
 
 test('paid unreviewed orders cannot start production and approval requires active confirmation', async () => fixture({}, async e => {

@@ -31,6 +31,7 @@ type Source = {
 type Item = KitSpecificationRecord &
     OrderStickerRecord & {
         id: string
+        price: number
         model_type: string
         skin_url?: string
         refer_log_id?: string
@@ -40,6 +41,12 @@ type Item = KitSpecificationRecord &
 interface FigureOrder extends FigureOrderProgress {
     id: string
     user_id: string
+    checkout_mode: 'cart' | 'buy_now'
+    payment_method: 'usd' | 'credits'
+    credits_charged: number
+    can_edit_cart_prices: boolean
+    shipping_fee: number
+    global_discount_bps: number
     total_price: number
     created_at: string
     items: Item[]
@@ -58,13 +65,19 @@ interface FigureOrder extends FigureOrderProgress {
         zip_code: string
     }
 }
-type Queue = 'review' | 'production' | 'shipping' | 'refunds' | 'all'
-type Action = 'approve' | 'reject' | 'printing' | 'shipping' | 'completed' | 'sync'
+type Queue = keyof LangData['figureManagement']['filters']
+type Action = 'approve' | 'reject' | 'printing' | 'shipping' | 'completed' | 'sync' | 'prices'
 type Selection = { order: FigureOrder; action: Action }
 const button =
     'inline-flex min-h-9 items-center justify-center border border-white/15 bg-white/5 px-3 py-2 text-xs hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer'
 const field =
     'w-full border border-white/20 bg-[#101510] px-3 py-2 text-sm text-white outline-none focus:border-[#84c96b]'
+
+function itemModelName(item: Item) {
+    return item.kit_specifications_snapshot?.product_name ||
+        item.kit_specifications_current?.product_name ||
+        getFigureModelName(item.model_type)
+}
 
 export function FigureManagePage({ current }: { current: LangData }) {
     const { user } = useCurrentUser()
@@ -148,6 +161,9 @@ function FigureManagement({ current }: { current: LangData }) {
 function FigureOrderQueue({ current }: { current: LangData }) {
     const t = current.figureManagement
     const [queue, setQueue] = useState<Queue>('review')
+    const [lookup, setLookup] = useState('')
+    const [cartLookup, setCartLookup] = useState('')
+    const [savedNotice, setSavedNotice] = useState('')
     const [page, setPage] = useState(1)
     const [reload, setReload] = useState(0)
     const [data, setData] = useState<{ items: FigureOrder[]; total: number; total_pages: number } | null>(null)
@@ -163,7 +179,8 @@ function FigureOrderQueue({ current }: { current: LangData }) {
             setError('')
             setData(null)
             try {
-                const response = await apiFetch(`/api/figure/orders?stage=${queue}&page=${page}`, {
+                const filter = queue === 'cart' && cartLookup ? `&cart_lookup=${encodeURIComponent(cartLookup)}` : ''
+                const response = await apiFetch(`/api/figure/orders?stage=${queue}&page=${page}${filter}`, {
                     signal: controller.signal,
                     auth: 'required',
                     skipGlobalError: true,
@@ -179,7 +196,7 @@ function FigureOrderQueue({ current }: { current: LangData }) {
             }
         })()
         return () => controller.abort()
-    }, [queue, page, reload, t])
+    }, [queue, page, reload, t, cartLookup])
     const select = (order: FigureOrder, action: Action) => setSelection({ order, action })
     return (
         <>
@@ -194,6 +211,7 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                             onClick={() => {
                                 setQueue(key)
                                 setPage(1)
+                                setSavedNotice('')
                             }}
                             className={`${button} ${queue === key ? 'border-[#84c96b]/70 text-[#a6df7a]' : 'text-white/60'}`}
                         >
@@ -210,6 +228,26 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                     {t.refresh}
                 </button>
             </div>
+            {queue === 'cart' && (
+                <search>
+                    <form className="flex flex-wrap items-end gap-2" aria-label={t.cartPrices.search} onSubmit={event => {
+                        event.preventDefault()
+                        setPage(1)
+                        setCartLookup(lookup.trim())
+                        setSavedNotice('')
+                    }}>
+                        <label className="text-xs text-white/70">
+                            {t.cartPrices.lookup}
+                            <input type="search" name="cart-lookup" maxLength={16} value={lookup} onChange={event => {
+                                setLookup(event.target.value)
+                                if (!event.target.value) { setCartLookup(''); setPage(1) }
+                            }} className={`${field} mt-1 block`} />
+                        </label>
+                        <button type="submit" className={button}>{t.cartPrices.search}</button>
+                    </form>
+                </search>
+            )}
+            {savedNotice && <p role="status" className="text-sm text-[#a6df7a]">{savedNotice}</p>}
             {error && (
                 <p role="alert" className="text-sm text-red-200">
                     {error}
@@ -232,7 +270,18 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                                 {t.customer}: {order.user_id} · {new Date(order.created_at).toLocaleString(current.lang)}
                             </p>
                         </div>
-                        <strong className="text-[#a6df7a]">${order.total_price.toFixed(2)} USD</strong>
+                        <div className="text-right">
+                            <strong className="text-[#a6df7a]">
+                                {order.payment_method === 'credits' && `${order.credits_charged} Credits + `}
+                                ${order.total_price.toFixed(2)} USD
+                            </strong>
+                            {order.checkout_mode === 'cart' && order.status === 'pending_payment' && (
+                                <p className="mb-0 text-xs text-white/60">
+                                    {current.orders.shippingFee} ${order.shipping_fee.toFixed(2)} USD
+                                    {order.global_discount_bps > 0 && ` · ${current.figureDiscount.badge.replace('{percent}', String(order.global_discount_bps / 100))}`}
+                                </p>
+                            )}
+                        </div>
                     </div>
                     <div className="grid gap-5 lg:grid-cols-[1fr_280px]">
                         <div className="space-y-3">
@@ -240,10 +289,7 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                                 const source = item.source_snapshot || item.source_current
                                 const sticker = item.sticker_snapshot
                                 const skinId = sticker?.skin_id || item.refer_log_id
-                                const modelName =
-                                    item.kit_specifications_snapshot?.product_name ||
-                                    item.kit_specifications_current?.product_name ||
-                                    getFigureModelName(item.model_type)
+                                const modelName = itemModelName(item)
                                 return (
                                     <div key={item.id} className="flex gap-4 border border-white/10 p-3">
                                         {item.skin_url && (
@@ -265,6 +311,9 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                                                 {sticker?.skin_name || source?.name || modelName}
                                             </h3>
                                             <p className="m-0 text-[#a6df7a]">{modelName}</p>
+                                            {order.checkout_mode === 'cart' && order.status === 'pending_payment' && order.payment_method === 'usd' && (
+                                                <p className="m-0">{t.cartPrices.unit} · ${item.price.toFixed(2)} · #{item.id}</p>
+                                            )}
                                             <p className="m-0 text-[10px] text-white/40">
                                                 {item.source_snapshot ? t.snapshot : t.currentSource}
                                             </p>
@@ -335,6 +384,13 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                         </div>
                         <div className="space-y-4">
                             <FigureOrderStatus current={current} order={order} />
+                            {order.can_edit_cart_prices ? (
+                                <button type="button" className={button} onClick={() => select(order, 'prices')}>
+                                    {t.cartPrices.edit}
+                                </button>
+                            ) : order.checkout_mode === 'cart' && order.status === 'pending_payment' && order.payment_method === 'usd' && (
+                                <p className="text-xs text-white/60">{t.cartPrices.locked}</p>
+                            )}
                             <div className="text-xs leading-relaxed text-white/55">
                                 <p className="m-0 mb-1 text-white/80">{t.address}</p>
                                 {order.address ? (
@@ -464,6 +520,7 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                     selection={selection}
                     onClose={() => setSelection(null)}
                     onSaved={() => {
+                        if (selection.action === 'prices') setSavedNotice(t.cartPrices.saved.replace('{id}', selection.order.id))
                         setSelection(null)
                         setReload((value) => value + 1)
                     }}
@@ -498,6 +555,9 @@ function OrderActionDialog({
     const [checked, setChecked] = useState(false)
     const [carrier, setCarrier] = useState('Cainiao US DDP / USPS')
     const [text, setText] = useState('')
+    const [prices, setPrices] = useState<Record<string, string>>(() =>
+        action === 'prices' ? Object.fromEntries(order.items.map(item => [item.id, item.price.toFixed(2)])) : {},
+    )
     const [error, setError] = useState('')
     useEffect(() => {
         dialog.current?.showModal()
@@ -510,6 +570,7 @@ function OrderActionDialog({
         shipping: t.ship,
         completed: t.complete,
         sync: t.sync,
+        prices: t.cartPrices.edit,
     }[action]
     const hint = {
         approve: t.approveHint,
@@ -518,13 +579,27 @@ function OrderActionDialog({
         shipping: t.shippingHint,
         completed: t.completeHint,
         sync: '',
+        prices: t.cartPrices.hint,
     }[action]
+    const priceItems = action === 'prices'
+        ? order.items.map(item => ({ id: item.id, expected_price: item.price, price: Number(prices[item.id]) }))
+        : []
+    let previewTotal = '—'
+    if (action === 'prices' && priceItems.every(({ price }) =>
+        price > 0 && price <= 999999.99 && Number(price.toFixed(2)) === price
+    )) {
+        const cents = priceItems.reduce((sum, item) => sum + Math.round(item.price * 100), 0)
+        const discount = Math.round(cents * order.global_discount_bps / 10000)
+        previewTotal = `$${((cents - discount + Math.round(order.shipping_fee * 100)) / 100).toFixed(2)} USD`
+    }
+    const pricesChanged = priceItems.some(item => item.price !== item.expected_price)
     const invalidShipping = action === 'shipping' && (!carrier.trim() || !text.trim())
     const submit = async () => {
         if (
             inFlight.current ||
             (action === 'approve' && !checked) ||
             (action === 'reject' && !text.trim()) ||
+            (action === 'prices' && !pricesChanged) ||
             invalidShipping
         )
             return
@@ -534,27 +609,36 @@ function OrderActionDialog({
         const session = getAuthSessionKey()
         const controller = new AbortController()
         abort.current = controller
-        const path =
-            action === 'sync' ? 'refund/sync' : ['approve', 'reject'].includes(action) ? 'review' : 'fulfillment'
-        const body =
-            path === 'review'
-                ? { decision: action, reason: text.trim() }
-                : path === 'fulfillment'
-                  ? {
-                        stage: action,
-                        shipping_carrier: action === 'shipping' ? carrier.trim() : undefined,
-                        tracking_number: action === 'shipping' ? text.trim() : undefined,
-                    }
-                  : undefined
+        let path: string
+        let body: Record<string, unknown> | undefined
+        if (action === 'prices') {
+            path = 'item-prices'
+            body = { items: priceItems }
+        } else if (action === 'approve' || action === 'reject') {
+            path = 'review'
+            body = { decision: action, reason: text.trim() }
+        } else if (action === 'sync') {
+            path = 'refund/sync'
+        } else {
+            path = 'fulfillment'
+            body = action === 'shipping'
+                ? { stage: action, shipping_carrier: carrier.trim(), tracking_number: text.trim() }
+                : { stage: action }
+        }
         try {
             const response = await apiFetch(`/api/figure/orders/${encodeURIComponent(order.id)}/${path}`, {
-                method: 'POST',
+                method: action === 'prices' ? 'PATCH' : 'POST',
                 body: body ? JSON.stringify(body) : undefined,
                 auth: 'required',
                 signal: controller.signal,
                 skipGlobalError: true,
             })
             const result = await apiResponseJson(response)
+            if (action === 'prices' && !response.ok) {
+                if (response.status === 409 || response.status === 404) throw new Error(t.cartPrices.changed)
+                if (response.status === 503) throw new Error(t.cartPrices.checkoutBusy)
+                if (response.status === 422) throw new Error(t.models.invalidPrice)
+            }
             if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : t.actionFailed)
             if (!controller.signal.aborted && session === getAuthSessionKey()) onSaved()
         } catch (err) {
@@ -575,22 +659,46 @@ function OrderActionDialog({
                 event.preventDefault()
                 if (!saving) onClose()
             }}
-            className={`m-auto w-[calc(100%-2rem)] max-w-lg border border-white/20 bg-[#151915] p-6 text-white backdrop:bg-black/70 ${current.fontClass}`}
+            className={`m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto border border-white/20 bg-[#151915] p-6 text-white backdrop:bg-black/70 ${current.fontClass}`}
         >
             <h2 id="figure-action-title" className="m-0 text-lg">
                 {title}
             </h2>
             <p className="text-xs text-white/45">
                 #{order.id} · ${order.total_price.toFixed(2)} USD
+                {action === 'prices' && ` · ${t.customer} ${order.user_id}`}
             </p>
             <p className="text-sm leading-relaxed text-white/70">{hint}</p>
             <form
+                aria-labelledby="figure-action-title"
                 onSubmit={(event) => {
                     event.preventDefault()
                     void submit()
                 }}
                 className="space-y-4"
             >
+                {action === 'prices' && (
+                    <>
+                        {order.items.map(item => (
+                            <div key={item.id}>
+                                <label htmlFor={`price-${item.id}`} className="block text-sm">
+                                    {[item.sticker_snapshot?.skin_name || item.source_snapshot?.name || item.source_current?.name, itemModelName(item)].filter(Boolean).join(' · ')}
+                                    <span className="ml-2 text-xs text-white/55">#{item.id}</span>
+                                    <span className="mt-1 block text-xs text-white/70">{t.cartPrices.unit}</span>
+                                </label>
+                                <input id={`price-${item.id}`} name={`price-${item.id}`} type="number" inputMode="decimal"
+                                    required min="0.01" max="999999.99" step="0.01" disabled={saving} value={prices[item.id]}
+                                    onChange={event => setPrices({ ...prices, [item.id]: event.target.value })}
+                                    className={`${field} mt-1 min-h-12 text-base`}
+                                />
+                            </div>
+                        ))}
+                        <p className="text-sm text-[#a6df7a]">
+                            {t.cartPrices.total} · {previewTotal}
+                        </p>
+                        <p className="text-xs text-white/60">{t.cartPrices.checkoutHint}</p>
+                    </>
+                )}
                 {action === 'approve' && (
                     <label className="flex items-start gap-3 text-sm">
                         <input
@@ -662,11 +770,12 @@ function OrderActionDialog({
                             saving ||
                             (action === 'approve' && !checked) ||
                             (action === 'reject' && !text.trim()) ||
+                            (action === 'prices' && !pricesChanged) ||
                             invalidShipping
                         }
                         className={`${button} ${action === 'reject' ? 'bg-red-900/50' : 'bg-[#3c8527]'}`}
                     >
-                        {saving ? t.saving : t.confirm}
+                        {saving ? t.saving : action === 'prices' ? t.models.save : t.confirm}
                     </button>
                 </div>
             </form>
