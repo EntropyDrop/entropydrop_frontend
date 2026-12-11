@@ -14,7 +14,6 @@ const columnCount = 9
 const cardsPerColumn = 10
 const stageStyle = { '--column-count': columnCount, '--cards-per-column': cardsPerColumn } as CSSProperties
 const examples = [
-    '/images/skin_example_rebel.webp',
     '/images/skin_example_cosmic.webp',
     '/images/home_carousel_skin.webp',
 ]

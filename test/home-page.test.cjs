@@ -164,3 +164,20 @@ test('HomeHeroCarousel stacks text/CTA below the image on mobile and overlays on
     assert.match(source, /relative w-full aspect-video md:h-full/);
     assert.match(source, /relative z-30[\s\S]*?md:absolute md:bottom-4/);
 });
+
+test('Home page and figure/public copy avoid MineFigure, third-party IP names, and overclaimed specs', () => {
+    for (const locale of ['en', 'zh-hans']) {
+        const source = readFileSync(join(__dirname, `../src/constants/locales/${locale}.ts`), 'utf8');
+        const homeSection = source.slice(source.indexOf('home: {'));
+        assert.doesNotMatch(homeSection, /minefigure/i);
+        assert.doesNotMatch(homeSection, /暴走萝莉|阻尼|耐磨贴膜|硬件开支与营收明细|24\/7|24 小时公开|10,000\+|Pixel Accuracy|像素还原/);
+        assert.doesNotMatch(source, /EntropyDrop\/financial|Official Secure Payment Guarantee|官方安全支付保证|Credits Never Expire|点数永久有效|social impact|社会影响力/);
+        assert.doesNotMatch(source, /Minecraft origami|AI Minecraft skin/i);
+    }
+    const homeSource = readFileSync(join(__dirname, '../src/pages/HomePage.tsx'), 'utf8');
+    assert.doesNotMatch(homeSource, /minefigure/i);
+    const svgVectorizer = readFileSync(join(__dirname, '../src/lib/minefigure/web_sticker/src/sticker/vectorTracer.js'), 'utf8');
+    assert.doesNotMatch(svgVectorizer, /Generator:\s*Minefigure/i);
+    const sitemapScript = readFileSync(join(__dirname, '../scripts/generate-sitemap.js'), 'utf8');
+    assert.doesNotMatch(sitemapScript, /\/public\/(roadmap|financials|fixed-assets)/);
+});

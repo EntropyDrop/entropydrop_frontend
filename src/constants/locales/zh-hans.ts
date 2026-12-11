@@ -28,6 +28,19 @@ export default {
     },
     figureManagement: {
         "ordersTab": "订单管理",
+        cartPrices: {
+            lookup: '用户 ID 或订单号',
+            search: '查找购物车',
+            saved: '已保存订单 #{id} 的商品单价。',
+            edit: '调整商品单价',
+            unit: '折前单价（USD）',
+            hint: '只修改这笔订单。商品小计按加购时的折扣结算，运费按订单原值计算。',
+            checkoutHint: '如用户已打开付款链接，保存后该链接将失效。用户可从订单页重新结账。',
+            total: '调整后应付',
+            changed: '购物车商品、价格或支付状态已变化。请关闭窗口并刷新订单。',
+            checkoutBusy: '暂时无法关闭原付款链接。请刷新订单，确认支付状态后重试。',
+            locked: '正在确认付款，单价已锁定。',
+        },
         "models": {
                 "title": "型号设置",
                 "hint": "按 model type 设置可售库存和单价。库存不包含已为支付预留的数量，设为 0 后停止新购买。价格以美元计价，仅用于新建订单。刷新会丢弃未保存的修改。",
@@ -55,6 +68,7 @@ export default {
         "actionFailed": "未能确认操作结果，请刷新订单后再试。",
         "filters": {
                 "review": "待审核",
+                "cart": "未付款购物车",
                 "production": "生产中",
                 "shipping": "已发货",
                 "refunds": "退款",
@@ -1092,7 +1106,6 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         customAmountLabel: '自定义',
         customAmountLegend: '选择充值金额',
         customAmountRangeError: '请输入 $5 至 $200 USD 之间的整数金额。',
-        instantDeliveryHint: '实时到账 · 点数永久有效',
         proUpsell: {
             textFree: '开通 Pro 会员相比单独购买 Credits 最高立省 42%，另享商用许可等全套权益。',
             textActive: '续期 Pro 会员相比单独购买 Credits 最高立省 42%。',
@@ -1104,13 +1117,7 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         tabTopUp: '快速充值',
         tabEarn: '获取途径',
         tabHistory: '变动明细',
-        heroSubtitle: '通用数字额度 · 支持 AI 皮肤生成、模型高精导出与实物手办定制',
         quickTopUpBtn: '立即充值',
-        topUpSubtitle: '官方固定汇率：$1.00 USD = 10 Credits，点数即充即用，永久有效无过期时间。',
-        securityTitle: '官方安全支付保证',
-        security1: 'Stripe 官方安全加密支付',
-        security2: '秒级充值实时入账',
-        security3: '点数永久有效不结清',
         minAmountNotice: '最低充值金额为 $5.00 USD',
         earnSubtitle: '掌握以下途径，持续积攒 Credits 额度，用于生成与数字权益。',
         earnMonthlyTitle: '每月登录奖励',
@@ -1121,10 +1128,6 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         earnProReward: '+90 ~ 280 Credits / 每 31 天',
         earnProDesc: 'Pro-Plus 会员每 31 天按个人周期锚点额外赠送 90 Credits；Pro-Max 会员每 31 天额外赠送 280 Credits，尊享高优生成队列与 300 Credits 兑换手办特权。',
         earnProBtn: '查看 Pro 会员',
-        earnTopUpTitle: '即时在线充值',
-        earnTopUpReward: '$1.00 USD = 10 Credits',
-        earnTopUpDesc: '通过 Stripe 快速充值 $5–$200 USD 额度，随充随用，永久有效。',
-        earnTopUpBtn: '前往充值',
         earnBugTitle: 'Bug Report 漏洞反馈',
         earnBugReward: '+100 ~ 600 Credits',
         earnBugDesc: '在探索与使用过程中如发现系统 Bug、显示异常或安全漏洞，欢迎通过邮件联系我们（附复现步骤与截图）。经核实确认后将发放 100 ~ 600 Credits。',
@@ -2018,9 +2021,10 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             ]
         },
         assets_pages: {
+            backToAbout: '返回关于我们',
             financials: {
                 title: '财务透明化',
-                desc: '平台财务状况、可持续性指标及社会影响力赋能的综合视图。',
+                desc: '基于已公开外部账本记录汇总的平台营收与运营支出概览。',
                 source: '数据来源：公开账本',
                 currency: '币种',
                 currencyNote: '各币种分别统计，不进行汇率换算或合并。',
@@ -2033,9 +2037,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                     revenue: '总营收',
                     expenditure: '总支出',
                     net_profit: '净利润',
-                    runway: '预计生存周期',
-                    burn_rate: '月烧钱率',
-                    margin: '利润率'
+                    runway: '预计生存周期'
                 },
                 charts: {
                     trend: '营收与支出趋势对比',
@@ -2067,8 +2069,6 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                 monthlyGroups: '月度汇总组数',
                 monthlySummary: '月度汇总（UTC）',
                 categories: { payment: '收付款', refund_reversal: '退款及撤销', fee: '手续费', transfer: '转账', currency_conversion: '货币兑换', other: '其他收支' },
-                fullData: '公开财务数据仓库',
-                fullDataUrl: 'https://github.com/EntropyDrop/financial',
                 bankLedger: '银行实时总账正在开发中',
                 betaNotice: '出于工程透明目的公开。2026 年 11 月前的云服务账单为 EntropyDrop LLC 成立前的项目研发阶段基础设施支出。',
                 headers: {
@@ -2241,17 +2241,6 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                 tag: '智能皮肤工坊',
                 title: '参考生皮，形神兼备。',
                 desc: '多模态模型精准解析立绘与原画，生成标准双层体素皮肤，实时三维渲染，所见即所得。',
-                features: [
-                    { title: '参考图重构', desc: '像素还原' },
-                    { title: '实时三维视口', desc: '动态光影' },
-                    { title: '网页像素编辑', desc: '精细微调' },
-                    { title: '开源创作社区', desc: '自由共享' }
-                ],
-                stats: [
-                    { value: '双层结构', label: '标准贴图' },
-                    { value: '多模态', label: '参考图生成' },
-                    { value: '10,000+', label: '社区皮肤' }
-                ],
                 cards: {
                     topology: { tag: '拓扑结构', title: '双层立体结构', badge: '标准通用格式' },
                     capability: { tag: '核心能力', title: '参考图精准解析', badge: '多模态重构' },
@@ -2265,17 +2254,6 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                 tag: '沙盒体素宇宙',
                 title: '无限的创作空间。',
                 desc: '广袤体素沙盒，刚体载具与智能体协同建造。',
-                features: [
-                    { title: '无限程序化世界', desc: '多重浮岛' },
-                    { title: '刚体物理载具', desc: '动态物理' },
-                    { title: '轻量三维引擎', desc: '原生流畅' },
-                    { title: '智能体协作', desc: '自主建造' }
-                ],
-                stats: [
-                    { value: '轻量三维', label: '原生流畅' },
-                    { value: '3 大世界', label: '程序化世界' },
-                    { value: '开放协议', label: '自主建造' }
-                ],
                 cards: {
                     graphics: { tag: '图形渲染', title: '轻量体素引擎', badge: '跨平台适配' },
                     physics: { tag: '物理系统', title: '刚体动力学载具', badge: '矿车 · 滑翔伞' },
@@ -2288,17 +2266,6 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                 tag: '实体手办定制',
                 title: '像素，触手可及。',
                 desc: '多关节可动，模块化 DIY 拼装。',
-                features: [
-                    { title: '一键工程拆解', desc: '精密零件' },
-                    { title: '多关节可动', desc: '多姿可动' },
-                    { title: '高精度背胶贴纸', desc: '质感还原' },
-                    { title: '代工或自印', desc: '灵活定制' }
-                ],
-                stats: [
-                    { value: '100%', label: '像素还原' },
-                    { value: '多关节', label: '灵活可动' },
-                    { value: '代工或自印', label: '自由定制' }
-                ],
                 customCraft: {
                     tag: '实体工艺',
                     title: '全套手办定制',
@@ -2312,7 +2279,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
         openSource: {
             badge: '开源透明',
             title: '坚持开源，全额透明。',
-            desc: '全栈代码与模型权重开源，财务账本 24 小时公开。',
+            desc: '代码与模型权重开源，公开账本按月汇总展示云服务基础设施账单与运营收支。',
             ctaAbout: '关于我们',
             ctaLedger: '公开账本',
             ctaMonitor: '服务器监控',
@@ -2321,7 +2288,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             cards: {
                 github: { title: '全栈开源', desc: '客户端与渲染代码', cta: '源码仓库' },
                 huggingface: { title: '模型权重', desc: '开放模型权重与数据集', cta: '模型主页' },
-                ledger: { title: '公开账本', desc: '硬件开支与营收明细' }
+                ledger: { title: '公开账本', desc: '云服务账单与月度收支汇总' }
             }
         },
         footerCta: {
@@ -2370,12 +2337,6 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             },
             skin: {
                 defaultCta: '生成专属皮肤',
-                rebel: {
-                    title: '暴走萝莉',
-                    badge: '二次元立绘 ➔ 双层体素',
-                    desc: '蓝发双层发丝与朋克涂鸦细节精准还原',
-                    imageAlt: '暴走萝莉从参考图生成 3D 体素皮肤'
-                },
                 cosmic: {
                     title: '星界战神',
                     badge: '史诗幻想 ➔ 发光体素',
@@ -2414,19 +2375,19 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                 defaultCta: '定制实体手办',
                 lineup: {
                     title: '实物合影',
-                    badge: '全员集结 ➔ 阻尼可动',
-                    desc: '耐用 3D 打印件，多姿态悬停定格',
-                    imageAlt: '四员实物合影'
+                    badge: '全员集结 ➔ 多关节可动',
+                    desc: '耐用 3D 打印件，稳定摆姿展示',
+                    imageAlt: '三员实物合影'
                 },
                 trio: {
                     title: '三员特写',
-                    badge: '模块化分件 ➔ 耐磨贴膜',
+                    badge: '模块化分件 ➔ 预切贴纸',
                     desc: '立体发丝分件，可动关节拼装',
                     imageAlt: '三员实物特写'
                 },
                 duo: {
                     title: '双子特写',
-                    badge: '3D 打印 ➔ 阻尼关节',
+                    badge: '3D 打印 ➔ 可动关节',
                     desc: '暗夜与翠绿对峙，多姿态可动',
                     imageAlt: '双子实物特写'
                 }

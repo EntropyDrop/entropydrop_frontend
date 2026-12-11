@@ -10,7 +10,7 @@ export interface SkinShowcaseCarouselProps {
 }
 
 interface SkinSlide {
-    id: 'rebel' | 'cosmic' | 'original'
+    id: 'cosmic' | 'original'
     title: string
     badge: string
     desc: string
@@ -22,14 +22,6 @@ export function SkinShowcaseCarousel({ data, fontClass, ctaText }: SkinShowcaseC
     const navigate = useNavigate()
 
     const slides: SkinSlide[] = [
-        {
-            id: 'rebel',
-            title: data.rebel.title,
-            badge: data.rebel.badge,
-            desc: data.rebel.desc,
-            image: '/images/skin_example_rebel.webp',
-            imageAlt: data.rebel.imageAlt
-        },
         {
             id: 'cosmic',
             title: data.cosmic.title,
@@ -48,9 +40,11 @@ export function SkinShowcaseCarousel({ data, fontClass, ctaText }: SkinShowcaseC
         }
     ]
 
-    // 3 complete cycles for seamless infinite horizontal loop
-    const extendedSlides = [...slides, ...slides, ...slides]
-    const [currentIndex, setCurrentIndex] = useState(3) // starts at index 3 (Slide 0 of middle cycle)
+    // Ensure each cycle has at least 3 items so prev/active/next never overlap across wrap boundaries
+    const cycleSlides = slides.length < 3 ? [...slides, ...slides] : slides
+    const cycleLength = cycleSlides.length
+    const extendedSlides = [...cycleSlides, ...cycleSlides, ...cycleSlides]
+    const [currentIndex, setCurrentIndex] = useState(cycleLength) // starts at first slide of middle cycle
     const [isAnimating, setIsAnimating] = useState(false)
     const [enableTransition, setEnableTransition] = useState(true)
     const [isPaused, setIsPaused] = useState(false)
@@ -78,7 +72,7 @@ export function SkinShowcaseCarousel({ data, fontClass, ctaText }: SkinShowcaseC
 
     const goToSlide = (targetModIndex: number) => {
         if (isAnimating || !enableTransition) return
-        const currentMod = currentIndex % slides.length
+        const currentMod = currentIndex % cycleLength
         const diff = targetModIndex - currentMod
         if (diff === 0) return
         setIsAnimating(true)
@@ -125,12 +119,12 @@ export function SkinShowcaseCarousel({ data, fontClass, ctaText }: SkinShowcaseC
     const handleTransitionEnd = (e: React.TransitionEvent) => {
         if (e.target !== trackRef.current || e.propertyName !== 'transform') return
         setIsAnimating(false)
-        if (currentIndex >= 6) {
+        if (currentIndex >= cycleLength * 2) {
             setEnableTransition(false)
-            setCurrentIndex(currentIndex - 3)
-        } else if (currentIndex < 3) {
+            setCurrentIndex(currentIndex - cycleLength)
+        } else if (currentIndex < cycleLength) {
             setEnableTransition(false)
-            setCurrentIndex(currentIndex + 3)
+            setCurrentIndex(currentIndex + cycleLength)
         }
     }
 
@@ -172,9 +166,9 @@ export function SkinShowcaseCarousel({ data, fontClass, ctaText }: SkinShowcaseC
 
     const handleSlideClick = (index: number) => {
         if (isAnimating || !enableTransition) return
-        const isCycleActive = index === currentIndex || (currentIndex >= 6 && index === currentIndex - 3) || (currentIndex < 3 && index === currentIndex + 3)
-        const isCyclePrev = index === currentIndex - 1 || (currentIndex >= 6 && index === currentIndex - 4) || (currentIndex < 3 && index === currentIndex + 2)
-        const isCycleNext = index === currentIndex + 1 || (currentIndex >= 6 && index === currentIndex - 2) || (currentIndex < 3 && index === currentIndex + 4)
+        const isCycleActive = index === currentIndex || (currentIndex >= cycleLength * 2 && index === currentIndex - cycleLength) || (currentIndex < cycleLength && index === currentIndex + cycleLength)
+        const isCyclePrev = index === currentIndex - 1 || (currentIndex >= cycleLength * 2 && index === currentIndex - cycleLength - 1) || (currentIndex < cycleLength && index === currentIndex + cycleLength - 1)
+        const isCycleNext = index === currentIndex + 1 || (currentIndex >= cycleLength * 2 && index === currentIndex - cycleLength + 1) || (currentIndex < cycleLength && index === currentIndex + cycleLength + 1)
 
         if (isCycleActive) {
             navigate('/skin/generate')
@@ -183,7 +177,7 @@ export function SkinShowcaseCarousel({ data, fontClass, ctaText }: SkinShowcaseC
         } else if (isCycleNext) {
             nextSlide()
         } else {
-            goToSlide(index % slides.length)
+            goToSlide(index % cycleLength)
         }
     }
 
@@ -208,9 +202,9 @@ export function SkinShowcaseCarousel({ data, fontClass, ctaText }: SkinShowcaseC
                 }}
             >
                 {extendedSlides.map((slide, index) => {
-                    const isCycleActive = index === currentIndex || (currentIndex >= 6 && index === currentIndex - 3) || (currentIndex < 3 && index === currentIndex + 3)
-                    const isCyclePrev = index === currentIndex - 1 || (currentIndex >= 6 && index === currentIndex - 4) || (currentIndex < 3 && index === currentIndex + 2)
-                    const isCycleNext = index === currentIndex + 1 || (currentIndex >= 6 && index === currentIndex - 2) || (currentIndex < 3 && index === currentIndex + 4)
+                    const isCycleActive = index === currentIndex || (currentIndex >= cycleLength * 2 && index === currentIndex - cycleLength) || (currentIndex < cycleLength && index === currentIndex + cycleLength)
+                    const isCyclePrev = index === currentIndex - 1 || (currentIndex >= cycleLength * 2 && index === currentIndex - cycleLength - 1) || (currentIndex < cycleLength && index === currentIndex + cycleLength - 1)
+                    const isCycleNext = index === currentIndex + 1 || (currentIndex >= cycleLength * 2 && index === currentIndex - cycleLength + 1) || (currentIndex < cycleLength && index === currentIndex + cycleLength + 1)
                     const isFar = !isCycleActive && !isCyclePrev && !isCycleNext
 
                     return (

@@ -22,9 +22,6 @@ const staticRoutes = [
   '/skin/refund-policy',
   '/public/about',
   '/public/blog',
-  '/public/roadmap',
-  '/public/financials',
-  '/public/fixed-assets',
   '/public/ledger',
 ];
 

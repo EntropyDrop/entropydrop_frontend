@@ -28,6 +28,19 @@ export default {
     },
     figureManagement: {
         "ordersTab": "Order management",
+        cartPrices: {
+            lookup: 'Customer ID or order number',
+            search: 'Search carts',
+            saved: 'Item prices saved for order #{id}.',
+            edit: 'Edit item prices',
+            unit: 'Unit price before discount (USD)',
+            hint: 'Prices apply to this order only. Its saved discount applies to the item subtotal, and its shipping fee stays the same.',
+            checkoutHint: 'If the customer has opened a payment link, saving closes it. They can reopen checkout from their orders.',
+            total: 'New total due',
+            changed: 'The cart contents, prices, or payment status changed. Close this dialog and refresh the order.',
+            checkoutBusy: 'Could not close the previous checkout. Refresh the order and check its payment status before retrying.',
+            locked: 'Payment confirmation in progress. Item prices are locked.',
+        },
         "models": {
                 "title": "Model settings",
                 "hint": "Set available stock and unit price for each model type. Stock excludes units already reserved for payment; 0 stops new purchases. Prices are in USD and apply to new orders. Refresh discards unsaved edits.",
@@ -55,6 +68,7 @@ export default {
         "actionFailed": "The update could not be confirmed. Refresh the order before trying again.",
         "filters": {
                 "review": "Awaiting review",
+                "cart": "Unpaid carts",
                 "production": "Production",
                 "shipping": "Shipping",
                 "refunds": "Refunds",
@@ -262,9 +276,9 @@ export default {
     },
     figureOrigami: {
         title: 'Origami',
-        description: 'Turn your skin into a printable A4 classic Minecraft origami template.',
+        description: 'Turn your skin into a printable A4 classic block-style origami template.',
         badge: 'ORIGAMI FIGURE',
-        heroAlt: 'Printable Minecraft origami figures',
+        heroAlt: 'Printable block-style origami figures',
         empty: 'Choose a skin from your collections or Discover, then open Origami from its preview.',
         model: '3D origami',
         sheet: 'A4 origami sheet',
@@ -1092,7 +1106,6 @@ This section governs your use of this website’s service. It does not replace s
         customAmountLabel: 'Custom',
         customAmountLegend: 'Choose top-up amount',
         customAmountRangeError: 'Enter a whole dollar amount between $5 and $200 USD.',
-        instantDeliveryHint: 'Instant delivery · Credits never expire',
         proUpsell: {
             textFree: 'Save up to 42% vs. buying Credits directly with Pro Membership — plus commercial rights & perks.',
             textActive: 'Extend Pro Membership to save up to 42% vs. buying Credits directly.',
@@ -1104,13 +1117,7 @@ This section governs your use of this website’s service. It does not replace s
         tabTopUp: 'Instant Top-up',
         tabEarn: 'How to Earn',
         tabHistory: 'Transaction Logs',
-        heroSubtitle: 'Universal digital credits for AI generation, 3D printing exports, and physical figure redemption.',
         quickTopUpBtn: 'Top-up Now',
-        topUpSubtitle: 'Official fixed rate: $1.00 USD = 10 Credits. Instantly credited, never expires.',
-        securityTitle: 'Official Secure Payment Guarantee',
-        security1: 'Stripe Encrypted Checkout',
-        security2: 'Real-time Instant Delivery',
-        security3: 'Credits Never Expire',
         minAmountNotice: 'Minimum purchase amount is $5.00 USD',
         earnSubtitle: 'Explore all channels to accumulate credits for creations and digital usage.',
         earnMonthlyTitle: 'Monthly Login Bonus',
@@ -1121,10 +1128,6 @@ This section governs your use of this website’s service. It does not replace s
         earnProReward: '+90 ~ 280 Credits / 31 Days',
         earnProDesc: 'Pro-Plus memberships grant +90 credits every 31 days; Pro-Max memberships grant +280 credits every 31 days on your personal cycle date, plus prioritized queues and 300-Credit figure redemptions.',
         earnProBtn: 'Explore Pro Membership',
-        earnTopUpTitle: 'Instant Online Top-up',
-        earnTopUpReward: '$1.00 USD = 10 Credits',
-        earnTopUpDesc: 'Quickly top up via Stripe with custom or preset tiers ($5–$200 USD). Instantly available with no expiration.',
-        earnTopUpBtn: 'Top-up Now',
         earnBugTitle: 'Bug Report',
         earnBugReward: '+100 ~ 600 Credits',
         earnBugDesc: 'Found a system bug, display glitch, or vulnerability? Contact us via email with reproduction steps. Verified reports will be rewarded 100 ~ 600 Credits.',
@@ -2005,9 +2008,10 @@ Email: support@entropydrop.com`
             ]
         },
         assets_pages: {
+            backToAbout: 'Back to About Us',
             financials: {
                 title: 'Financial Transparency',
-                desc: 'A consolidated view of our platform\'s financial health, sustainability, and social impact.',
+                desc: 'Aggregated revenue and operating expense summaries derived from published external ledger records.',
                 source: 'Source: Public Ledger',
                 currency: 'Currency',
                 currencyNote: 'Each currency is reported separately; no conversion is applied.',
@@ -2020,9 +2024,7 @@ Email: support@entropydrop.com`
                     revenue: 'Total Revenue',
                     expenditure: 'Total Expenditure',
                     net_profit: 'Net Profit',
-                    runway: 'Runway',
-                    burn_rate: 'Monthly Burn',
-                    margin: 'Profit Margin'
+                    runway: 'Runway'
                 },
                 charts: {
                     trend: 'Revenue vs Expenditure Trend',
@@ -2054,8 +2056,6 @@ Email: support@entropydrop.com`
                 monthlyGroups: 'Monthly groups',
                 monthlySummary: 'Monthly total (UTC)',
                 categories: { payment: 'Payments', refund_reversal: 'Refunds and reversals', fee: 'Fees', transfer: 'Transfers', currency_conversion: 'Currency conversions', other: 'Other activity' },
-                fullData: 'Public financial data repository',
-                fullDataUrl: 'https://github.com/EntropyDrop/financial',
                 bankLedger: 'Real-time bank ledger integration is in development',
                 betaNotice: 'Published for engineering transparency. Cloud bills prior to November 2026 reflect pre-incorporation R&D infrastructure before EntropyDrop LLC assumed operations.',
                 headers: {
@@ -2185,7 +2185,7 @@ Email: support@entropydrop.com`
     home: {
         seo: {
             title: 'Open-Source Voxel & Physical Creative Ecosystem',
-            description: 'EntropyDrop creator ecosystem uniting AI Minecraft skin generation, browser voxel sandbox worlds, and parametric 3D printed physical figures.'
+            description: 'EntropyDrop creator ecosystem uniting AI voxel skin generation, browser voxel sandbox worlds, and custom 3D-printed DIY figure kits.'
         },
         hero: {
             badge: 'OPEN-SOURCE CREATOR ECOSYSTEM',
@@ -2228,17 +2228,6 @@ Email: support@entropydrop.com`
                 tag: 'AI AVATAR FORGE',
                 title: 'From Reference to Voxel Avatar.',
                 desc: 'Multimodal AI accurately reconstructs concept art into dual-layer voxel skins with real-time 3D lighting.',
-                features: [
-                    { title: 'Reference-to-Skin', desc: 'AI reconstruction' },
-                    { title: 'Real-Time 3D', desc: 'Dynamic lights' },
-                    { title: 'Pixel Editor', desc: 'Precision editing' },
-                    { title: 'CC Community', desc: 'Freely shared' }
-                ],
-                stats: [
-                    { value: 'Dual-Layer', label: 'Standard Rig' },
-                    { value: 'Multimodal', label: 'Image Reference' },
-                    { value: '10,000+', label: 'Skins' }
-                ],
                 cards: {
                     topology: { tag: 'TOPOLOGY', title: 'Dual-Layer Rig', badge: 'Universal' },
                     capability: { tag: 'CORE CAPABILITY', title: 'Image Reference', badge: 'Multimodal' },
@@ -2252,17 +2241,6 @@ Email: support@entropydrop.com`
                 tag: 'VOXEL MULTIVERSE',
                 title: 'Limitless space to create.',
                 desc: 'Vast voxel sandbox with rigid vehicle dynamics and autonomous agent collaboration.',
-                features: [
-                    { title: 'Procedural Realms', desc: 'Vast archipelagos' },
-                    { title: 'Physics Vehicles', desc: 'Aerial drones' },
-                    { title: 'Voxel Engine', desc: 'Silky smooth' },
-                    { title: 'AI Agent Ready', desc: 'Build protocol' }
-                ],
-                stats: [
-                    { value: 'Lightweight', label: 'Engine' },
-                    { value: '3+ Worlds', label: 'Procedural Realms' },
-                    { value: 'Agent Ready', label: 'Build Protocol' }
-                ],
                 cards: {
                     graphics: { tag: 'GRAPHICS', title: 'Voxel Engine', badge: 'Cross-Platform' },
                     physics: { tag: 'PHYSICS', title: 'Rigid Dynamics', badge: 'Vehicles' },
@@ -2275,17 +2253,6 @@ Email: support@entropydrop.com`
                 tag: 'PHYSICAL REALITY',
                 title: 'Pixels in your hands.',
                 desc: 'Posable articulated joints, modular assembly.',
-                features: [
-                    { title: 'One-Click STL', desc: 'Topology breakdown' },
-                    { title: 'Articulated Joints', desc: 'Posable design' },
-                    { title: 'Pre-Cut Decals', desc: 'Adhesive textures' },
-                    { title: 'Turnkey or Free STL', desc: 'DIY print or order' }
-                ],
-                stats: [
-                    { value: '100%', label: 'Pixel Accuracy' },
-                    { value: 'Articulated', label: 'Multi-Joint' },
-                    { value: 'DIY or Made', label: 'Flexible' }
-                ],
                 customCraft: {
                     tag: 'CUSTOM CRAFT',
                     title: 'Articulated Figure Customization',
@@ -2299,7 +2266,7 @@ Email: support@entropydrop.com`
         openSource: {
             badge: 'OPEN SOURCE & TRANSPARENT',
             title: 'Open source & fully transparent.',
-            desc: 'Full-stack code and model weights open source, financial ledger public 24/7.',
+            desc: 'Open-source code and model weights, with aggregated cloud infrastructure bills and monthly operating summaries published on our public ledger.',
             ctaAbout: 'About Us',
             ctaLedger: 'Public Ledger',
             ctaMonitor: 'Server Monitor',
@@ -2308,7 +2275,7 @@ Email: support@entropydrop.com`
             cards: {
                 github: { title: 'GitHub', desc: 'Source code repository', cta: 'GitHub' },
                 huggingface: { title: 'Hugging Face', desc: 'Open model weights', cta: 'Open Weights' },
-                ledger: { title: 'Ledger', desc: 'Public finances' }
+                ledger: { title: 'Ledger', desc: 'Cloud bills & monthly summaries' }
             }
         },
         footerCta: {
@@ -2348,7 +2315,7 @@ Email: support@entropydrop.com`
                     ctaText: 'Launch Voxel Space'
                 },
                 figure: {
-                    badge: 'MineFigure',
+                    badge: 'Figure',
                     title: 'Articulated 3D-Printed DIY Figure Kits',
                     desc: '3D-printed parts + pre-cut adhesive decals · Posable DIY collectible',
                     imageAlt: 'Articulated 3D-Printed DIY Voxel Figure Kits',
@@ -2357,12 +2324,6 @@ Email: support@entropydrop.com`
             },
             skin: {
                 defaultCta: 'Generate AI Skin',
-                rebel: {
-                    title: 'Rebel Punk',
-                    badge: 'Anime Illustration ➔ Dual-Layer',
-                    desc: 'Precise reconstruction of layered hair and punk outfit',
-                    imageAlt: 'Rebel Punk generated from reference image to 3D voxel skin'
-                },
                 cosmic: {
                     title: 'Cosmic Warrior',
                     badge: 'Epic Fantasy ➔ Emissive Voxel Skin',

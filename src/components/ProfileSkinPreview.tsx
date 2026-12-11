@@ -42,7 +42,7 @@ function SkinImageFallback({ textureUrl, current }: ProfileSkinPreviewProps) {
         <div className="w-full h-full flex flex-col items-center justify-center gap-1 bg-zinc-900">
             <img
                 src={textureUrl}
-                alt="minecraft skin"
+                alt="voxel skin"
                 className="w-12 h-12 object-contain"
                 style={{ imageRendering: 'pixelated' }}
             />

@@ -394,7 +394,7 @@ export function HomePage({ current }: HomePageProps) {
                     </div>
                 </section>
 
-                {/* ===================== PRODUCT 03: MINEFIGURE 3D ===================== */}
+                {/* ===================== PRODUCT 03: FIGURE 3D ===================== */}
                 <section id="section-figure" className={`relative w-full flex flex-col gap-6 scroll-mt-20 ${fontClass}`}>
                     <div className="flex flex-col gap-2">
                         <ScrollReveal delay={0} y={14}>

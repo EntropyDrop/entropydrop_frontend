@@ -743,7 +743,7 @@ export function generateCutterSVG(source, {
   const strokeAttr = strokeColor !== 'none' ? `stroke="${strokeColor}" stroke-width="${strokeWidth}"` : '';
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<!-- Generator: Minefigure Web Sticker SVG Vectorizer -->
+<!-- Generator: EntropyDrop Figure Sticker SVG Vectorizer -->
 <svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 ${w} ${h}">
 ${bgRect}<path d="${pathD}" ${fillAttr} ${strokeAttr} fill-rule="evenodd"/>
 </svg>

@@ -125,7 +125,7 @@ export function LedgerPage({ current }: LedgerPageProps) {
                     icon="pixelarticons:arrow-left"
                     className="text-xl transform group-hover:-translate-x-1 transition-transform"
                 />
-                <span className="text-xs uppercase tracking-widest">Back to Mission</span>
+                <span className="text-xs uppercase tracking-widest">{current.public_page.assets_pages.backToAbout}</span>
             </button>
 
             <div className="flex flex-col lg:flex-row gap-4 lg:items-end lg:justify-between">

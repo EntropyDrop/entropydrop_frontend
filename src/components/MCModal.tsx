@@ -759,8 +759,8 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
         if (navigator.share) {
             try {
                 await navigator.share({
-                    title: 'Minecraft Skin',
-                    text: item.name || item.prompt || 'Check out this Minecraft Skin!',
+                    title: 'EntropyDrop Skin',
+                    text: item.name || item.prompt || 'Check out this voxel skin on EntropyDrop!',
                     url: shareUrl,
                 });
             } catch (err) {

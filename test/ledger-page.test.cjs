@@ -167,5 +167,7 @@ test('empty public ledger renders without fabricated currency totals', async () 
     await renderPage({ entries: [] }, page => {
         assert.match(page.textContent, /No synced billing records/);
         assert.match(netCard(page).textContent, /—/);
+        assert.match(page.textContent, /Back to About Us/);
+        assert.doesNotMatch(page.textContent, /Back to Mission/);
     });
 });
