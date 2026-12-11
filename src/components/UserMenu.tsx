@@ -6,7 +6,7 @@ import { Icon } from '@iconify/react'
 import { useState, useRef, useEffect, lazy, Suspense, useCallback, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
-import { type LangData, type LangKey } from '../constants/lang'
+import { getGoogleSignInLocale, getIntlLocale, type LangData, type LangKey } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
 import { revokeAuthSession } from '../utils/authClient'
 import { SPACE_NAV_ITEMS, SKIN_NAV_ITEMS, FIGURE_NAV_ITEMS } from "../constants/nav"
@@ -434,7 +434,7 @@ export function UserMenu({ current }: UserMenuProps) {
                     <GoogleSignInButton
                         onSuccess={handleGoogleSuccess}
                         onError={() => console.error('Google login error')}
-                        locale={current.lang === 'en' ? 'en' : 'zh-CN'}
+                        locale={getGoogleSignInLocale(current.lang)}
                         configErrorText={current.user.googleSignInUnavailable}
                         loadingText={current.user.googleSignInLoading}
                     />
@@ -532,7 +532,7 @@ export function UserMenu({ current }: UserMenuProps) {
                                             <span>{current.user.proExpires}</span>
                                         </div>
                                         <div className="flex items-center gap-2">
-                                            <span className="text-white flex-1 text-[10px]">{new Date(user.pro_expires_at).toLocaleDateString()}</span>
+                                            <span className="text-white flex-1 text-[10px]">{new Date(user.pro_expires_at).toLocaleDateString(getIntlLocale(current.lang))}</span>
                                         </div>
                                     </div>
                                 </div>

@@ -7,7 +7,7 @@ import { Footer } from '../components/Footer'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { Icon } from '@iconify/react'
-import { type LangData } from '../constants/lang'
+import { getIntlLocale, type LangData } from '../constants/lang'
 import { motion, AnimatePresence } from 'framer-motion'
 import { apiFetch, apiResponseJson } from '../utils/api'
 import { SEO } from '../components/SEO'
@@ -295,7 +295,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                 <span className="text-[10px] text-white/40 mt-0.5">
                                     {c.nextMonthlyRewardDate.replace(
                                         '{date}',
-                                        new Date(user.next_monthly_login_at).toLocaleDateString(),
+                                        new Date(user.next_monthly_login_at).toLocaleDateString(getIntlLocale(current.lang)),
                                     )}
                                 </span>
                             )}
@@ -306,7 +306,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                         {c.nextProGrantNotice
                                             .replace(
                                                 '{date}',
-                                                new Date(user.pro_credit_next_grant_at).toLocaleDateString(),
+                                                new Date(user.pro_credit_next_grant_at).toLocaleDateString(getIntlLocale(current.lang)),
                                             )
                                             .replace('{remaining}', String(user.pro_credit_grants_remaining))}
                                     </span>
@@ -654,7 +654,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                 <div className="flex-1 overflow-y-auto custom-scrollbar">
                                     {filteredItems.map((log, i) => {
                                         const styles = getActionStyles(log.amount)
-                                        const localDateStr = new Date(log.timestamp).toLocaleString()
+                                        const localDateStr = new Date(log.timestamp).toLocaleString(getIntlLocale(current.lang))
                                         return (
                                             <motion.div
                                                 key={log.id}

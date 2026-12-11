@@ -15,7 +15,7 @@ from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "public/fonts/fusion-pixel-12px-proportional-zh_hans.ttf"
-LOCALE = ROOT / "src/constants/locales/zh-hans.ts"
+LOCALES_DIR = ROOT / "src/constants/locales"
 OUTPUT = ROOT / "public/fonts/fusion-pixel"
 CSS = ROOT / "src/styles/fonts.css"
 
@@ -83,13 +83,35 @@ def main():
 
     latin = {
         cp for cp in supported
-        if cp < 0x0250 or 0x0300 <= cp <= 0x036F or 0x2000 <= cp <= 0x206F
+        if cp < 0x0250
+        or 0x0300 <= cp <= 0x036F
+        or 0x2000 <= cp <= 0x206F
+        or 0x2190 <= cp <= 0x2195
+        or cp == 0x2212
     }
-    # Site copy shares one small subset. User names, articles and other
-    # languages load only their relevant remaining Unicode block(s).
-    ui = ({ord(char) for char in LOCALE.read_text(encoding="utf-8")} & supported) - latin
-    groups = [("latin", latin), ("ui", ui)]
-    remaining = supported - latin - ui
+
+    def locale_chars(filename):
+        path = LOCALES_DIR / filename
+        if not path.exists():
+            return set()
+        return {ord(char) for char in path.read_text(encoding="utf-8")} & supported
+
+    # Per-script UI subsets keep each supported language to 1-3 tiny WOFF2 files.
+    # User names, articles and rare characters load only their relevant remaining block(s).
+    ui = locale_chars("zh-hans.ts") - latin
+    ui_ja = locale_chars("ja.ts") - latin - ui
+    ui_ko = locale_chars("ko.ts") - latin - ui - ui_ja
+    ui_ru = locale_chars("ru.ts") - latin - ui - ui_ja - ui_ko
+    groups = [
+        ("latin", latin),
+        ("ui", ui),
+        ("ui-ja", ui_ja),
+        ("ui-ko", ui_ko),
+        ("ui-ru", ui_ru),
+    ]
+    groups = [(name, points) for name, points in groups if points]
+    used = set().union(*(points for _, points in groups))
+    remaining = supported - used
     # Pack sparse ranges too, keeping CSS and the number of deployed files small.
     ordered = sorted(remaining)
     for offset in range(0, len(ordered), 256):
@@ -131,7 +153,7 @@ def main():
     for filename in set(old_files) - current_files:
         if Path(filename).name == filename and filename.endswith(".woff2"):
             (OUTPUT / filename).unlink(missing_ok=True)
-    for entry in entries[:2]:
+    for entry in entries[:5]:
         print(f"{entry['file']}: {entry['glyphs']} glyphs, {entry['bytes']:,} bytes")
     print(f"Preserved {len(supported):,} characters in {len(entries)} subsets.")
 

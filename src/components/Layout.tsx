@@ -6,7 +6,7 @@ import { UserMenu } from './UserMenu'
 import { ErrorModal } from './ErrorModal'
 import { ProfileSetup } from './ProfileSetup'
 
-import { type LangKey, type LangData } from '../constants/lang'
+import { type LangKey, type LangData, getHtmlLang } from '../constants/lang'
 import { LanguageProvider } from '../context/LanguageContext'
 
 import { SPACE_NAV_ITEMS, SKIN_NAV_ITEMS, FIGURE_NAV_ITEMS, TOP_NAV_ITEMS, PUBLIC_NAV_ITEMS } from '../constants/nav'
@@ -46,7 +46,7 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
 
     // Keep <html lang> in sync with the current language
     useEffect(() => {
-        document.documentElement.lang = lang === 'zh-hans' ? 'zh-Hans' : 'en'
+        document.documentElement.lang = getHtmlLang(lang)
     }, [lang])
 
 

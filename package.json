@@ -22,7 +22,8 @@
     "test:collection": "node --test test/collection-page.test.cjs",
     "test:edit": "node --test test/edit-save.test.cjs test/editor-model.test.cjs test/symmetry-fix.test.cjs",
     "test:licenses": "node --test test/edit-save.test.cjs test/collection-page.test.cjs test/generation-model-options.test.cjs test/architecture.test.cjs",
-    "test:address": "node --test test/address-manager.test.cjs"
+    "test:address": "node --test test/address-manager.test.cjs",
+    "test:i18n": "node --test test/i18n.test.cjs"
   },
   "dependencies": {
     "@entropydrop/space": "file:../entropydrop_space/client",

@@ -941,7 +941,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                                     <div className="flex-1 min-w-0">
                                                         <div className="text-[10px] lg:text-xs text-white/40 truncate flex justify-between">
                                                             <div className="flex items-center gap-1">
-                                                                <span>{formatDate(item.timestamp)}</span>
+                                                                <span>{formatDate(item.timestamp, current.lang)}</span>
                                                             </div>
                                                             {item.status === 'failed' && <span className="text-red-500/80">{current.generate.statusFailed}</span>}
                                                         </div>

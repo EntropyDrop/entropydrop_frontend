@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
-import type { LangData } from '../../../constants/lang'
+import { getGoogleSignInLocale, type LangData } from '../../../constants/lang'
 import { AddressManager } from '../../../components/AddressManager'
 import { useAuthSession } from '../../../hooks/useAuthSession'
 import { useCurrentUser } from '../../../hooks/useCurrentUser'
@@ -97,7 +97,8 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
         shipping_source: 'address_book' as const,
         address_id: address?.id,
         quantity,
-        sticker_language: current.lang,
+        // Backend /api/orders currently validates sticker_language as Literal["en", "zh-hans"].
+        sticker_language: current.lang === 'zh-hans' ? 'zh-hans' : 'en',
         global_discount_version: useCredits ? undefined : stock?.global_discount_version,
         expected_shipping_fee: stock?.shipping_fee,
     }
@@ -355,7 +356,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
                 <p className="m-0 text-xs text-white/40">{t.disclaimer}</p>
             </div>
             <footer className="flex shrink-0 flex-col gap-4 border-t border-white/10 px-6 py-5">
-                {!session ? <div className="space-y-3"><p className="text-sm">{t.signIn}</p><p className="text-xs text-white/50">{current.figurePrint.loginForCommission}</p>{loggingIn ? <p role="status">{current.figurePrint.loggingIn}</p> : <Suspense fallback={<p>{current.figurePrint.loggingIn}</p>}><GoogleSignInButton onSuccess={login} onError={() => setError(t.loginFailed)} locale={current.lang} /></Suspense>}</div> : <>
+                {!session ? <div className="space-y-3"><p className="text-sm">{t.signIn}</p><p className="text-xs text-white/50">{current.figurePrint.loginForCommission}</p>{loggingIn ? <p role="status">{current.figurePrint.loggingIn}</p> : <Suspense fallback={<p>{current.figurePrint.loggingIn}</p>}><GoogleSignInButton onSuccess={login} onError={() => setError(t.loginFailed)} locale={getGoogleSignInLocale(current.lang)} /></Suspense>}</div> : <>
                     <div className="min-w-0 space-y-2 border border-white/10 p-4">
                         <div className="flex justify-between gap-3 text-sm">
                             <span>{t.shipTo}</span>

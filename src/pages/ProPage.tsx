@@ -6,7 +6,7 @@ import { Footer } from '../components/Footer'
 import { Icon } from '@iconify/react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { type LangData } from '../constants/lang'
+import { getIntlLocale, type LangData } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
 import { activateSubscriptionWithRetry } from '../utils/subscription'
 import { SEO } from '../components/SEO'
@@ -199,7 +199,7 @@ export function ProPage({ current }: ProPageProps) {
         userProfile?.is_pro && userProfile?.pro_expires_at
             ? current.pro.activeUntil.replace(
                   '{date}',
-                  new Date(userProfile.pro_expires_at).toLocaleDateString(),
+                  new Date(userProfile.pro_expires_at).toLocaleDateString(getIntlLocale(current.lang)),
               )
             : null
 
@@ -208,7 +208,7 @@ export function ProPage({ current }: ProPageProps) {
         (userProfile.pro_credit_grants_remaining ?? 0) > 0 &&
         userProfile.pro_credit_next_grant_at
             ? current.pro.nextProGrantInfo
-                  .replace('{date}', new Date(userProfile.pro_credit_next_grant_at).toLocaleDateString())
+                  .replace('{date}', new Date(userProfile.pro_credit_next_grant_at).toLocaleDateString(getIntlLocale(current.lang)))
                   .replace('{remaining}', String(userProfile.pro_credit_grants_remaining))
             : null
 

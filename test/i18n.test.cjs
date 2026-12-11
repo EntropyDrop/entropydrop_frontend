@@ -1,0 +1,371 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { build } = require('esbuild');
+const { JSDOM } = require('jsdom');
+
+const root = path.resolve(__dirname, '..');
+const EXPECTED_LANGS = ['zh-hans', 'en', 'ja', 'ko', 'es', 'ru', 'fr', 'de'];
+
+const compiled = build({
+    stdin: {
+        contents: `
+            export { createElement } from 'react';
+            export { renderToStaticMarkup } from 'react-dom/server';
+            export { MemoryRouter } from 'react-router-dom';
+            export * from './src/constants/lang';
+            export { countries, getCountryName } from './src/constants/countries';
+            export { Footer } from './src/components/Footer';
+            export { default as en } from './src/constants/locales/en';
+            export { default as zhHans } from './src/constants/locales/zh-hans';
+            export { default as ja } from './src/constants/locales/ja';
+            export { default as ko } from './src/constants/locales/ko';
+            export { default as es } from './src/constants/locales/es';
+            export { default as ru } from './src/constants/locales/ru';
+            export { default as fr } from './src/constants/locales/fr';
+            export { default as de } from './src/constants/locales/de';
+        `,
+        resolveDir: root,
+        loader: 'tsx',
+    },
+    bundle: true,
+    write: false,
+    platform: 'node',
+    format: 'cjs',
+    jsx: 'automatic',
+}).then(result => {
+    const mod = { exports: {} };
+    new Function('module', 'exports', 'require', result.outputFiles[0].text)(mod, mod.exports, require);
+    return mod.exports;
+});
+
+function placeholders(str) {
+    return [...str.matchAll(/\{[a-zA-Z0-9_]+\}/g)].map(m => m[0]).sort();
+}
+
+function compareLocale(enNode, targetNode, lang, trail = '', errors = []) {
+    if (typeof enNode !== typeof targetNode) {
+        errors.push(`${lang}:${trail} type mismatch (${typeof enNode} vs ${typeof targetNode})`);
+        return errors;
+    }
+    if (typeof enNode === 'string') {
+        if (enNode.length > 0 && targetNode.trim().length === 0 && !(lang === 'zh-hans' && trail === 'subtitle')) {
+            errors.push(`${lang}:${trail} is empty`);
+        }
+        const enPh = placeholders(enNode);
+        const targetPh = placeholders(targetNode);
+        if (JSON.stringify(enPh) !== JSON.stringify(targetPh)) {
+            errors.push(`${lang}:${trail} placeholder mismatch (expected ${enPh.join(',')}, got ${targetPh.join(',')})`);
+        }
+        return errors;
+    }
+    if (Array.isArray(enNode)) {
+        if (!Array.isArray(targetNode)) {
+            errors.push(`${lang}:${trail} expected array`);
+            return errors;
+        }
+        if (enNode.length !== targetNode.length) {
+            errors.push(`${lang}:${trail} array length mismatch (${enNode.length} vs ${targetNode.length})`);
+        }
+        const len = Math.min(enNode.length, targetNode.length);
+        for (let i = 0; i < len; i++) {
+            compareLocale(enNode[i], targetNode[i], lang, `${trail}[${i}]`, errors);
+        }
+        return errors;
+    }
+    if (enNode && typeof enNode === 'object') {
+        const enKeys = Object.keys(enNode);
+        const targetKeys = Object.keys(targetNode);
+        for (const key of enKeys) {
+            if (!(key in targetNode)) errors.push(`${lang}:${trail ? `${trail}.` : ''}${key} missing`);
+        }
+        for (const key of targetKeys) {
+            if (!(key in enNode)) errors.push(`${lang}:${trail ? `${trail}.` : ''}${key} extra`);
+        }
+        for (const key of enKeys) {
+            if (key in targetNode) {
+                compareLocale(enNode[key], targetNode[key], lang, trail ? `${trail}.${key}` : key, errors);
+            }
+        }
+    }
+    return errors;
+}
+
+test('SUPPORTED_LANGUAGES exposes all 8 languages with labels and locale mappers', async () => {
+    const m = await compiled;
+    assert.deepEqual([...m.SUPPORTED_LANGUAGES], EXPECTED_LANGS);
+    assert.deepEqual(m.LANGUAGE_LABELS, {
+        'zh-hans': '简体中文',
+        en: 'English',
+        ja: '日本語',
+        ko: '한국어',
+        es: 'Español',
+        ru: 'Русский',
+        fr: 'Français',
+        de: 'Deutsch',
+    });
+    assert.equal(m.getHtmlLang('zh-hans'), 'zh-Hans');
+    assert.equal(m.getHtmlLang('ja'), 'ja');
+    assert.equal(m.getHtmlLang('ko'), 'ko');
+    assert.equal(m.getHtmlLang('es'), 'es');
+    assert.equal(m.getHtmlLang('ru'), 'ru');
+    assert.equal(m.getHtmlLang('fr'), 'fr');
+    assert.equal(m.getHtmlLang('de'), 'de');
+    assert.equal(m.getGoogleSignInLocale('zh-hans'), 'zh-CN');
+    assert.equal(m.getGoogleSignInLocale('ja'), 'ja');
+    assert.equal(m.getGoogleSignInLocale('ru'), 'ru');
+    assert.equal(m.getPdfLang('zh-hans'), 'zh-CN');
+    assert.equal(m.getPdfLang('en'), 'en-US');
+    for (const lang of ['ja', 'ko', 'es', 'ru', 'fr', 'de']) {
+        assert.equal(m.getPdfLang(lang), lang);
+    }
+});
+
+test('matchLangTag resolves regional tags accurately without matching unrelated ISO-639-3 codes', async () => {
+    const m = await compiled;
+    const cases = [
+        ['zh-CN', 'zh-hans'],
+        ['zh-TW', 'zh-hans'],
+        ['zh-Hans-SG', 'zh-hans'],
+        ['ja', 'ja'],
+        ['ja-JP', 'ja'],
+        ['ko', 'ko'],
+        ['ko-KR', 'ko'],
+        ['es', 'es'],
+        ['es-MX', 'es'],
+        ['es-419', 'es'],
+        ['ru', 'ru'],
+        ['ru-RU', 'ru'],
+        ['fr', 'fr'],
+        ['fr-CA', 'fr'],
+        ['de', 'de'],
+        ['de-AT', 'de'],
+        ['en-GB', 'en'],
+        ['pt-BR', null],
+        ['jam', null],
+        ['run', null],
+        ['kon', null],
+        ['esu', null],
+        ['', null],
+    ];
+    for (const [input, expected] of cases) {
+        assert.equal(m.matchLangTag(input), expected, `matchLangTag(${JSON.stringify(input)})`);
+    }
+});
+
+test('loadLangData dynamically resolves all 8 locales with full schema, placeholder, and compliance parity', async () => {
+    const m = await compiled;
+    const locales = {
+        'zh-hans': m.zhHans,
+        en: m.en,
+        ja: m.ja,
+        ko: m.ko,
+        es: m.es,
+        ru: m.ru,
+        fr: m.fr,
+        de: m.de,
+    };
+
+    for (const lang of EXPECTED_LANGS) {
+        const loaded = await m.loadLangData(lang);
+        assert.equal(loaded.lang, lang);
+        assert.equal(loaded.title, 'EntropyDrop');
+        assert.equal(loaded.fontClass, 'font-pixel-hans');
+
+        const errors = compareLocale(m.en, locales[lang], lang);
+        assert.deepEqual(errors, [], `Schema/placeholder errors in ${lang}:\n${errors.slice(0, 20).join('\n')}`);
+
+        // Legal & contact invariants
+        const regAddr = '30 N Gould St Ste N, Sheridan, WY 82801, USA';
+        assert.equal(loaded.public_page.introduction.registeredAddress, regAddr);
+        assert.equal(loaded.home.footer.contact.registeredAddress, regAddr);
+        assert.equal(loaded.home.footer.contact.jurisdiction, 'Wyoming, USA');
+        assert.equal(loaded.home.footer.contact.emailAddress, 'support@entropydrop.com');
+        assert.equal(loaded.public_page.introduction.supportEmail, 'support@entropydrop.com');
+        assert.equal(loaded.space_page.title, 'EntropyDrop Space');
+        assert.equal(loaded.pro.perks.free.price, '0');
+        assert.equal(loaded.pro.perks.pro_plus.price, '8');
+        assert.equal(loaded.pro.perks.pro_max.price, '20');
+        assert.equal(loaded.pro.perks.free.figureRedeem, '');
+
+        // Roadmap statuses match activeStatuses / developmentStatuses
+        const activeStatuses = loaded.public_page.roadmap.activeStatuses;
+        const devStatuses = loaded.public_page.roadmap.developmentStatuses;
+        assert.equal(activeStatuses.length, 2, `${lang}: activeStatuses length`);
+        assert.equal(devStatuses.length, 2, `${lang}: developmentStatuses length`);
+        assert.ok(activeStatuses.includes(loaded.public_page.roadmap.modules[0].items[0].status), `${lang}: active status match`);
+        assert.ok(devStatuses.includes(loaded.public_page.roadmap.modules[0].items[2].status), `${lang}: dev status match`);
+
+        // Mojang / compliance invariants
+        const serialized = JSON.stringify(loaded);
+        assert.doesNotMatch(serialized, /minefigure/i, `${lang}: must not mention MineFigure`);
+        assert.doesNotMatch(serialized, /PayPal/, `${lang}: must not mention PayPal`);
+        assert.doesNotMatch(serialized, /€/, `${lang}: must not use Euro sign`);
+        assert.doesNotMatch(
+            JSON.stringify(loaded.public_page.introduction),
+            /disclaimer|MINECRAFT|Minecraft|Mojang/,
+            `${lang}: introduction must not contain Minecraft/Mojang/disclaimer`,
+        );
+        for (const text of [
+            loaded.home.footer.disclaimer,
+            loaded.figurePrint.commissionOrder.disclaimer,
+            loaded.termsOfService.sections[0].content,
+            loaded.termsOfService.sections[10].content,
+            loaded.shippingRefundPolicy.sections[10].content,
+        ]) {
+            assert.match(text, /Minecraft/i, `${lang}: disclaimer must mention Minecraft`);
+            assert.match(text, /Mojang/i, `${lang}: disclaimer must mention Mojang`);
+            assert.match(text, /Microsoft/i, `${lang}: disclaimer must mention Microsoft`);
+        }
+
+        // Legal section details
+        assert.match(loaded.termsOfService.sections[14].content, /100\.00 USD/);
+        assert.match(loaded.termsOfService.sections[16].content, /Wyoming|怀俄明|ワイオミング|와이오밍|Вайоминг/);
+        assert.match(loaded.termsOfService.sections[16].content, /Sheridan|谢里登|シェリダン|셰리던|Шеридан/);
+        assert.ok(loaded.termsOfService.sections[4].content.includes('entropydrop.com/skin/refund-policy'));
+        assert.ok(loaded.shippingRefundPolicy.sections[10].content.includes(regAddr));
+        assert.ok(loaded.termsOfService.sections[16].content.includes(regAddr));
+        assert.ok(loaded.privacyPolicy.sections[12].content.includes(regAddr));
+    }
+});
+
+test('countries catalog provides localized names for all 8 languages', async () => {
+    const m = await compiled;
+    const us = m.countries.find(c => c.code === 'US');
+    assert.ok(us);
+    for (const lang of EXPECTED_LANGS) {
+        const name = m.getCountryName(us, lang);
+        assert.ok(typeof name === 'string' && name.length > 0, `US name missing for ${lang}`);
+    }
+    assert.notEqual(m.getCountryName(us, 'ja'), m.getCountryName(us, 'en'));
+    assert.notEqual(m.getCountryName(us, 'ko'), m.getCountryName(us, 'en'));
+    assert.notEqual(m.getCountryName(us, 'ru'), m.getCountryName(us, 'en'));
+    assert.notEqual(m.getCountryName(us, 'es'), m.getCountryName(us, 'en'));
+    assert.notEqual(m.getCountryName(us, 'fr'), m.getCountryName(us, 'en'));
+    assert.notEqual(m.getCountryName(us, 'de'), m.getCountryName(us, 'en'));
+    assert.ok(m.countries.every(c => EXPECTED_LANGS.every(lang => Boolean(c.localizedNames[lang]))));
+});
+
+test('Footer renders all 8 languages with native labels and matching option lang attributes', async () => {
+    const m = await compiled;
+    const html = m.renderToStaticMarkup(
+        m.createElement(m.MemoryRouter, { initialEntries: ['/'] },
+            m.createElement(m.Footer, { current: m.ja, lang: 'ja', isAuto: false })),
+    );
+    const dom = new JSDOM(html);
+    const select = dom.window.document.getElementById('footer-language-select');
+    assert.ok(select);
+    const options = [...select.querySelectorAll('option')];
+    assert.deepEqual(options.map(o => o.value), ['auto', ...EXPECTED_LANGS]);
+    for (const lang of EXPECTED_LANGS) {
+        const opt = options.find(o => o.value === lang);
+        assert.equal(opt.textContent, m.LANGUAGE_LABELS[lang]);
+        assert.equal(opt.getAttribute('lang'), m.getHtmlLang(lang));
+    }
+    dom.window.close();
+});
+
+test('FigureCommissionDialog clamps sticker_language to backend-supported en/zh-hans', () => {
+    const source = fs.readFileSync(path.join(root, 'src/pages/figure/print/FigureCommissionDialog.tsx'), 'utf8');
+    assert.match(source, /sticker_language:\s*current\.lang === 'zh-hans' \? 'zh-hans' : 'en'/);
+});
+
+test('ArticlePage falls back to English markdown and marks fallback language when localized article is absent', async () => {
+    const initialDOM = new JSDOM('<div></div>');
+    const prevWin = global.window;
+    const prevDoc = global.document;
+    global.window = initialDOM.window;
+    global.document = initialDOM.window.document;
+    const React = require('react');
+    const { createRoot } = require('react-dom/client');
+
+    const bundle = (await build({
+        stdin: {
+            contents: `
+                export { ArticlePage } from './src/pages/ArticlePage';
+                export { MemoryRouter, Routes, Route } from 'react-router-dom';
+                export { default as ja } from './src/constants/locales/ja';
+            `,
+            resolveDir: root,
+            loader: 'tsx',
+        },
+        bundle: true,
+        write: false,
+        platform: 'node',
+        format: 'cjs',
+        jsx: 'automatic',
+        external: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@iconify/react'],
+    })).outputFiles[0].text;
+
+    const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/public/blog/skingen' });
+    global.window = dom.window;
+    global.document = dom.window.document;
+    global.IS_REACT_ACT_ENVIRONMENT = true;
+    const fetchedUrls = [];
+    const mockFetch = async (url) => {
+        fetchedUrls.push(url);
+        if (url === '/articles/skingen.ja.md') {
+            // Simulate Vite/SPA fallback returning HTML instead of markdown
+            return new Response('<!doctype html><html></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+        }
+        if (url === '/articles/skingen.en.md') {
+            return new Response('# English Fallback Article\n\nBody text.', { status: 200, headers: { 'content-type': 'text/markdown' } });
+        }
+        return new Response('Not found', { status: 404 });
+    };
+
+    const mod = { exports: {} };
+    vm.runInNewContext(bundle, {
+        module: mod,
+        exports: mod.exports,
+        console,
+        document: dom.window.document,
+        window: dom.window,
+        fetch: mockFetch,
+        Response,
+        Headers,
+        URL,
+        URLSearchParams,
+        TextEncoder,
+        TextDecoder,
+        setTimeout,
+        clearTimeout,
+        require(name) {
+            if (name === '@iconify/react') return { Icon: () => null };
+            return require(name);
+        },
+    });
+
+    const rootEl = createRoot(dom.window.document.getElementById('root'));
+    try {
+        await React.act(async () => {
+            rootEl.render(
+                React.createElement(mod.exports.MemoryRouter, { initialEntries: ['/public/blog/skingen'] },
+                    React.createElement(mod.exports.Routes, null,
+                        React.createElement(mod.exports.Route, {
+                            path: '/public/blog/:id',
+                            element: React.createElement(mod.exports.ArticlePage, { current: mod.exports.ja }),
+                        }),
+                    ),
+                ),
+            );
+        });
+        // Wait for lazy ArticleMarkdown and fetch microtasks
+        await React.act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 50));
+        });
+        assert.deepEqual(fetchedUrls, ['/articles/skingen.ja.md', '/articles/skingen.en.md']);
+        const article = dom.window.document.querySelector('article');
+        assert.ok(article, 'Article element should render');
+        assert.equal(article.getAttribute('lang'), 'en');
+    } finally {
+        await React.act(async () => rootEl.unmount());
+        global.window = prevWin;
+        global.document = prevDoc;
+        delete global.IS_REACT_ACT_ENVIRONMENT;
+        dom.window.close();
+        initialDOM.window.close();
+    }
+});

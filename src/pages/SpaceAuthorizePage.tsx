@@ -5,7 +5,7 @@ import { GoogleSignInButton } from '../components/GoogleSignInButton'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { apiFetch } from '../utils/api'
 import { isSpaceTokenValid } from '../utils/spaceLogin'
-import type { LangData } from '../constants/lang'
+import { getGoogleSignInLocale, getIntlLocale, type LangData } from '../constants/lang'
 
 const base = '/space/api/v2/agent-authorizations'
 const button = 'inline-flex items-center justify-center border border-white/20 px-5 py-2.5 text-sm hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors'
@@ -72,7 +72,7 @@ export function SpaceAuthorizePage({ current }: { current: LangData }) {
             <h2 className="m-0 text-lg">{text.signIn}</h2>
             <p className="m-0 text-sm text-white/60">{text.signInHelp}</p>
             {signingIn ? <p role="status">{text.loading}</p> : <GoogleSignInButton onSuccess={login}
-                onError={() => setLoginError(text.loginFailed)} configErrorText={text.loginUnavailable} loadingText={text.loginLoading} />}
+                onError={() => setLoginError(text.loginFailed)} locale={getGoogleSignInLocale(current.lang)} configErrorText={text.loginUnavailable} loadingText={text.loginLoading} />}
             {loginError && <p role="alert" className="text-sm text-red-300">{loginError}</p>}
         </section> : code ? <Consent key={`${session}:${code}`} code={code} current={current} /> : null}
         <nav className="flex flex-wrap gap-5 text-sm">
@@ -167,7 +167,7 @@ function Consent({ code, current }: { code: string; current: LangData }) {
                     <p className="m-0 text-sm text-white/55 leading-relaxed">{text.keyHelp}</p>
                 </div>
                 <p role={expired ? 'alert' : undefined} className="m-0 text-xs text-white/55">
-                    {expired ? text.expired : `${text.expires}: ${new Date(grant.expires_at).toLocaleTimeString()}`}
+                    {expired ? text.expired : `${text.expires}: ${new Date(grant.expires_at).toLocaleTimeString(getIntlLocale(current.lang))}`}
                 </p>
                 <div className="flex gap-3">
                     <button type="button" className={`${button} flex-1 bg-[#3c8527] hover:bg-[#489c30] border-green-500/40`}

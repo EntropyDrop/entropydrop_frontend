@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@iconify/react';
-import { countries } from '../constants/countries';
+import { countries, getCountryName } from '../constants/countries';
 import type { LangData } from '../constants/lang';
 import { addressRule, SUPPORTED_SHIPPING_COUNTRIES } from '../constants/shippingAddress';
 
@@ -17,7 +17,7 @@ const normalizeSearch = (value: string) => value.normalize('NFKD').replace(/[\u0
 // Only supported DDP destinations with an address rule can be chosen; unsupported ones stay in the catalog so legacy saved addresses still display.
 const searchableCountries = countries.filter(country => SUPPORTED_SHIPPING_COUNTRIES.has(country.code) && addressRule(country.code)).map(country => ({
     ...country,
-    search: normalizeSearch(`${country.name} ${country.zhName} ${country.code}`),
+    search: normalizeSearch(`${Object.values(country.localizedNames).join(' ')} ${country.code}`),
 }));
 
 export function CountrySelect({ id, value, onChange, current, invalid, describedBy }: CountrySelectProps) {
@@ -27,7 +27,7 @@ export function CountrySelect({ id, value, onChange, current, invalid, described
     const container = useRef<HTMLDivElement>(null);
     const activeOption = useRef<HTMLLIElement>(null);
     const selected = countries.find(country => country.code === value);
-    const displayName = (country: typeof countries[number]) => current.lang === 'zh-hans' ? country.zhName : country.name;
+    const displayName = (country: typeof countries[number]) => getCountryName(country, current.lang);
     const search = normalizeSearch(query);
     const exactCode = searchableCountries.find(country => country.code.toLowerCase() === search);
     const filtered = exactCode ? [exactCode] : searchableCountries.filter(country => search.split(/\s+/).every(term => country.search.includes(term)));

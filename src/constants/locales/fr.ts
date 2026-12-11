@@ -1,0 +1,2397 @@
+import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
+import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
+
+export default {
+    figureShipping: {
+        title: 'Paramètres de livraison',
+        fee: 'Frais de livraison par commande (USD, US DDP)',
+        hint: 'Un tarif forfaitaire US DDP (droits d’importation inclus) par commande de kit CUTE, quelle que soit la quantité. Indiquez 0 pour la livraison gratuite. Les remises ne s’appliquent pas à la livraison ; les commandes existantes conservent leurs frais enregistrés.',
+        loading: 'Chargement des paramètres de livraison…',
+        loadFailed: 'Impossible de charger les paramètres de livraison. Veuillez réessayer.',
+        saveFailed: 'La mise à jour n’a pas pu être confirmée. Actualisez avant de réessayer.',
+        saved: 'Frais de livraison enregistrés.',
+        changed: 'Les frais de livraison ont changé. Vérifiez le total mis à jour avant de commander à nouveau.',
+        invalid: 'Saisissez un montant compris entre 0 et 999 999,99 avec deux décimales au maximum.',
+    },
+    figureDiscount: {
+        "title": "Remise globale sur les figurines",
+        "badge": "-{percent} %",
+        "rate": "Pourcentage de remise (%)",
+        "hint": "S’applique à toutes les nouvelles commandes de figurines. 50 signifie 50 % de remise ; 0 désactive la promotion. La livraison est exclue et les commandes existantes conservent leur taux enregistré.",
+        "loading": "Chargement de la remise globale…",
+        "loadFailed": "Impossible de charger la remise globale. Veuillez réessayer.",
+        "saveFailed": "La mise à jour n’a pas pu être confirmée. Actualisez avant de réessayer.",
+        "saved": "Remise globale enregistrée.",
+        "changed": "La remise globale a changé. Actualisez le devis ou les paramètres avant de continuer.",
+        "invalid": "Saisissez un pourcentage compris entre 0 et 99 avec deux décimales au maximum.",
+        "discount": "Remise globale"
+    },
+    figureManagement: {
+        "ordersTab": "Gestion des commandes",
+        cartPrices: {
+            lookup: 'ID client ou numéro de commande',
+            search: 'Rechercher des paniers',
+            saved: 'Prix des articles enregistrés pour la commande #{id}.',
+            edit: 'Modifier les prix des articles',
+            unit: 'Prix unitaire avant remise (USD)',
+            hint: 'Les prix s’appliquent uniquement à cette commande. Sa remise enregistrée s’applique au sous-total des articles et ses frais de livraison restent inchangés.',
+            checkoutHint: 'Si le client a ouvert un lien de paiement, l’enregistrement le ferme. Il pourra rouvrir le paiement depuis ses commandes.',
+            total: 'Nouveau total dû',
+            changed: 'Le contenu du panier, les prix ou le statut du paiement ont changé. Fermez cette fenêtre et actualisez la commande.',
+            checkoutBusy: 'Impossible de fermer le paiement précédent. Actualisez la commande et vérifiez son statut de paiement avant de réessayer.',
+            locked: 'Confirmation du paiement en cours. Les prix des articles sont verrouillés.',
+        },
+        "models": {
+                "title": "Paramètres des modèles",
+                "hint": "Définissez le stock disponible et le prix unitaire pour chaque type de modèle. Le stock exclut les unités déjà réservées pour paiement ; 0 bloque les nouveaux achats. Les prix sont en USD et s’appliquent aux nouvelles commandes. Actualiser annule les modifications non enregistrées.",
+                "loading": "Chargement des paramètres des modèles…",
+                "empty": "Aucun modèle de figurine n’est configuré.",
+                "loadFailed": "Impossible de charger les paramètres des modèles. Veuillez réessayer.",
+                "modelType": "Type de modèle",
+                "stock": "Stock disponible",
+                "price": "Prix unitaire (USD)",
+                "save": "Enregistrer",
+                "reset": "Réinitialiser",
+                "saved": "Paramètres des modèles enregistrés.",
+                "invalidStock": "Saisissez une quantité de stock entière comprise entre 0 et 2 147 483 647.",
+                "invalidPrice": "Saisissez un prix entre $0.01 et $999,999.99, avec au maximum deux décimales.",
+                "conflict": "Le stock ou le prix a changé. Actualisez pour charger les dernières valeurs avant de modifier à nouveau.",
+                "saveFailed": "La mise à jour n’a pas pu être confirmée. Actualisez pour vérifier les dernières valeurs avant de réessayer."
+        },
+        "title": "Gestion des figurines",
+        "subtitle": "Vérifiez les commandes payées avant la production. Un refus rembourse l’intégralité de la commande, y compris chaque kit.",
+        "restricted": "Un accès administrateur est requis.",
+        "loading": "Chargement des commandes…",
+        "refresh": "Actualiser",
+        "empty": "Aucune commande dans cette file.",
+        "failed": "Impossible de charger les commandes. Veuillez réessayer.",
+        "actionFailed": "La mise à jour n’a pas pu être confirmée. Actualisez la commande avant de réessayer.",
+        "filters": {
+                "review": "En attente de validation",
+                "cart": "Paniers impayés",
+                "production": "Production",
+                "shipping": "Expédition",
+                "refunds": "Remboursements",
+                "all": "Toutes les commandes"
+        },
+        "statuses": {
+                "awaiting_review": "En attente de vérification manuelle",
+                "awaiting_stock": "En attente de vérification manuelle",
+                "preparing": "Approuvée · Prête pour production",
+                "printing": "En production",
+                "shipping": "Expédiée",
+                "completed": "Terminée",
+                "rejected": "Refusée",
+                "refund_pending": "Remboursement en cours",
+                "refunded": "Remboursée",
+                "pending_payment": "En attente de paiement",
+                "cancelled": "Annulée",
+                "paid": "Payée"
+        },
+        "refunds": {
+                "queued": "Remboursement en file d’attente",
+                "pending": "En attente de confirmation Stripe",
+                "completed": "Remboursement intégral effectué",
+                "failed": "Échec du remboursement · Action requise",
+                "manual_review": "Remboursement nécessitant un rapprochement manuel"
+        },
+        "order": "Commande",
+        "customer": "ID client",
+        "placed": "Commandée le",
+        "address": "Livrer à",
+        "noAddress": "Aucun instantané d’adresse de livraison",
+        "source": "Skin source",
+        "publisher": "ID de l’auteur",
+        "license": "Licence source",
+        "publicLicense": "Licence publique",
+        "parent": "Skin parent",
+        "unknown": "Inconnu",
+        "snapshot": "À l’achat",
+        "currentSource": "Métadonnées actuelles · Aucun instantané d’achat",
+        "reviewedBy": "Vérifié par",
+        "reason": "Motif",
+        "carrier": "Transporteur",
+        "tracking": "Numéro de suivi",
+        "approve": "Approuver pour la production",
+        "reject": "Refuser et rembourser",
+        "start": "Démarrer la production",
+        "ship": "Marquer comme expédiée",
+        "complete": "Marquer comme terminée",
+        "sync": "Synchroniser le remboursement",
+        "preview": "Aperçu du skin",
+        "prepare": "Ouvrir Impression 3D",
+        "refundId": "ID de remboursement Stripe",
+        "approveHint": "Confirmez avoir vérifié chaque skin ainsi que les autorisations nécessaires pour honorer cette commande. L’approbation autorise la production.",
+        "approveCheck": "J’ai vérifié tous les articles et j’approuve cette commande pour la production.",
+        "rejectHint": "Toute la commande sera refusée et un remboursement intégral sera demandé. Le client recevra votre motif dans sa messagerie sur le site.",
+        "reasonPlaceholder": "Expliquez pourquoi cette commande ne peut pas être produite…",
+        "shippingHint": "Saisissez le transporteur et le numéro de suivi. Le client recevra une notification dans sa messagerie.",
+        "startHint": "Marquer cette commande approuvée comme en cours de production.",
+        "completeHint": "Confirmer que la livraison est terminée.",
+        "confirm": "Confirmer",
+        "cancel": "Annuler",
+        "saving": "Enregistrement…",
+        "previous": "Précédent",
+        "next": "Suivant",
+        "reviewPending": "La production ne démarrera qu’après approbation manuelle.",
+        "notifications": {
+                "figure_approved": "Votre commande de figurine a été approuvée pour la production.",
+                "figure_rejected": "Votre commande de figurine a été refusée. Un remboursement intégral a été demandé.",
+                "figure_refunded": "Votre commande de figurine a été intégralement remboursée.",
+                "figure_refund_delayed": "Le remboursement de votre figurine nécessite un traitement supplémentaire. La production reste annulée.",
+                "figure_shipped": "Votre commande de figurine a été expédiée.",
+                "figure_completed": "Votre commande de figurine est terminée."
+        }
+},
+    figurePrint: {
+        nonCommercialTitle: 'Téléchargements réservés à un usage personnel et non commercial',
+        existingRights: 'Une licence commerciale numérique Pro ne couvre pas ce service de téléchargement. Les licences sources restent applicables.',
+        downloadSignInTitle: 'Connectez-vous pour télécharger',
+        loginForDownload: 'Connectez-vous pour télécharger (soumis à la section 18 des Conditions d’utilisation), puis cliquez à nouveau sur le fichier.',
+        loggingIn: 'Connexion en cours…',
+        downloadLoginFailed: 'La connexion n’a pas abouti. Veuillez réessayer.',
+        "title": "Impression 3D",
+        "description": "Transformez votre skin en figurine et en planche d’autocollants assortie.",
+        modelType: 'Modèle',
+        "chooseCollection": "Importer un skin",
+        "discoverSkins": "Découvrir des skins",
+        commission: 'Commander un kit de figurine',
+        commissionIntro: 'Fabriquez-la vous-même avec les fichiers ci-dessous, ou',
+        proSupportPrompt: 'Si cet outil d’impression 3D vous aide, pensez à prendre une Adhésion Pro pour soutenir notre développement continu !',
+        proSupportAction: 'Devenir Pro',
+        dismissProPrompt: 'Masquer l’avis',
+        loginForCommission: 'Après vous être connecté, cliquez à nouveau sur « Commander un kit de figurine » pour continuer.',
+        source: 'Source du skin',
+        publisher: 'Publié par',
+        sourceUnavailable: 'Source indisponible · rouvrez un skin depuis vos collections ou Découvrir',
+        sharedSourceLoading: 'Chargement du skin partagé…',
+        sharedSourceUnavailable: 'Ce skin est indisponible ou privé. Les skins privés ne peuvent être ouverts que par leur propriétaire connecté.',
+        unnamedSkin: 'Skin sans titre',
+        unknownPublisher: 'Auteur inconnu',
+        sourceParent: 'Basé sur un autre skin',
+        productionSourceLoading: 'Chargement des données de commande enregistrées…',
+        productionSourceFailed: 'Impossible de charger les données de production. Vérifiez l’accès administrateur, l’approbation de la commande et les données d’autocollants enregistrées.',
+        backToManagement: 'Retour aux commandes de figurines',
+        stickerInfo: {
+            publisher: 'Publié par',
+            userId: 'ID utilisateur',
+            source: 'Skin',
+        },
+        emptyPricingTitle: 'Kit DIY articulé CUTE-10cm',
+        emptyPricingSpecs: 'Pièces blanches imprimées en 3D + 2 planches d’autocollants prédécoupés (résistants aux légères éclaboussures) + outils d’assemblage · ~2 j de production, ~10 jours ouvrés de transit vers les États-Unis',
+        commissionOrder: {
+            shipTo: 'Livrer à (États-Unis uniquement) :',
+            usDdpBadge: 'Expédié depuis Shanghai, Chine · US DDP (droits d’importation inclus)',
+            collectibleBadge: 'Objet de collection 14+',
+            addressLoadFailed: 'Impossible de charger votre carnet d’adresses.',
+            change: 'Modifier',
+            noAddress: 'Aucune adresse de livraison aux États-Unis enregistrée. Cliquez sur Modifier pour en ajouter une.',
+            createFailed: 'Impossible de créer la commande',
+            title: 'Commander un kit de figurine',
+            specificationsUnavailable: 'Les spécifications du kit sont indisponibles. Veuillez réessayer plus tard.',
+            productName: 'Nom du produit',
+            customSkinId: 'ID du skin personnalisé',
+            dimensions: 'Dimensions approx.',
+            contentsTitle: 'Contenu du kit',
+            shipping: 'Livraison (US DDP)',
+            shippingPerOrder: '${amount} USD par commande (DDP)',
+            production: 'Production estimée',
+            productionTime: '2 jours',
+            delivery: 'Transit estimé',
+            deliveryTime: '10 jours ouvrés',
+            loading: 'Vérification de la disponibilité…',
+            unavailable: 'Rupture de stock. Les commandes sont temporairement indisponibles.',
+            failed: 'Impossible de charger les détails de la commande. Veuillez réessayer.',
+            signIn: 'Connectez-vous pour commander ce kit.',
+            loginFailed: 'Échec de la connexion. Veuillez réessayer.',
+            price: 'Un kit',
+            quantity: 'Quantité',
+            total: 'Total',
+            paymentMethodLabel: 'Moyen de paiement',
+            payWithUsd: '${price} USD',
+            payWithCredits: '{credits} Crédits',
+            proOnlyBadge: 'PRO',
+            proRequiredHint: 'L’échange contre 300 Crédits est réservé aux membres Pro actifs.',
+            upgradeToProLink: 'Voir l’Adhésion Pro',
+            insufficientCreditsHint: 'Crédits insuffisants : {needed} Crédits requis (solde : {balance}).',
+            creditsBalanceHint: 'Votre solde : {balance} Crédits · Livraison payée via Stripe',
+            creditsExclusiveError: 'L’échange de figurines contre des Crédits est réservé aux membres Pro actifs.',
+            insufficientCreditsError: 'Crédits insuffisants pour cet échange de figurine.',
+            redeemBuyNow: 'Échanger {credits} Crédits + ${shipping} USD',
+            redeemFreeShipping: 'Échanger {credits} Crédits',
+            limitReached: 'Une commande impayée peut contenir jusqu’à 10 kits. Réduisez la quantité ou mettez à jour votre commande impayée.',
+            checkout: 'Ajouter au panier',
+            submitting: 'Ajout au panier…',
+            buyNow: 'Acheter',
+            buying: 'En attente de paiement…',
+            paymentUnderMaintenance: 'Le service de paiement est en maintenance. L’achat direct est temporairement indisponible.',
+            approval: 'Les commandes payées sont vérifiées avant la production. Les commandes refusées sont intégralement remboursées et un motif est envoyé dans votre messagerie.',
+            policyNote: 'Les produits personnalisés sont fabriqués sur commande et ne peuvent pas être retournés pour simple changement d’avis.',
+            policyLink: 'Livraison et remboursements',
+            disclaimer: 'PRODUIT MINECRAFT NON OFFICIEL. NON APPROUVÉ PAR MOJANG OU MICROSOFT NI ASSOCIÉ À EUX.',
+        },
+        "model": "Aperçu du modèle",
+        "stickers": "Planche d’autocollants A4",
+        voxelMode: 'Mode voxel',
+        voxelModeHint: 'Colore les arêtes des voxels avec les couleurs du skin. Désactivez pour afficher les arêtes blanches non recouvertes.',
+        assembly: {
+            toggle: 'Vue éclatée',
+            legend: 'Connexions d’assemblage',
+            neck: 'Articulation longue ×1 · Tête ↔ Torse',
+            hips: 'Articulation courte ×2 · Torse ↔ Jambes',
+            shoulders: 'Articulation courte ×2 · Torse ↔ Bras',
+            tubes: 'Tubes PTFE ×2 · Bras ↔ Torse · Longueur {length} mm · Ø4 mm · Non imprimés',
+            parts: {
+                leftHipJoint: 'Jambe gauche · Articulation courte',
+                rightHipJoint: 'Jambe droite · Articulation courte',
+                leftShoulderJoint: 'Bras gauche · Articulation courte',
+                rightShoulderJoint: 'Bras droit · Articulation courte',
+                leftTube: 'Bras gauche · Tube PTFE (non imprimé)',
+                rightTube: 'Bras droit · Tube PTFE (non imprimé)',
+            },
+        },
+        "exportSvg": "Télécharger le SVG de découpe",
+        "downloadSticker": "Télécharger l’autocollant PNG",
+        "stickerAlt": "Planche d’autocollants A4 pour toutes les pièces de la figurine",
+        "empty": "Choisissez un skin dans vos collections ou dans Découvrir, puis ouvrez Impression 3D depuis son aperçu.",
+        "stickerEmpty": "Vos autocollants assortis apparaîtront ici.",
+        "generating": "Génération du modèle et des autocollants…",
+        "generatingFull": "Génération des autocollants et tracés de découpe en pleine résolution…",
+        "retry": "Réessayer",
+        "loadFailed": "Impossible de charger ce skin. Réessayez ou choisissez un autre skin.",
+        "invalidSkin": "Ce skin doit être un PNG valide de 64×64 ou 64×32. Veuillez choisir un autre skin.",
+        "buildFailed": "Impossible de générer la figurine. Réessayez ou choisissez un autre skin.",
+        "exportFailed": "Impossible d’exporter cette pièce. Veuillez réessayer.",
+        "previewFailed": "L’aperçu 3D n’est pas disponible dans ce navigateur. Les téléchargements STL restent disponibles.",
+        "parts": {
+            "head": "Tête",
+            "torso": "Torse",
+            "leftArm": "Bras gauche",
+            "rightArm": "Bras droit",
+            "leftLeg": "Jambe gauche",
+            "rightLeg": "Jambe droite",
+            "shortConnector": "Articulation courte",
+            "longConnector": "Articulation longue"
+        }
+    },
+    figureOrigami: {
+        title: 'Origami',
+        description: 'Transformez votre skin en patron d’origami bloc classique imprimable au format A4.',
+        badge: 'FIGURINE ORIGAMI',
+        heroAlt: 'Figurines origami imprimables de style bloc',
+        empty: 'Choisissez un skin dans vos collections ou dans Découvrir, puis ouvrez Origami depuis son aperçu.',
+        model: 'Origami 3D',
+        sheet: 'Planche origami A4',
+        sheetAlt: 'Patron d’origami A4 imprimable',
+        sheetEmpty: 'Votre planche d’origami A4 imprimable apparaîtra ici.',
+        generating: 'Génération du patron d’origami…',
+        generatingFull: 'Rendu de la planche d’origami A4 en pleine résolution…',
+        buildFailed: 'Impossible de générer le patron d’origami. Réessayez ou choisissez un autre skin.',
+        exportFailed: 'Impossible d’exporter ce fichier. Veuillez réessayer.',
+        previewFailed: 'L’aperçu 3D n’est pas disponible dans ce navigateur. Les téléchargements du patron restent disponibles.',
+        exportSvg: 'Exporter le SVG découpe et pliage',
+        downloadSheet: 'Télécharger la planche PNG',
+        overlayMode: 'Couche externe',
+        overlayModeHint: 'Fusionne la couche externe du skin (chapeau, veste, manches, pantalon) dans la surface interne monocouche.',
+        xrayMode: 'Supports rayon X',
+        xrayModeHint: 'Rend translucides les autocollants flottants de la couche externe pour inspecter les rehausseurs en prisme triangulaire dessous.',
+        guideLines: 'Traits de découpe et pliage',
+        guideLinesHint: 'Affiche les contours de découpe noirs et les lignes de pliage en pointillés sur la planche PNG A4 (désactivez pour une impression sans bordure avec découpe SVG).',
+        proSupportPrompt: 'Si cet outil d’origami vous aide, pensez à prendre une Adhésion Pro pour soutenir notre développement continu !',
+        layerType: 'Couche',
+        layers: {
+            dual: 'DOUBLE',
+            single: 'SIMPLE',
+        },
+        pages: {
+            base: 'Page 1 · Base',
+            headTorso: 'Page 1 · Tête et Torse',
+            head: 'Page 1 · Tête',
+            torso: 'Page 2 · Torse',
+            limbs: 'Page {page} · Membres',
+            overlay: 'Page {page} · Couche externe et supports',
+        },
+        specs: {
+            height: 'Hauteur',
+            parts: 'Pièces',
+            partsValue: '6 pièces ({pages} A4)',
+            paper: 'Papier',
+            paperValue: 'A4 160–200 g',
+            islands: 'Couche externe',
+            islandsValue: '{islands} pièces ({pages} A4)',
+            supports: 'Supports',
+            supportsValue: '{count} triangles',
+        },
+        assembly: {
+            title: 'Guide d’assemblage des articulations',
+            toggle: 'Vue éclatée',
+            neck: 'Vert : fixez la tête sur le dessus du torse avec des bâtonnets en bois ou de la colle',
+            hips: 'Bleu : fixez les jambes sous le torse avec des bâtonnets en bois ou de la colle',
+            shoulders: 'Ambre : fixez les bras sur les côtés du torse avec des bâtonnets en bois ou de la colle',
+        },
+        sheetLabels: {
+            cutLine: 'Découpe',
+            foldLine: 'Pli montagne',
+            glueTab: 'Languette de collage',
+            scaleLabel: 'Repère d’échelle 3 cm',
+            tipCut: '1. Imprimez en A4 à l’échelle 100 % (papier 160–200 g).',
+            tipFold: '2. Découpez les traits pleins, marquez et pliez les pointillés vers l’arrière.',
+            tipGlue: '3. Collez les languettes à l’intérieur, puis assemblez tête, bras et jambes avec des bâtonnets en bois ou de la colle.',
+            dualOverlayTitle: 'Autocollants couche externe et supports triangulaires',
+            dualTriangleLegend: 'Support triangulaire · 7 plis montagne. Chaque extrémité dispose d’une languette sur son arête inclinée.',
+            dualTip: 'Collez le bord latéral du support #N. Pliez vers l’intérieur les languettes des rabats supérieur et inférieur et collez-les aux parois internes. Collez le bas sur N sur la planche de base et la pièce externe au sommet.',
+            dualEmptyOverlay: 'Aucun pixel opaque de couche externe sur ce skin ; seules les planches de base sont nécessaires.',
+        },
+    },
+    headSymmetry: {
+        warningTitle: 'Couche externe de la tête asymétrique',
+        warningMessageOne: 'Le relief de la couche externe de la tête n’est pas symétrique gauche-droite : 1 voxel miroir est manquant (hors face avant).',
+        warningMessageMany: 'Le relief de la couche externe de la tête n’est pas symétrique gauche-droite : {count} voxels miroirs sont manquants (hors face avant).',
+        viewDetails: 'Voir les détails',
+        fix: 'Corriger',
+        ignore: 'Ignorer',
+        modalTitle: 'Vérification de symétrie de la couche externe de la tête',
+        modalSubtitle: 'Vérifie la symétrie gauche-droite des reliefs de voxels de la couche externe de la tête (hors face avant).',
+        missingCountOne: '1 voxel manquant',
+        missingCountMany: '{count} voxels manquants',
+        legendMissing: 'Surbrillance rouge pulsante : voxels de couche externe asymétriques manquants',
+        legendMirrorPlane: 'Plan central : axe de symétrie gauche-droite',
+        affectedFaces: 'Faces concernées',
+        faces: {
+            front: 'Avant',
+            back: 'Arrière',
+            left: 'Gauche',
+            right: 'Droite',
+            top: 'Dessus',
+            bottom: 'Dessous',
+        },
+        dragHint: 'Glisser pour pivoter · Molette pour zoomer',
+        pauseBreathing: 'Mettre en pause la pulsation',
+        resumeBreathing: 'Reprendre la pulsation',
+        resetView: 'Réinitialiser la vue',
+        editSkin: 'Corriger dans l’éditeur',
+        close: 'Fermer',
+        previewFailed: 'L’aperçu 3D n’est pas disponible dans ce navigateur. Veuillez inspecter les pixels miroirs de la couche externe de la tête.',
+    },
+    skinLicense: {
+        yourRights: "Vos droits d’utilisation",
+        sharing: "Partage",
+        commercial: "Licence commerciale numérique du compte",
+        commercialDescription: "Les droits commerciaux numériques EntropyDrop appartiennent au compte titulaire de la licence. Une fois accordés, ils restent valables après l’expiration de Pro ; les restrictions sources et de tiers continuent de s’appliquer.",
+        original: "Droits du créateur d’origine",
+        originalDescription: "Vous conservez les droits sur votre œuvre originale, quel que soit votre niveau d’adhésion.",
+        source: "Soumis aux autorisations de la source",
+        sourceDescription: "L’utilisation est régie par les autorisations d’origine. L’import, l’édition ou l’Adhésion Pro n’accorde aucun droit supplémentaire.",
+        nonCommercial: "Usage non commercial",
+        nonCommercialDescription: "L’utilisation, le partage et l’adaptation sont autorisés sous licence CC BY-NC 4.0 avec attribution. Pro et le stockage privé ne lèvent pas cette restriction.",
+        unknown: "Droits de la source non vérifiés",
+        unknownDescription: "Les autorisations de la source sont inconnues. Enregistrer ou générer n’établit pas de droits commerciaux.",
+        loading: "Vérification des autorisations…",
+        unavailable: "Autorisations indisponibles",
+        unavailableDescription: "Impossible de vérifier les autorisations. Rouvrez le skin ou réessayez avant d’enregistrer.",
+        publicSharing: "Public · CC BY-NC 4.0",
+        privateSharing: "Privé · aucune nouvelle licence publique",
+        publicUnknown: "Public · droits de réutilisation non vérifiés",
+        sharingChoice: "Public : CC BY-NC 4.0 · Privé : aucune nouvelle licence publique",
+        terms: "Conditions CC BY-NC 4.0",
+        previousPublic: "Les licences publiques précédemment accordées restent valables.",
+        sourceTitle: "Origine de cette œuvre",
+        originalSource: "Mon œuvre originale",
+        externalSource: "Contenu existant · soumis aux autorisations de sa source",
+        sourceHint: "Indiquez la provenance de l’œuvre. Cette déclaration ne crée aucun droit et ne remplace pas l’autorisation d’origine.",
+        uploadConsent: "En enregistrant, vous confirmez disposer du droit d’importer cette œuvre.",
+        publicConsent: "Je dispose des droits nécessaires pour partager cette œuvre sous licence CC BY-NC 4.0. D’autres personnes peuvent l’utiliser, la partager et l’adapter à des fins non commerciales avec attribution. Les licences déjà accordées ne peuvent pas être révoquées.",
+        publicTitle: "Confirmer le partage public",
+        privateInherited: "Reste privé · les autorisations existantes sont conservées",
+        referenceConsent: "En lançant la génération, vous confirmez être autorisé à utiliser cette image de référence à cette fin.",
+    },
+    lang: 'fr',
+    title: 'EntropyDrop',
+    subtitle: 'Fabricant Open-Source',
+    fontClass: 'font-pixel-hans',
+    nav: {
+        home: 'Accueil',
+        figurePrint: "Impression 3D",
+        figureOrigami: "Origami",
+        discover: 'Découvrir',
+        generate: 'Générer',
+        edit: 'Éditer',
+        collection: 'Collections',
+        pro: 'Pro',
+        public: 'Public',
+        about: 'À propos',
+        blog: 'Blog',
+        monitor: 'Moniteur',
+        skin: 'Skins',
+        space: 'Space',
+        spaceIntro: "Présentation",
+        apiKeys: "Clés API",
+        menu: "Menu de navigation",
+        figure: 'Figurines',
+        discussions: 'Discussions',
+        showcase: 'Galerie',
+        videos: 'Vidéos'
+    },
+    figureForum: {
+        title: 'Forum Figurines 3D',
+        subtitle: 'Partagez, discutez et présentez vos figurines pixel imprimées en 3D.',
+        publishPost: 'Publier un sujet',
+        activeMembers: 'Membres actifs',
+        totalPosts: 'Total des publications',
+        totalPrints: 'Total des impressions',
+        postTitle: 'Titre',
+        postContent: 'Contenu',
+        postCategory: 'Catégorie',
+        postTags: 'Étiquettes (séparées par des virgules)',
+        postSettings: 'Paramètres d’impression 3D',
+        layerHeight: 'Hauteur de couche',
+        infill: 'Remplissage',
+        printerModel: 'Modèle d’imprimante',
+        printTime: 'Temps d’impression',
+        submitPost: 'Publier',
+        cancel: 'Annuler',
+        comments: 'Commentaires',
+        writeComment: 'Écrire un commentaire...',
+        commentBtn: 'Commenter',
+        printSettingsTitle: 'Paramètres d’impression',
+        orderPrint: 'Commander une impression 3D',
+        views: 'vues',
+        likes: 'j’aime',
+        commentsCount: 'commentaires',
+        hours: 'heures',
+        material: 'Matériau',
+        bodyTypes: ['SLA', 'FDM', 'Impression 3D jet d’encre UV', 'Autocollant / Papier', 'Autre / Inconnu'],
+        colorModes: ['Autocollant / Papier', 'Jet d’encre UV', 'Peinture au pistolet', 'FDM multicolore', 'Autre / Inconnu'],
+        deleteVideo: 'Supprimer la vidéo',
+        confirmDeleteVideo: 'Voulez-vous vraiment supprimer cette vidéo ?',
+        deletePost: 'Supprimer la publication',
+        confirmDeletePost: 'Voulez-vous vraiment supprimer cette publication ?',
+        changePostType: 'Changer le type de publication',
+        changePostTypePrompt: 'Sélectionnez la catégorie de cette publication :',
+        backToVideos: 'Retour aux vidéos',
+        addNewVideo: 'Ajouter une vidéo',
+        youtubeUrlLabel: 'Lien YouTube ou ID de vidéo',
+        publishVideo: 'Publier la vidéo',
+        searchVideosPlaceholder: 'Rechercher des vidéos...',
+        searchDiscussionsPlaceholder: 'Rechercher des discussions...',
+        searchBtn: 'Rechercher',
+        addVideoBtn: 'Ajouter une vidéo',
+        bodyTypeLabel: 'Type de corps :',
+        colorModeLabel: 'Mode couleur :',
+        bodyTypeSelect: 'Type de corps',
+        colorModeSelect: 'Mode couleur',
+        forumPageLabel: 'Page {page} sur {total}',
+        showcaseImgWarning: 'Les publications de la galerie doivent contenir au moins une image !',
+        backToForum: 'Retour au forum',
+        postedBy: 'Publié par',
+        noComments: 'Aucun commentaire pour le moment. Soyez le premier à répondre !',
+        noDiscussions: 'Aucune discussion trouvée.',
+        noShowcases: 'Aucune publication de galerie trouvée.',
+        submitVideoPrefix: 'Vous souhaitez partager une vidéo YouTube ici ? Envoyez votre lien YouTube à ',
+        submitVideoSuffix: '.',
+    },
+    generate: {
+        allUsersBadge: 'TOUS LES UTILISATEURS',
+        imageMode: 'Mode Image',
+        textMode: 'Mode Texte',
+        uploadTitle: 'Importer une référence',
+        uploadHint: 'Prend en charge PNG et JPG',
+        fileTooLarge: 'Impossible d’optimiser cette image pour l’envoi',
+        textPlaceholder: 'ex. Un personnage vêtu de bleu...',
+        imageEditTextPlaceholder: 'ex. Changer la couleur des vêtements en rouge...',
+        textTitle: 'Prompt',
+        btnStart: 'Générer maintenant',
+        btnGenerating: 'Construction...',
+        queueStatusWaiting: '{count} tâches en attente dans la file',
+        queueStatusWaitingSingle: '1 tâche en attente dans la file',
+        queueEstimatedTime: '~{minutes} min',
+        queueProUpgradeHint: 'Passez à PRO pour accéder à la file prioritaire',
+        queueProUpgradeAction: 'Passer à PRO',
+        queueProActiveHint: 'Accès file prioritaire PRO actif',
+        activeTasksTitle: 'Tâches en cours',
+        completedHistoryTitle: 'Historique terminé',
+        modelUnderMaintenanceTitle: 'Modèle en maintenance',
+        modelUnderMaintenanceMsg: 'Le modèle sélectionné est en maintenance. Veuillez choisir un autre modèle.',
+        modeImageToSkin: 'Image vers Skin',
+        modeTextToSkin: 'Texte vers Skin',
+        modeImageEditToSkin: 'Édition d’image vers Skin',
+        queueReady: 'PRÊT',
+        emptyTitle: 'Prêt à créer ?',
+        generatingTitle: 'Magie en cours...',
+        btnDownload: 'Télécharger',
+        btnSave: 'Enregistrer',
+        historyTitle: 'Historique',
+        historyEmpty: 'Aucun enregistrement',
+        manageSkins: 'Gérer les skins',
+        discoverPublicSkins: 'Découvrir des skins publics',
+        discoverWhileWaiting: 'Parcourir les skins publics en attendant',
+        private: 'Privé',
+        public: 'Public',
+        visibility: 'Visibilité',
+        privateTip: 'Disponible avec Pro',
+        generationFailed: 'Échec de la génération : ',
+        notice: 'Avis',
+        pleaseUploadImage: 'Veuillez importer une image',
+        pleaseEnterDesc: 'Veuillez saisir une description',
+        guidanceWarning: 'Le guidage doit être compris entre 0,1 et 15',
+        stepsWarning: 'Les étapes d’inférence doivent être comprises entre 20 et 120',
+        seedWarning: 'Le seed doit être compris entre 0 et 100 000 000',
+        serverError: 'Erreur serveur',
+        failedGetTaskId: 'Impossible de récupérer l’ID de tâche',
+        submitSuccess: 'Envoyée',
+        submitSuccessMsg: 'Tâche envoyée avec succès ! Suivez sa progression dans l’historique.',
+        submitFailed: 'Échec',
+        submitFailedMsg: 'Échec de l’envoi : ',
+        loginPrompt: 'Connectez-vous pour utiliser les outils de génération',
+        statusPending: 'En attente',
+        statusProcessing: 'Génération de la base',
+        statusPendingSkin: 'En attente (génération du skin)',
+        statusProcessingSkin: 'Génération du skin',
+        statusFailed: 'Échec',
+        imageUploadDesc: 'Image importée',
+        noPrompt: 'Aucun prompt',
+        modeLabel: 'Mode',
+        unlockAndClear: 'Déverrouiller et effacer',
+        lockedSource: 'Source verrouillée',
+        clickReupload: 'Cliquer pour réimporter',
+        advancedSettings: 'Paramètres avancés',
+        modelVersion: 'Version du modèle',
+        inferenceSteps: 'Étapes d’inférence',
+        default: 'Par défaut',
+        guidanceScale: 'Échelle de guidage',
+        seed: 'Seed',
+        random: 'Aléatoire',
+        privateWarning: 'Un modèle privé reste privé',
+        publicWarning: 'Les skins générés à partir d’une source publique doivent rester publics',
+        ok: 'OK',
+        dailyQuota: 'Quota quotidien',
+        remainingQuota: 'Crédits : ',
+        quotaExceeded: 'Crédits insuffisants',
+        proTag: 'Pro',
+        loadingModels: 'Chargement...',
+        btnLoadingModel: 'Chargement du modèle...',
+        btnSubscribePro: 'Passez à PRO pour débloquer le modèle',
+        proModelTitle: 'Modèle exclusif PRO',
+        proModelDesc: 'Le modèle sélectionné est réservé aux membres PRO. Passez à l’Adhésion Pro pour l’utiliser.',
+        licenseTitle: 'Licence de l’œuvre générée',
+        licenseCommercial: 'Licence commerciale numérique créateur',
+        licenseUnknown: 'Licence inconnue',
+        licenseSource: 'Licence source',
+        licenseSourceSummary: 'La licence d’origine s’applique à cette génération.',
+        licenseCommercialBadge: 'Commercial numérique',
+        licenseNonCommercialBadge: 'CC BY-NC 4.0',
+        licenseUnknownBadge: 'Inconnue',
+        licenseCommercialDesc: 'Les œuvres générées pendant une Adhésion Pro active bénéficient d’une licence commerciale numérique créateur perpétuelle. Si elles sont publiques, les autres utilisateurs reçoivent uniquement la licence CC BY-NC 4.0.',
+        licenseNonCommercialDesc: 'Les œuvres générées avec la formule gratuite sont proposées sous licence CC BY-NC 4.0 pour un usage non commercial, le partage et le remixage avec attribution.',
+        licenseParentCommercialOwnerDesc: 'Cette génération conserve votre licence commerciale numérique perpétuelle. Si elle est publique, les autres utilisateurs reçoivent uniquement la licence CC BY-NC 4.0.',
+        licenseParentCommercialOtherDesc: 'Les générations dérivées de l’œuvre d’un autre utilisateur reçoivent uniquement une licence non commerciale CC BY-NC 4.0.',
+        licenseParentNonCommercialDesc: 'L’œuvre source est sous licence CC BY-NC 4.0 ; cette génération reste non commerciale.',
+        licenseParentUnknownDesc: 'La licence source est inconnue ; cette génération conserve le statut inconnu et n’élargit pas les droits.',
+        licenseLoading: 'Vérification de la licence...',
+        licenseLoadingDesc: 'Vérification du skin source pour confirmer la licence applicable après génération.',
+        licenseUnavailable: 'Licence indisponible',
+        licenseUnavailableDesc: 'La licence source n’a pas pu être vérifiée. Veuillez rouvrir le skin d’origine ou réessayer.',
+        licensePublicNotice: 'En mode Public, les autres utilisateurs reçoivent uniquement la licence CC BY-NC 4.0 ; les droits commerciaux numériques appartiennent exclusivement à votre compte.',
+        licensePrivateNotice: 'En mode Privé, cette œuvre n’est pas partagée publiquement et reste accessible uniquement par vous.',
+        licenseProUpgradeHint: 'Passez à l’Adhésion Pro pour obtenir une licence commerciale numérique perpétuelle',
+        licenseTermsLink: 'Voir les conditions CC BY-NC 4.0',
+        licenseViewDetails: 'Voir les détails',
+        licenseHideDetails: 'Masquer les détails',
+        licenseCommercialSummary: 'Les œuvres générées sous Pro bénéficient d’une licence commerciale numérique créateur perpétuelle.',
+        licenseNonCommercialSummary: 'Les œuvres générées gratuitement sont réservées à un usage personnel non commercial sous CC BY-NC 4.0.',
+        licenseParentCommercialOwnerSummary: 'Cette génération conserve votre licence commerciale numérique créateur perpétuelle.',
+        licenseParentCommercialOtherSummary: 'Les œuvres dérivées de tiers reçoivent uniquement une licence non commerciale CC BY-NC 4.0.',
+        licenseParentNonCommercialSummary: 'La source est sous CC BY-NC 4.0 ; cette génération reste non commerciale.',
+        licenseParentUnknownSummary: 'La licence source est inconnue ; cette génération conserve une licence inconnue.'
+    },
+    collection: {
+        title: 'Mes collections',
+        ownerTitle: 'Collections de {name}',
+        ownerSubtitle: 'Créations et collections publiques',
+        ownerCreations: 'Créations publiques',
+        userId: 'ID utilisateur',
+        subtitle: 'Gérez chaque bloc d’inspiration',
+        btnNew: 'Nouvelle collection',
+        typeCollection: 'Collection',
+        labelDefault: 'Créations originales',
+        labelPublic: 'Collections personnalisées (Publiques)',
+        labelPrivate: 'Collections personnalisées (Privées)',
+        labelCustom: 'Collections personnalisées',
+        uploadFailed: 'Échec de l’import',
+        fileTooLarge: 'Fichier skin trop volumineux (512 Ko max).',
+        moveFailed: 'Échec du déplacement',
+        renameFailed: 'Échec du renommage',
+        confirmDelete: 'Supprimer cette collection ? Les éléments à l’intérieur ne seront pas supprimés. Pour supprimer les fichiers sources, rendez-vous dans « Créations originales ».',
+        confirmDeleteTitle: 'Confirmer la suppression',
+        confirmRemoveLike: 'Retirer ce « J’aime » ?',
+        confirmRemove: 'Confirmer le retrait',
+        confirmPermanentDelete: 'La suppression depuis cet endroit effacera définitivement le skin ainsi que tous ses liens dans les collections. Voulez-vous continuer ?',
+        confirmRemoveShortcut: 'Retirer uniquement le raccourci de cette collection ? Les fichiers d’origine ne seront pas supprimés. Pour supprimer les fichiers sources, rendez-vous dans « Créations originales ». Continuer ?',
+        loginPrompt: 'Veuillez vous connecter pour consulter et gérer vos collections',
+        publicCollection: 'Collection publique',
+        myLikes: 'Éléments aimés',
+        creationsPublic: 'Créations (Publiques)',
+        creationsPrivate: 'Créations (Privées)',
+        share: 'Partager',
+        upload: 'Importer un skin',
+        uploadSkinHint: 'Importez un skin Minecraft PNG 64×64 ou 64×32 (512 Ko max). Pour des photos ou d’autres images, utilisez la génération de skin par IA.',
+        invalidSkinFile: 'Veuillez sélectionner un skin Minecraft PNG 64×64 ou 64×32. Pour transformer une image ordinaire en skin, utilisez la génération de skin par IA.',
+        uploadDestination: 'Ajouter à une collection personnalisée (facultatif)',
+        chooseImage: 'Choisir un fichier skin',
+        previousPage: 'Page précédente',
+        nextPage: 'Page suivante',
+        uploadLicenseTitle: 'Confirmer la licence d’import',
+        uploadLicenseMessage: 'Je confirme disposer du droit d’importer et de modifier ce skin.\n\nJe confirme disposer des droits nécessaires pour partager ce skin sous licence CC BY-NC 4.0.',
+        privateUploadTitle: 'Confirmer l’import privé',
+        privateUploadMessage: 'En important ce skin, vous confirmez disposer du droit de le téléverser. Il sera enregistré en privé, sans accès public ni licence d’utilisation publique pour d’autres utilisateurs.',
+        empty: 'C’est vide ici',
+        create: 'Créer une collection',
+        name: 'Nom',
+        visibility: 'Visibilité',
+        public: 'Public',
+        private: 'Privé',
+        btnCreate: 'Créer',
+        rename: 'Renommer la collection',
+        btnRename: 'Renommer',
+        btnDelete: 'Supprimer',
+        enterNewName: 'Saisir un nouveau nom...',
+        enterName: 'Saisir le nom de la collection...',
+        uploadNotSupported: 'Import direct non pris en charge. Veuillez importer dans « Créations originales ».',
+        linkCopied: 'Lien copié dans le presse-papiers',
+        moveToCollection: 'Déplacer vers une collection',
+        noCollectionAvailable: 'Aucune collection disponible',
+        moveCollectionsLoadFailed: 'Impossible de charger les collections. Veuillez réessayer.',
+        retry: 'Réessayer',
+        filterName: 'Filtrer par nom',
+        filterType: 'Filtrer par type',
+        allTypes: 'Tous les types',
+        modeTextToSkin: 'IA Texte vers Skin',
+        modeImageToSkin: 'IA Image vers Skin',
+        modeImageEditToSkin: 'IA Édition d’image et regénération',
+        modeHumanEdit: 'Modifié manuellement',
+        modeHumanUpload: 'Importé manuellement',
+        search: 'Rechercher',
+        btnGenerate: 'Générer un skin IA',
+        privateQuotaExceeded: 'Les utilisateurs gratuits ne disposent pas de quota privé ; veuillez passer à l’Adhésion Pro',
+        deleteQuotaExceededTitle: 'Quota atteint',
+        deleteQuotaExceeded: 'Les utilisateurs gratuits ne peuvent supprimer qu’un seul skin par jour. Passez à l’Adhésion Pro pour des suppressions illimitées.',
+        freeDeleteWarning: '\n\n(Remarque : les utilisateurs gratuits ne peuvent supprimer qu’un seul skin par jour. Illimité avec Pro)'
+    },
+    edit: {
+        discoverSkins: 'Découvrir des skins',
+        importRightsTitle: 'Confirmer l’import du skin',
+        importRightsMessage: 'Je confirme disposer du droit d’importer et de modifier ce skin.',
+        confirmImport: 'Confirmer et importer',
+        publicSaveLicenseNotice: 'Pour enregistrer en public, vous devez confirmer disposer des droits nécessaires pour partager ce skin sous licence CC BY-NC 4.0.',
+        privateSaveLicenseNotice: 'L’enregistrement privé n’accorde aucune licence d’utilisation publique.',
+        importTitle: 'Importer un modèle de skin',
+        importDesc: 'Importez une image PNG de texture de skin (64×64) pour commencer votre création.',
+        overlay: 'Couche externe',
+        pencil: 'Crayon',
+        eraser: 'Gomme',
+        colorPicker: 'Pipette',
+        undo: 'Annuler',
+        redo: 'Rétablir',
+        import: 'Importer',
+        export: 'Télécharger',
+        collect: 'Enregistrer',
+        saveToCreations: 'Enregistrer dans Créations originales',
+        nameLabel: 'Nom du skin',
+        namePlaceholder: 'Saisissez un nom (facultatif)',
+        saveAsPublic: 'Enregistrer en public',
+        saveAsPrivate: 'Enregistrer en privé',
+        saving: 'Enregistrement...',
+        privateModelWarning: 'Un modèle privé reste privé',
+        saveSuccess: 'Enregistré dans vos créations',
+        continueEditing: 'Continuer',
+        goToCollections: 'Aller aux collections',
+        saveFailed: 'Échec de l’enregistrement',
+        saveLicenseTitle: 'Licence après enregistrement',
+        saveLicenseCommercial: 'Licence commerciale numérique créateur',
+        saveLicenseCommercialDescription: 'Cette modification conserve votre licence commerciale numérique perpétuelle. En cas d’enregistrement public, les autres utilisateurs reçoivent uniquement la licence CC BY-NC 4.0.',
+        saveLicenseNonCommercialDescription: 'En enregistrant, vous confirmez détenir les droits nécessaires et acceptez d’enregistrer cette modification sous licence CC BY-NC 4.0. Un enregistrement public permet à quiconque de la réutiliser à des fins non commerciales avec attribution.',
+        saveLicenseUnknown: 'Licence inconnue',
+        saveLicenseUnknownDescription: 'La modification n’élargit pas des droits sources inconnus. Un enregistrement public n’accorde aucun droit de réutilisation aux autres utilisateurs.',
+        saveLicenseLoading: 'Vérification de la licence...',
+        saveLicenseLoadingDescription: 'Vérification du skin source avant d’afficher la licence qui sera enregistrée.',
+        saveLicenseUnavailable: 'Licence indisponible',
+        saveLicenseUnavailableDescription: 'La licence source n’a pas pu être vérifiée. Rouvrez le skin d’origine ou réessayez avant d’enregistrer.',
+        privateProRequired: 'L’enregistrement de créations privées nécessite Pro.',
+        fileTooLarge: 'Fichier trop volumineux, 512 Ko maximum pris en charge',
+        invalidDimensions: 'Dimensions invalides, le format doit être 64×64',
+        slimMode: 'Fin',
+        strongMode: 'Classique',
+        hue: 'Teinte',
+        saturation: 'Saturation',
+        brightness: 'Luminosité',
+        contrast: 'Contraste',
+        adjust: 'Ajuster',
+        lighting: 'Éclairage et ombres',
+        kmeans: 'Quantification K-Means',
+        kmeansClusters: 'Couleurs cibles (K)',
+        kmeansDescription: 'Fusionne les couleurs similaires à l’aide de K-Means pour obtenir des couleurs de skin plus nettes et plus pixelisées.',
+        kmeansPalettePreview: 'Aperçu de la palette',
+        pickerOuterLayer: 'Couche externe',
+        pickerInnerLayer: 'Base',
+        symmetryFix: {
+            button: 'Corriger l’asymétrie',
+            buttonHint: 'Corrige l’asymétrie gauche-droite des reliefs de la couche externe',
+            modalTitle: 'Corriger l’asymétrie gauche-droite de la couche externe',
+            modalSubtitle: 'Extrude les voxels miroirs manquants de la couche externe à partir de la texture de couche interne au même emplacement (exclut la face avant de la tête ; conserve les pixels externes et internes existants).',
+            scopeLabel: 'Portée de la correction',
+            scopeHead: 'Corriger l’asymétrie de la tête',
+            scopeFull: 'Corriger l’asymétrie de tout le corps',
+            previewAfter: 'Après correction',
+            previewBefore: 'Avant correction',
+            headSymmetric: 'Le relief de la couche externe de la tête est déjà symétrique gauche-droite.',
+            fullSymmetric: 'Le relief de la couche externe du corps entier est déjà symétrique gauche-droite.',
+            alreadySymmetricBadge: 'Symétrique',
+            addedVoxelsOne: '+1 voxel externe',
+            addedVoxelsMany: '+{count} voxels externes',
+            addedPixelsSummary: 'Extrude {voxels} voxels externes ({pixels} pixels). Action annulable.',
+            affectedParts: 'Parties corrigées',
+            groups: {
+                head: 'Tête',
+                body: 'Torse',
+                arms: 'Bras',
+                legs: 'Jambes',
+            },
+            apply: 'Appliquer la correction',
+            cancel: 'Annuler',
+            close: 'Fermer',
+        }
+    },
+    user: {
+        accountStatus: 'Statut du compte',
+        creativeMode: 'En ligne / Mode créatif',
+        priorityPoints: 'Points de priorité',
+        profile: 'Profil',
+        settings: 'Paramètres',
+        orders: 'Mes commandes',
+        credits: 'Crédits',
+        logout: 'Déconnexion',
+        regular: 'Standard',
+        proExpires: 'Expire le :',
+        renewViewPro: 'Voir PRO',
+        activatePro: 'Activer PRO',
+        language: 'Langue',
+        login: 'Connexion',
+        menuLoading: 'Chargement du menu du compte…',
+        retryProfile: 'Réessayer le chargement du profil',
+        googleSignInUnavailable: 'Connexion Google indisponible',
+        googleSignInLoading: 'Chargement de la connexion Google…',
+        notifications: {
+            title: 'Notifications',
+            systemNotification: 'Notification système',
+            markAllRead: 'Tout marquer comme lu',
+            empty: 'Aucune notification',
+            like: 'a aimé votre publication',
+            comment: 'a commenté votre publication',
+            reply: 'a répondu à votre commentaire',
+            dailyLoginReward: 'Récompense de connexion quotidienne reçue !',
+            monthlyLoginReward: 'Récompense de connexion mensuelle reçue !',
+            proReward: 'Crédits de cycle d’Adhésion Pro reçus !',
+            systemGift: 'Cadeau système : {reason}',
+            viewDetails: 'Voir les détails',
+            opensInNewTab: 'S’ouvre dans un nouvel onglet',
+            prev: 'Préc.',
+            next: 'Suiv.',
+            pageLabel: 'Page {page} sur {total}'
+        },
+        profileDialog: {
+            setupTitle: 'Configurez votre profil public',
+            setupHelp: 'Confirmez le pseudo et l’avatar visibles par les autres utilisateurs sur EntropyDrop.',
+            googleAccount: 'Compte Google',
+            visibleOnlyToYou: 'Seul vous pouvez voir les informations de votre compte Google ici. Vous choisissez ce que vous partagez sur votre profil public.',
+            nickname: 'Pseudo public',
+            nicknamePlaceholder: 'Saisissez un pseudo',
+            nicknameRequired: 'Saisissez un pseudo pour continuer.',
+            useGoogleName: 'Utiliser mon nom Google',
+            websiteAvatar: 'Avatar du site',
+            avatarPreview: 'Aperçu du profil public',
+            defaultAvatar: 'Avatar par défaut',
+            googleAvatar: 'Avatar Google',
+            characterAvatar: 'Avatar personnage',
+            googleSharingHint: 'Choisissez l’avatar Google pour afficher cette photo aux autres sur EntropyDrop.',
+            characterOverridesAvatar: 'Votre Personnage sert d’avatar public tant qu’il est défini. Le retirer rétablit l’avatar sélectionné ici.',
+            googleAvatarUnavailable: 'La photo de votre compte Google est indisponible. Choisissez l’avatar par défaut et réessayez.',
+            googleAvatarChanged: 'Votre photo Google a changé. Vérifiez la photo actuelle et sélectionnez-la à nouveau.',
+            useCurrentGoogleAvatar: 'Utiliser la photo Google actuelle',
+            confirmProfile: 'Confirmer et continuer',
+            saveProfile: 'Enregistrer le profil',
+            saving: 'Enregistrement…',
+            profileSaved: 'Profil enregistré.',
+            saveFailed: 'Impossible d’enregistrer votre profil. Veuillez réessayer.',
+            networkError: 'Erreur réseau. Veuillez réessayer.',
+            publicProfile: 'Profil public',
+            publicProfileHelp: 'Votre pseudo et votre avatar apparaissent dans les collections, sur les skins et dans la communauté.',
+            signInHelp: 'Connectez-vous avec Google pour modifier votre profil.',
+            characterReset: 'Personnage retiré. Votre avatar sélectionné a été rétabli.',
+            resetFailed: 'Impossible de retirer votre Personnage. Veuillez réessayer.',
+            myCharacter: 'Mon personnage',
+            resetCharacter: 'Retirer le personnage',
+            resettingCharacter: 'Suppression…',
+            setFromFigureModel: 'Ouvrez l’un de vos skins publics et choisissez Définir comme mon personnage dans son aperçu de figurine.',
+            noCharacterSet: 'Vous n’avez pas encore défini de personnage.',
+            openCollection: 'Ouvrir mes collections'
+        }
+    },
+    common: {
+        auto: 'Auto',
+        navigation: 'Navigation',
+        pageLoading: 'Chargement de la page...',
+        authRequired: 'Veuillez vous connecter',
+        connectError: 'Impossible de se connecter au serveur',
+        sessionExpired: 'Session expirée, veuillez vous reconnecter.',
+        requestFailed: 'Échec de la requête',
+        requestError: 'Erreur de requête',
+        networkError: 'Erreur réseau',
+        networkConnectFailed: 'Échec de la connexion réseau',
+        paymentUnderMaintenance: 'Le service de paiement est actuellement en maintenance. Veuillez réessayer plus tard.',
+        paymentUnderMaintenanceBtn: 'En maintenance'
+    },
+    placeholder: {
+        building: 'Module en construction',
+        soon: 'D’autres fonctionnalités arrivent bientôt...'
+    },
+    orders: {
+        support: 'Assistance et remboursements : ',
+        loading: 'Chargement...',
+        noOrders: 'Aucun enregistrement',
+        orderId: 'ID de commande',
+        orderTime: 'Date de commande',
+        payTime: 'Date de paiement',
+        shippingFee: 'Frais de livraison',
+        orderItems: 'Articles',
+        quantity: 'Quantité',
+        closePreview: 'Fermer',
+        subtotal: 'Sous-total',
+        stickerSkinName: 'Nom du skin enregistré',
+        legacyStickerSnapshot: 'Données d’autocollants récupérées depuis les archives existantes ; elles peuvent différer de la date d’origine de la commande.',
+        stickerSnapshotIncomplete: 'Les données d’autocollants sont incomplètes et nécessitent une vérification manuelle avant préparation.',
+        kitDetails: 'Détails du kit (par kit)',
+        currentKitSpecifications: 'Les spécifications n’ont pas été enregistrées lors de la commande. Les informations actuelles du catalogue sont affichées à titre indicatif.',
+        kitSpecificationsUnavailable: 'Aucune spécification de kit n’a été enregistrée pour cette commande.',
+        preview: 'Aperçu du modèle',
+        removeOne: 'Retirer un exemplaire',
+        confirmRemoveOne: 'Retirer un kit de cette commande ?',
+        subscription: 'Adhésion Pro',
+        creditPurchase: 'Achat de crédits',
+        purchasedCredits: '{credits} crédits',
+        partiallyRefunded: 'Partiellement remboursée',
+        receipt: {
+            download: 'Télécharger le reçu PDF',
+            preparing: 'Préparation du reçu…',
+            error: 'Impossible de télécharger le reçu. Réessayez ou contactez l’assistance.',
+            title: 'Reçu de paiement',
+            paymentStatus: 'Statut du paiement',
+            paymentMethod: 'Moyen de paiement',
+            stripeSession: 'Référence Stripe',
+            stripePaymentIntent: 'ID de paiement Stripe',
+            fulfillment: 'Exécution',
+            ddpNote: 'Expédié depuis Shanghai, Chine · US Delivered Duty Paid (droits d’importation inclus)',
+            description: 'Description',
+            unitPrice: 'Prix unitaire',
+            amount: 'Montant',
+            itemsSubtotal: 'Sous-total des articles',
+            discount: 'Remise',
+            totalPaid: 'Total payé',
+            originalPayment: 'Montant initialement payé',
+        },
+        requestRefund: 'Demander un remboursement',
+        refundEmailSubject: 'Demande de remboursement - Commande {orderId}',
+        refundEmailBody: 'Bonjour l’équipe d’assistance EntropyDrop,\n\nJe souhaite demander le remboursement de la commande suivante :\n- ID de commande : {orderId}\n- Article : {itemSummary}\n- Montant payé : {amount}\n- Référence Stripe : {stripeRef}\n- Motif : \n\nMerci.',
+        cancelOrder: 'Annuler la commande',
+        payNow: 'Payer maintenant',
+        payShipping: 'Payer la livraison',
+        creditsRedeemedBadge: 'CRÉDITS PRO',
+        creditsRedeemedAmount: '{credits} Crédits',
+        creditsRedeemedRefundNote: 'L’annulation restitue {credits} Crédits sur votre solde.',
+        paymentUnderMaintenance: 'Le service de paiement est en maintenance. Les commandes ne peuvent pas être payées pour le moment.',
+        openingPayment: 'Ouverture de Stripe Checkout…',
+        popupBlocked: 'Veuillez autoriser les fenêtres contextuelles pour ce site, puis réessayez.',
+        paymentFailed: 'Impossible de finaliser le paiement. Veuillez vérifier le statut de votre commande et réessayer.',
+        deleteOrder: 'Supprimer la commande',
+        loadMore: 'Charger plus',
+        confirmCancel: 'Voulez-vous vraiment annuler cette commande ?',
+        confirmDelete: 'Voulez-vous vraiment supprimer cet article ?',
+        confirmDeleteOrder: 'Cette action est irréversible. Voulez-vous vraiment supprimer cette commande ?',
+        cancelSuccess: 'Annulation réussie',
+        cancelFailed: 'Échec de l’annulation',
+        deleteSuccess: 'Suppression réussie',
+        deleteFailed: 'Échec de la suppression',
+        networkError: 'Veuillez vérifier votre connexion réseau',
+        tip: 'Info',
+        operationFailed: 'Échec de l’opération',
+        networkTitle: 'Erreur réseau',
+        addToOrderFailed: 'Impossible d’ajouter à la commande',
+        deleteItem: 'Supprimer l’article',
+        statuses: {
+            pending_payment: 'En attente',
+            paid: 'Payée',
+            shipping: 'Expédiée',
+            completed: 'Terminée',
+            cancelled: 'Annulée',
+            disputed: 'Contestée'
+        },
+        subscriptions: {
+            'pro-plus': 'Adhésion Pro-Plus',
+            'pro-max': 'Adhésion Pro-Max',
+            'pro-plus-1m': 'Adhésion Pro-Plus (1 mois)',
+            'pro-plus-3m': 'Adhésion Pro-Plus (3 mois)',
+            'pro-plus-1y': 'Adhésion Pro-Plus (1 an)',
+            'pro-max-1m': 'Adhésion Pro-Max (1 mois)',
+            'pro-max-3m': 'Adhésion Pro-Max (3 mois)',
+            'pro-max-1y': 'Adhésion Pro-Max (1 an)',
+            'pro-plus-30d': 'Adhésion Pro-Plus (1 mois)',
+            'pro-plus-90d': 'Adhésion Pro-Plus (3 mois)',
+            'pro-plus-360d': 'Adhésion Pro-Plus (1 an)',
+            'pro-plus-365d': 'Adhésion Pro-Plus (1 an)',
+            'pro-max-30d': 'Adhésion Pro-Max (1 mois)',
+            'pro-max-90d': 'Adhésion Pro-Max (3 mois)',
+            'pro-max-360d': 'Adhésion Pro-Max (1 an)',
+            'pro-max-365d': 'Adhésion Pro-Max (1 an)',
+            'pro-max-upgrade': 'Mise à niveau au prorata vers Pro-Max',
+            pro_1m: 'PRO - Mensuel',
+            pro_3m: 'PRO - 3 mois',
+            pro_6m: 'PRO - 6 mois',
+            pro_1y: 'PRO - 1 an'
+        },
+        shippingAddress: 'Adresse de livraison',
+        totalAmount: 'Montant total'
+    },
+    figurePrintTerms: {
+        versionLabel: 'Version',
+        effectiveDateLabel: 'En vigueur le',
+        sectionTitle: '18. Téléchargement de fichiers de produits personnalisés (y compris l’impression 3D)',
+        summary: 'Les téléchargements de fichiers de produits personnalisés sur ce site sont réservés à une fabrication personnelle et non commerciale. Sauf accord distinct, les fichiers obtenus via ce service (tels que STL, PNG d’autocollants et SVG de découpe) ne peuvent pas être utilisés pour vendre des fichiers ou des produits fabriqués, proposer des services payants d’impression ou de fabrication, ni promouvoir une entreprise.',
+        sections: [
+            {
+                title: '18.1 Champ d’application',
+                content: `La présente section s’applique aux fichiers que vous pouvez télécharger pour fabriquer vous-même des produits physiques personnalisés — tels que des fichiers de conversion de modèles, des maillages ou pièces 3D (par exemple STL, 3MF, OBJ), des fichiers d’autocollants ou de textures (par exemple PNG) et des fichiers de découpe (par exemple SVG) — mis à disposition par l’intermédiaire de nos outils de téléchargement pour la fabrication personnalisée, ainsi qu’aux fichiers destinés à d’autres procédés d’impression ou de fabrication que nous pourrions ajouter. Les commandes que vous passez auprès de nous pour des produits physiques personnalisés demeurent régies par la section 11 et par leurs conditions de commande.
+
+La connexion à un compte ou d’autres conditions d’éligibilité peuvent s’appliquer aux aperçus ou aux téléchargements selon ce qui est indiqué dans l’interface.`
+            },
+            {
+                title: '18.2 Usage non commercial',
+                content: `Ce service est exclusivement destiné à une fabrication personnelle et non commerciale. Sauf accord distinct, vous vous engagez à ne pas l’utiliser pour vendre des fichiers numériques ou des produits fabriqués à partir de ceux-ci, exploiter une activité payante d’impression ou de fabrication, promouvoir une entreprise ou à toute autre fin commerciale. Vous vous engagez également à ne pas utiliser à de telles fins les fichiers obtenus par l’intermédiaire de ce service (tels que les fichiers STL, PNG d’autocollants et SVG de découpe), ni des versions modifiées de ces fichiers.
+
+Une licence commerciale Pro constitue une licence commerciale numérique au titre de la section 6 et ne couvre pas l’utilisation commerciale des fichiers ou des produits obtenus via ce service de téléchargement.`
+            },
+            {
+                title: '18.3 Contenus et fichiers sources',
+                content: `Les skins sources conservent leurs licences existantes, notamment les licences CC valides, les autorisations de leurs auteurs ou les licences commerciales déjà détenues par un compte. Vous devez disposer des autorisations requises pour la conversion et la fabrication effectuées et continuer de respecter les obligations d’attribution, d’usage non commercial et les autres conditions applicables à la source. Le téléversement, la conversion ou le téléchargement n’opère aucun transfert de propriété, ne lève aucune restriction en amont et ne confère à la Plateforme aucun droit au-delà de l’autorisation dont elle dispose effectivement.
+
+La présente section régit votre utilisation du service de ce site web. Elle ne remplace pas les licences sources, ne soumet pas chaque résultat à une nouvelle licence de droit d’auteur non commerciale, ne révoque aucune autorisation valide et ne lie pas automatiquement les tiers qui obtiennent des contenus par d’autres voies. Un format de fichier ne confère pas en soi à la Plateforme l’intégralité des droits sur le fichier.`
+            },
+        ],
+    },
+    pro: {
+        title: 'Adhésion Pro',
+        benefits: 'Débloquez les avantages Pro',
+        plans: 'Choisissez votre formule',
+        currentPlan: 'Formule actuelle',
+        subscribe: 'Acheter {period}',
+        extend: 'Prolonger +{period}',
+        recommended: 'RECOMMANDÉ',
+        supportText: 'Assistance et remboursements : ',
+        successMessage: 'Adhésion Pro mise à jour ! Vos avantages Pro et vos crédits ont été ajoutés à votre compte.',
+        upgrade: 'Mettre à niveau les {days} jours restants',
+        upgradeConfirm: 'Mettre à niveau vos {days} jours Pro-Plus restants vers Pro-Max pour {price} USD (paiement unique via Stripe) ? Votre date d’expiration reste inchangée, vous recevez immédiatement +{credits} Crédits et les cycles suivants octroient +280 Crédits chacun.',
+        upgradeFreeFallbackNote: 'Il reste moins de 5 jours sur Pro-Plus — l’achat d’une nouvelle Adhésion Pro-Max met gratuitement à niveau vos jours restants et cumule la nouvelle durée.',
+        upgradeSummaryNote: 'Différence au prorata pour {days} jours restants (expiration inchangée) · +{credits} Crédits immédiatement · Cycles suivants : +280 Crédits/cycle.',
+        billingFootnote: 'Achat unique · Sans renouvellement automatique · 31 jours par mois (93 jours / 3 mois, 372 jours / an ; crédits bonus attribués tous les 31 jours) · Le % d’économie et les prix barrés sont calculés par rapport à l’achat direct des crédits bonus Pro équivalents ($1.00 = 10 Crédits) ·',
+        activeUntil: 'Actif jusqu’au {date} · Renouvellement manuel (aucun prélèvement automatique)',
+        nextProGrantInfo: 'Prochain bonus de cycle : {date} ({remaining} cycles restants)',
+        duration1m: '1 mois',
+        duration3m: '3 mois',
+        duration1y: '1 an',
+        saveBadge: 'Économisez {percent} %',
+        cannotDowngradeNote: 'Une Adhésion Pro-Max active ne peut pas être rétrogradée vers Pro-Plus avant son expiration.',
+        paymentUnderMaintenance: 'Le service de paiement est en maintenance. Les achats d’Adhésion Pro sont temporairement indisponibles.',
+        buyCreditsTip: 'Vous pouvez acheter des Crédits directement selon vos besoins.',
+        buyCreditsBtn: 'Acheter des Crédits directement',
+        monthlyCreditsFormulaTitle: 'Total de Crédits mensuels',
+        formulaPrefix: 'Formule :',
+        plansData: {
+            free: 'Gratuit',
+            pro_plus: 'Adhésion Pro-Plus',
+            pro_max: 'Adhésion Pro-Max',
+            month: 'Mois'
+        },
+        perks: {
+            free: {
+                title: 'Gratuit',
+                price: '0',
+                totalCreditsLabel: 'Crédits mensuels',
+                totalCreditsValue: '10 Crédits',
+                creditFormula: '10 crédits de connexion tous les 31 jours',
+                quota: 'Réclamez 10 crédits tous les 31 jours lors de la connexion',
+                figureRedeem: '',
+                collections: 'Collections publiques uniquement',
+                private: 'Aucun espace privé',
+                priority: 'Priorité standard',
+                experimental: 'Accès aux modèles de base',
+                commercial: 'Les skins générés sont mis à disposition de tous pour un usage non commercial sous licence CC BY-NC 4.0'
+            },
+            pro_plus: {
+                title: 'Pro-Plus',
+                price: '8',
+                totalCreditsLabel: 'Crédits mensuels',
+                totalCreditsValue: '100 Crédits',
+                creditFormula: '10 crédits de connexion + 90 crédits bonus Pro = 100 crédits',
+                quota: 'Recevez 90 crédits supplémentaires par cycle de 31 jours',
+                figureRedeem: 'Échangez des figurines 3D personnalisées contre 300 Crédits (hors livraison)',
+                collections: 'Prise en charge des collections privées',
+                private: 'Limite de 1 000 skins privés',
+                priority: 'File d’attente haute priorité',
+                experimental: 'Accès anticipé aux nouvelles fonctionnalités',
+                commercial: 'Les skins générés pendant la validité de l’adhésion bénéficient d’une licence commerciale numérique permanente.'
+            },
+            pro_max: {
+                title: 'Pro-Max',
+                price: '20',
+                totalCreditsLabel: 'Crédits mensuels',
+                totalCreditsValue: '290 Crédits',
+                creditFormula: '10 crédits de connexion + 280 crédits bonus Pro = 290 crédits',
+                quota: 'Recevez 280 crédits supplémentaires par cycle de 31 jours',
+                figureRedeem: 'Échangez des figurines 3D personnalisées contre 300 Crédits (hors livraison)',
+                collections: 'Prise en charge des collections privées',
+                private: 'Limite de 5 000 skins privés',
+                priority: 'File d’attente haute priorité',
+                experimental: 'Accès anticipé aux nouvelles fonctionnalités',
+                commercial: 'Les skins générés pendant la validité de l’adhésion bénéficient d’une licence commerciale numérique permanente.'
+            }
+        }
+    },
+    credits: {
+        pageTitle: 'Détails du solde de Crédits',
+        pageDesc: 'Consultez votre journal de crédits, incluant les ajouts de solde et la consommation liée aux générations.',
+        balanceLabel: 'Solde actuel',
+        topUpTitle: 'Acheter des Crédits',
+        supportText: 'Assistance et remboursements : ',
+        creditsFor: '{credits} Crédits',
+        stripeButton: 'Acheter',
+        waitingPayment: 'En attente de paiement...',
+        purchaseSuccess: 'Crédits ajoutés !',
+        purchaseSuccessMsg: '{credits} crédits ont été ajoutés à votre compte.',
+        paymentUnderMaintenance: 'Le service de paiement est en maintenance. Les achats de crédits sont temporairement indisponibles.',
+        tableTime: 'Date',
+        tableType: 'Type',
+        tableSource: 'Source / Description',
+        tableAmount: 'Montant',
+        loading: 'Chargement des transactions...',
+        empty: 'Aucun journal de crédits trouvé',
+        prevPage: 'PRÉC.',
+        nextPage: 'SUIV.',
+        pageInfo: 'PAGE {page} SUR {total}',
+        actionDailyLogin: 'Connexion quotidienne',
+        actionMonthlyLogin: 'Connexion mensuelle',
+        actionGeneration: 'Génération',
+        actionRefund: 'Remboursement',
+        actionSubscriptionGrant: 'Bonus d’Adhésion Pro',
+        actionPurchase: 'Achat',
+        actionSystemGift: 'Cadeau système',
+        actionDisputeHold: 'Retenue de litige',
+        actionDisputeWon: 'Litige résolu (rétabli)',
+        actionFigureRedemption: 'Échange de figurine',
+        actionFigureRedemptionRefund: 'Remboursement d’échange de figurine',
+        nextMonthlyRewardLabel: 'Prochain bonus de connexion mensuel (+10 Crédits)',
+        nextMonthlyRewardDays: 'Dans {days} jours',
+        nextMonthlyRewardDate: 'Disponible le {date}',
+        nextMonthlyRewardReady: 'Disponible dès maintenant à la connexion',
+        nextProGrantNotice: 'Prochain bonus de cycle Pro : {date} ({remaining} restant(s))',
+        purchasePolicyNotice: 'Les Crédits sont exclusivement destinés à un usage numérique sur la plateforme et aux échanges de figurines réservés aux membres Pro ; ils n’ont aucune valeur monétaire, ne peuvent être ni transférés ni retirés et ne sont pas remboursables, sauf erreur de facturation ou défaillance confirmée.',
+        exchangeRateHint: '$1.00 USD = 10 Crédits · Min $5 / Max $200 USD',
+        customAmountLabel: 'Personnalisé',
+        customAmountLegend: 'Choisir le montant de recharge',
+        customAmountRangeError: 'Saisissez un montant entier en dollars compris entre $5 et $200 USD.',
+        proUpsell: {
+            textFree: 'Économisez jusqu’à 42 % par rapport à l’achat direct de Crédits avec l’Adhésion Pro — plus les droits commerciaux et avantages.',
+            textActive: 'Prolongez votre Adhésion Pro pour économiser jusqu’à 42 % par rapport à l’achat direct de Crédits.',
+            ctaFree: 'Voir l’Adhésion Pro',
+            ctaActive: 'Prolonger / Passer au niveau supérieur',
+        },
+        paySummaryText: 'Payez ${amount} USD pour recevoir {credits} Crédits',
+        bestValueBadge: 'MEILLEUR RAPPORT',
+        tabTopUp: 'Recharge instantanée',
+        tabEarn: 'Comment gagner',
+        tabHistory: 'Historique des transactions',
+        quickTopUpBtn: 'Recharger maintenant',
+        minAmountNotice: 'Le montant minimum d’achat est de $5.00 USD',
+        earnSubtitle: 'Découvrez tous les moyens d’accumuler des crédits pour vos créations et usages numériques.',
+        earnMonthlyTitle: 'Bonus de connexion mensuel',
+        earnMonthlyReward: '+10 Crédits / 31 jours',
+        earnMonthlyDesc: 'Recevez automatiquement 10 crédits lors de votre connexion tous les 31 jours à compter de votre réclamation précédente, ouvert à tous les utilisateurs.',
+        earnMonthlyBtn: 'Commencer à générer',
+        earnProTitle: 'Crédits de cycle d’Adhésion Pro',
+        earnProReward: '+90 ~ 280 Crédits / 31 jours',
+        earnProDesc: 'L’Adhésion Pro-Plus attribue +90 crédits tous les 31 jours ; Pro-Max attribue +280 crédits tous les 31 jours à votre date de cycle personnelle, avec files prioritaires et échanges de figurines contre 300 Crédits.',
+        earnProBtn: 'Découvrir l’Adhésion Pro',
+        earnBugTitle: 'Signalement de bug',
+        earnBugReward: '+100 ~ 600 Crédits',
+        earnBugDesc: 'Vous avez trouvé un bug système, un défaut d’affichage ou une vulnérabilité ? Contactez-nous par e-mail avec les étapes de reproduction. Les signalements vérifiés sont récompensés de 100 à 600 Crédits.',
+        earnBugBtn: 'Contacter par e-mail',
+        earnFeedbackTitle: 'Retours et suggestions',
+        earnFeedbackReward: '+100 ~ 600 Crédits / Adopté',
+        earnFeedbackDesc: 'Partagez des retours constructifs ou des suggestions de fonctionnalités par e-mail ou sur notre communauté Discord. Une fois évalués et adoptés par l’équipe, vous recevrez 100 à 600 Crédits.',
+        earnFeedbackBtn: 'Envoyer un retour par e-mail',
+        earnFeedbackDiscordBtn: 'Communauté Discord',
+        filterAll: 'Tout',
+        filterIncome: 'Entrants (+)',
+        filterExpense: 'Sortants (-)',
+        logsTitle: 'Historique des transactions',
+        totalLogs: '{total} entrées',
+    },
+    modal: {
+        payOrder: 'Payer la commande',
+        cancel: 'Annuler',
+        confirm: 'Confirmer',
+        paySuccess: 'Paiement réussi',
+        payFailed: 'Échec du paiement',
+        loadingConfig: 'Chargement de la configuration...',
+        processingPayment: 'Traitement du paiement...',
+    },
+    address: {
+        requiredFields: 'Les champs marqués d’un * sont obligatoires.',
+        usOnlyHint: 'Les commandes de figurines physiques sont actuellement expédiées uniquement vers les États-Unis (US) en mode DDP (droits d’importation inclus).',
+        recipientName: 'Nom complet du destinataire',
+        completeAddress: 'Complétez le nom du destinataire et l’adresse de livraison avant d’ajouter ce kit.',
+        selectState: 'Sélectionnez un État ou une province',
+        validation: {
+            required: 'Veuillez renseigner ce champ.',
+            country_invalid: 'Veuillez sélectionner un pays ou une région dans la liste.',
+            country_unsupported: 'Les commandes de figurines physiques sont actuellement expédiées uniquement vers les États-Unis (US).',
+            state_invalid: 'Veuillez sélectionner un État ou une province valide.',
+            postal_unused: 'Cette destination n’utilise pas de code postal. Veuillez laisser ce champ vide.',
+            postal_format: 'Saisissez un code postal valide, par exemple {example}.',
+            street_length: 'L’adresse doit tenir sur deux lignes de 300 caractères maximum chacune.',
+            too_long: 'Utilisez au maximum {limit} caractères.',
+        },
+        managerTitle: 'Adresse de livraison',
+        addAddress: 'Ajouter une adresse',
+        editAddress: 'Modifier l’adresse',
+        deleteAddress: 'Supprimer l’adresse',
+        country: 'Pays ou région',
+        searchCountry: 'Rechercher par nom ou code pays',
+        noMatchingCountries: 'Aucun pays ou région correspondant',
+        zipCode: 'Code postal / ZIP',
+        phone: 'Téléphone de contact',
+        phonePrefix: 'Indicatif',
+        phoneNumber: 'Numéro de téléphone',
+        selectPhonePrefix: 'Choisir l’indicatif',
+        state: 'État / province / région',
+        city: 'Ville',
+        detailAddress: 'Adresse',
+        setDefault: 'Définir par défaut',
+        save: 'Enregistrer',
+        addedCount: 'Ajoutées : {count}/10',
+        addNew: 'Ajouter',
+        noAddresses: 'Aucune adresse',
+        maxAddresses: 'Maximum 10 adresses autorisées',
+        fillAllFields: 'Veuillez renseigner un pays ou une région, une ville, une adresse et un numéro de téléphone.',
+        saveFailed: 'Échec de l’enregistrement',
+        confirmDelete: 'Voulez-vous vraiment supprimer cette adresse ?'
+    },
+    terms: {
+        title: 'Conditions d’utilisation et Politique de confidentialité',
+        intro: 'Bienvenue sur notre service ! Avant de commencer, veuillez lire nos Conditions d’utilisation et notre Politique de confidentialité, y compris les conditions applicables aux produits physiques personnalisés (sections 11 et 18) et la portée numérique des licences commerciales Pro (section 6).',
+        decline: 'Refuser et quitter',
+        agree: 'Accepter et continuer',
+        tos: 'Conditions d’utilisation',
+        privacy: 'Politique de confidentialité'
+    },
+    shippingRefundPolicy: {
+        title: 'Politique de livraison, retours et remboursements d’EntropyDrop',
+        lastUpdatedLabel: 'Dernière mise à jour',
+        lastUpdated: TERMS_OF_SERVICE_VERSION,
+        sections: [
+            {
+                title: '1. Champ d’application',
+                content: `La présente politique s’applique aux achats effectués auprès d’EntropyDrop LLC (« EntropyDrop », « nous ») via entropydrop.com et nos applications associées : articles numériques (Crédits, Adhésions Pro, pass ou abonnements et autres services numériques) ainsi que produits physiques personnalisés (tels que figurines de collection imprimées en 3D, kits et produits dérivés). Elle fait partie intégrante des Conditions d’utilisation. Les prix sont indiqués et facturés en dollars américains (USD) ou dans une autre devise prise en charge affichée lors du paiement.`
+            },
+            {
+                title: '2. Paiements, devise, taxes et droits d’importation',
+                content: `Les paiements sont traités par nos prestataires de services de paiement tiers pris en charge (tels que Stripe), comme indiqué lors du paiement. Nous ne recevons ni ne stockons le numéro complet de votre carte bancaire.
+
+Le total dû comprend le prix de l’article, les frais de livraison applicables ainsi que toutes les taxes ou droits affichés lors du paiement (ou, pour les échanges éligibles en Crédits, le montant en Crédits applicable majoré des frais facturés au paiement, tels que la livraison). Pour les expéditions internationales, le fait qu’une commande soit expédiée en rendu droits acquittés (DDP — droits d’importation, tarifs douaniers et dédouanement inclus lors du paiement) ou en rendu au lieu de destination (DAP/DDU — taxes d’importation, droits ou frais de douane à destination à la charge du destinataire lors de la livraison) dépend de la destination et du mode d’expédition, et est précisé lors du paiement.`
+            },
+            {
+                title: '3. Achats numériques',
+                content: `Crédits : une fois achetés, les Crédits ne sont pas remboursables, sauf en cas d’erreur de facturation, de double facturation ou de défaillance de la Plateforme confirmée par nos soins. Les Crédits restitués à la suite d’une génération échouée sont régis par la section 5 des Conditions d’utilisation, et les Crédits échangés pour des commandes de produits physiques personnalisés sont régis par les sections 4, 6 et 7 ci-dessous.
+
+Adhésions Pro et abonnements : les formules payantes (telles que les Adhésions Pro, pass ou abonnements) sont proposées selon le niveau, la durée, le modèle de facturation (adhésion ponctuelle à renouvellement manuel ou, lorsqu’il est proposé, abonnement récurrent), les conditions de mise à niveau ou de rétrogradation et le calendrier des Crédits bonus affichés sur la page d’achat et lors du paiement. Les adhésions ponctuelles à renouvellement manuel ne se renouvellent jamais automatiquement. Si un abonnement récurrent est proposé et sélectionné, sa fréquence de renouvellement et ses modalités de résiliation sont précisées avant l’achat. Une fois une période de formule payante ou une mise à niveau activée, elle ne fait en principe l’objet d’aucun remboursement ni calcul au prorata pour la durée non utilisée, sauf erreur de facturation, double facturation ou disposition légale impérative contraire.
+
+Pour demander un remboursement au titre de l’une de ces exceptions, utilisez l’option de remboursement ou d’assistance sur votre page Commandes ou contactez support@entropydrop.com dans un délai de 14 jours suivant la facturation.`
+            },
+            {
+                title: '4. Produits physiques personnalisés : commandes et annulation',
+                content: `Les commandes payées font l’objet d’une vérification par nos soins avant la mise en production. Si une commande est refusée, toute somme payée est intégralement remboursée sur le moyen de paiement d’origine, tous les Crédits échangés sont recrédités sur votre solde de compte et le motif vous est communiqué dans votre messagerie sur le site ou par e-mail.
+
+Vous pouvez annuler une commande impayée depuis votre page Commandes. Après paiement, contactez support@entropydrop.com ; nous ne pouvons annuler et rembourser la commande que si la production n’a pas encore commencé. Une fois la production lancée, la commande ne peut plus être annulée, sauf dans les cas prévus à la section 6.`
+            },
+            {
+                title: '5. Expédition et provenance',
+                content: `Les produits physiques personnalisés sont fabriqués et expédiés depuis nos installations de production et d’exécution désignées (notamment Shanghai, Chine, ou tout autre lieu d’expédition indiqué sur la page produit ou de commande) vers les destinations prises en charge affichées lors du paiement. Les modes d’expédition disponibles, les frais de livraison et les conditions fiscales et douanières (telles que DDP ou DAP/DDU) sont affichés lors du paiement avant règlement.
+
+Les délais estimés de production et d’acheminement varient selon le produit, le mode d’expédition et la destination, et sont indiqués sur la page produit ou lors du paiement. Tous les délais sont des estimations et non des garanties ; ils peuvent être affectés par le volume de production, les contrôles douaniers, les transporteurs et des événements indépendants de notre volonté. Lorsqu’un envoi suivi s’applique, le transporteur et le numéro de suivi apparaissent sur votre commande dès la remise du colis au transporteur.
+
+Veuillez fournir une adresse de livraison complète, exacte et livrable dans une destination prise en charge (les boîtes postales ou certaines zones isolées peuvent ne pas être desservies, sauf mention contraire lors du paiement). Nous ne pouvons pas garantir la modification d’adresse après expédition, et les frais de réexpédition d’un colis retourné, retardé ou perdu en raison d’une adresse inexacte, incomplète ou non livrable restent à la charge de l’acheteur.
+
+Les destinations de livraison prises en charge peuvent évoluer ponctuellement. Nous n’expédions jamais vers une destination ni à une personne soumise à des sanctions ou restrictions à l’exportation applicables.`
+            },
+            {
+                title: '6. Retours et commandes présentant un problème',
+                content: `Les produits personnalisés sont fabriqués sur commande. Sauf disposition légale impérative contraire, ils ne peuvent être ni retournés ni remboursés en cas de simple changement d’avis.
+
+Si votre produit arrive endommagé, défectueux, incomplet ou substantiellement différent de votre commande, envoyez un e-mail à support@entropydrop.com dans un délai de 14 jours suivant la livraison en indiquant votre numéro de commande et en joignant des photos nettes. Après examen, nous refabriquerons ou remplacerons l’article, ou rembourserons tout ou partie du montant concerné. Nous prenons en charge les frais de livraison de tout article refabriqué, remplacé ou réexpédié. Nous pouvons vous demander de retourner l’article ; le cas échéant, nous fournissons les instructions et prenons en charge les frais de retour.
+
+Si votre colis n’est pas arrivé dans les 30 jours suivant l’expédition (ou dans tout délai estimatif de transit plus long affiché lors du paiement), contactez-nous. Nous vérifierons auprès du transporteur et réexpédierons ou rembourserons la commande.
+
+Aucune disposition de la présente politique ne limite les droits impératifs dont vous bénéficiez en vertu du droit de la consommation applicable.`
+            },
+            {
+                title: '7. Remboursements',
+                content: `Tout remboursement monétaire approuvé est restitué sur le moyen de paiement d’origine via le prestataire de paiement applicable (tel que Stripe), et nous le déclenchons dans les 5 jours ouvrés suivant son approbation. Votre banque, l’émetteur de votre carte ou votre prestataire de paiement détermine le délai d’apparition sur votre relevé, généralement sous 5 à 10 jours ouvrés. Pour les commandes éligibles payées en tout ou partie en Crédits, tout remboursement de Crédits approuvé est recrédité sur le solde de votre compte.
+
+Le remboursement couvre le montant (et/ou les Crédits) effectivement payé pour l’article concerné, ainsi que les frais de livraison lorsque l’ensemble de la commande est remboursé ou que le problème nous est imputable. Les remises promotionnelles ne sont pas versées en espèces.`
+            },
+            {
+                title: '8. Contestations de paiement',
+                content: `Si vous ne reconnaissez pas un débit ou rencontrez un problème avec une commande, contactez d’abord support@entropydrop.com. Nous répondons sous 2 jours ouvrés.
+
+Si vous engagez un litige ou une rétrofacturation auprès de votre banque, de l’émetteur de votre carte ou d’un prestataire de paiement (tel que Stripe), nous pouvons communiquer en réponse les justificatifs de commande, de livraison et d’échanges, et suspendre la commande concernée, les Crédits, les avantages de formule payante ou le compte pendant l’examen. Les avantages obtenus grâce à un paiement annulé peuvent être révoqués. Nous pouvons refuser les commandes ultérieures provenant de comptes introduisant de manière répétée des contestations infondées.`
+            },
+            {
+                title: '9. Promotions',
+                content: `Une promotion globale sur la boutique s’applique uniquement selon les conditions décrites au moment où elle est proposée et, sauf mention contraire, uniquement au sous-total des produits physiques personnalisés (hors frais de livraison).
+
+Les remises n’ont aucune valeur monétaire, ne sont pas cessibles et ne sont pas cumulables avec d’autres offres, sauf mention expresse. Nous pouvons mettre fin à une promotion ou la modifier, et annuler toute remise obtenue par abus ou erreur. En cas de remboursement d’une commande, vous recevez le montant effectivement payé.`
+            },
+            {
+                title: '10. Restrictions légales et à l’exportation',
+                content: `Vous ne pouvez ni commander ni recevoir de produits via les Services si vous ou la destination faites l’objet de sanctions ou de restrictions à l’exportation applicables, notamment celles des États-Unis. Nous pouvons refuser, annuler et rembourser toute commande dont nous estimons raisonnablement qu’elle enfreint ces lois.`
+            },
+            {
+                title: '11. Contact',
+                content: `EntropyDrop LLC, société à responsabilité limitée (limited liability company) de l’État du Wyoming
+Adresse enregistrée : 30 N Gould St Ste N, Sheridan, WY 82801, USA
+Lieu principal de fabrication et d’expédition : Shanghai, Chine (et autres centres d’exécution désignés indiqués lors du paiement ou sur votre commande)
+E-mail : support@entropydrop.com
+Veuillez indiquer votre numéro de commande ainsi que l’adresse e-mail associée à votre compte.
+
+EntropyDrop LLC est le vendeur et le fabricant des produits personnalisés vendus via les Services et n’est ni Mojang ni Microsoft. PRODUIT MINECRAFT NON OFFICIEL. NON APPROUVÉ PAR MOJANG OU MICROSOFT NI ASSOCIÉ À EUX.`
+            }
+        ]
+    },
+    termsOfService: {
+        title: 'Conditions d’utilisation d’EntropyDrop',
+        lastUpdatedLabel: 'Dernière mise à jour',
+        lastUpdated: TERMS_OF_SERVICE_VERSION,
+        sections: [
+            {
+                title: '1. Acceptation et champ d’application',
+                content: `Les Services sont exploités par EntropyDrop LLC, une société à responsabilité limitée (limited liability company) de l’État du Wyoming (« EntropyDrop », « nous », « notre » ou la « Plateforme »). Veuillez lire attentivement les présentes Conditions avant de créer un compte, d’effectuer un achat ou d’utiliser EntropyDrop, en particulier les dispositions relatives aux contenus publics, à la propriété intellectuelle, aux services payants et aux limitations de responsabilité.
+
+En cliquant sur « Accepter et continuer », en créant un compte, en achetant un Service ou en continuant à utiliser EntropyDrop, vous reconnaissez avoir lu, compris et accepté les présentes Conditions ainsi que la Politique de confidentialité. Si vous ne les acceptez pas, cessez d’utiliser les Services.
+
+Les « Services » englobent le site web entropydrop.com, ses sous-domaines et les applications de bureau, mobiles ou clientes associées, ainsi que leurs outils de génération, d’édition et de conversion par IA d’images, de skins de personnages de jeu et de modèles 3D ; le stockage, l’affichage, la recherche, les collections, les mentions « J’aime » et le partage de contenus ; les forums et fonctionnalités communautaires ; les relations d’amitié, le chat Space, les messages directs et autres fonctionnalités sociales ; le monde multijoueur EntropyDrop Space, l’édition de mondes, les entités programmables et la place de marché de ressources ; les agents IA, les API développeur, les Crédits, les Adhésions Pro et abonnements, les produits physiques personnalisés (y compris l’impression 3D) ; ainsi que toute autre fonctionnalité connexe que nous pourrions introduire. Certaines fonctionnalités peuvent être expérimentales ou soumises à des règles supplémentaires affichées dans l’interface concernée, la documentation API ou la console développeur.
+
+EntropyDrop est un service indépendant. PRODUIT MINECRAFT NON OFFICIEL. NON APPROUVÉ PAR MOJANG OU MICROSOFT NI ASSOCIÉ À EUX. « Minecraft » et « Mojang » sont des marques déposées de leurs propriétaires respectifs.`
+            },
+            {
+                title: '2. Éligibilité et mineurs',
+                content: `Les Services s’adressent de manière générale aux utilisateurs âgés d’au moins 14 ans (ou de tout âge minimum supérieur requis par les lois de votre juridiction).
+
+Les utilisateurs de moins de 18 ans doivent consulter les présentes Conditions, utiliser les Services et effectuer des achats avec le consentement et sous la supervision d’un parent ou d’un tuteur légal. Les responsables légaux doivent encadrer raisonnablement le temps d’utilisation, les interactions et les achats du mineur.
+
+Nous ne proposons pas sciemment de services de compte aux enfants de moins de 14 ans (ou n’ayant pas atteint l’âge minimum applicable dans leur juridiction). Si nous apprenons avoir collecté les données personnelles d’un enfant sans autorisation parentale valide, nous les supprimerons ou prendrons les mesures de protection nécessaires. Si nous autorisons ultérieurement des utilisateurs plus jeunes à accéder à un Service donné, nous publierons des règles distinctes de confidentialité pour les enfants et recueillerons le consentement du représentant légal.
+
+Vous ne pouvez ni effectuer d’achats via les Services ni faire expédier de produits si vous ou la destination êtes soumis à des sanctions ou restrictions à l’exportation applicables, notamment celles des États-Unis.`
+            },
+            {
+                title: '3. Comptes et sécurité',
+                content: `Vous pouvez actuellement vous connecter à l’aide d’un compte Google ou d’une autre méthode prise en charge. Vous devez fournir des informations exactes que vous êtes autorisé à utiliser, protéger vos identifiants de connexion, vous abstenir de louer, vendre, céder ou partager votre compte, vous abstenir d’usurper l’identité d’autrui ou du personnel de la Plateforme, et nous contacter rapidement si vous constatez un accès non autorisé ou une activité suspecte.
+
+Dans la mesure autorisée par la loi, vous êtes responsable des pertes résultant d’un défaut de sécurisation de votre compte, d’un partage volontaire d’identifiants ou de l’utilisation d’un service tiers non sécurisé.`
+            },
+            {
+                title: '4. Services d’IA, agents IA, API et résultats générés',
+                content: `Les résultats d’IA sont probabilistes et incertains. Nous ne garantissons pas qu’un résultat sera exact, unique, exempt d’erreur ou conforme à vos attentes ; qu’il pourra bénéficier d’une protection au titre de la propriété intellectuelle ; qu’il différera des résultats fournis à d’autres utilisateurs ; qu’il conviendra à un usage commercial, industriel, critique pour la sécurité ou professionnel particulier ; ni qu’il fonctionnera sur toute plateforme tierce.
+
+Un futur agent IA pourra, sur vos instructions, lire le contexte que vous choisissez de lui fournir, générer ou exécuter du code, appeler des outils, des API ou des services tiers, et créer, modifier, publier ou supprimer des contenus ou objets dans Space. Un agent peut mal interpréter une instruction, produire un résultat inexact ou entreprendre une action involontaire. Vérifiez la portée des autorisations d’un agent avant de l’autoriser, et vérifiez et confirmez les paiements, publications, suppressions, communications externes, modifications de données importantes et autres actions difficilement réversibles avant leur exécution. Les actions d’un agent autorisées via votre compte sont généralement réputées effectuées à votre initiative. Nous pouvons exiger une confirmation supplémentaire, restreindre les permissions ou mettre l’exécution en pause pour les outils à risque plus élevé.
+
+Si nous mettons à disposition des API développeur, vous devez respecter la documentation API et protéger vos clés API. Les requêtes, consommations et frais associés à votre clé sont généralement imputés à votre compte. Vous ne pouvez pas partager, publier, vendre ou détourner une clé ; contourner les limites de débit, de quota, de facturation, d’autorisation ou de sécurité ; ni revendre, relayer ou fournir l’API d’une manière qui se substitue directement au Service EntropyDrop sans autorisation écrite. Nous pouvons fixer ou modifier les limites de modèle, débit, concurrence, quota, taille de fichier, contexte et autres limites techniques pour des raisons de sécurité, de capacité et d’usage équitable, et mettre à niveau ou retirer les anciennes versions d’API. Nous fournirons un préavis lorsque cela est raisonnablement possible pour les changements majeurs incompatibles.
+
+Avant de publier, vendre, exploiter commercialement ou vous appuyer sur un contenu généré, un résultat d’agent ou une sortie d’API, vous devez vérifier son contenu, son adéquation technique et son statut juridique. Ne vous y fiez pas comme base unique pour des décisions médicales, juridiques, financières, liées à la sécurité des personnes ou à fort impact. Il vous incombe d’obtenir toute autorisation nécessaire pour tout contenu impliquant l’image d’une personne, une marque, un personnage, un bâtiment, une œuvre artistique ou tout autre élément appartenant à un tiers.`
+            },
+            {
+                title: '5. Crédits, formules payantes et objets virtuels',
+                content: `Les Crédits sont des avantages numériques utilisables uniquement pour les fonctionnalités EntropyDrop désignées, les objets ou ressources virtuels de Space et les échanges ou remises éligibles sur des produits physiques personnalisés tels qu’affichés dans les Services. Les Crédits ne constituent pas une monnaie, n’ont aucune valeur monétaire et ne peuvent généralement pas être transférés, vendus, convertis en espèces ni échangés en dehors de la Plateforme. Sauf indication contraire sur la page d’achat, l’acquisition d’un objet virtuel ne confère qu’un droit limité d’utilisation au sein des Services selon les règles affichées ; elle ne transfère aucun droit de propriété intellectuelle ni aucun droit de propriété sur un bien réel. Les objets virtuels ne peuvent être ni convertis en espèces ni échangés en dehors de la Plateforme.
+
+Si une génération échoue en raison d’une défaillance technique confirmée par nos soins, ou si un achat sur la place de marché pour lequel des Crédits ont été débités n’est pas livré en raison d’une défaillance de la Plateforme, nous pouvons restituer les Crédits correspondants. Les Crédits utilisés pour une génération correctement traitée ou un objet virtuel dûment livré ne sont généralement pas remboursables, sauf indication contraire sur la page d’achat, erreur systémique de la Plateforme ou obligation légale applicable. Les Crédits échangés pour une commande de produit physique personnalisé sont régis par notre Politique de livraison, retours et remboursements.
+
+Les formules payantes (telles que les Adhésions Pro, pass ou abonnements) sont traitées via nos prestataires de paiement pris en charge (tels que Stripe) selon le niveau, la durée, le type de facturation (adhésion ponctuelle à renouvellement manuel ou, lorsqu’il est proposé, abonnement récurrent), les règles de mise à niveau ou de rétrogradation et le calendrier des Crédits bonus affichés sur la page d’achat et lors du paiement. Les adhésions ponctuelles à renouvellement manuel ne se renouvellent jamais automatiquement ; si un abonnement récurrent est proposé et choisi, ses modalités de renouvellement et de résiliation sont communiquées avant l’achat. Sauf disposition contraire de la page d’achat, des règles du prestataire de paiement ou d’une règle impérative applicable, une période de formule payante ou une mise à niveau déjà commencée ne fait généralement l’objet d’aucun calcul au prorata ni remboursement au titre de la durée non utilisée.
+
+Les services d’agent IA ou d’API peuvent être facturés selon le nombre de requêtes, le volume d’entrées et de sorties, le temps de calcul, les appels d’outils, le stockage, la bande passante ou tout autre indicateur affiché sur la page d’achat ou dans la console développeur. Les frais facturés par des outils ou services tiers peuvent être facturés séparément par ces fournisseurs. Sauf erreur de facturation, double facturation, défaillance confirmée du Service ou autre exception applicable, l’utilisation d’un agent ou d’une API effectivement traitée n’est généralement pas remboursable.
+
+Nous pouvons modifier les tarifs, les allocations ou les fonctionnalités des formules. Nous fournirons un préavis raisonnable en cas de modification substantielle des tarifs de renouvellement ou des avantages essentiels. Nous pouvons révoquer les Crédits, avantages de formule payante ou ressources virtuelles obtenus par fraude, rétrofacturation, exploitation d’une faille ou tout autre moyen irrégulier.
+
+Les remboursements, annulations, expéditions et contestations de paiement sont précisés dans notre Politique de livraison, retours et remboursements (publiée sur notre site web, actuellement à l’adresse entropydrop.com/skin/refund-policy).`
+            },
+            {
+                title: '6. Licences applicables aux œuvres générées',
+                content: `Dans la mesure où vous détenez les droits correspondants, vous conservez vos droits sur les contenus que vous créez de manière indépendante et téléversez. Le téléversement d’un contenu n’entraîne pas automatiquement un transfert de propriété au profit d’EntropyDrop.
+
+Les œuvres générées dans le cadre de la formule gratuite sont proposées sous licence CC BY-NC 4.0. Dans la mesure où EntropyDrop peut accorder les droits correspondants, l’utilisateur à l’origine de la génération et les autres utilisateurs peuvent, sous réserve d’attribution, les utiliser, copier, partager et adapter à des fins personnelles, éducatives, de recherche ou à toute autre fin non commerciale. Elles ne peuvent être utilisées ni directement ni indirectement dans le cadre de ventes commerciales, de promotions commerciales, de projets rémunérés ou d’autres activités lucratives.
+
+Pour une œuvre générée pendant une période active d’Adhésion Pro, d’abonnement ou d’une autre formule payante expressément indiquée comme incluant des droits commerciaux, et qui n’est pas restreinte par une licence amont non commerciale ou inconnue, le compte qui l’a générée bénéficie d’une licence commerciale numérique perpétuelle, mondiale et non exclusive. Une licence commerciale numérique déjà obtenue demeure valable après l’expiration de la formule payante. Par « usage commercial numérique », on entend l’exploitation commerciale de l’œuvre elle-même sous forme numérique, par exemple dans des jeux, serveurs, vidéos, sites web et autres contenus ou services numériques. Cette licence ne s’étend ni aux biens physiques, ni aux produits physiques personnalisés (y compris les produits imprimés en 3D), ni aux fichiers obtenus via le service de téléchargement de fichiers de produits personnalisés (voir section 18), sauf accord distinct. Si l’œuvre est Publique, les autres utilisateurs reçoivent uniquement la licence non commerciale CC BY-NC 4.0 ; l’affichage public, la consultation ou la possibilité de téléchargement ne leur confère aucun droit d’exploitation commerciale.
+
+Les modifications manuelles héritent des droits dont dispose le compte qui effectue la modification. Vous conservez vos droits de créateur d’origine et vos licences commerciales numériques de compte existantes lorsque vous modifiez votre propre œuvre, même si le public reçoit une licence non commerciale. Lorsque votre autorisation découle uniquement de la licence CC BY-NC 4.0 d’une source, toute modification ou regénération demeure non commerciale. Des droits sources inconnus restent inconnus. Les nouvelles générations par IA dépendent à la fois de la formule en cours et des autorisations de la source ; détenir une formule payante ne lève pas les restrictions liées à la source.
+
+Les imports dans l’éditeur et les téléversements dans les Collections restent soumis aux autorisations de leur source. Téléverser ou modifier manuellement un skin n’accorde pas de nouvelle licence commerciale EntropyDrop. Les images de référence utilisées pour la génération par IA sont également soumises aux autorisations de leur source ; toute déclaration de provenance proposée dans ce parcours enregistre uniquement votre affirmation et n’établit ni la propriété ni la libération de droits de tiers.
+
+Avant tout nouvel enregistrement ou toute nouvelle génération en mode Public, vous devez confirmer disposer des droits nécessaires pour partager l’œuvre sous licence CC BY-NC 4.0. Cette licence publique est enregistrée séparément de vos propres droits d’utilisation. L’enregistrement en mode Privé n’accorde aucun nouvel accès public ni aucune licence d’utilisation publique. Ajouter un skin à une collection ou déplacer un raccourci de collection ne modifie ni ses droits sources ni sa visibilité. Les œuvres antérieures conservent leurs licences enregistrées, y compris « Licence inconnue ». Une licence CC BY-NC 4.0 valide est irrévocable ; la suppression d’une œuvre ne retire pas une licence déjà valablement reçue par un tiers.
+
+Ces licences ne couvrent que les droits qu’EntropyDrop, la personne ayant téléversé le contenu ou un autre concédant est en mesure d’accorder, et excluent les marques déposées, personnages, droits à l’image, œuvres protégées et autres droits de tiers. La protection éventuelle d’un résultat d’IA par la propriété intellectuelle peut dépendre de la juridiction, de l’apport créatif humain et de l’œuvre concernée.
+
+Les résultats produits via un agent IA ou une API sont régis par la licence indiquée pour la formule applicable, la documentation API ou la console développeur au moment de la requête. Sauf mention contraire, les mêmes règles s’appliquent qu’aux résultats comparables générés directement sous le même compte et la même formule payante.
+
+En raison de la nature de l’IA, d’autres utilisateurs peuvent obtenir des résultats identiques ou similaires. Nous ne garantissons aucun droit d’exclusivité du seul fait que vous avez généré ou utilisé un résultat donné.`
+            },
+            {
+                title: '7. Contenus publics, contenus privés et licence accordée à la Plateforme',
+                content: `Les paramètres de visibilité (tels que Public ou Privé) sont choisis selon les options prises en charge par la fonctionnalité concernée ; pour certains types de contenus (tels que les skins), la visibilité peut être verrouillée dès la création selon ce qui est indiqué dans l’interface. Lorsque vous enregistrez une œuvre en mode « Public », son résultat, son prompt, son image source, ses résultats de traitement intermédiaires, le nom d’auteur, l’avatar, les paramètres du modèle et les interactions publiques associées peuvent être consultés, affichés ou téléchargés par toute personne via les pages, liens partagés ou interfaces publiques. Ne rendez pas public un contenu comportant des pièces d’identité, coordonnées personnelles, photographies privées, informations sur des mineurs ou d’autres informations sensibles.
+
+Pour les Contenus publics, outre la licence publique entre utilisateurs affichée sur la page de détail de l’œuvre, vous accordez à EntropyDrop une licence mondiale, non exclusive, gratuite et pouvant faire l’objet de sous-licences afin de stocker, reproduire, transformer et afficher le contenu ; fournir les fonctionnalités de recherche, partage, recommandation, création dérivée et communauté ; procéder aux contrôles de sécurité, à la modération et au traitement des atteintes aux droits ; assurer la promotion raisonnable des Services ; et évaluer, ajuster (fine-tuning) ou entraîner des modèles à partir des Contenus publics expressément identifiés comme éligibles à l’amélioration des modèles. Le statut Public d’une œuvre est indépendant de la licence du créateur ; une licence commerciale réservée au créateur affichée sur la page de détail ne s’étend pas aux autres utilisateurs du simple fait que l’œuvre est Publique.
+
+Dans la mesure où vous détenez les droits nécessaires, vous autorisez également EntropyDrop à fabriquer des produits physiques basés sur vos Contenus publics, tels que des figurines, autocollants et kits, ainsi qu’à les vendre et les expédier aux utilisateurs qui les commandent via les Services pour leur usage personnel et non commercial, avec l’attribution affichée dans les Services. Cette autorisation couvre uniquement la fabrication et l’exécution de ces commandes par EntropyDrop et ne confère à l’acheteur aucun droit commercial. Les commandes passées avant la suppression d’une œuvre peuvent néanmoins être honorées.
+
+Si vous supprimez un Contenu public, nous cesserons de l’utiliser pour de nouveaux affichages publics et de nouveaux cycles d’entraînement. Toutefois, les contenus déjà utilisés dans un entraînement de modèle achevé peuvent ne pas être séparables ni extractibles rétroactivement des paramètres du modèle, et les droits déjà valablement acquis par des tiers en vertu d’une licence publique irrévocable ne sont pas affectés, sauf disposition impérative contraire.
+
+Les messages directs, les discussions limitées à des participants déterminés et les informations d’amis non publiques sont également traités comme des Contenus privés. Les Contenus privés sont utilisés uniquement pour assurer la génération, le stockage, l’édition, le téléchargement, la remise de messages, la sécurité et l’assistance technique nécessaire. Sans votre autorisation distincte, nous n’afficherons pas publiquement les Contenus privés, ne les communiquerons pas à d’autres utilisateurs ordinaires que les destinataires ou participants que vous désignez, et ne les utiliserons pas pour l’ajustement ou l’entraînement de modèles. Le personnel autorisé et les prestataires de services peuvent traiter des Contenus privés selon le strict principe du besoin d’en connaître afin de finaliser une génération ou remettre un message, répondre à un signalement ou incident de sécurité, examiner un problème que vous signalez ou remplir une obligation nécessaire.`
+            },
+            {
+                title: '8. Fonctionnalités sociales, monde multijoueur Space et place de marché',
+                content: `À l’avenir, la Plateforme pourra proposer des demandes d’amis, des listes d’amis, le blocage, le chat Space, les messages directs et d’autres fonctionnalités sociales sur le site principal ou dans Space. Respectez les choix des autres utilisateurs. Vous ne pouvez pas contourner un refus ou un blocage en envoyant de manière répétée des demandes ou des messages ou en changeant de compte. Nous ne garantissons ni l’identité, ni les déclarations, ni les intentions d’un autre utilisateur. Si vous êtes confronté à du harcèlement, une fraude, des menaces ou un contenu inapproprié, cessez toute interaction et utilisez les outils de blocage, de signalement ou d’assistance disponibles.
+
+Les discussions de monde, de canal, de groupe ou de proximité dans Space peuvent être visibles par les autres participants dans l’audience concernée. Les messages directs ne sont généralement affichés qu’aux destinataires que vous sélectionnez, mais « direct » ou « privé » ne signifie pas chiffré de bout en bout, sauf indication expresse du produit. Un destinataire peut enregistrer, capturer, transférer ou signaler un message. N’envoyez pas de mots de passe, clés API, informations de paiement, pièces d’identité, localisations précises ou toute autre information que vous ne souhaitez pas voir conservée par le destinataire.
+
+Space est un environnement multijoueur partagé. Les autres joueurs peuvent voir en temps réel votre nom d’affichage, l’apparence de votre personnage, votre position, vos actions, vos modifications de monde et vos ressources publiques. Vos modifications de terrain ou de structures peuvent être fusionnées avec celles d’autres joueurs. Afin de préserver l’intégrité du monde, répondre aux abus et protéger les créations d’autres utilisateurs, certaines modifications déjà intégrées dans un monde partagé peuvent demeurer sous forme anonymisée après la suppression d’un compte.
+
+Les ensembles de blocs, entités, palettes de couleurs, scripts et autres ressources que vous publiez sur la place de marché Space sont régis par la licence et les règles d’utilisation affichées dans l’interface de publication ou sur la page de détail de la ressource. Nous pouvons modifier les licences disponibles pour les publications futures ou mettre à jour les règles de la place de marché, sans toutefois révoquer les licences ou droits d’utilisation déjà légalement acquis par d’autres utilisateurs.
+
+À l’avenir, la place de marché Space pourra permettre aux utilisateurs d’utiliser des Crédits pour obtenir des objets virtuels, des ressources ou des droits d’utilisation associés. Le prix, les fonctionnalités, la portée de la licence, la durée de disponibilité, les restrictions de transfert et les autres conditions affichées sur la page de détail de la ressource au moment de l’achat s’appliquent. L’achat d’un objet virtuel ne transfère pas les droits de propriété intellectuelle appartenant à l’éditeur ou à un autre titulaire de droits.
+
+Vous devez vous assurer que les scripts et ressources publiés ne contiennent aucun code malveillant, porte dérobée, collecte de données dissimulée ni élément portant atteinte aux droits de tiers.`
+            },
+            {
+                title: '9. Conduite communautaire et usages interdits',
+                content: `Il vous est interdit d’utiliser les Services pour :
+
+• Publier des contenus illicites, sexuellement explicites, relevant de l’exploitation de mineurs, terroristes, haineux, extrêmement violents, frauduleux ou portant atteinte aux droits d’autrui ;
+• Harceler, menacer, traquer, insulter, discriminer ou divulguer les informations privées d’une autre personne ;
+• Envoyer en masse ou de façon répétée des demandes d’amis, messages directs, publicités, promotions, liens d’hameçonnage, escroqueries ou autres spams non sollicités ;
+• Solliciter, contraindre ou tromper un mineur pour obtenir des informations sensibles, du contenu intime, des coordonnées hors plateforme ou le faire participer à des interactions sexuelles inappropriées ;
+• Utiliser l’image, l’œuvre, la marque, le secret d’affaires ou les données personnelles d’un tiers sans autorisation ;
+• Créer ou diffuser des programmes de triche, modifications non autorisées, scripts malveillants, virus ou codes destructeurs ;
+• Contourner l’authentification, les contrôles d’accès, les restrictions de contenu, les mécanismes de paiement ou les mesures de sécurité ;
+• Accéder sans autorisation aux serveurs, comptes, réseaux ou bases de données, les sonder, les attaquer ou les perturber ;
+• Utiliser des bots, robots d’indexation ou scripts automatisés pour des inscriptions en masse, un engagement artificiel, l’accaparement de ressources, une utilisation anormale d’API ou une consommation excessive de ressources de calcul ;
+• Divulguer, vendre ou détourner une clé API ; contourner les limites de débit, de quota, de facturation, d’autorisation ou de sécurité d’une API ; ou revendre ou relayer une API sans autorisation ;
+• Utiliser un agent IA ou une API pour envoyer du spam, manipuler autrui, automatiser des fraudes, attaquer ou surveiller des systèmes, ou effectuer toute autre action non autorisée ;
+• Extraire automatiquement (scraping), copier en miroir, télécharger en masse ou redistribuer des données de la Plateforme, des contenus publics ou des modèles sans autorisation écrite ;
+• Usurper l’identité d’une autre personne ou induire autrement les utilisateurs en erreur ; ou
+• Utiliser les Services d’une autre manière portant gravement atteinte à la Plateforme ou à ses utilisateurs.
+
+La recherche licite en sécurité, l’interopérabilité expressément autorisée et le code expressément publié sous licence open source ne sont pas restreints de manière déraisonnable, mais demeurent soumis à la licence applicable et aux bonnes pratiques de divulgation responsable.`
+            },
+            {
+                title: '10. Modération et mesures relatives aux comptes',
+                content: `Sur la base des règles applicables, des signalements d’utilisateurs et d’évaluations raisonnables de sécurité, nous pouvons réduire la diffusion d’un contenu, restreindre les interactions, masquer temporairement ou supprimer un contenu, retirer une ressource, limiter des fonctionnalités, suspendre ou résilier un compte, ou conserver les preuves nécessaires.
+
+Afin de remettre les messages, filtrer le spam et les liens malveillants, traiter les signalements, enquêter sur les fraudes ou incidents de sécurité et remplir nos obligations nécessaires, nous pouvons recourir à des systèmes automatisés et à du personnel autorisé pour examiner les comptes, relations d’amitié, discussions ou messages directs concernés selon le principe du besoin d’en connaître. Lorsqu’un message direct est signalé, nous pouvons recevoir le message signalé, le contexte environnant nécessaire et les informations de compte associées.
+
+Nous pouvons intervenir immédiatement et sans préavis face à un risque de sécurité urgent, un contenu manifestement illicite, une fraude, une attaque, une tricherie ou un abus à grande échelle. Si vous estimez qu’une mesure a été prise par erreur, vous pouvez faire appel en écrivant à support@entropydrop.com.`
+            },
+            {
+                title: '11. Produits physiques personnalisés',
+                content: `Sauf mention contraire sur la page produit, les produits physiques personnalisés d’EntropyDrop (y compris les figurines et kits imprimés en 3D) sont conçus comme des « objets de collection 14+ » ou articles de loisir, et non comme des jouets pour enfants ; ils ne conviennent pas aux nourrissons ni aux jeunes enfants.
+
+Les produits personnalisés sont fabriqués à partir du modèle que vous sélectionnez ou téléversez. Des différences raisonnables peuvent exister entre l’aperçu à l’écran et le produit physique en raison des procédés d’impression ou de fabrication, des matériaux, des autocollants, du rendu des couleurs à l’écran et de l’assemblage manuel. Les produits personnalisés sont fabriqués sur commande et, sauf disposition légale contraire, ne sont ni retournables ni remboursables en cas de simple changement d’avis. Vous pouvez néanmoins demander une réparation, une refabrication, un remplacement, un retour ou un remboursement si le produit présente un défaut qualité grave, est incorrect ou incomplet, a été endommagé pendant le transport ou ne correspond substantiellement pas à la commande.
+
+Une fois la production lancée, une commande ne peut généralement plus être annulée, sauf obligation légale ou accord contraire de notre part. Les délais de production et de livraison sont estimatifs et peuvent être affectés par la destination, les douanes, les transporteurs ou des événements échappant à notre contrôle raisonnable. Les modalités d’expédition, de retour et de remboursement sont détaillées dans notre Politique de livraison, retours et remboursements (publiée sur notre site web, actuellement à l’adresse entropydrop.com/skin/refund-policy).
+
+Vous pouvez commander des produits personnalisés à partir de vos propres œuvres ou d’œuvres Publiques d’autres utilisateurs. Un produit fabriqué à partir de l’œuvre Publique d’un autre utilisateur est strictement réservé à votre usage personnel et non commercial et ne peut être ni revendu ni exploité commercialement. Les droits de l’auteur sur l’œuvre ne vous sont pas transférés.
+
+L’achat d’un objet physique vous confère la propriété matérielle de cet objet mais ne transfère aucun droit de tiers sur les personnages, œuvres graphiques ou autres éléments protégés qu’il incorpore. Vous assumez la responsabilité des contenus personnalisés et de toute revente mettant en cause des droits de tiers. Les produits personnalisés doivent être fabriqués à partir d’œuvres originales ou d’œuvres que vous êtes autorisé à utiliser. EntropyDrop ne fournit ni personnages officiels Minecraft ni autres ressources officielles Minecraft.
+
+EntropyDrop LLC est le vendeur et le fabricant des produits personnalisés vendus via les Services. Elle n’est ni Mojang ni Microsoft, et Mojang et Microsoft ne sont pas responsables de ces produits ni de leur vente. PRODUIT MINECRAFT NON OFFICIEL. NON APPROUVÉ PAR MOJANG OU MICROSOFT NI ASSOCIÉ À EUX.`
+            },
+            {
+                title: '12. Services tiers',
+                content: `EntropyDrop peut utiliser des services tiers ou y renvoyer, tels que Google Sign-In, des services d’analyse sans cookies, AWS, Stripe, YouTube, des transporteurs, des fournisseurs de modèles de fondation, des fournisseurs d’outils ou de connecteurs et des points de terminaison IA choisis par les utilisateurs.
+
+Lorsque vous autorisez un agent IA à appeler un outil tiers ou à connecter un compte externe, l’agent peut transmettre à ce tiers les instructions, contenus et éléments de contexte nécessaires à l’exécution de la tâche et recevoir des résultats en retour. Examinez la portée des autorisations et les conditions du tiers avant toute autorisation, et ne connectez que des comptes et données que vous êtes autorisé à utiliser.
+
+Les services tiers sont fournis de manière indépendante et régis par leurs propres conditions et pratiques de confidentialité. Nous fournirons une assistance raisonnable face aux problèmes causés par une interruption, une restriction, une mesure sur un compte ou un changement de politique d’un service tiers, mais nous ne contrôlons pas le comportement des tiers.`
+            },
+            {
+                title: '13. Évolution et disponibilité des Services',
+                content: `Nous pouvons modifier, suspendre ou interrompre tout ou partie des Services pour des motifs de mise à niveau, sécurité, maintenance, conformité, coût ou activité. En cas de modification substantielle des avantages essentiels des formules payantes, du traitement des données personnelles ou d’arrêt complet des Services, nous fournirons un préavis lorsque cela est raisonnablement possible et mettrons en place les mesures nécessaires d’exportation, de remboursement ou autres mesures applicables.
+
+Les fonctionnalités expérimentales peuvent perdre des données, voir leur compatibilité évoluer ou être arrêtées à tout moment. Ne vous appuyez pas sur une fonctionnalité expérimentale comme unique environnement critique de production. Les modèles IA, outils d’agent, champs d’API, formats de réponse et versions peuvent également évoluer avec les Services. Nous mettrons en place une documentation, un versionnage ou des périodes de migration lorsque cela est raisonnablement possible pour les changements majeurs incompatibles.`
+            },
+            {
+                title: '14. Exclusions de garantie',
+                content: `Dans la mesure autorisée par la loi, les Services sont fournis « en l’état » et « selon disponibilité ». Nous ne garantissons pas que les Services seront toujours ininterrompus, exempts d’erreur ou entièrement sécurisés, ni qu’un agent IA ou une API suivra toujours les instructions avec exactitude, restera compatible ou accomplira chaque tâche. Vous devez conserver vos propres sauvegardes de vos œuvres, fichiers sources et scripts importants, n’accorder aux agents que les autorisations minimales nécessaires et maintenir un contrôle humain ainsi que des mesures de récupération pour les actions importantes. Nous prenons des mesures raisonnables pour protéger les données, mais aucun service en ligne ne peut promettre une absence absolue de pannes ou de risques de sécurité.`
+            },
+            {
+                title: '15. Limitation de responsabilité et étendue des obligations',
+                content: `Dans toute la mesure permise par la loi applicable, EntropyDrop LLC ainsi que ses dirigeants, membres, employés et prestataires ne pourront être tenus responsables d’aucun dommage indirect, accessoire, spécial, consécutif ou punitif, ni d’aucune perte de bénéfices, de revenus, de données ou de clientèle découlant des Services ou liée à ceux-ci ; et la responsabilité globale cumulée d’EntropyDrop LLC pour l’ensemble des réclamations découlant des Services ou des présentes Conditions ou s’y rapportant ne saurait excéder le montant le plus élevé entre $100.00 USD et le montant total que vous avez effectivement versé à EntropyDrop LLC au cours des douze (12) mois précédant le fait générateur de la réclamation.
+
+Aucune limitation de responsabilité ne s’applique lorsque la loi l’interdit, notamment en cas de faute intentionnelle, faute lourde, préjudice corporel, fraude ou atteinte aux droits impératifs des consommateurs.
+
+Les présentes Conditions n’excluent ni ne restreignent aucun droit dont vous disposez pour déposer une réclamation, effectuer un signalement, recourir à une médiation, demander un remboursement, agir en justice ou exercer tout autre droit impératif de consommateur. La responsabilité découlant d’un manquement d’un utilisateur aux présentes Conditions, d’une atteinte aux droits de tiers ou d’une utilisation illicite des Services incombe à la partie responsable.`
+            },
+            {
+                title: '16. Résiliation du compte et traitement des données',
+                content: `Vous pouvez cesser d’utiliser les Services et demander la suppression de votre compte en contactant support@entropydrop.com.
+
+Après suppression, vous ne pourrez plus accéder à vos œuvres, Crédits, avantages de formules payantes, état dans Space, objets virtuels ou autres données de compte. Les registres de commandes, paiements, obligations fiscales, sécurité et litiges devant être conservés peuvent continuer à être stockés pendant la durée nécessaire.
+
+La résiliation n’affecte ni les obligations de paiement nées antérieurement, ni les licences ou droits d’utilisation valides déjà légalement obtenus par des tiers, ni la conservation nécessaire des preuves, ni les clauses destinées par nature à survivre.`
+            },
+            {
+                title: '17. Droit applicable, règlement des différends, mises à jour et contact',
+                content: `Les présentes Conditions ainsi que tout litige ou réclamation découlant des Services ou des présentes Conditions ou s’y rapportant sont régis par les lois de l’État du Wyoming et les lois fédérales applicables des États-Unis, sans égard aux règles de conflit de lois, sauf lorsque les dispositions impératives de protection des consommateurs de votre lieu de résidence en disposent autrement.
+
+Avant d’engager une procédure formelle, veuillez contacter support@entropydrop.com afin que les deux parties disposent de trente (30) jours pour rechercher de bonne foi un règlement amiable. Sauf si le droit impératif de la consommation vous accorde le droit de saisir les juridictions de votre résidence, tout litige non résolu relève de la compétence exclusive des tribunaux étatiques ou fédéraux situés dans le comté de Sheridan ou dans le District du Wyoming, États-Unis, et vous ainsi qu’EntropyDrop LLC acceptez la compétence personnelle et territoriale de ces juridictions. Si une disposition des présentes Conditions est jugée inapplicable, les autres dispositions demeurent pleinement en vigueur, et le fait de ne pas se prévaloir d’une clause ne vaut pas renonciation.
+
+Nous pouvons mettre à jour les présentes Conditions à mesure que les Services, notre activité ou les règles applicables évoluent. Nous vous informerons des modifications substantielles par un avis dans le produit, par e-mail ou par tout autre moyen raisonnable. Si une modification substantielle nécessite un nouveau consentement, nous le solliciterons avant son entrée en vigueur.
+
+Exploitant : EntropyDrop LLC (société à responsabilité limitée de l’État du Wyoming)
+Adresse enregistrée : 30 N Gould St Ste N, Sheridan, WY 82801, USA
+Opérations principales : Shanghai, Chine
+Produit : EntropyDrop
+Site web : entropydrop.com
+E-mail : support@entropydrop.com`
+            }
+        ]
+    },
+    privacyPolicy: {
+        title: 'Politique de confidentialité d’EntropyDrop',
+        lastUpdatedLabel: 'Dernière mise à jour',
+        lastUpdated: TERMS_OF_SERVICE_VERSION,
+        sections: [
+            {
+                title: '1. Champ d’application et responsable du traitement',
+                content: `EntropyDrop LLC est le responsable du traitement des informations personnelles traitées dans le cadre d’EntropyDrop. Nous traitons les informations personnelles de manière licite, loyale, transparente et uniquement dans la mesure raisonnablement nécessaire.
+
+La présente Politique s’applique au site web EntropyDrop, à ses sous-domaines et applications associées, aux services de génération par IA, aux agents IA et API développeur que nous pourrions proposer à l’avenir, aux fonctionnalités d’amis, de chat, de messages directs et autres fonctionnalités sociales, à la communauté, à Space, aux Adhésions Pro et abonnements, aux Crédits et aux services de produits personnalisés.`
+            },
+            {
+                title: '2. Informations que nous collectons',
+                content: `Selon les fonctionnalités que vous utilisez, nous pouvons traiter :
+
+• Données de navigation et d’accès : adresse IP, type de navigateur et d’appareil, langue, pages consultées, horodatages, données réseau et informations d’erreur, utilisés pour fournir les pages, assurer la sécurité, limiter la fréquence des requêtes, diagnostiquer les pannes et améliorer les Services ;
+• Données de compte et de connexion (telles que Google Sign-In ou d’autres méthodes de connexion prises en charge) : identifiant de compte fournisseur, adresse e-mail, nom du compte et avatar, utilisés pour créer et authentifier les comptes, envoyer des notifications et gérer les comptes ;
+• Données de profil : nom d’affichage, avatar, skin de personnage de jeu et type de modèle de personnage, utilisés pour l’attribution d’auteur, les profils communautaires et les personnages dans Space ;
+• Données de génération IA, d’édition et de licence : prompts, images sources, résultats, résultats intermédiaires, versions de modèles, paramètres, seeds, paramètres de visibilité, type et version de licence, horodatage d’attribution, titulaire de la licence commerciale, confirmation de licence d’import et retours, utilisés pour réaliser les générations, conserver l’historique, afficher et appliquer les licences, consigner les attributions, débiter les Crédits, pallier les échecs et améliorer les modèles ;
+• Données d’agent IA et d’API : conversations, instructions, contexte, fichiers et objets que vous choisissez de fournir ; appels d’outils et résultats retournés ; code généré ; journaux d’exécution et d’actions ; identifiants de clés API ; métadonnées de requêtes et de réponses ; utilisation, quotas, erreurs et journaux d’audit, utilisés pour comprendre les requêtes, exécuter les tâches, fournir les API, facturer l’utilisation, déboguer les incidents, auditer la sécurité et prévenir les abus ;
+• Données communautaires : publications, commentaires, images, liens vidéo, collections, mentions « J’aime », signalements et notifications, utilisés pour assurer les interactions communautaires, afficher les contenus et traiter les infractions ;
+• Données d’amis et de communication : demandes d’amis, listes d’amis, blocages, identifiants d’expéditeur et de destinataire, contenu et pièces jointes des chats et messages directs, Space ou canal concerné, statuts d’envoi, de remise et de lecture, horodatages, signalements et dossiers de modération, utilisés pour établir les liens d’amitié, transmettre et synchroniser les messages, permettre le blocage et le signalement, protéger la sécurité et prévenir les abus ;
+• Données Space : identifiants d’utilisateur et de joueur, identifiants de monde, position et état du personnage, modifications de monde, ressources publiques, scripts, fiches de la place de marché, achats, téléchargements et registres de droits sur les objets virtuels, utilisés pour la synchronisation multijoueur, la reprise après reconnexion, la persistance des mondes, le fonctionnement de la place de marché, la livraison d’objets virtuels et la prévention des abus ;
+• Données de formule payante, paiement et Crédits : formules, soldes et historique de Crédits, registres des Crédits utilisés pour des objets virtuels ou des échanges physiques éligibles, identifiants de session, de paiement et de formule fournis par le prestataire de paiement (tel que Stripe), statut de formule, montants payés et horodatages, utilisés pour le paiement, la délivrance des droits, le renouvellement, les remboursements, le rapprochement comptable et la prévention de la fraude (nous ne recevons ni ne stockons les numéros complets de carte, qui sont traités par nos prestataires de paiement) ;
+• Données relatives aux produits personnalisés : nom du destinataire, pays ou région, numéro de téléphone, code postal, État ou province, ville, adresse postale, modèle personnalisé, commande et statut d’expédition, utilisés pour la fabrication, la livraison, l’assistance et la conservation obligatoire des justificatifs ;
+• Données d’analyse : visites de pages, événements d’interaction, sources de provenance, type d’appareil et de navigateur et région approximative (nous utilisons des outils d’analyse respectueux de la vie privée et sans cookies qui ne déposent aucun cookie de suivi et ne collectent aucune donnée personnellement identifiable), utilisés pour comprendre l’usage et améliorer le produit ; et
+• Données d’assistance : adresse e-mail, contenu des messages, pièces jointes et horodatages des échanges, utilisés pour répondre aux questions, traiter les réclamations et assurer le service après-vente.
+
+Une image téléversée contenant un visage, une pièce d’identité, des informations de santé, une localisation précise, des données financières ou des informations relatives à un mineur peut contenir des données personnelles sensibles. Ne téléversez pas de tels contenus sauf si la fonctionnalité l’exige et que vous détenez toutes les autorisations nécessaires. Nous n’utilisons pas les photographies téléversées à des fins d’identification faciale.`
+            },
+            {
+                title: '3. Sources des informations',
+                content: `Nous recueillons des informations :
+
+• Directement auprès de vous lorsque vous vous inscrivez, remplissez un formulaire, téléversez ou créez du contenu, effectuez un achat ou nous contactez ;
+• Automatiquement lorsque vous utilisez le site web, une API ou Space ;
+• Auprès de tiers tels que Google, Stripe ou les transporteurs, sur la base de votre autorisation ou de votre transaction ; et
+• À partir des interactions d’autres utilisateurs, telles que les mentions « J’aime », commentaires, signalements ou réponses concernant vos contenus.`
+            },
+            {
+                title: '4. Finalités et bases du traitement',
+                content: `Nous ne traitons des informations personnelles que lorsque cela est nécessaire pour créer un compte, établir des liens d’amitié, acheminer des discussions ou messages directs, exécuter une génération, répondre à une requête API, accomplir une tâche d’agent que vous autorisez, fournir un monde multijoueur ou honorer une commande, une Adhésion Pro ou un abonnement ; lorsque vous avez donné votre consentement ou un consentement distinct ; pour satisfaire à des obligations nécessaires ; pour protéger les utilisateurs, la Plateforme ou le public contre les menaces à la sécurité des personnes ou des biens ; lorsque la loi l’autorise à des fins de cybersécurité, prévention de la fraude, dépannage et amélioration raisonnable du produit ; ou dans une mesure raisonnable lorsqu’il s’agit d’informations que vous avez rendues publiques ou qui l’ont été légalement.
+
+Le refus de fournir des informations facultatives n’affecte pas les fonctionnalités de base. Le refus de fournir des informations nécessaires à un Service donné peut empêcher ce Service de fonctionner.`
+            },
+            {
+                title: '5. Contenus publics et contenus privés',
+                content: `Si vous choisissez « Public », les résultats, images sources, résultats de traitement intermédiaires, prompts, titres, paramètres de modèle, liens de dérivation, type et statut de licence, nom d’affichage, avatar, skin de personnage, identifiant de l’utilisateur créateur, collections publiques, compteurs de « J’aime », contenus du forum, chats Space visibles dans le monde ou le canal et ressources de la place de marché Space peuvent être visibles par les participants concernés ou par toute personne. D’autres utilisateurs peuvent consulter, télécharger, capturer, partager, référencer ou redistribuer des Contenus publics en dehors de la Plateforme. Les copies précédemment enregistrées par des tiers peuvent échapper à notre contrôle après votre suppression du contenu, et une licence irrévocable déjà valablement reçue par un tiers peut demeurer effective.
+
+Dans le cadre de la formule gratuite, les contenus générés ne peuvent généralement être enregistrés qu’en mode Public et sont proposés à tous pour un usage non commercial sous licence CC BY-NC 4.0. Pour les skins enregistrés et générés, nous consignons les droits sources ou de compte applicables, la licence publique, la version de licence, l’horodatage d’attribution et l’œuvre associée. Les générations Pro éligibles peuvent bénéficier d’une licence commerciale réservée au créateur, sous réserve des restrictions sources ; le téléversement d’un skin n’accorde pas de droits commerciaux via Pro. Tout nouvel enregistrement ou toute nouvelle génération en mode Public requiert la confirmation du droit de partage sous licence CC BY-NC 4.0. Les imports antérieurs peuvent afficher « Licence inconnue ». Vérifiez la visibilité et l’avis de licence avant l’envoi, et ne téléversez ni photographies personnelles, ni informations sensibles, ni œuvre que vous n’êtes pas habilité à placer sous licence. Après information claire et autorisation appropriée, nous pouvons utiliser les Contenus publics, prompts et retours de qualité pour l’évaluation, l’ajustement ou l’entraînement des modèles.
+
+Les messages directs, les discussions limitées à des participants déterminés, les informations d’amis non publiques, les conversations avec des agents IA, les entrées d’API, le contexte que vous fournissez et les données privées obtenues via des outils sont traités comme des Contenus privés. Les Contenus privés ne sont pas affichés aux autres utilisateurs ordinaires en dehors des destinataires ou participants que vous sélectionnez et ne sont pas utilisés pour l’ajustement ou l’entraînement de modèles. Nous n’accédons aux Contenus privés que pour fournir la génération, répondre à une requête API, exécuter une tâche d’agent autorisée par vous, remettre des messages, assurer le stockage, l’édition et la sécurité, traiter un signalement ou un problème que vous soumettez, ou accomplir toute autre fonction nécessaire, sous réserve de contrôles d’accès.
+
+Le destinataire d’un message direct peut enregistrer, capturer, transférer ou signaler le contenu reçu. Lorsqu’un message est signalé, le contenu signalé, le contexte environnant nécessaire et les informations de compte associées peuvent être transmis aux modérateurs de la Plateforme. Les messages directs ne sont pas chiffrés de bout en bout, sauf indication expresse du produit.`
+            },
+            {
+                title: '6. Cookies, stockage navigateur et analyse d’audience',
+                content: `Nous utilisons un cookie protégé par HttpOnly pour la session de connexion renouvelable et localStorage pour un jeton d’accès de courte durée. Nous utilisons également localStorage, sessionStorage et IndexedDB pour les paramètres de langue, d’interface et de caméra ; les sacs à dos Space, palettes et modifications de monde non synchronisées ; les caches de ressources et états de session temporaires ; ainsi que les réglages de point de terminaison, de modèle et de contexte d’agent IA.
+
+Les clés API Space restent uniquement dans la session courante de la page et ne sont pas enregistrées dans localStorage. Lorsque vous utilisez un point de terminaison IA personnalisé, votre prompt, le contexte de jeu nécessaire et votre clé API sont envoyés directement par votre navigateur au fournisseur que vous sélectionnez et sont régis par la politique de confidentialité de ce fournisseur.
+
+Le site web utilise des services d’analyse respectueux de la vie privée et sans cookies qui ne déposent ni ne lisent aucun cookie de suivi et ne suivent pas les utilisateurs d’un site à l’autre. Par conséquent, le site n’utilise que des cookies strictement nécessaires à l’authentification et aux fonctions essentielles. Lorsque vous utilisez certaines fonctionnalités tierces, les fournisseurs tiers (tels que les prestataires de paiement comme Stripe, les services de connexion comme Google Sign-In et les plateformes multimédias intégrées comme YouTube) peuvent déposer des cookies ou identifiants similaires conformément à leurs propres pratiques.`
+            },
+            {
+                title: '7. Partage, prestataires de services et divulgation',
+                content: `Nous ne vendons pas d’informations personnelles et ne les fournissons pas à des tiers pour leur publicité comportementale indépendante.
+
+Pour fournir les Services, nous pouvons partager le strict minimum d’informations nécessaires avec : des fournisseurs d’identité et de connexion (tels que Google, utilisé pour la connexion au compte et non pour l’analyse d’audience du site) ; des prestataires d’analyse respectueux de la vie privée pour les statistiques agrégées sans cookies ; des fournisseurs d’infrastructure cloud et d’hébergement (tels qu’AWS) pour les serveurs, bases de données, stockage objet, diffusion de contenu et sauvegardes ; des prestataires de paiement (tels que Stripe) pour les paiements, formules payantes, remboursements, rapprochements et prévention de la fraude ; des plateformes vidéo ou médias intégrées (telles que YouTube) pour les vidéos publiques soumises par les utilisateurs ; des prestataires de production, logistique et expédition (y compris l’impression 3D) pour la fabrication et la livraison des produits physiques personnalisés ; des fournisseurs de modèles de fondation, points de terminaison IA, outils ou connecteurs pour une requête que vous soumettez ou une tâche d’agent que vous autorisez ; ainsi que des prestataires professionnels intervenant en sécurité, audit, conseil juridique ou opérations techniques nécessaires.
+
+Un agent ne doit se connecter à des services externes que dans le périmètre d’autorisation que vous avez approuvé. Les instructions, contenus, contextes et résultats d’outils nécessaires à l’exécution d’une tâche peuvent être échangés entre EntropyDrop et le tiers concerné. Vous pouvez mettre fin aux accès futurs en déconnectant un service, en révoquant l’autorisation ou en modifiant les permissions de l’agent, sans que cela n’affecte les traitements effectués avant la révocation.
+
+Lorsque vous envoyez une demande d’ami, un message de chat ou un message direct, votre nom d’affichage, avatar, identifiant de compte, message, pièce jointe et informations de statut nécessaires sont communiqués aux destinataires que vous sélectionnez ou relevant de l’audience indiquée de la fonctionnalité. Les destinataires sont responsables des informations qu’ils conservent ou repartagent de manière indépendante.
+
+Nous pouvons également procéder aux divulgations nécessaires en réponse à une demande gouvernementale autorisée, pour lutter contre la fraude, les attaques, les atteintes aux droits ou un incident de sécurité urgent, ou dans le cadre d’une fusion, restructuration ou cession d’actifs, sous réserve du maintien d’une protection appropriée par le destinataire.
+
+Les pages financières publiques publient uniquement des factures agrégées d’infrastructure cloud et des totaux mensuels d’exploitation par mois UTC, devise et catégorie. Les noms des clients, adresses e-mail, identifiants individuels de paiement et intitulés de transactions d’origine ne sont jamais publiés. Les écritures individuelles de rapprochement restent internes à des fins de réconciliation, remboursements, audits et obligations requises.`
+            },
+            {
+                title: '8. Traitements internationaux',
+                content: `Étant donné que nos prestataires de services (tels que Google, AWS, Stripe, YouTube, les transporteurs et les fournisseurs d’IA) peuvent opérer dans différents pays ou régions, vos informations peuvent être transférées ou stockées hors de votre pays ou région.
+
+Nous appliquons des mesures appropriées telles que la minimisation des données, des garanties contractuelles, des évaluations de sécurité, des certifications, des clauses contractuelles types ou un consentement distinct le cas échéant. Lorsque la loi l’exige, nous fournissons des informations sur le destinataire à l’étranger, la finalité du traitement, les catégories de données et les modalités disponibles pour exercer vos droits.`
+            },
+            {
+                title: '9. Conservation des données',
+                content: `Nous conservons les informations uniquement pendant la durée la plus courte raisonnablement nécessaire aux finalités décrites dans la présente Politique :
+
+• Données de compte : tant que le compte reste actif ; après une demande de suppression vérifiée, les systèmes principaux procèdent généralement à la suppression ou à l’anonymisation sous 30 jours ;
+• Historiques de génération et œuvres : jusqu’à ce que vous les supprimiez ou supprimiez votre compte ; les caches publics peuvent prendre jusqu’à 30 jours pour se mettre à jour ;
+• Conversations d’agent IA, contextes de tâches et journaux d’exécution : jusqu’à ce que vous supprimiez la tâche concernée, désactiviez l’historique correspondant ou supprimiez le compte ; les enregistrements nécessaires à la sécurité, à la facturation et à l’audit peuvent être conservés pendant la durée requise ;
+• Métadonnées de requêtes API, journaux d’usage et de sécurité : généralement pas plus de six mois ; les enregistrements nécessaires à la facturation, aux remboursements, aux litiges ou à la prévention des abus sont conservés pendant la durée nécessaire ;
+• Relations d’amitié et de blocage : jusqu’à ce que vous supprimiez la relation, supprimiez le compte ou que la fonctionnalité prenne fin ; les enregistrements nécessaires aux signalements, à la sécurité ou à la prévention du harcèlement répété peuvent être conservés pendant la durée nécessaire ;
+• Discussions et messages directs : pendant la durée indiquée dans le produit, ou jusqu’à ce que vous supprimiez un message, que la conversation concernée prenne fin ou que le compte soit supprimé ; les messages remis peuvent subsister dans le compte du destinataire, et les éléments de preuve de signalement ou dossiers de sécurité peuvent être conservés pendant la durée nécessaire ;
+• Sauvegardes système : généralement écrasées par rotation sous 90 jours ;
+• État de joueur Space : jusqu’à la suppression du compte ; les modifications de mondes partagés peuvent subsister sous forme anonymisée ;
+• Ressources de la place de marché Space et registres d’objets virtuels : tant qu’une ressource est publiée ou aussi longtemps que nécessaire pour fournir leurs droits aux acheteurs ou maintenir l’intégrité des transactions ; les liens d’identité de l’éditeur peuvent être retirés après la suppression du compte, tandis que les registres nécessaires de transactions et de droits peuvent être conservés ;
+• Journaux techniques et de sécurité : généralement pas plus de six mois, sauf si une durée supérieure est nécessaire pour un incident de sécurité actif ou une autre obligation applicable ;
+• Adresses de livraison : jusqu’à ce que vous supprimiez l’adresse ou le compte ;
+• Dossiers de commandes, paiements, remboursements et comptabilité : pendant les durées légales de conservation fiscale, comptable et de protection des consommateurs ;
+• Dossiers d’assistance : généralement pendant trois mois après résolution, sauf litige ou autre circonstance nécessitant une conservation plus longue ; et
+• Données locales du navigateur : sur votre appareil jusqu’à ce que vous effaciez les données du site ou désinstalliez l’application concernée.`
+            },
+            {
+                title: '10. Sécurité',
+                content: `Nous appliquons des mesures de protection adaptées aux risques, incluant le chiffrement en transit, le contrôle d’accès, la séparation du stockage public et privé, l’accès selon le moindre privilège, la journalisation et la surveillance, les sauvegardes, les mises à jour de sécurité et des obligations de confidentialité.
+
+Aucun service en ligne ne peut garantir une sécurité absolue. En cas de fuite, d’altération ou de perte d’informations personnelles susceptible de porter atteinte à vos intérêts, nous prendrons des mesures correctives et notifierons les utilisateurs concernés ainsi que les autorités compétentes conformément aux règles applicables.`
+            },
+            {
+                title: '11. Vos droits',
+                content: `Selon la réglementation applicable, vous pouvez demander l’accès à vos informations personnelles, leur copie ou leur exportation ; rectifier ou compléter des informations inexactes ; gérer vos amis, supprimer un lien d’amitié ou bloquer un autre utilisateur ; supprimer des messages lorsque le produit le permet, des œuvres, des adresses ou un compte ; retirer votre consentement ; limiter certains traitements ou vous y opposer ; fermer un compte ; demander une explication sur nos pratiques de traitement ; ou contester une décision concernant votre compte, vos contenus ou votre vie privée.
+
+Le retrait du consentement n’affecte pas la licéité des traitements effectués avant ce retrait. Vous pouvez exercer les droits disponibles via les fonctionnalités du produit ou en écrivant à support@entropydrop.com. Nous pouvons vérifier raisonnablement votre identité afin de protéger la sécurité du compte.`
+            },
+            {
+                title: '12. Mineurs',
+                content: `Nous ne proposons pas sciemment de services de compte aux enfants de moins de 14 ans (ou n’ayant pas atteint un âge minimum supérieur exigé par la loi applicable). Si vous avez atteint l’âge minimum mais avez moins de 18 ans, utilisez les Services avec le consentement et sous la supervision d’un parent ou d’un tuteur légal. Un tuteur légal peut nous contacter pour demander l’accès aux informations d’un mineur, leur rectification ou leur suppression.
+
+Si nous apprenons avoir collecté des informations auprès d’un enfant n’ayant pas atteint l’âge minimum applicable sans autorisation valide, nous cesserons rapidement le traitement et les supprimerons.`
+            },
+            {
+                title: '13. Mises à jour de la Politique et contact',
+                content: `Nous pouvons mettre à jour la présente Politique à mesure que nos fonctionnalités, nos prestataires ou les règles applicables évoluent. Nous vous informerons des modifications substantielles par un avis dans le produit, par e-mail ou par tout autre avis bien visible. Si un changement impliquant une nouvelle finalité de traitement, des informations personnelles sensibles, un affichage public, un entraînement de modèle ou un transfert international requiert un nouveau consentement, nous vous le demanderons à nouveau.
+
+Responsable du traitement : EntropyDrop LLC (société à responsabilité limitée de l’État du Wyoming)
+Adresse enregistrée : 30 N Gould St Ste N, Sheridan, WY 82801, USA
+Opérations principales : Shanghai, Chine
+Produit : EntropyDrop
+Site web : entropydrop.com
+E-mail : support@entropydrop.com`
+            }
+        ]
+    },
+    mcmodal: {
+        print: 'Impression 3D',
+        origami: 'Origami',
+        previewUnavailable: 'Aperçu indisponible',
+        editName: 'Modifier le nom',
+        noName: 'Sans nom',
+        author: 'Auteur',
+        relatedCollections: 'Collections associées',
+        derivedFrom: 'Dérivé de',
+        originalSkinDeleted: 'Skin d’origine supprimé',
+        derived: 'Dérivé',
+        allDerived: 'Tous les dérivés',
+        model: 'Modèle',
+        seed: 'Seed',
+        guidance: 'Guidage',
+        steps: 'Étapes',
+        id: 'ID',
+        created: 'Créé le',
+        report: 'Signaler',
+        reportTitle: 'Signaler ce contenu',
+        reportSuccess: 'Signalement envoyé, nous le vérifierons prochainement',
+        reasons: ['Contenu inapproprié', 'Plagiat / Atteinte aux droits', 'Spam', 'Autre'],
+        reportEmailSubject: 'Signalement de contenu',
+        loginToSeeMore: 'Connectez-vous pour voir plus de détails',
+        saveToCollection: 'Enregistrer dans une collection',
+        public: 'Public',
+        private: 'Privé',
+        noCollection: 'Aucune collection',
+        createCollection: 'Créer une collection',
+        confirm: 'Confirmer',
+        saving: 'Enregistrement...',
+        favorite: 'Favori',
+        share: 'Partager',
+        notFound: 'Skin introuvable ou supprimé',
+        linkCopied: 'Lien copié dans le presse-papiers',
+        privateWarning: 'Les éléments privés ne peuvent pas être enregistrés dans des collections publiques',
+        noPublicItems: 'Aucun élément public',
+        loading: 'Chargement...',
+        slimMode: 'Fin',
+        strongMode: 'Classique',
+        modelTempNotice: 'Aperçu temporaire uniquement. Pour modifier, cliquez sur',
+        modelTempNoticeEdit: 'Éditer',
+        feedbackTitle: 'Qualité de génération',
+        feedbackGood: 'Très réussi',
+        feedbackBad: 'Défaut visuel',
+        feedbackThanks: 'Merci pour votre retour ! Enregistré pour améliorer le modèle.',
+        discordPrompt: 'Vous souhaitez donner un avis détaillé ? Rejoignez notre ',
+        discordLinkText: 'Communauté Discord',
+        setMyCharacter: 'Définir comme mon personnage',
+        settingMyCharacter: 'Définition...',
+        setMyCharacterSuccess: 'Défini avec succès !',
+        setMyCharacterFailed: 'Échec de la définition',
+        setMyCharacterNetworkError: 'Erreur réseau, veuillez réessayer',
+        setMyCharacterRequirement: 'Seuls les skins publics que vous avez créés peuvent être définis comme votre personnage.',
+        licenseTitle: 'Licence',
+        licenseUnknown: 'Licence inconnue',
+        licenseUnknownDescription: 'Cette œuvre a été téléversée avant la mise en place du suivi des licences. EntropyDrop ne peut pas confirmer ses usages autorisés ; contactez l’auteur de l’import avant de l’utiliser.',
+        creatorCommercialLicense: 'Licence commerciale numérique créateur',
+        creatorCommercialDescription: 'Vous avez généré cette œuvre et détenez une licence commerciale numérique perpétuelle, mondiale et non exclusive.',
+        publicNonCommercialDescription: 'Toute personne peut utiliser, partager et adapter cette œuvre à des fins non commerciales avec attribution sous licence CC BY-NC 4.0.',
+        privateLicenseDescription: 'Cette œuvre est actuellement privée et n’est pas proposée à un nouvel accès public.',
+        publicDoesNotGrantCommercial: 'Votre licence commerciale numérique appartient uniquement au compte créateur. L’affichage public n’accorde pas de droits commerciaux aux autres utilisateurs.',
+        otherUserNoCommercial: 'Vous recevez uniquement la licence non commerciale CC BY-NC 4.0. La visibilité publique ou l’accès au téléchargement n’accorde aucun droit commercial.',
+        previousPublicLicense: 'Cette œuvre était précédemment publique. Les licences CC BY-NC 4.0 déjà valablement reçues restent valables.',
+        viewLicenseTerms: 'Consulter les conditions complètes CC BY-NC 4.0',
+        thirdPartyRightsNotice: 'La licence ne couvre que les droits que le concédant peut accorder et exclut les marques déposées, personnages, droits à l’image, œuvres protégées et autres droits de tiers.',
+        licenseViewDetails: 'Voir les détails',
+        licenseHideDetails: 'Masquer les détails',
+        creatorCommercialSummary: 'Vous détenez une licence commerciale numérique perpétuelle et mondiale.',
+        publicNonCommercialSummary: 'Gratuit pour un usage personnel et non commercial avec attribution sous CC BY-NC 4.0.',
+        otherUserCommercialSummary: 'Les droits commerciaux numériques appartiennent au créateur ; vous recevez une licence non commerciale CC BY-NC 4.0.',
+        unknownSummary: 'Importé avant la mise en place du système de licences ; contactez le créateur avant utilisation.'
+    },
+    space_authorize: {
+        "title": "Connecter votre agent à Space",
+        "intro": "Vérifiez que ce code correspond à celui affiché dans la conversation de votre agent, puis approuvez la connexion.",
+        "codeLabel": "Code d’appairage",
+        "review": "Examiner la demande",
+        "signIn": "Connectez-vous pour examiner cette connexion",
+        "signInHelp": "Utilisez votre compte EntropyDrop. La connexion n’approuve pas la demande.",
+        "loginFailed": "Échec de la connexion. Veuillez réessayer.",
+        "loginLoading": "Chargement de la connexion…",
+        "loginUnavailable": "La connexion est temporairement indisponible.",
+        "loading": "Chargement de la demande de connexion…",
+        "account": "Compte",
+        "agent": "Nom de l’agent",
+        "nameHelp": "Ce nom est fourni par l’agent demandeur. Vérifiez le code d’appairage pour identifier votre demande.",
+        "permissions": "Accès complet à Space",
+        "permissionHelp": "Cette connexion permet de lire votre position enregistrée, créer et modifier des entités inoccupées du monde, les démarrer ou les arrêter et construire le terrain. L’appartenance au monde, l’occupation d’exécution et les quotas restent applicables.",
+        "keyHelp": "Votre agent recevra automatiquement sa propre clé API. La clé reste valide sans copier d’identifiants.",
+        "expires": "Expiration de la demande",
+        "approve": "Autoriser l’agent",
+        "deny": "Refuser",
+        "working": "Enregistrement…",
+        "approved": "Connexion approuvée",
+        "approvedHelp": "Retournez vers votre agent. Il peut maintenant récupérer sa clé et poursuivre la construction. Vous n’avez rien à copier.",
+        "denied": "Connexion refusée",
+        "deniedHelp": "Aucune clé n’a été émise. Retournez vers votre agent si vous souhaitez lancer une autre demande.",
+        "expired": "Cette demande a expiré ou n’est pas valide. Demandez à votre agent d’initier une nouvelle connexion.",
+        "mismatch": "Cette demande a déjà été traitée par un autre compte. Demandez à votre agent d’initier une nouvelle connexion.",
+        "decided": "Une décision a déjà été prise pour cette demande. Actualisez son statut.",
+        "failed": "La demande n’a pas pu être traitée. Veuillez réessayer.",
+        "retry": "Réessayer",
+        "manage": "Gérer les agents connectés et les clés",
+        "back": "Retour à Space",
+        "manual": "Saisissez le code d’appairage affiché par votre agent."
+},
+    space_api_keys: {
+        "title": "Clés API Space",
+        "description": "Gérez les clés utilisées par vos agents pour accéder à Space. Les clés appartiennent à votre compte et peuvent aussi être gérées dans les paramètres en jeu.",
+        "signInTitle": "Connectez-vous pour gérer vos clés",
+        "signInHelp": "Utilisez le bouton de connexion dans la barre de navigation. Vous pouvez créer et gérer vos clés ici sans entrer dans un monde.",
+        "guideTitle": "Connecter votre agent",
+        "guideHelp": "Copiez le Prompt Agent, ouvrez le lien d’autorisation fourni par votre agent, vérifiez le code correspondant et approuvez. L’agent reçoit sa clé automatiquement.",
+        "runtimeHelp": "Les agents peuvent utiliser votre dernière position enregistrée, même lorsque vous êtes hors ligne. Gardez Space ouvert en ligne pour les entités exécutées dans le navigateur. localhost fonctionne uniquement pour les agents sur cette machine.",
+        "backend": "URL du backend",
+        "copyInstructions": "Copier les instructions de connexion",
+        "instructionsCopied": "Copié. Envoyez le prompt et votre demande de construction à votre agent.",
+        "copyFailed": "Échec de la copie. Sélectionnez et copiez le texte manuellement.",
+        "createTitle": "Avancé : créer une clé manuellement",
+        "nameLabel": "Nom de la clé",
+        "namePlaceholder": "ex. Mon agent de code",
+        "fullPermissions": "Toutes les permissions Space",
+        "permissionHelp": "Chaque clé dispose de toutes les permissions Space. L’appartenance au monde, l’occupation d’exécution et les quotas restent applicables. Arrêtez une entité avant de la modifier ; un autre point de terminaison actif ne peut pas être remplacé.",
+        "create": "Créer une clé",
+        "working": "En cours…",
+        "secretTitle": "Copiez votre nouvelle clé maintenant",
+        "secretHelp": "C’est la seule fois où la clé complète s’affiche. Conservez-la en lieu sûr ; elle disparaîtra lorsque vous quitterez cette page ou vous déconnecterez.",
+        "secretLabel": "Nouvelle clé API Space",
+        "copy": "Copier la clé",
+        "copied": "Clé API copiée.",
+        "dismiss": "Masquer la clé",
+        "listTitle": "Agents connectés et clés",
+        "refresh": "Actualiser",
+        "loading": "Chargement des clés…",
+        "empty": "Aucune connexion pour le moment. Copiez le prompt ci-dessous pour connecter votre agent.",
+        "created": "Créée le",
+        "lastUsed": "Dernière utilisation",
+        "never": "Jamais",
+        "revoke": "Révoquer",
+        "revokeTitle": "Révoquer cette clé API ?",
+        "revokeHelp": "Les agents utilisant « {name} » perdront l’accès. Cette clé ne pourra pas être restaurée ; vous pourrez en créer une nouvelle.",
+        "revoked": "Clé API révoquée.",
+        "keyLimit": "Ce compte a atteint la limite de 20 clés. Révoquez une clé inutilisée avant d’en créer une autre.",
+        "requestFailed": "La requête n’a pas pu aboutir. Actualisez la liste des clés pour vérifier le résultat avant de réessayer."
+},
+    space_page: {
+        title: 'EntropyDrop Space',
+        eyebrow: 'PROTOTYPE JOUABLE',
+        platform: 'WebGPU · Physique voxel · Mondes multijoueurs',
+        tagline: 'Construisez, programmez et explorez des mondes voxel ensemble',
+        description: 'Explorez Aether Archipelago, Nature et Copper Metropolis avec d’autres joueurs. Sculptez le terrain, assemblez des machines physiques, ajoutez des détails visuels et utilisez l’IA pour écrire leurs scripts de contrôle. Les modifications du monde et les entités sont enregistrées en ligne.',
+        primaryCta: 'Jouer',
+        offlineCta: 'Jouer hors ligne',
+        maintenanceCta: 'En ligne · En maintenance',
+        maintenanceNotice: 'Les serveurs en ligne de Space sont temporairement en maintenance. Vous pouvez toujours jouer en mode hors ligne.',
+        secondaryCta: 'Fonctionnalités clés',
+        worldCarousel: { label: 'Arrière-plan du monde', select: 'Afficher {world}' },
+        stats: {
+            scale: 'Micro-grille 0,125 m (8×8×8)',
+            physics: 'Corps rigides voxel',
+            programmable: 'Construction et scripts IA',
+            worlds: '3 mondes persistants'
+        },
+        heroPreview: {
+            title: 'Vue temps réel Space',
+            badge: 'VUE EN DIRECT',
+            status: 'VEILLE // 60 FPS'
+        },
+        featuresTitle: 'Mécaniques et systèmes clés',
+        featuresSubtitle: 'Sculptez à deux échelles, assemblez des machines mobiles et programmez-les avec l’aide de l’IA.',
+        features: [
+            {
+                tag: 'MICRO-GRILLE',
+                title: 'Micro-sculpture double échelle et géométrie 3D',
+                description: 'Construisez avec des blocs de 1 m et sculptez des micro-voxels de 0,125 m. Façonnez vos sélections avec des poignées 3D, remplissez-les ou recolorez-les en lot et peignez avec des couleurs unies, des dégradés ou des matériaux émissifs. L’outil Modélisation ajoute aux composants d’entités des cubes décoratifs déplaçables, orientables et redimensionnables.',
+                badge: 'Double échelle // TrueColor',
+                placeholderTitle: 'Capture de micro-sculpture et sélection 3D'
+            },
+            {
+                tag: 'PHYSIQUE VOXEL',
+                title: 'Construisez et animez des machines physiques',
+                description: 'Sélectionnez des blocs du monde et appuyez sur G pour assembler un corps rigide. Utilisez la Clé pour arrêter et soulever une entité, ou faites glisser ses poignées pour la déplacer et la faire pivoter. Faites un clic droit avec la Clé ou ouvrez le menu de la plaque d’entité pour l’exécution, la copie, la programmation et d’autres actions.',
+                badge: 'Corps rigide // Touche G / Glisser Clé',
+                placeholderTitle: 'Capture d’entitisation par sélection et collision physique'
+            },
+            {
+                tag: 'CONSTRUCTION IA & CONTRÔLE AUTO',
+                title: 'Construction assistée par IA et contrôle autonome',
+                description: 'Ouvrez AGENT BUILD pour connecter un agent externe et construire via spaceAPI. Visez une entité et appuyez sur C pour éditer ses composants ou demander à l’assistant du code contrôleur AssemblyScript. Vérifiez et appliquez le code, puis lancez l’entité pour tester son comportement.',
+                badge: 'Construction IA & Pilote auto // Touche C',
+                placeholderTitle: 'Capture du terminal de construction IA et contrôle autonome'
+            },
+            {
+                tag: 'MONDES & WEBGPU',
+                title: 'Trois mondes à explorer et façonner',
+                description: 'Commencez parmi les îles flottantes d’Aether Archipelago, explorez Nature ou bâtissez dans Copper Metropolis. Chaque monde conserve ses propres modifications de terrain et ses entités sur un tore continu. Le rendu WebGPU apporte éclairage, effets atmosphériques et relief lointain sur un navigateur de bureau compatible.',
+                badge: 'Torus // WebGPU',
+                placeholderTitle: 'Capture du monde Copper Metropolis'
+            }
+        ],
+        toolsGuide: {
+            eyebrow: 'BOÎTE À OUTILS CRÉATEUR',
+            title: 'Outils créatifs essentiels et commandes clés',
+            subtitle: 'Utilisez les touches 1–7 pour changer d’outil, E pour le sac à dos et I pour modifier la couleur et le matériau actifs.',
+            tools: [
+                {
+                    slot: '1',
+                    name: 'Sélecteur',
+                    badge: 'Sélection 3D',
+                    desc: 'Sélectionnez des blocs de terrain ou de composant, redimensionnez via les poignées XYZ et choisissez boîte, cylindre, sphère, escaliers ou ligne. Tab bascule entre sélection standard et micro.',
+                    icon: 'pixelarticons:scale'
+                },
+                {
+                    slot: '2',
+                    name: 'Marteau',
+                    badge: 'Placer des objets',
+                    desc: 'Placez un Objet depuis votre sac à dos, ou faites Shift+clic sur une entité arrêtée pour y fixer des composants. Les flèches font pivoter l’aperçu ; un placement réussi bascule vers la Clé.',
+                    icon: 'pixelarticons:box'
+                },
+                {
+                    slot: '3',
+                    name: 'Clé',
+                    badge: 'Déplacer et pivoter',
+                    desc: 'Maintenez le clic gauche pour arrêter et soulever une entité, faites glisser ses axes ou poignées de rotation et utilisez la molette pour ajuster la distance. Le clic droit ouvre le menu d’action.',
+                    icon: 'pixelarticons:sliders'
+                },
+                {
+                    slot: '4',
+                    name: 'Pelle',
+                    badge: 'Blocs standard',
+                    desc: 'Clic gauche pour retirer et clic droit pour placer des blocs de 1 m destinés au terrain et aux grandes structures.',
+                    icon: 'pixelarticons:chart-bar'
+                },
+                {
+                    slot: '5',
+                    name: 'Cuillère',
+                    badge: 'Micro-grille',
+                    desc: 'Sculptez et placez des micro-voxels de 0,125 m sur une grille 8×8×8 pour des formes fines et des détails mécaniques.',
+                    icon: 'pixelarticons:drop'
+                },
+                {
+                    slot: '6',
+                    name: 'Pinceau',
+                    badge: 'Couleur et matériau',
+                    desc: 'Peignez des surfaces ou recolorez une zone entre deux points. Tab bascule entre échelle standard et micro ; I ouvre les réglages de couleurs unies, dégradés et matériaux émissifs.',
+                    icon: 'pixelarticons:paint-bucket'
+                },
+                {
+                    slot: '7',
+                    name: 'Modélisation',
+                    badge: 'Détails visuels',
+                    desc: 'Ajoutez des cubes décoratifs à un composant d’entité, puis déplacez, faites pivoter ou redimensionnez-les avec les poignées ou des valeurs exactes. Ces détails sont purement visuels et n’ajoutent pas de géométrie de collision.',
+                    icon: 'pixelarticons:edit'
+                }
+            ],
+            shortcutsTitle: 'Mémo rapide des raccourcis essentiels',
+            shortcuts: [
+                { key: 'G', label: 'Entitiser en corps rigide', desc: 'Transformer la sélection en corps rigide physique indépendant' },
+                { key: 'C', label: 'IA d’entité et terminal', desc: 'Ouvrir l’éditeur de code et le terminal de programmation IA en langage naturel' },
+                { key: 'F', label: 'Remplir / Voler', desc: 'Remplir une zone de Sélecteur active ; sinon activer/désactiver le vol' },
+                { key: 'P', label: 'Recolorer la sélection', desc: 'Remplacer en lot tous les voxels existants de la sélection par la couleur active' },
+                { key: 'Shift+1..5', label: 'Formes de sélection', desc: 'Avec le Sélecteur actif : boîte, cylindre, sphère, escaliers ou ligne' },
+                { key: 'Flèches', label: 'Rotation 3D', desc: 'Faire pivoter le lacet et le tangage des masques de sélection ou plans du Marteau' },
+                { key: 'V', label: 'Monter dans un véhicule', desc: 'Visez le siège conducteur d’un véhicule et appuyez sur V pour monter et piloter' },
+                { key: 'E', label: 'Sac à dos et Marché', desc: 'Ouvrir Objets et Palettes de couleurs ; parcourir ou publier sur le Marché' },
+                { key: 'R', label: 'Copier la sélection', desc: 'Copier le terrain sélectionné et les entités incluses en un seul Objet' },
+                { key: 'Tab', label: 'Échelle Sélection / Pinceau', desc: 'Basculer le Sélecteur ou le Pinceau entre blocs standard et micro-blocs' },
+                { key: 'I', label: 'Couleur et matériau', desc: 'Modifier la couleur de palette active, le dégradé et le matériau' },
+                { key: 'F3', label: 'Vue caméra', desc: 'Alterner entre première personne, troisième personne arrière et troisième personne avant' }
+            ]
+        },
+        agentModes: {
+            title: 'Deux méthodes d’intégration IA, adaptées à votre tâche',
+            subtitle: 'Construisez via une connexion externe Agent Build, ou générez des scripts contrôleurs dans l’éditeur d’entité.',
+            scopeLabel: 'Périmètre prévu',
+            entryLabel: 'Par où commencer',
+            exampleLabel: 'Exemple de tâche',
+            availabilityLabel: 'Capacités actuelles',
+            sharedTitle: 'spaceAPI pour les agents, entityAPI pour le code d’entité',
+            sharedDescription: 'Les agents externes construisent via spaceAPI. Chaque composant exécute un contrôleur AssemblyScript compilé en WebAssembly et utilise entityAPI via self / ctx.',
+            authNote: 'Connectez votre propre clé API de modèle dans le panneau de configuration de l’assistant de l’éditeur. Sans clé, un compilateur local intégré prend en charge les demandes de comportement compatibles.',
+            cards: [
+                {
+                    id: 'external',
+                    icon: 'pixelarticons:zap',
+                    title: 'Agent Build · Agent externe',
+                    status: 'Prêt à l’emploi',
+                    scope: 'Interrogation autonome de position, planification voxel et exécution de code d’entité',
+                    description: 'Copiez le prompt ci-dessous vers votre agent externe, ou ouvrez AGENT BUILD dans Space. Votre agent fournit un lien d’autorisation ; vérifiez le code correspondant et approuvez sur le site. Il reçoit automatiquement une clé et peut commencer à construire.',
+                    entry: 'Copiez le Prompt → ouvrez le lien de l’agent → autorisez. Gardez Space ouvert pour exécuter les entités dans le navigateur.',
+                    example: 'Collez le prompt prêt à l’emploi dans votre agent pour commencer.',
+                    availability: 'Toutes les clés API permettent de lire votre position enregistrée, créer des entités, modifier le code et les valeurs par défaut d’entités arrêtées et inoccupées, démarrer/arrêter des entités et construire des ensembles de blocs. Arrêtez avant de modifier.',
+                },
+                {
+                    id: 'entity',
+                    icon: 'pixelarticons:code',
+                    title: 'Agent de programmation d’entité',
+                    status: 'Assistant de script disponible',
+                    scope: 'L’entité actuelle et tous ses composants',
+                    description: 'Générez et affinez du code contrôleur AssemblyScript pour chaque composant d’un véhicule ou d’une machine. Vérifiez le code généré et choisissez Apply ; l’éditeur le compile et signale les erreurs.',
+                    entry: 'Visez une entité, appuyez sur C et ouvrez l’assistant IA de l’éditeur.',
+                    example: 'Génère un code contrôleur de direction et d’amortissement de suspension pour ce véhicule tout-terrain.',
+                    availability: 'Appliquez le code généré au composant sélectionné. L’éditeur expose aussi les noms de composants, propriétés physiques, valeurs par défaut enregistrées, état d’exécution en direct et statut d’exécution. Arrêtez l’entité avant de modifier.',
+                },
+            ],
+        },
+        agentSetup: {
+            ...spaceAgentOnboarding,
+            title: 'Agent Build',
+            description: 'Construisez des structures et des entités avec votre agent externe.',
+            steps: [
+                'Copiez le Prompt vers votre agent.',
+                'Ouvrez son lien d’autorisation, vérifiez le code et approuvez.',
+                'Indiquez à votre agent ce qu’il doit construire. Gardez Space ouvert pour exécuter des entités dans votre navigateur.',
+            ],
+            note: 'L’autorisation accorde un accès complet à Space. N’approuvez que les agents en qui vous avez confiance. Aucune clé API de modèle n’est requise ici.',
+            targetWorld: 'Monde cible',
+            backend: 'URL du backend',
+            copy: 'Copier le Prompt Agent',
+            copied: 'Copié. Envoyez-le à votre agent.',
+            copyFailed: 'Échec de la copie. Dépliez le Prompt et copiez-le manuellement.',
+            example: 'Voir le Prompt et la documentation',
+        },
+        agentDevTitle: 'Moteur principal et écosystème créateur',
+        agentDevSubtitle: 'Réunissant des bacs à sable de scripts sécurisés, une physique voxel en temps réel et une place de marché intégrée pour une créativité programmable sans limites.',
+        agentDevCards: [
+            {
+                icon: 'pixelarticons:code',
+                title: 'Contrôleurs AssemblyScript et WebAssembly',
+                desc: 'Écrivez un contrôleur pour chaque composant ou demandez à l’assistant d’en générer un. Les scripts compilent en WebAssembly et utilisent entityAPI pour lire les capteurs, conserver l’état et piloter forces et mouvements.'
+            },
+            {
+                icon: 'pixelarticons:sliders',
+                title: 'Physique voxel et dynamique des corps rigides',
+                desc: 'Solveur en temps réel pour la masse, le centre de masse et le tenseur d’inertie de topologies voxel arbitraires avec poussée dynamique, direction, gravité et solveurs de collision haute fréquence.'
+            },
+            {
+                icon: 'pixelarticons:folder',
+                title: 'Objets partagés et Marché communautaire',
+                desc: 'Regroupez blocs de terrain et entités complètes dans des Objets réutilisables, avec les Palettes de couleurs stockées séparément. Votre sac à dos reste dans ce navigateur ; publiez ou téléchargez sur le Marché pour partager vos créations.'
+            }
+        ],
+        closingTitle: 'Choisissez un monde et commencez à construire.',
+        closingSubtitle: 'Jouez directement dans un navigateur de bureau avec WebGPU et l’accélération GPU activés. Utilisez clavier et souris pour explorer, bâtir et programmer.',
+        communityLinks: {
+            github: 'Dépôt GitHub',
+            discord: 'Communauté Discord'
+        }
+    },
+    public_page: {
+        title: 'Production ouverte',
+        introduction: {
+            title: 'À propos',
+            company: 'EntropyDrop LLC',
+            jurisdiction: 'Société à responsabilité limitée du Wyoming, États-Unis',
+            desc: 'Nous concevons des logiciels créatifs d’IA, des modèles génératifs open source et des kits de figurines voxel personnalisées imprimées en 3D — fondés sur une infrastructure de confiance vérifiable et un système de production ouvert.',
+            registeredAddressLabel: 'Adresse enregistrée',
+            registeredAddress: '30 N Gould St Ste N, Sheridan, WY 82801, USA',
+            operationsLabel: 'Opérations',
+            operations: 'Shanghai, Chine',
+            supportLabel: 'Assistance',
+            supportEmail: 'support@entropydrop.com',
+        },
+        roadmap: {
+            title: 'Feuille de route d’évolution ouverte',
+            activeStatuses: ['Actif', 'Active'],
+            developmentStatuses: ['En développement', 'In Development'],
+            modules: [
+                {
+                    title: 'Logiciels',
+                    icon: 'pixelarticons:code',
+                    items: [
+                        { title: 'Architecture système', desc: 'Conception architecturale couvrant l’architecture collaborative du frontend, du backend et de l’inférence IA.', status: 'Actif', link: 'https://github.com/EntropyDrop' },
+                        { title: 'Algorithmes, modèles et jeux de données', desc: 'Publication des poids des modèles, des méthodes d’entraînement, des jeux de données et du pipeline complet de traitement des données.', status: 'Actif', link: 'https://huggingface.co/EntropyDrop' },
+                        { title: 'RFC ouvertes et journaux de modifications', desc: 'Propositions d’ingénierie publiques, journaux de versions et discussions transparentes de feuille de route permettant à la communauté d’examiner et commenter les évolutions majeures.', status: 'En développement' }
+                    ]
+                },
+                {
+                    title: 'Matériel',
+                    icon: 'pixelarticons:device-laptop',
+                    items: [
+                        { title: 'Ligne de production d’impression 3D', desc: 'De la conception paramétrique, au découpage intelligent, à l’alimentation automatisée, à l’exploitation sans opérateur et au post-traitement automatisé pour bâtir une usine d’impression 3D intelligente.', status: 'Actif' },
+                        { title: 'Automatisation industrielle', desc: 'Fondée sur la simulation et l’apprentissage par renforcement pour orchestrer la collaboration multi-agents et créer des unités de fabrication IA-natives totalement autonomes.', status: 'Planifié' },
+                        { title: 'Appareils de confiance', desc: 'Basés sur des environnements d’exécution de confiance et du matériel ouvert pour garantir la vérifiabilité et l’auditabilité de l’usage des données, de l’exécution algorithmique et des procédés de production.', status: 'Planifié' }
+                    ]
+                },
+                {
+                    title: 'Actifs',
+                    icon: 'pixelarticons:briefcase',
+                    items: [
+                        { title: 'Situation financière', desc: 'Vue d’ensemble des revenus de la plateforme, des dépenses d’exploitation et du total des actifs.', status: 'En développement' },
+                        { title: 'Immobilisations', desc: 'Inventaire des nœuds de calcul, des équipements de fabrication physique et des actifs.', status: 'En développement' },
+                        { title: 'Registre public', desc: 'Coûts agrégés d’infrastructure cloud et totaux mensuels d’exploitation.', status: 'Actif', link: '/public/ledger' }
+                    ]
+                }
+            ]
+        },
+        articles: {
+            title: 'Dernières actualités',
+            description: 'Lisez les dernières actualités, travaux de recherche, analyses d’architecture et notes de développement d’EntropyDrop.',
+            list: [
+                { id: 'skin-reconstruction', title: 'Des rendus normalisés à la reconstruction UV Minecraft', date: '2026-09-21', tags: ['Minecraft', 'Vision par ordinateur', 'Reconstruction géométrique', 'Modèle génératif'], summary: 'Présentation de la pile de production SkingToolkit v101/v101c : candidats géométriques fixes, routage conditionné par SigLIP2, extraction d’avant-plan Minecraft, cohérence globale de la couche couvre-chef, ajustement des matériaux visibles et correction de couronne par preuves de re-rendu, ainsi que les limites des données d’entraînement et de généralisation.' },
+                { id: 'architecture', title: 'Architecture d’exécution backend d’EntropyDrop et limites de mise à l’échelle élastique', date: '2026-05-22', tags: ['Architecture', 'Backend', 'Scalabilité'], summary: 'Une analyse ancrée dans le code de la disponibilité API, du pooling de connexions, d’ECS Service Auto Scaling, des services d’arrière-plan singletons, des migrations ponctuelles et de la limite de mise à l’échelle restante côté workers GPU/RQ.' },
+                { id: 'skingen', title: 'Des images de référence aux skins Minecraft : entraînement pratique de modèles génératifs', date: '2026-05-12', tags: ['LoRA', 'Fine-Tuning', 'Jeu de données', 'OpenSource'], summary: 'Fondé sur le modèle de base Flux2 Klein 4B, cet article détaille le flux complet d’affinage pour générer des skins Minecraft exploitables à partir d’images de référence : analyse structurelle des skins, construction d’un jeu de données Control-Target de haute qualité, paramètres d’entraînement LoRA et extraction post-traitement par Alpha Marker.' },
+                { id: 'root-trust-governance', title: 'Paradigme de gouvernance par confiance racine', date: '2026-04-29', tags: ['Architecture', 'Confiance racine'], summary: 'EntropyDrop conçoit les spécifications de changement ouvertes et les journaux de transparence inviolables comme socle de confiance racine d’un système de production ouvert vérifiable et auditable.' }
+            ]
+        },
+        assets_pages: {
+            backToAbout: 'Retour à À propos',
+            financials: {
+                title: 'Transparence financière',
+                desc: 'Synthèses agrégées des revenus et dépenses d’exploitation issues des écritures publiées du registre externe.',
+                source: 'Source : Registre public',
+                currency: 'Devise',
+                currencyNote: 'Chaque devise est présentée séparément ; aucune conversion n’est appliquée.',
+                empty: {
+                    value: '—',
+                    financials: 'Aucune donnée financière vérifiée pour le moment',
+                    breakdown: 'Aucune écriture à agréger'
+                },
+                stats: {
+                    revenue: 'Revenus totaux',
+                    expenditure: 'Dépenses totales',
+                    net_profit: 'Résultat net',
+                    runway: 'Trésorerie (Runway)'
+                },
+                charts: {
+                    trend: 'Évolution Revenus vs Dépenses',
+                    revenue_breakdown: 'Sources de revenus',
+                    expenditure_breakdown: 'Catégories de dépenses'
+                }
+            },
+            fixed_assets: {
+                title: 'Publication des immobilisations',
+                desc: 'Registre public de l’infrastructure physique et de calcul alimentant l’écosystème EntropyDrop.',
+                records: 'entrées',
+                empty: 'Aucune immobilisation publiée et vérifiée pour le moment',
+                source: 'Source : Registre des immobilisations en cours d’intégration',
+                categories: {
+                    compute: 'Nœuds de calcul',
+                    hardware: 'Équipements de fabrication',
+                    infrastructure: 'Bureau et réseau'
+                },
+                list_headers: {
+                    item: 'Nom de l’actif',
+                    type: 'Catégorie',
+                    status: 'Statut',
+                    value: 'Valeur estimée'
+                }
+            },
+            ledger: {
+                title: 'Registre public',
+                desc: 'Factures d’infrastructure cloud publiées et totaux mensuels d’exploitation (UTC). Les noms des clients, adresses e-mail et identifiants de paiement individuels ne sont jamais publiés.',
+                monthlyGroups: 'Groupes mensuels',
+                monthlySummary: 'Total mensuel (UTC)',
+                categories: { payment: 'Paiements', refund_reversal: 'Remboursements et annulations', fee: 'Frais', transfer: 'Transferts', currency_conversion: 'Conversions de devises', other: 'Autres opérations' },
+                bankLedger: 'L’intégration du registre bancaire en temps réel est en développement',
+                betaNotice: 'Publié par transparence d’ingénierie. Les factures cloud antérieures à novembre 2026 reflètent l’infrastructure R&D antérieure à la constitution d’EntropyDrop LLC.',
+                headers: {
+                    date: 'Mois / Date',
+                    type: 'Type',
+                    source: 'Source',
+                    desc: 'Catégorie / Description',
+                    amount: 'Montant',
+                    status: 'Statut'
+                },
+                stats: {
+                    net: 'Flux net',
+                    stripe: 'Entrées nettes Stripe',
+                    stripeNote: 'Après remboursements, annulations et frais Stripe',
+                    aws: 'Factures AWS',
+                    sync: 'Mode de synchronisation'
+                },
+                filters: {
+                    all: 'Toutes les écritures',
+                    stripe: 'Stripe',
+                    aws: 'AWS'
+                },
+                sync: {
+                    daily: 'Synchro API',
+                    rateLimit: 'En raison des limites de débit des API tierces, les mises à jour sont actuellement quotidiennes',
+                    lastUpdate: 'Dernière synchro',
+                    records: 'Lignes publiées',
+                    empty: 'Aucun enregistrement de facturation synchronisé'
+                }
+            }
+        }
+    },
+    discovery: {
+        searchPlaceholder: 'Rechercher...',
+        searchResult: 'Résultats de recherche',
+        searching: 'Recherche en cours...',
+        noResults: 'Aucun résultat trouvé',
+        prev: 'Préc.',
+        next: 'Suiv.',
+        rateLimitTitle: 'Limite de requêtes',
+        rateLimitMessage: 'Veuillez patienter 1 seconde avant de réessayer',
+        searchMinLengthWarning: 'La recherche doit contenir au moins 3 caractères',
+        modeList: 'Vue liste',
+        mode3D: 'Vue 3D',
+        sortByLikes: 'Les plus aimés',
+        sortByTime: 'Les plus récents',
+        modelSeries: 'Série de modèles',
+        allModelSeries: 'Toutes les séries'
+    },
+    monitor: {
+        adminAccessRequired: 'Accès administrateur requis',
+        failedFetchStats: 'Impossible de récupérer les statistiques',
+        connectionError: 'Erreur de connexion',
+        liveSystemStatus: 'État du système en direct • Dernière synchro : ',
+        systemOnline: 'Système en ligne',
+        globalSettingsTitle: 'Paramètres globaux • Contrôleur d’événements',
+        globalSettingsDesc: 'Activer ou désactiver les limites globales de quota. Une fois activé, la génération de skins est totalement illimitée pour tous.',
+        unlimitedQuotaActive: 'QUOTA ILLIMITÉ ACTIF',
+        standardLimitsActive: 'LIMITES STANDARD ACTIVES',
+        textToSkinToggleTitle: 'Interrupteur de maintenance Texte vers Skin',
+        textToSkinToggleDesc: 'Active la maintenance pour Texte vers Skin. Une fois activé, le bouton Texte vers Skin est désactivé.',
+        imageToSkinToggleTitle: 'Interrupteur de maintenance Image vers Skin',
+        imageToSkinToggleDesc: 'Active la maintenance pour Image vers Skin. Une fois activé, le bouton Image vers Skin est désactivé.',
+        imageEditToSkinToggleTitle: 'Interrupteur de maintenance Édition vers Skin',
+        imageEditToSkinToggleDesc: 'Active la maintenance pour Édition d’image vers Skin. Une fois activé, le bouton Édition d’image vers Skin est désactivé.',
+        paymentToggleTitle: 'Interrupteur de maintenance du service de paiement',
+        paymentToggleDesc: 'Active la maintenance des services de paiement. Une fois activé, les boutons de paiement pour Adhésion Pro, crédits, commandes et impression 3D sont désactivés et grisés avec un avis.',
+        enabled: 'ACTIVÉ',
+        disabled: 'DÉSACTIVÉ',
+        underMaintenance: 'EN MAINTENANCE',
+        operational: 'OPÉRATIONNEL',
+        unlimitedEnabledMsg: 'Le quota de génération illimité a été activé globalement !',
+        unlimitedDisabledMsg: 'Quota de génération illimité désactivé. Limites standard rétablies.',
+        textToSkinEnabledMsg: 'Génération Texte vers Skin activée !',
+        textToSkinDisabledMsg: 'Mode maintenance Texte vers Skin activé.',
+        imageToSkinEnabledMsg: 'Génération Image vers Skin activée !',
+        imageToSkinDisabledMsg: 'Mode maintenance Image vers Skin activé.',
+        imageEditToSkinEnabledMsg: 'Génération Édition d’image vers Skin activée !',
+        imageEditToSkinDisabledMsg: 'Mode maintenance Édition d’image vers Skin activé.',
+        paymentEnabledMsg: 'Le service de paiement est désormais opérationnel.',
+        paymentDisabledMsg: 'Mode maintenance du service de paiement activé.',
+        operationFailed: 'Échec de l’opération, veuillez réessayer',
+        networkError: 'Erreur de connexion réseau',
+        accountTools: {
+            title: 'Recherche de compte et expiration d’adhésion',
+            emailLabel: 'E-mail du compte (requis)',
+            lookup: 'Rechercher le compte',
+            lookingUp: 'Recherche…',
+            usernameLabel: 'Nom d’utilisateur',
+            noUsername: 'Non défini',
+            currentStatusLabel: 'Adhésion',
+            noExpiry: 'Aucune',
+            pendingGrantsBadge: '{count} attributions de cycle en attente',
+            accountNotFound: 'Aucun compte trouvé pour cette adresse e-mail.',
+            ambiguousEmail: 'Plusieurs comptes correspondent à cette adresse e-mail.',
+            levelLabel: 'Niveau d’adhésion',
+            levelFree: 'Gratuit',
+            expiryLabel: 'Date et heure d’expiration de l’adhésion (requis)',
+            localTime: 'Fuseau horaire du navigateur ({zone})',
+            invalidExpiry: 'Choisissez une date et une heure valides dans le futur.',
+            clearPendingGrantsLabel: 'Effacer également les {count} attributions de crédits de cycle restantes planifiées',
+            clearMembershipHint: 'Repasse le compte en Gratuit, supprime l’expiration et efface toute attribution de crédits de cycle planifiée restante.',
+            saveAction: 'Enregistrer l’expiration',
+            clearAction: 'Passer en Gratuit',
+            saving: 'Enregistrement…',
+            saveSuccess: '{email} mis à jour vers {level} jusqu’au {expiry}.',
+            clearedSuccess: '{email} a été réinitialisé en Gratuit.',
+        },
+        deleteSkinSuccess: 'Le skin {id} et les ressources associées ont été supprimés avec succès.',
+        deleteSkinFailed: 'Échec de la suppression : ',
+        deleteUserSuccess: 'Le compte utilisateur {email} et toutes les données associées ont été supprimés avec succès.',
+        deleteUserFailed: 'Échec de la suppression du compte utilisateur : ',
+        statusQueued: 'EN FILE',
+        statusProcessing: 'EN COURS',
+        statusFailed: 'ÉCHEC',
+        modeTextToImage: 'Texte vers Image',
+        modeImageToImage: 'Image vers Image',
+        modeImageEdit: 'Édition d’image',
+        modeImageToSkin: 'Image vers Skin',
+        modeTextToSkin: 'Texte vers Skin',
+        modeEditToSkin: 'Édition vers Skin',
+        modeHumanEdit: 'Édition manuelle',
+        modeHumanUpload: 'Import manuel',
+        systemMaintenanceMsg: 'Cette fonctionnalité est temporairement en maintenance.',
+        temporarilyUnavailable: 'En maintenance'
+    },
+    home: {
+        seo: {
+            title: 'Écosystème créatif voxel et physique open source',
+            description: 'L’écosystème créateur EntropyDrop réunit la génération de skins voxel par IA, des mondes bac à sable voxel dans le navigateur et des kits DIY de figurines personnalisées imprimées en 3D.'
+        },
+        hero: {
+            badge: 'ÉCOSYSTÈME CRÉATEUR OPEN SOURCE',
+            title: 'De l’imagination à la réalité.',
+            subtitle: 'Forge d’avatars IA · Multivers voxel · Figurines 3D articulées.',
+            headlineMain: 'De l’idée au multivers.',
+            headlineSub: 'Puis à la réalité.',
+            exploreCta: 'Explorer les services',
+            quickStartSpace: 'Lancer Voxel Space',
+            quickStartSkin: 'Générer un skin IA'
+        },
+        skinWaterfall: {
+            title: 'Skins de la communauté',
+            description: 'Explorez les skins créés et partagés par la communauté EntropyDrop.',
+            preview: 'Aperçu du skin',
+            discoverMore: 'Découvrir plus',
+        },
+        loop: {
+            tag: 'LA BOUCLE CRÉATIVE',
+            title: 'Un parcours créatif unifié',
+            subtitle: 'Du prompt au bac à sable jusqu’à la figurine physique sur votre bureau.',
+            step1: {
+                step: '01',
+                title: 'Créer un avatar',
+                desc: 'Skin IA double couche guidé par prompts et références.'
+            },
+            step2: {
+                step: '02',
+                title: 'Explorer Space',
+                desc: 'Physique de corps rigides et exploration libre en véhicule.'
+            },
+            step3: {
+                step: '03',
+                title: 'Tenir en main',
+                desc: 'Figurines modulaires articulées aux poses ajustables.'
+            }
+        },
+        services: {
+            skin: {
+                tag: 'FORGE D’AVATARS IA',
+                title: 'De la référence à l’avatar voxel.',
+                desc: 'L’IA multimodale reconstruit fidèlement vos concepts en skins voxel double couche avec éclairage 3D en temps réel.',
+                cards: {
+                    topology: { tag: 'TOPOLOGIE', title: 'Rig double couche', badge: 'Universel' },
+                    capability: { tag: 'CAPACITÉ CLÉ', title: 'Image de référence', badge: 'Multimodal' },
+                    editor: { tag: 'ÉDITEUR', title: 'Éditeur pixel web' }
+                },
+                ctaPrimary: 'Générer un skin IA',
+                ctaSecondary: 'Explorer la bibliothèque',
+                ctaTertiary: 'Éditeur pixel'
+            },
+            space: {
+                tag: 'MULTIVERS VOXEL',
+                title: 'Un espace sans limite pour créer.',
+                desc: 'Vaste bac à sable voxel avec dynamique de véhicules rigides et collaboration d’agents autonomes.',
+                cards: {
+                    graphics: { tag: 'GRAPHISMES', title: 'Moteur voxel', badge: 'Multiplateforme' },
+                    physics: { tag: 'PHYSIQUE', title: 'Dynamique rigide', badge: 'Véhicules' },
+                    protocol: { tag: 'PROTOCOLE', title: 'Protocole d’agent', badge: 'spaceAPI' }
+                },
+                ctaPrimary: 'Lancer Voxel Space',
+                ctaSecondary: 'Explorer le guide'
+            },
+            figure: {
+                tag: 'RÉALITÉ PHYSIQUE',
+                title: 'Des pixels entre vos mains.',
+                desc: 'Articulations mobiles, assemblage modulaire.',
+                customCraft: {
+                    tag: 'FABRICATION SUR MESURE',
+                    title: 'Personnalisation de figurines articulées',
+                    desc: 'Pièces modulaires imprimées en 3D + autocollants prédécoupés + assemblage DIY.',
+                    cta: 'Commander'
+                },
+                ctaPrimary: 'Imprimer une figurine 3D',
+                ctaSecondary: 'Galerie de créations'
+            }
+        },
+        openSource: {
+            badge: 'OPEN SOURCE ET TRANSPARENT',
+            title: 'Open source et pleinement transparent.',
+            desc: 'Code source et poids de modèles ouverts, avec factures agrégées d’infrastructure cloud et synthèses mensuelles d’exploitation publiées sur notre registre public.',
+            ctaAbout: 'À propos',
+            ctaLedger: 'Registre public',
+            ctaMonitor: 'Moniteur serveur',
+            github: 'Code ouvert',
+            huggingface: 'Poids ouverts',
+            cards: {
+                github: { title: 'GitHub', desc: 'Dépôt du code source', cta: 'GitHub' },
+                huggingface: { title: 'Hugging Face', desc: 'Poids des modèles ouverts', cta: 'Poids ouverts' },
+                ledger: { title: 'Registre', desc: 'Factures cloud et bilans mensuels' }
+            }
+        },
+        footerCta: {
+            title: 'Prêt à créer votre prochain avatar ?',
+            subtitle: 'Un écosystème fluide sur toutes les plateformes'
+        },
+        footer: {
+            links: {
+                aboutUs: 'À propos',
+                termsOfService: 'Conditions d’utilisation',
+                privacyPolicy: 'Politique de confidentialité',
+                refundPolicy: 'Livraison et remboursements'
+            },
+            disclaimer: 'PRODUIT MINECRAFT NON OFFICIEL. NON APPROUVÉ PAR MOJANG OU MICROSOFT NI ASSOCIÉ À EUX.',
+            contact: {
+                jurisdiction: 'Wyoming, USA',
+                registeredAddressLabel: 'Adresse enregistrée',
+                registeredAddress: '30 N Gould St Ste N, Sheridan, WY 82801, USA',
+                emailAddress: 'support@entropydrop.com'
+            }
+        },
+        carousels: {
+            hero: {
+                skin: {
+                    badge: 'Générateur de skins IA',
+                    title: 'D’une image de référence à un skin voxel 3D',
+                    desc: 'Éclairage précalculé intelligent · Prêt pour l’écosystème',
+                    imageAlt: 'Présentation de génération de skin par IA',
+                    ctaText: 'Générer un skin IA',
+                    discoverCta: 'Découvrir des skins'
+                },
+                space: {
+                    badge: 'Voxel Space',
+                    title: 'Mégastructure annulaire et espace procédural',
+                    desc: 'Avatar incarné · Construction physique · Bac à sable multijoueur',
+                    imageAlt: 'Capture en jeu d’un personnage dans Voxel Space',
+                    ctaText: 'Lancer Voxel Space'
+                },
+                figure: {
+                    badge: 'Figurine',
+                    title: 'Kits DIY de figurines articulées imprimées en 3D',
+                    desc: 'Pièces imprimées en 3D + autocollants prédécoupés · Objet de collection DIY articulé',
+                    imageAlt: 'Kits DIY de figurines voxel articulées imprimées en 3D',
+                    ctaText: 'Imprimer une figurine 3D'
+                }
+            },
+            skin: {
+                defaultCta: 'Générer un skin IA',
+                cosmic: {
+                    title: 'Guerrier cosmique',
+                    badge: 'Fantasy épique ➔ Skin voxel émissif',
+                    desc: 'Plastron trou noir et reconstruction d’énergie cosmique stellaire',
+                    imageAlt: 'Guerrier cosmique généré à partir d’une image de référence en skin voxel 3D'
+                },
+                original: {
+                    title: 'Avatar original',
+                    badge: 'Concept original ➔ Skin en jeu',
+                    desc: 'Concept de personnage et déclinaison vestimentaire voxel 3D',
+                    imageAlt: 'Avatar original généré à partir d’une image de référence en skin voxel 3D'
+                }
+            },
+            space: {
+                defaultCta: 'Lancer Voxel Space',
+                aether: {
+                    title: 'Archipel d’Éther',
+                    badge: 'Archipel céleste ➔ Vol en planeur',
+                    desc: 'Archipel dans les nuages avec vol en planeur et exploration aérienne',
+                    imageAlt: 'Monde voxel Archipel d’Éther'
+                },
+                nature: {
+                    title: 'Terres sauvages',
+                    badge: 'Biomes luxuriants ➔ Écosystème dynamique',
+                    desc: 'Biomes luxuriants avec eau et éclairage dynamiques, construction physique',
+                    imageAlt: 'Monde voxel Terres sauvages'
+                },
+                copper: {
+                    title: 'Métropole de Cuivre',
+                    badge: 'Steampunk industriel ➔ Cité flottante',
+                    desc: 'Cité flottante industrielle steampunk avec pilotage de véhicules',
+                    imageAlt: 'Monde voxel Métropole de Cuivre'
+                }
+            },
+            figure: {
+                defaultCta: 'Imprimer une figurine 3D',
+                lineup: {
+                    title: 'Escouade physique',
+                    badge: 'Gamme complète ➔ Articulée',
+                    desc: 'Pièces imprimées en 3D durables, maintien stable des poses',
+                    imageAlt: 'Escouade de figurines physiques'
+                },
+                trio: {
+                    title: 'Studio Trio',
+                    badge: 'Pièces modulaires ➔ Autocollants prédécoupés',
+                    desc: 'Pièces modulaires à articulations orientables',
+                    imageAlt: 'Présentation studio de figurines Trio'
+                },
+                duo: {
+                    title: 'Focus Duo',
+                    badge: 'Impression 3D ➔ Articulations mobiles',
+                    desc: 'Coloris contrastés et articulations mobiles',
+                    imageAlt: 'Présentation studio de figurines Duo'
+                }
+            }
+        }
+    }
+} as const

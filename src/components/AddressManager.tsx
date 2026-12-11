@@ -1,7 +1,7 @@
 import { Icon } from '@iconify/react'
 import { useState, useEffect } from 'react';
 import { type LangData } from '../constants/lang';
-import { countries, defaultPhonePrefix, phonePrefixes, splitContactPhone } from '../constants/countries';
+import { countries, defaultPhonePrefix, getCountryName, phonePrefixes, splitContactPhone } from '../constants/countries';
 import { apiFetch } from '../utils/api';
 import { addressLimits, addressRule, normalizeAddress, validateAddress, type AddressErrors, type AddressField } from '../constants/shippingAddress';
 import { CountrySelect } from './CountrySelect';
@@ -333,7 +333,7 @@ export function AddressManager({ isOpen, onClose, current, onSelect, onDelete, o
                                             <span className="text-white font-bold text-xs flex items-center gap-1">
                                                 {(() => {
                                                     const countryObj = countries.find(c => c.code === addr.country);
-                                                    return countryObj ? (current.lang === 'zh-hans' ? countryObj.zhName : countryObj.name) : addr.country;
+                                                    return countryObj ? getCountryName(countryObj, current.lang) : addr.country;
                                                 })()} {addr.state} {addr.city}
                                                 {addr.is_default && (
                                                     <span className="px-1 bg-green-500/20 text-green-500 text-[8px] border border-green-500/30">DEFAULT</span>

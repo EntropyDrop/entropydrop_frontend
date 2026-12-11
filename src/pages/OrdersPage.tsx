@@ -14,7 +14,7 @@ import { lazy, Suspense, useCallback, useRef, useState, useEffect } from 'react'
 import { FigureOrderStatus } from '../components/FigureOrderStatus'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { type LangData } from '../constants/lang'
-import { countries } from '../constants/countries'
+import { countries, getCountryName } from '../constants/countries'
 import { Skin2DImg } from '../components/Skin2DImg'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { apiFetch, apiResponseJson } from '../utils/api'
@@ -668,11 +668,11 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                                 )}
                                             </div>
                                             <span className="text-white/40 text-[10px]">
-                                                {current.orders.orderTime}: {formatDate(order.created_at)}
+                                                {current.orders.orderTime}: {formatDate(order.created_at, current.lang)}
                                             </span>
                                             {order.paid_at && (
                                                 <span className="text-white/40 text-[10px]">
-                                                    {current.orders.payTime}: {formatDate(order.paid_at)}
+                                                    {current.orders.payTime}: {formatDate(order.paid_at, current.lang)}
                                                 </span>
                                             )}
                                         </div>
@@ -870,10 +870,14 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                                         </div>
                                                     )}
                                                     <div>
-                                                        {countries.find(
-                                                            (country) => country.code === order.address?.country,
-                                                        )?.[current.lang === 'zh-hans' ? 'zhName' : 'name'] ||
-                                                            order.address.country}
+                                                        {(() => {
+                                                            const countryObj = countries.find(
+                                                                (country) => country.code === order.address?.country,
+                                                            )
+                                                            return countryObj
+                                                                ? getCountryName(countryObj, current.lang)
+                                                                : order.address.country
+                                                        })()}
                                                     </div>
                                                     <div>
                                                         {order.address.state} {order.address.city}

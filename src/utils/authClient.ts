@@ -1,5 +1,6 @@
 import { API_BASE_URL } from './apiConfig';
 import { getAuthSessionKey } from './authSession';
+import { getPreferredLang, loadLangData } from '../constants/lang';
 const originalFetch: typeof fetch = (...args) => fetch(...args);
 
 interface RefreshResult { token: string | null; terminal: boolean }
@@ -93,20 +94,7 @@ export async function revokeAuthSession(): Promise<void> {
     }
 }
 
-export const getCurrentLocale = async () => {
-    const isAuto = localStorage.getItem('isAuto') !== 'false';
-    let lang = 'en';
-    if (isAuto) {
-        const fullLang = navigator.language.toLowerCase();
-        if (fullLang.startsWith('zh')) lang = 'zh-hans';
-    } else {
-        const stored = localStorage.getItem('lang');
-        if (stored === 'zh-hans' || stored === 'en') lang = stored;
-    }
-    return lang === 'zh-hans'
-        ? (await import('../constants/locales/zh-hans')).default
-        : (await import('../constants/locales/en')).default;
-};
+export const getCurrentLocale = async () => loadLangData(getPreferredLang());
 
 export async function expireLocalSession() {
     const token = localStorage.getItem('token');

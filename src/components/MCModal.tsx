@@ -1,4 +1,4 @@
-import type { LangData } from '../constants/lang'
+import { getGoogleSignInLocale, type LangData } from '../constants/lang'
 import { useSkinDetails } from './mcmodal/useSkinDetails'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuthSession } from '../hooks/useAuthSession'
@@ -1306,7 +1306,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                                         <Icon icon="pixelarticons:clock" className="text-[10px] text-white/20" />
                                                                         <span className="uppercase tracking-widest text-white/40">Created</span>
                                                                     </div>
-                                                                    <div className="text-white/40 font-mono text-right">{formatDate(item.timestamp)}</div>
+                                                                    <div className="text-white/40 font-mono text-right">{formatDate(item.timestamp, current.lang)}</div>
                                                                 </div>
                                                             )}
 
@@ -1421,6 +1421,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                         <GoogleSignInButton
                                                             onSuccess={handleGoogleSuccess}
                                                             onError={() => console.error('Google login error')}
+                                                            locale={getGoogleSignInLocale(current.lang)}
                                                         />
                                                     </div>
                                                 )}

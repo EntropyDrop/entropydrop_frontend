@@ -3,12 +3,29 @@ import { Footer } from '../components/Footer';
 import { useState, useEffect, lazy, Suspense } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
-import { type LangData } from '../constants/lang'
+import { getHtmlLang, isLangKey, type LangData, type LangKey } from '../constants/lang'
 import { LoadingSpinner } from '../components/LoadingPlaceholder'
 
 import { SEO } from '../components/SEO';
 
 const ArticleMarkdown = lazy(() => import('../components/ArticleMarkdown').then(m => ({ default: m.ArticleMarkdown })))
+
+const ARTICLE_UI_LABELS: Record<LangKey, { backToBlog: string; loading: string; notFound: string }> = {
+    'zh-hans': { backToBlog: '返回博客', loading: '正在加载文章...', notFound: '文章不存在或加载失败。' },
+    en: { backToBlog: 'Back to Blog', loading: 'Loading article...', notFound: 'Article not found or failed to load.' },
+    ja: { backToBlog: 'ブログに戻る', loading: '記事を読み込み中...', notFound: '記事が見つからないか、読み込みに失敗しました。' },
+    ko: { backToBlog: '블로그로 돌아가기', loading: '게시글을 불러오는 중...', notFound: '게시글을 찾을 수 없거나 불러오지 못했습니다.' },
+    es: { backToBlog: 'Volver al blog', loading: 'Cargando artículo...', notFound: 'No se encontró el artículo o falló la carga.' },
+    ru: { backToBlog: 'Назад в блог', loading: 'Загрузка статьи...', notFound: 'Статья не найдена или не удалось загрузить.' },
+    fr: { backToBlog: 'Retour au blog', loading: 'Chargement de l’article...', notFound: 'Article introuvable ou échec du chargement.' },
+    de: { backToBlog: 'Zurück zum Blog', loading: 'Artikel wird geladen...', notFound: 'Artikel nicht gefunden oder Laden fehlgeschlagen.' },
+}
+
+function isMarkdownResponse(response: Response): boolean {
+    if (!response.ok) return false
+    const contentType = (response.headers.get('content-type') || '').toLowerCase()
+    return !contentType.includes('text/html')
+}
 
 interface ArticlePageProps {
     current: LangData
@@ -18,39 +35,61 @@ export function ArticlePage({ current }: ArticlePageProps) {
     const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
     const [content, setContent] = useState<string>('')
+    const [resolvedLang, setResolvedLang] = useState<string>(current.lang)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState(false)
 
     useEffect(() => {
+        let active = true
         const fetchArticle = async () => {
             setLoading(true)
             setError(false)
             try {
-                // Try fetchingized localized version first, then fallback to default
-                let response = await fetch(`/articles/${id}.${current.lang}.md`)
-                if (!response.ok) {
-                    response = await fetch(`/articles/${id}.md`)
+                // Try localized markdown first, then fall back to English, then unlocalized default.
+                const candidates: { url: string; lang: string }[] = [
+                    { url: `/articles/${id}.${current.lang}.md`, lang: current.lang },
+                ]
+                if (current.lang !== 'en') {
+                    candidates.push({ url: `/articles/${id}.en.md`, lang: 'en' })
+                }
+                candidates.push({ url: `/articles/${id}.md`, lang: current.lang })
+
+                let matchedText: string | null = null
+                let matchedLang = current.lang
+                for (const candidate of candidates) {
+                    const response = await fetch(candidate.url)
+                    if (isMarkdownResponse(response)) {
+                        matchedText = await response.text()
+                        matchedLang = candidate.lang
+                        break
+                    }
                 }
 
-                if (response.ok) {
-                    const text = await response.text()
-                    setContent(text)
+                if (!active) return
+                if (matchedText !== null) {
+                    setContent(matchedText)
+                    setResolvedLang(matchedLang)
                 } else {
                     setError(true)
                 }
             } catch {
-                setError(true)
+                if (active) setError(true)
             } finally {
-                setLoading(false)
+                if (active) setLoading(false)
             }
         }
 
         if (id) fetchArticle()
+        return () => {
+            active = false
+        }
     }, [id, current.lang])
 
+    const ui = isLangKey(current.lang) ? ARTICLE_UI_LABELS[current.lang] : ARTICLE_UI_LABELS.en
     const articleInfo = current.public_page?.articles?.list?.find(a => a.id === id)
     const articleTitle = articleInfo?.title || current.public_page?.articles?.title || id
     const articleDesc = articleInfo ? articleInfo.summary : ''
+    const articleLangAttr = resolvedLang !== current.lang ? getHtmlLang(resolvedLang) : undefined
 
     return (
         <PageContainer
@@ -63,25 +102,25 @@ export function ArticlePage({ current }: ArticlePageProps) {
             {/* Navigation */}
             <button
                 onClick={() => navigate('/public/blog')}
-                className="flex items-center gap-2 text-white/50 hover:text-green-500 transition-colors self-start group"
+                className={`flex items-center gap-2 text-white/50 hover:text-green-500 transition-colors self-start group cursor-pointer ${current.fontClass}`}
             >
-                <Icon icon="pixelarticons:arrow-left" className="text-xl transform group-hover:-translate-x-1 transition-transform" />
-                <span className="text-xs font-mono uppercase tracking-widest">Back to Blog</span>
+                <Icon icon="pixelarticons:arrow-left" aria-hidden="true" className="text-xl transform group-hover:-translate-x-1 transition-transform" />
+                <span className="text-xs uppercase tracking-widest">{ui.backToBlog}</span>
             </button>
 
             {loading ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-4">
                     <LoadingSpinner />
-                    <span className="text-xs text-white/40 font-mono">LOADING_ARTICLE...</span>
+                    <span className={`text-xs text-white/40 ${current.fontClass}`}>{ui.loading}</span>
                 </div>
             ) : error ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-4">
-                    <Icon icon="pixelarticons:close-box" className="text-4xl text-red-500/40" />
-                    <span className="text-sm text-white/60">Article not found or failed to load.</span>
+                    <Icon icon="pixelarticons:close-box" aria-hidden="true" className="text-4xl text-red-500/40" />
+                    <span className={`text-sm text-white/60 ${current.fontClass}`}>{ui.notFound}</span>
                 </div>
             ) : (
-                <article className={`prose prose-invert max-w-none ${current.fontClass}`}>
-                    <Suspense fallback={<div className="text-white/40 text-sm font-mono">RENDERING_ARTICLE...</div>}>
+                <article lang={articleLangAttr} className={`prose prose-invert max-w-none ${current.fontClass}`}>
+                    <Suspense fallback={<div className={`text-white/40 text-sm ${current.fontClass}`}>{ui.loading}</div>}>
                         <ArticleMarkdown content={content} allowRawHtml />
                     </Suspense>
                 </article>

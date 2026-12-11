@@ -4,7 +4,7 @@ import { Layout } from './components/Layout'
 import english from './constants/locales/en'
 import { LoadingPlaceholder } from './components/LoadingPlaceholder'
 import { RouteLoadingSkeleton } from './components/RouteLoadingSkeleton'
-import { type LangKey, type LangData, loadLangData, SUPPORTED_LANGUAGES } from './constants/lang'
+import { type LangKey, type LangData, loadLangData, getSystemLang, getHtmlLang, isLangKey } from './constants/lang'
 import { FIGURE_PRINT_TERMS } from './constants/figurePrintTerms'
 
 // Lazy load pages
@@ -38,15 +38,6 @@ const TerrainLabPage = import.meta.env.DEV
   : () => null
 const HomePage = lazy(() => import('./pages/HomePage').then(m => ({ default: m.HomePage })))
 
-
-/**
- * Get the system's current language and map it to our LangKey
- */
-const getSystemLang = (): LangKey => {
-  const fullLang = navigator.language.toLowerCase()
-  if (fullLang.startsWith('zh')) return 'zh-hans'
-  return 'en'
-}
 
 const getStoredIsAuto = (): boolean => {
   const stored = localStorage.getItem('isAuto')
@@ -130,6 +121,11 @@ function AppContent({ currentLangData: preferredLangData, lang, setLang, isAuto,
   const isSpaceLandingPage = ['/space', '/space/intro', '/space/login'].includes(location.pathname)
   const currentLangData = isSpaceLandingPage ? english : preferredLangData
 
+  // Keep <html lang> in sync across all routes, including standalone policy pages that bypass Layout.
+  useEffect(() => {
+    document.documentElement.lang = getHtmlLang(currentLangData.lang)
+  }, [currentLangData.lang])
+
   const routes = (
     <RouteTransition key={location.pathname} current={currentLangData} showLoadingSkeleton={!isDiscoveryPath(location.pathname)}>
       <Routes>
@@ -201,8 +197,8 @@ function App() {
     }
 
     const stored = localStorage.getItem('lang')
-    if (stored && (SUPPORTED_LANGUAGES as readonly string[]).includes(stored)) {
-      return stored as LangKey
+    if (isLangKey(stored)) {
+      return stored
     }
     return getSystemLang()
   })

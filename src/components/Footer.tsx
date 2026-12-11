@@ -6,6 +6,9 @@ import {
     SUPPORTED_LANGUAGES,
     LANGUAGE_LABELS,
     getSystemLang,
+    getPreferredLang,
+    getHtmlLang,
+    isLangKey,
 } from '../constants/lang'
 import { useLanguage } from '../context/LanguageContext'
 
@@ -29,8 +32,8 @@ export function Footer({
     const currentYear = new Date().getFullYear()
 
     const langCtx = useLanguage()
-    const storedLang = typeof localStorage !== 'undefined' ? (localStorage.getItem('lang') as LangKey | null) : null
-    const lang: LangKey = propLang ?? langCtx?.lang ?? (storedLang || 'zh-hans')
+    const storedLang = typeof localStorage !== 'undefined' ? localStorage.getItem('lang') : null
+    const lang: LangKey = propLang ?? langCtx?.lang ?? (isLangKey(storedLang) ? storedLang : getPreferredLang())
     const storedIsAuto = typeof localStorage !== 'undefined' ? localStorage.getItem('isAuto') === 'true' : false
     const isAuto: boolean = propIsAuto ?? langCtx?.isAuto ?? storedIsAuto
     const setLang = propSetLang ?? langCtx?.setLang
@@ -115,7 +118,7 @@ export function Footer({
                     <span className="text-white/20">·</span>
                     {/* Language Settings */}
                     <div className="inline-flex items-center gap-1.5 text-white/50 hover:text-white transition-colors">
-                        <Icon icon="pixelarticons:globe" className="text-xs text-white/40 shrink-0" />
+                        <Icon icon="pixelarticons:globe" aria-hidden="true" className="text-xs text-white/40 shrink-0" />
                         <label htmlFor="footer-language-select" className="sr-only">
                             {current.user.language}
                         </label>
@@ -123,13 +126,13 @@ export function Footer({
                             id="footer-language-select"
                             value={isAuto ? 'auto' : lang}
                             onChange={(e) => handleLangChange(e.target.value)}
-                            className={`bg-transparent hover:bg-white/5 border border-white/10 hover:border-white/20 text-white/70 hover:text-white px-2 py-0.5 text-xs focus:outline-none focus:border-green-500/40 cursor-pointer transition-colors ${fontClass}`}
+                            className={`bg-transparent hover:bg-white/5 border border-white/10 hover:border-white/20 text-white/70 hover:text-white px-2 py-0.5 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-500/70 focus-visible:border-green-500/40 cursor-pointer transition-colors ${fontClass}`}
                         >
                             <option value="auto" className="bg-[#1a1a1a] text-white">
                                 {current.common.auto}
                             </option>
                             {SUPPORTED_LANGUAGES.map((lk) => (
-                                <option key={lk} value={lk} className="bg-[#1a1a1a] text-white">
+                                <option key={lk} value={lk} lang={getHtmlLang(lk)} className="bg-[#1a1a1a] text-white">
                                     {LANGUAGE_LABELS[lk]}
                                 </option>
                             ))}

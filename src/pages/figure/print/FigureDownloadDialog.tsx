@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import type { LangData } from '../../../constants/lang'
+import { getGoogleSignInLocale, type LangData } from '../../../constants/lang'
 import { FIGURE_PRINT_TERMS } from '../../../constants/figurePrintTerms'
 import { useAuthSession } from '../../../hooks/useAuthSession'
 import { apiFetch, apiResponseJson } from '../../../utils/api'
@@ -87,7 +87,7 @@ function DownloadSession({ current, onClose, onDownload, session }: Props & { se
         <Link to={FIGURE_PRINT_TERMS.path} target="_blank" rel="noopener noreferrer" className="text-sm text-amber-200 underline underline-offset-4">{current.figurePrintTerms.sectionTitle}</Link>
         <div className="my-4 flex flex-col items-start gap-3">
             <p className="m-0 text-sm text-white/75">{t.loginForDownload}</p>
-            {phase === 'loggingIn' ? <p role="status">{t.loggingIn}</p> : <Suspense fallback={<span>{t.loggingIn}</span>}><GoogleSignInButton onSuccess={login} onError={() => setPhase('loginFailed')} /></Suspense>}
+            {phase === 'loggingIn' ? <p role="status">{t.loggingIn}</p> : <Suspense fallback={<span>{t.loggingIn}</span>}><GoogleSignInButton onSuccess={login} onError={() => setPhase('loginFailed')} locale={getGoogleSignInLocale(current.lang)} /></Suspense>}
             {phase === 'loginFailed' && <p role="alert" className="text-sm text-red-300">{t.downloadLoginFailed}</p>}
         </div>
         <div className="mt-5 flex flex-wrap justify-end gap-3">

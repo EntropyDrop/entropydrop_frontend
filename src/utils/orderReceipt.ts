@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf'
-import type { LangData } from '../constants/lang'
+import { getPdfLang, type LangData } from '../constants/lang'
 
 export interface OrderReceipt {
     orderId: string
@@ -32,9 +32,12 @@ export async function createOrderReceipt(receipt: OrderReceipt, current: LangDat
     const labels = current.orders.receipt
     const pdf = new jsPDF({ format: 'a4', unit: 'mm', compress: true, putOnlyUsedFonts: true })
     pdf.setProperties({ title: labels.title, author: MERCHANT_NAME })
-    pdf.setLanguage(current.lang === 'zh-hans' ? 'zh-CN' : 'en-US')
+    pdf.setLanguage(getPdfLang(current.lang))
     let font = 'helvetica'
-    if (current.lang === 'zh-hans' || receipt.items.some(item => /[^\u0020-\u007e]/.test(item.name))) {
+    const needsUnicodeFont = current.lang !== 'en'
+        || /[^\u0020-\u007e]/.test(receipt.status)
+        || receipt.items.some(item => /[^\u0020-\u007e]/.test(item.name))
+    if (needsUnicodeFont) {
         const response = await fetch(`/fonts/${fontFile}`, { signal })
         if (!response.ok) throw new Error('Receipt font unavailable')
         const bytes = new Uint8Array(await response.arrayBuffer())
