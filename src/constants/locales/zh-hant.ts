@@ -291,6 +291,8 @@ export default {
         previewFailed: '目前瀏覽器無法顯示 3D 預覽，仍可下載摺紙圖紙。',
         exportSvg: '匯出切割／摺痕 SVG',
         downloadSheet: '下載摺紙圖紙 PNG',
+        foldDemo: '摺紙動畫',
+        foldDemoHint: '演示平面摺紙圖紙摺疊黏合並組裝為 3D 模型的全過程。',
         overlayMode: '外層貼圖',
         overlayModeHint: '將外層皮膚（帽子、外套、袖子、褲腳）融合到內層皮膚表面。',
         xrayMode: '透視支撐',

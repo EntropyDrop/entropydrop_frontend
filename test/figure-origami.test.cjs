@@ -15,6 +15,7 @@ const engineCode = buildSync({
             export * from './src/pages/figure/origami/origamiLayout';
             export * from './src/pages/figure/origami/origamiDualLayer';
             export * from './src/pages/figure/origami/origamiEngine';
+            export * from './src/pages/figure/origami/origamiFoldAnimation';
             export { createCanvas, processSkin } from './src/lib/minefigure/web_sticker/src/sticker/skinHelper.js';
             export { createFigureSource, figureOrigamiPath } from './src/pages/figure/print/figureSource';
             export * from './src/pages/figure/helpers';
@@ -539,26 +540,60 @@ test('dual-layer outer skin dimensions and standoffs match MCModal (MC.tsx) rati
     assert.ok(Math.abs(cornerPlacement.faceOffsetXMm) + cornerPlacement.sideMm / 2 < cornerMetrics.baseWidthMm / 2, 'corner triangle does not overhang base edge');
 });
 
-test('dual-layer Page 1 keeps original base pixel colors intact and prints only anchor numbers (no crosshair strokes)', () => {
+test('dual-layer base sheets mark every support anchor on the inner-layer skin with an equilateral triangle and centered sequence number', () => {
     const skin = engine.processSkin(makeSkinCanvas({ fillAllOverlay: true }), 0.5);
+
+    // 1) Verify exact equilateral triangle & incenter (centroid) math across all 4 models (including rotated & tapered faces)
+    for (const modelId of ['paper-std-10cm', 'paper-std-13cm', 'paper-cute-10cm', 'paper-cute-13cm']) {
+        const mLayout = engine.buildOrigamiLayout(false, modelId);
+        const mPlan = engine.buildDualLayerPlan(mLayout, skin.data);
+        for (const anchor of mPlan.supports) {
+            const part = mLayout.parts.find(p => p.id === anchor.partId);
+            const face = part.faces.find(f => f.name === anchor.faceName);
+            const marker = engine.computeBaseSupportMarkerMm(anchor, face);
+            const [a, b, c] = marker.triangle;
+            const dAB = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            const dBC = Math.hypot(c[0] - b[0], c[1] - b[1]);
+            const dCA = Math.hypot(a[0] - c[0], a[1] - c[1]);
+            assert.ok(Math.abs(dAB - marker.sideMm) < 1e-4, `${modelId} #${anchor.index} side AB is equilateral`);
+            assert.ok(Math.abs(dBC - marker.sideMm) < 1e-4, `${modelId} #${anchor.index} side BC is equilateral`);
+            assert.ok(Math.abs(dCA - marker.sideMm) < 1e-4, `${modelId} #${anchor.index} side CA is equilateral`);
+            const centroidX = (a[0] + b[0] + c[0]) / 3;
+            const centroidY = (a[1] + b[1] + c[1]) / 3;
+            assert.ok(
+                Math.hypot(marker.labelCenter[0] - centroidX, marker.labelCenter[1] - centroidY) < 1e-4,
+                `${modelId} #${anchor.index} sequence number sits dead-center at triangle centroid`,
+            );
+        }
+    }
+
+    // 2) Verify renderOrigamiSheet draws closed 3-vertex triangle markers + centered numbers in DUAL mode, and 0 markers in SINGLE mode
     const layout = engine.buildOrigamiLayout(false, 'paper-std-10cm');
     const faceCanvases = engine.extractPartFaceCanvases(skin.data, layout, false);
     const plan = engine.buildDualLayerPlan(layout, skin.data);
 
-    let strokesWithAnchors = 0;
-    let strokesWithoutAnchors = 0;
-    const printedTexts = [];
     const runWithSpy = (supportAnchors) => {
-        let count = 0;
+        let strokeCount = 0;
+        const closedPaths = [];
+        const printedTexts = [];
         engineContext.OffscreenCanvas = function (w, h) {
             delete engineContext.OffscreenCanvas;
             const c = engine.createCanvas(w, h);
             engineContext.OffscreenCanvas = arguments.callee;
             const ctx = c.getContext('2d');
+            let currentPts = [];
+            const origBegin = ctx.beginPath;
             const origStroke = ctx.stroke;
             const origFillText = ctx.fillText;
-            ctx.stroke = (...args) => { count++; return origStroke.apply(ctx, args); };
-            ctx.fillText = (text, ...rest) => { if (supportAnchors) printedTexts.push(String(text)); return origFillText.call(ctx, text, ...rest); };
+            ctx.beginPath = (...args) => { currentPts = []; return origBegin.apply(ctx, args); };
+            ctx.moveTo = (x, y) => { currentPts = [[x, y]]; };
+            ctx.lineTo = (x, y) => { currentPts.push([x, y]); };
+            ctx.closePath = () => { if (currentPts.length > 0) closedPaths.push([...currentPts]); };
+            ctx.stroke = (...args) => { strokeCount++; return origStroke.apply(ctx, args); };
+            ctx.fillText = (text, x, y, ...rest) => {
+                if (supportAnchors) printedTexts.push({ text: String(text), x, y });
+                return origFillText.call(ctx, text, x, y, ...rest);
+            };
             c.getContext = () => ctx;
             return c;
         };
@@ -567,13 +602,27 @@ test('dual-layer Page 1 keeps original base pixel colors intact and prints only 
         } finally {
             delete engineContext.OffscreenCanvas;
         }
-        return count;
+        return { strokeCount, closedPaths, printedTexts };
     };
 
-    strokesWithoutAnchors = runWithSpy(undefined);
-    strokesWithAnchors = runWithSpy(plan.supports);
-    assert.equal(strokesWithAnchors, strokesWithoutAnchors, 'support anchors must not draw extra crosshair strokes over base colors');
-    assert.ok(printedTexts.includes('1') && printedTexts.includes(String(plan.supportCount)), 'support anchor numbers are printed on Page 1 base');
+    const singleSpy = runWithSpy(undefined);
+    const dualSpy = runWithSpy(plan.supports);
+    assert.equal(singleSpy.strokeCount, 0, 'SINGLE mode without supportAnchors draws zero support strokes');
+    assert.equal(dualSpy.strokeCount, plan.supportCount * 2, 'DUAL mode strokes halo + triangle border for every support anchor');
+
+    const trianglePaths = dualSpy.closedPaths.filter(pts => pts.length === 3);
+    assert.equal(trianglePaths.length, plan.supportCount * 3, 'fill + halo stroke + crisp stroke trace 3-vertex triangles per support');
+
+    for (const idxStr of ['1', String(plan.supportCount)]) {
+        const anchor = plan.supports.find(a => String(a.index) === idxStr);
+        const part = layout.parts.find(p => p.id === anchor.partId);
+        const face = part.faces.find(f => f.name === anchor.faceName);
+        const expected = engine.computeBaseSupportMarkerMm(anchor, face);
+        const match = dualSpy.printedTexts.find(item => item.text === idxStr);
+        assert.ok(match, `prints support number ${idxStr}`);
+        assert.ok(Math.abs(match.x - expected.labelCenter[0] * 2) < 0.5, `number ${idxStr} X centered inside triangle`);
+        assert.ok(Math.abs(match.y - expected.labelCenter[1] * 2) < 0.8, `number ${idxStr} Y centered inside triangle`);
+    }
 });
 
 test('dual-layer generateOrigami defaults to DUAL on PAPER-STD-10cm, preserves pure base on Page 1, and exports full resolution per page', async () => {
@@ -866,6 +915,7 @@ async function withOrigamiPage(options, check) {
     const downloads = [];
     const requests = [];
     const generatedCalls = [];
+    const previewPropsLog = [];
     let currentDeferred = deferred();
     let session = options.guest ? null : 'account-a';
     const listeners = new Set();
@@ -920,7 +970,14 @@ async function withOrigamiPage(options, check) {
             if (name.endsWith('/components/PageContainer')) return { PageContainer: ({ children }) => React.createElement('main', null, children) };
             if (name.endsWith('/components/SEO')) return { SEO: () => null };
             if (name.endsWith('/components/GoogleSignInButton')) return { GoogleSignInButton: () => React.createElement('button', null, 'Google sign in') };
-            if (name.endsWith('/origami/OrigamiPreview')) return { OrigamiPreview: () => React.createElement('div', null, 'origami-3d') };
+            if (name.endsWith('/origami/OrigamiPreview')) {
+                return {
+                    OrigamiPreview: (props) => {
+                        previewPropsLog.push(props);
+                        return React.createElement('div', null, 'origami-3d');
+                    },
+                };
+            }
             if (name.endsWith('/origami/origamiEngine')) {
                 return {
                     generateOrigami: (_img, _sig, _prog, info, opts) => {
@@ -1018,6 +1075,7 @@ async function withOrigamiPage(options, check) {
             downloads,
             requests,
             generatedCalls,
+            previewPropsLog,
             current,
             button,
             click,
@@ -1081,6 +1139,9 @@ for (const lang of ['zh', 'en']) {
 
             // Default PAPER-STD-10cm + DUAL renders 2 page tabs and downloads Page 2 files
             await env.finish();
+            assert.equal(env.previewPropsLog.at(-1).foldDemoLabel, env.current.figureOrigami.foldDemo);
+            assert.equal(env.previewPropsLog.at(-1).foldDemoHint, env.current.figureOrigami.foldDemoHint);
+            assert.equal('explodedLabel' in env.previewPropsLog.at(-1), false, 'exploded view button prop is removed');
             await env.click(guideSwitch);
             assert.equal(guideSwitch.getAttribute('aria-checked'), 'false');
             assert.equal(env.generatedCalls.at(-1).opts.showGuideLines, false);
@@ -1171,4 +1232,663 @@ test('guests must sign in with the non-commercial notice before downloading orig
         await env.switchAccount('account-b');
         assert.equal(env.modal(), null, 'account switch cancels pending download');
     });
+});
+
+test('origami fold animation timeline and unfolded part poses stay above floor without overlap across STD and CUTE models', () => {
+    assert.equal(engine.sampleOrigamiDemoProgress(0, false), 0);
+    assert.equal(engine.sampleOrigamiDemoProgress(engine.ORIGAMI_DEMO_CYCLE_MS * 0.05, false), 0);
+    const midForward = engine.sampleOrigamiDemoProgress(engine.ORIGAMI_DEMO_CYCLE_MS * 0.28, false);
+    assert.ok(midForward > 0.45 && midForward < 0.55);
+    assert.equal(engine.sampleOrigamiDemoProgress(engine.ORIGAMI_DEMO_CYCLE_MS * 0.60, false), 1);
+    const midReverse = engine.sampleOrigamiDemoProgress(engine.ORIGAMI_DEMO_CYCLE_MS * 0.875, false);
+    assert.ok(midReverse > 0.45 && midReverse < 0.55);
+
+    // Reduced-motion mode slows down the cycle period instead of flashing rapidly
+    assert.equal(engine.sampleOrigamiDemoProgress(engine.ORIGAMI_DEMO_REDUCED_CYCLE_MS * 0.60, true), 1);
+    assert.ok(engine.ORIGAMI_DEMO_REDUCED_CYCLE_MS > engine.ORIGAMI_DEMO_CYCLE_MS);
+
+    for (const hasDual of [true, false]) {
+        const g0 = engine.evaluateOrigamiGlobalStage(0, hasDual);
+        const g1 = engine.evaluateOrigamiGlobalStage(1, hasDual);
+        assert.equal(g0.rulerOpacity, 0);
+        assert.equal(g1.rulerOpacity, 1);
+        assert.equal(g1.guidesOpacity, 0);
+        assert.equal(g1.supportFold, 1);
+        assert.equal(g1.overlayDrop, 1);
+        for (const id of ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg']) {
+            assert.deepEqual({ ...engine.evaluateOrigamiPartStage(0, id, hasDual) }, { tabFold: 0, bodyFold: 0, assemble: 0 });
+            assert.deepEqual({ ...engine.evaluateOrigamiPartStage(1, id, hasDual) }, { tabFold: 1, bodyFold: 1, assemble: 1 });
+        }
+    }
+
+    for (const modelId of ['paper-std-10cm', 'paper-std-13cm', 'paper-cute-10cm', 'paper-cute-13cm']) {
+        const layout = engine.buildOrigamiLayout(false, modelId);
+        const mmToWorld = 1 / 2.5;
+        const unit = layout.mmPerPixel * mmToWorld;
+        const tabWorld = layout.tabMm * mmToWorld;
+        const floorY = 0;
+        const poses = engine.computeUnfoldedPartPoses(
+            layout.parts.map((part, idx) => ({
+                id: part.id,
+                widthWorld: part.sizeMm[0] * mmToWorld,
+                heightWorld: part.sizeMm[1] * mmToWorld,
+                depthWorld: part.sizeMm[2] * mmToWorld,
+                taper: part.taper,
+                assembledPos: [0, (6 - idx) * 4 * unit, 0],
+            })),
+            tabWorld,
+            unit,
+            floorY,
+        );
+        for (const part of layout.parts) {
+            const ext = engine.computeFlatNetLocalExtents(
+                part.sizeMm[0] * mmToWorld,
+                part.sizeMm[1] * mmToWorld,
+                part.sizeMm[2] * mmToWorld,
+                tabWorld,
+                part.taper,
+            );
+            const spec = poses[part.id];
+            const lowestApproxY = spec.position[1] + ext.minY;
+            assert.ok(lowestApproxY > floorY, `${modelId} ${part.id} unfolded lowest Y (${lowestApproxY}) stays above floor`);
+        }
+        assert.ok(poses.head.position[1] > poses.torso.position[1], `${modelId} head unfolds above torso`);
+        assert.ok(poses.leftArm.position[0] > 0 && poses.rightArm.position[0] < 0, `${modelId} arms unfold symmetrically`);
+        assert.ok(poses.leftLeg.position[0] > 0 && poses.rightLeg.position[0] < 0, `${modelId} legs unfold symmetrically`);
+    }
+});
+
+test('OrigamiPreview defaults folding demo checkbox to checked, omits exploded button, animates folds, and snaps to final state when unchecked', async () => {
+    const THREE = require('three');
+    const previewCode = buildSync({
+        entryPoints: [path.resolve(__dirname, '../src/pages/figure/origami/OrigamiPreview.tsx')],
+        bundle: true,
+        write: false,
+        platform: 'node',
+        format: 'cjs',
+        jsx: 'automatic',
+        external: ['react', 'react/jsx-runtime', 'three', 'three/*'],
+    }).outputFiles[0].text;
+
+    const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
+    const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
+    global.window = dom.window;
+    global.document = dom.window.document;
+    global.IS_REACT_ACT_ENVIRONMENT = true;
+    dom.window.HTMLElement.prototype.getBoundingClientRect = () => ({ width: 900, height: 650, left: 0, top: 0 });
+
+    const rafCallbacks = new Map();
+    let nextRafId = 1;
+    dom.window.requestAnimationFrame = cb => {
+        const id = nextRafId++;
+        rafCallbacks.set(id, cb);
+        return id;
+    };
+    dom.window.cancelAnimationFrame = id => {
+        rafCallbacks.delete(id);
+    };
+    const stepRaf = async nowMs => {
+        const entries = Array.from(rafCallbacks.entries());
+        rafCallbacks.clear();
+        await React.act(async () => {
+            for (const [, cb] of entries) cb(nowMs);
+        });
+    };
+
+    const renderers = [];
+    class Renderer {
+        constructor() {
+            this.domElement = document.createElement('canvas');
+            this.shadowMap = {};
+            renderers.push(this);
+        }
+        setPixelRatio() {}
+        setSize() {}
+        dispose() { this.disposed = true; }
+        forceContextLoss() {}
+        render(scene, camera) { this.scene = scene; this.camera = camera; }
+    }
+    class Orbit extends THREE.EventDispatcher {
+        constructor() { super(); this.target = new THREE.Vector3(); }
+        update() {}
+        dispose() {}
+    }
+    class Transform extends THREE.EventDispatcher {
+        constructor() { super(); this.helper = new THREE.Group(); }
+        setMode() {}
+        setSpace() {}
+        setSize() {}
+        dispose() {}
+        detach() {}
+        getHelper() { return this.helper; }
+    }
+
+    const previewModule = { exports: {} };
+    vm.runInNewContext(previewCode, {
+        module: previewModule,
+        exports: previewModule.exports,
+        console,
+        window: dom.window,
+        document: dom.window.document,
+        ResizeObserver: class {
+            constructor(callback) { this.callback = callback; }
+            observe() { this.callback(); }
+            disconnect() {}
+        },
+        require(name) {
+            if (name === 'three') return { ...THREE, WebGLRenderer: Renderer };
+            if (name.endsWith('/OrbitControls.js')) return { OrbitControls: Orbit };
+            if (name.endsWith('/TransformControls.js')) return { TransformControls: Transform };
+            return require(name);
+        },
+    });
+
+    const skin = engine.processSkin(makeSkinCanvas({
+        markPixels: [
+            [40, 8, [0, 120, 255, 255]],
+            [20, 36, [255, 90, 40, 255]],
+        ],
+    }), 0.5);
+    const layout = engine.buildOrigamiLayout(skin.isSlim, 'paper-cute-10cm');
+    const faceCanvases = engine.extractPartFaceCanvases(skin.data, layout, false);
+    const overlayFaceCanvases = engine.extractOverlayFaceCanvases(skin.data, layout);
+    const dualPlan = engine.buildDualLayerPlan(layout, skin.data);
+
+    const root = createRoot(document.getElementById('root'));
+    try {
+        await React.act(async () => {
+            root.render(React.createElement(previewModule.exports.OrigamiPreview, {
+                layout,
+                faceCanvases,
+                overlayFaceCanvases,
+                dualPlan,
+                includeOverlay: false,
+                onToggleOverlay: () => {},
+                partLabels: { head: 'Head', torso: 'Torso', leftArm: 'Left arm', rightArm: 'Right arm', leftLeg: 'Left leg', rightLeg: 'Right leg' },
+                foldDemoLabel: 'Folding demo',
+                foldDemoHint: 'Animate folding',
+                overlayLabel: 'Outer layer',
+                overlayHint: 'Merge outer layer',
+                xrayLabel: 'X-ray supports',
+                xrayHint: 'Inspect supports',
+                onError: () => assert.fail('OrigamiPreview WebGL setup failed'),
+            }));
+        });
+
+        // 1) No exploded view button; checkbox is checked by default; X-ray switch remains intact
+        assert.equal(document.querySelector('button[aria-pressed]'), null, 'exploded view button is gone');
+        const buttons = Array.from(document.querySelectorAll('button'), b => b.textContent);
+        assert.deepEqual(buttons, ['X-ray supports']);
+
+        const checkbox = document.querySelector('input[type="checkbox"][name="foldDemo"]');
+        assert.ok(checkbox, 'renders folding demo checkbox');
+        assert.equal(checkbox.checked, true, 'folding demo checkbox is checked by default');
+        const label = document.querySelector(`label[for="${checkbox.id}"]`);
+        assert.ok(label && label.textContent.includes('Folding demo'), 'checkbox is paired with accessible label');
+
+        // 2) Initial animation frame starts flat (p = 0) with active RAF loop
+        assert.ok(rafCallbacks.size === 1, 'animation loop is running while checked');
+        const renderer = renderers[0];
+        const headPivot = renderer.scene.children[0];
+        const headFrontPanel = headPivot.children[0];
+        const headTopHinge = headFrontPanel.children.find(c => c.type === 'Group' && c.position.y > 0);
+        assert.ok(headTopHinge, 'head front panel carries hinged top flap');
+        assert.ok(Math.abs(headTopHinge.rotation.x) < 1e-6, 'starts flat at 0 rad fold');
+
+        // 3) Step RAF through mid-fold and into assembled hold (p = 1)
+        await stepRaf(1000);
+        for (let t = 1100; t <= 2600; t += 100) {
+            await stepRaf(t);
+        }
+        assert.ok(headTopHinge.rotation.x < -0.2 && headTopHinge.rotation.x > -Math.PI / 2, 'mid-fold creases between 0 and -90°');
+
+        for (let t = 2700; t <= 6600; t += 100) {
+            await stepRaf(t);
+        }
+        assert.ok(Math.abs(headTopHinge.rotation.x + Math.PI / 2) < 1e-5, 'assembled hold reaches exact -90° crease');
+
+        // 4) Unchecking stops RAF and keeps final assembled state (p = 1) without recreating renderer
+        await stepRaf(9900); // move away from p=1 first
+        await stepRaf(10000);
+        await React.act(async () => {
+            checkbox.click();
+        });
+        assert.equal(checkbox.checked, false);
+        assert.equal(rafCallbacks.size, 0, 'unchecking stops requestAnimationFrame loop');
+        assert.ok(Math.abs(headTopHinge.rotation.x + Math.PI / 2) < 1e-5, 'unchecking snaps to exact assembled 90° state');
+        assert.equal(document.querySelector('svg[role="img"]').style.visibility, 'visible', 'height ruler is visible in final state');
+        assert.equal(renderers.length, 1, 'toggling checkbox does not recreate WebGLRenderer');
+
+        // 5) Re-checking restarts folding animation from flat nets
+        await React.act(async () => {
+            checkbox.click();
+        });
+        assert.equal(checkbox.checked, true);
+        assert.equal(rafCallbacks.size, 1, 're-checking resumes animation loop');
+        assert.ok(Math.abs(headTopHinge.rotation.x) < 1e-6, 'restarts cleanly from flat cutout state');
+        assert.equal(renderers.length, 1);
+    } finally {
+        await React.act(async () => root.unmount());
+        assert.equal(renderers[0].disposed, true);
+        assert.equal(rafCallbacks.size, 0, 'unmount cancels animation loop');
+        global.window = previous.window;
+        global.document = previous.document;
+        global.IS_REACT_ACT_ENVIRONMENT = previous.act;
+        dom.window.close();
+    }
+});
+
+test('3D triangular supports use inward-mitered walls and stay 100% clip-free against base faces, outer layers, and sibling body parts across all frames', async () => {
+    const THREE = require('three');
+
+    // 1) Pure mitered wall vertex check: zero outward (-Y) extrusion and exact 120° inner-corner join
+    const miter = engine.buildMiteredPrismWallPositions(3.2, 0.18, 1.2);
+    assert.equal(miter.positions.length, 108);
+    for (let i = 0; i < miter.positions.length; i += 3) {
+        const vx = miter.positions[i];
+        const vy = miter.positions[i + 1];
+        const vz = miter.positions[i + 2];
+        assert.ok(vy >= -1e-6 && vy <= miter.thickness + 1e-6, `mitered wall y=${vy} stays strictly inward`);
+        assert.ok(Math.abs(vx) <= 1.6 + 1e-5, `mitered wall x=${vx} never protrudes past triangle corner`);
+        assert.ok(Math.abs(vz) <= 0.6 + 1e-5, `mitered wall z=${vz} stays within prismHeight`);
+    }
+
+    const previewCode = buildSync({
+        entryPoints: [path.resolve(__dirname, '../src/pages/figure/origami/OrigamiPreview.tsx')],
+        bundle: true,
+        write: false,
+        platform: 'node',
+        format: 'cjs',
+        jsx: 'automatic',
+        external: ['react', 'react/jsx-runtime', 'three', 'three/*'],
+    }).outputFiles[0].text;
+
+    for (const modelId of ['paper-std-10cm', 'paper-cute-10cm']) {
+        const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
+        const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
+        global.window = dom.window;
+        global.document = dom.window.document;
+        global.IS_REACT_ACT_ENVIRONMENT = true;
+        dom.window.HTMLElement.prototype.getBoundingClientRect = () => ({ width: 900, height: 650, left: 0, top: 0 });
+
+        const rafCallbacks = new Map();
+        let nextRafId = 1;
+        dom.window.requestAnimationFrame = cb => {
+            const id = nextRafId++;
+            rafCallbacks.set(id, cb);
+            return id;
+        };
+        dom.window.cancelAnimationFrame = id => rafCallbacks.delete(id);
+        const stepRaf = async nowMs => {
+            const entries = Array.from(rafCallbacks.entries());
+            rafCallbacks.clear();
+            await React.act(async () => {
+                for (const [, cb] of entries) cb(nowMs);
+            });
+        };
+
+        const renderers = [];
+        class Renderer {
+            constructor() {
+                this.domElement = document.createElement('canvas');
+                this.shadowMap = {};
+                renderers.push(this);
+            }
+            setPixelRatio() {}
+            setSize() {}
+            dispose() {}
+            forceContextLoss() {}
+            render(scene, camera) { this.scene = scene; this.camera = camera; }
+        }
+        class Orbit extends THREE.EventDispatcher {
+            constructor() { super(); this.target = new THREE.Vector3(); }
+            update() {}
+            dispose() {}
+        }
+        class Transform extends THREE.EventDispatcher {
+            constructor() { super(); this.helper = new THREE.Group(); }
+            setMode() {}
+            setSpace() {}
+            setSize() {}
+            dispose() {}
+            detach() {}
+            getHelper() { return this.helper; }
+        }
+
+        const previewModule = { exports: {} };
+        vm.runInNewContext(previewCode, {
+            module: previewModule,
+            exports: previewModule.exports,
+            console,
+            window: dom.window,
+            document: dom.window.document,
+            ResizeObserver: class {
+                constructor(callback) { this.callback = callback; }
+                observe() { this.callback(); }
+                disconnect() {}
+            },
+            require(name) {
+                if (name === 'three') return { ...THREE, WebGLRenderer: Renderer };
+                if (name.endsWith('/OrbitControls.js')) return { OrbitControls: Orbit };
+                if (name.endsWith('/TransformControls.js')) return { TransformControls: Transform };
+                return require(name);
+            },
+        });
+
+        const skin = engine.processSkin(makeSkinCanvas({ fillAllOverlay: true }), 0.5);
+        const layout = engine.buildOrigamiLayout(skin.isSlim, modelId);
+        const faceCanvases = engine.extractPartFaceCanvases(skin.data, layout, false);
+        const overlayFaceCanvases = engine.extractOverlayFaceCanvases(skin.data, layout);
+        const dualPlan = engine.buildDualLayerPlan(layout, skin.data);
+        const mmToWorld = 1 / 3.011111111111111;
+
+        const root = createRoot(document.getElementById('root'));
+        try {
+            await React.act(async () => {
+                root.render(React.createElement(previewModule.exports.OrigamiPreview, {
+                    layout,
+                    faceCanvases,
+                    overlayFaceCanvases,
+                    dualPlan,
+                    includeOverlay: false,
+                    onToggleOverlay: () => {},
+                    partLabels: { head: 'Head', torso: 'Torso', leftArm: 'Left arm', rightArm: 'Right arm', leftLeg: 'Left leg', rightLeg: 'Right leg' },
+                    foldDemoLabel: 'Folding demo',
+                    overlayLabel: 'Outer layer',
+                    overlayHint: 'Merge outer layer',
+                    xrayLabel: 'X-ray supports',
+                    xrayHint: 'Inspect supports',
+                    onError: () => assert.fail('OrigamiPreview WebGL setup failed'),
+                }));
+            });
+
+            const scene = renderers[0].scene;
+            const partPivots = scene.children.slice(0, 6);
+            assert.equal(partPivots.length, 6);
+
+            const isAncestorsVisible = obj => {
+                let cur = obj;
+                while (cur) {
+                    if (!cur.visible) return false;
+                    cur = cur.parent;
+                }
+                return true;
+            };
+
+            const collectFaceAttachments = () => {
+                const entries = [];
+                partPivots.forEach((pivot, partIdx) => {
+                    const part = layout.parts[partIdx];
+                    pivot.traverse(obj => {
+                        // A face panelGroup has frontMesh (PlaneGeometry), backMesh (PlaneGeometry), plus optional ovMesh & supportRoot Groups
+                        if (obj.type !== 'Group') return;
+                        const planeMeshes = obj.children.filter(c => c.isMesh && c.geometry.type === 'PlaneGeometry');
+                        if (planeMeshes.length < 2) return;
+                        const ovMesh = planeMeshes.find(m => m.material && m.material.transparent);
+                        const supportRoots = obj.children.filter(c => c.type === 'Group' && c.children.some(gc => gc.isMesh && gc.geometry.type === 'BufferGeometry'));
+                        if (supportRoots.length > 0) {
+                            entries.push({ part, partIdx, pivot, facePanel: obj, ovMesh, supportRoots });
+                        }
+                    });
+                });
+                return entries;
+            };
+
+            const faceEntries = collectFaceAttachments();
+            const totalSupportRoots = faceEntries.reduce((sum, e) => sum + e.supportRoots.length, 0);
+            assert.ok(totalSupportRoots >= 80, `${modelId} retains >= 80 visible exterior 3D triangular supports (got ${totalSupportRoots})`);
+
+            const auditNoClippingAtCurrentPose = (frameTag, checkAssembledBodySolids, checkBaseXYBounds = false) => {
+                scene.updateMatrixWorld(true);
+                const partInvs = partPivots.map(p => p.matrixWorld.clone().invert());
+                const vWorld = new THREE.Vector3();
+                const vFace = new THREE.Vector3();
+                const vOther = new THREE.Vector3();
+
+                for (const entry of faceEntries) {
+                    const faceInv = entry.facePanel.matrixWorld.clone().invert();
+                    const basePlaneGeo = entry.facePanel.children.find(c => c.isMesh && c.geometry.type === 'PlaneGeometry' && (!c.material || !c.material.transparent)).geometry;
+                    basePlaneGeo.computeBoundingBox();
+                    const baseBox = basePlaneGeo.boundingBox;
+                    const baseW = baseBox.max.x - baseBox.min.x;
+                    const baseH = baseBox.max.y - baseBox.min.y;
+                    const isTaperedFrontBack = entry.part.taper > 0 && Math.abs(baseW - entry.part.sizeMm[0] * mmToWorld) < 1e-3 && Math.abs(baseH - entry.part.sizeMm[1] * mmToWorld) < 1e-3;
+                    const ovVisible = entry.ovMesh && isAncestorsVisible(entry.ovMesh);
+                    const ovZ = ovVisible ? entry.ovMesh.position.z : Infinity;
+                    const supportAABBs = [];
+
+                    for (const supRoot of entry.supportRoots) {
+                        if (!isAncestorsVisible(supRoot)) continue;
+                        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+                        supRoot.traverse(mesh => {
+                            if (!mesh.isMesh || !isAncestorsVisible(mesh)) return;
+                            const pos = mesh.geometry.attributes.position;
+                            for (let i = 0; i < pos.count; i++) {
+                                vWorld.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+                                vFace.copy(vWorld).applyMatrix4(faceInv);
+                                if (vFace.x < minX) minX = vFace.x;
+                                if (vFace.x > maxX) maxX = vFace.x;
+                                if (vFace.y < minY) minY = vFace.y;
+                                if (vFace.y > maxY) maxY = vFace.y;
+
+                                // 1) Strictly above base face (z > 0) — no z-fighting or base-face penetration
+                                assert.ok(
+                                    vFace.z >= 1e-4,
+                                    `${modelId} [${frameTag}] ${entry.part.id} support vertex dipped into base face (z=${vFace.z})`,
+                                );
+                                // 2) Strictly below floating outer-layer sticker whenever sticker is visible
+                                if (ovVisible) {
+                                    assert.ok(
+                                        vFace.z <= ovZ - 1e-4,
+                                        `${modelId} [${frameTag}] ${entry.part.id} support vertex poked through outer sticker (z=${vFace.z} vs ovZ=${ovZ})`,
+                                    );
+                                }
+                                // 3) Strictly inside host base face lateral (X, Y) bounds (no corner overhang!)
+                                if (checkBaseXYBounds) {
+                                    assert.ok(
+                                        Math.abs(vFace.y) <= baseH / 2 + 1e-4,
+                                        `${modelId} [${frameTag}] ${entry.part.id} support vertex overhung base Y (${vFace.y} vs ±${baseH / 2})`,
+                                    );
+                                    const ty = Math.max(0, Math.min(1, (vFace.y + baseH / 2) / baseH));
+                                    const halfRowW = (baseW * (1 - (isTaperedFrontBack ? entry.part.taper : 0) * ty)) / 2;
+                                    assert.ok(
+                                        Math.abs(vFace.x) <= halfRowW + 1e-4,
+                                        `${modelId} [${frameTag}] ${entry.part.id} support vertex overhung base X (${vFace.x} vs ±${halfRowW})`,
+                                    );
+                                }
+                                // 4) Never penetrates any other body part's solid 3D block
+                                if (checkAssembledBodySolids) {
+                                    for (let q = 0; q < 6; q++) {
+                                        if (q === entry.partIdx) continue;
+                                        const otherPart = layout.parts[q];
+                                        const W = otherPart.sizeMm[0] * mmToWorld;
+                                        const H = otherPart.sizeMm[1] * mmToWorld;
+                                        const D = otherPart.sizeMm[2] * mmToWorld;
+                                        vOther.copy(vWorld).applyMatrix4(partInvs[q]);
+                                        if (Math.abs(vOther.y) < H / 2 - 1e-4 && Math.abs(vOther.z) < D / 2 - 1e-4) {
+                                            const ty = Math.max(0, Math.min(1, (vOther.y + H / 2) / H));
+                                            const halfW = (W * (1 - otherPart.taper * ty)) / 2;
+                                            assert.ok(
+                                                Math.abs(vOther.x) >= halfW - 1e-4,
+                                                `${modelId} [${frameTag}] ${entry.part.id} support vertex penetrated ${otherPart.id} solid block`,
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                        if (minX <= maxX) supportAABBs.push({ minX, maxX, minY, maxY });
+                    }
+
+                    // 5) Same-face sibling supports never overlap each other even while unfolding
+                    for (let a = 0; a < supportAABBs.length; a++) {
+                        for (let b = a + 1; b < supportAABBs.length; b++) {
+                            const A = supportAABBs[a];
+                            const B = supportAABBs[b];
+                            const overlaps = A.minX < B.maxX - 1e-4 && A.maxX > B.minX + 1e-4 && A.minY < B.maxY - 1e-4 && A.maxY > B.minY + 1e-4;
+                            assert.equal(overlaps, false, `${modelId} [${frameTag}] ${entry.part.id} same-face supports #${a} and #${b} overlapped`);
+                        }
+                    }
+                }
+            };
+
+            // Step through an entire 9.6s cycle at 100ms resolution and verify zero clipping at EVERY frame (both mid-animation and assembled!)
+            await stepRaf(1000);
+            for (let t = 1100; t <= 10600; t += 100) {
+                await stepRaf(t);
+                const elapsed = t - 1000;
+                const p = engine.sampleOrigamiDemoProgress(elapsed, false);
+                auditNoClippingAtCurrentPose(`t=${elapsed}ms(p=${p.toFixed(2)})`, true, true);
+            }
+
+            // Uncheck checkbox -> static final assembled pose must also be 100% clip-free
+            const checkbox = document.querySelector('input[type="checkbox"][name="foldDemo"]');
+            await React.act(async () => checkbox.click());
+            auditNoClippingAtCurrentPose('static-assembled', true, true);
+        } finally {
+            await React.act(async () => root.unmount());
+            global.window = previous.window;
+            global.document = previous.document;
+            global.IS_REACT_ACT_ENVIRONMENT = previous.act;
+            dom.window.close();
+        }
+    }
+});
+
+test('OrigamiPreview paints numbered triangle markers onto 3D inner-layer skin textures in DUAL mode and none in SINGLE mode', async () => {
+    const THREE = require('three');
+    const previewCode = buildSync({
+        entryPoints: [path.resolve(__dirname, '../src/pages/figure/origami/OrigamiPreview.tsx')],
+        bundle: true,
+        write: false,
+        platform: 'node',
+        format: 'cjs',
+        jsx: 'automatic',
+        external: ['react', 'react/jsx-runtime', 'three', 'three/*'],
+    }).outputFiles[0].text;
+
+    const runPreviewMarkerSpy = async (isDualMode) => {
+        const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
+        const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
+        global.window = dom.window;
+        global.document = dom.window.document;
+        global.IS_REACT_ACT_ENVIRONMENT = true;
+        dom.window.HTMLElement.prototype.getBoundingClientRect = () => ({ width: 800, height: 600, left: 0, top: 0 });
+        dom.window.requestAnimationFrame = () => 1;
+        dom.window.cancelAnimationFrame = () => {};
+
+        const closedTriangles = [];
+        const drawnLabels = [];
+        dom.window.HTMLCanvasElement.prototype.getContext = function (type) {
+            if (type !== '2d') return null;
+            let pts = [];
+            return {
+                imageSmoothingEnabled: false,
+                fillStyle: '',
+                strokeStyle: '',
+                lineWidth: 1,
+                lineJoin: 'round',
+                font: '',
+                textAlign: 'center',
+                textBaseline: 'middle',
+                drawImage() {},
+                getImageData: (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(180), width: w, height: h }),
+                save() {},
+                restore() {},
+                beginPath() { pts = []; },
+                moveTo(x, y) { pts = [[x, y]]; },
+                lineTo(x, y) { pts.push([x, y]); },
+                closePath() { if (pts.length === 3) closedTriangles.push([...pts]); },
+                fill() {},
+                stroke() {},
+                strokeText() {},
+                fillText(text, x, y) { drawnLabels.push({ text: String(text), x, y }); },
+            };
+        };
+
+        class Renderer {
+            constructor() { this.domElement = document.createElement('canvas'); this.shadowMap = {}; }
+            setPixelRatio() {} setSize() {} dispose() {} forceContextLoss() {} render() {}
+        }
+        class Orbit extends THREE.EventDispatcher {
+            constructor() { super(); this.target = new THREE.Vector3(); }
+            update() {} dispose() {}
+        }
+        class Transform extends THREE.EventDispatcher {
+            constructor() { super(); this.helper = new THREE.Group(); }
+            setMode() {} setSpace() {} setSize() {} dispose() {} detach() {} getHelper() { return this.helper; }
+        }
+
+        const previewModule = { exports: {} };
+        vm.runInNewContext(previewCode, {
+            module: previewModule,
+            exports: previewModule.exports,
+            console,
+            window: dom.window,
+            document: dom.window.document,
+            ResizeObserver: class { constructor(cb) { this.cb = cb; } observe() { this.cb(); } disconnect() {} },
+            require(name) {
+                if (name === 'three') return { ...THREE, WebGLRenderer: Renderer };
+                if (name.endsWith('/OrbitControls.js')) return { OrbitControls: Orbit };
+                if (name.endsWith('/TransformControls.js')) return { TransformControls: Transform };
+                return require(name);
+            },
+        });
+
+        const skin = engine.processSkin(makeSkinCanvas({
+            markPixels: [
+                [40, 8, [0, 120, 255, 255]],
+                [23, 38, [255, 90, 40, 255]],
+            ],
+        }), 0.5);
+        const layout = engine.buildOrigamiLayout(skin.isSlim, 'paper-std-10cm');
+        const faceCanvases = engine.extractPartFaceCanvases(skin.data, layout, !isDualMode);
+        const overlayFaceCanvases = isDualMode ? engine.extractOverlayFaceCanvases(skin.data, layout) : undefined;
+        const dualPlan = isDualMode ? engine.buildDualLayerPlan(layout, skin.data) : undefined;
+
+        const root = createRoot(dom.window.document.getElementById('root'));
+        try {
+            await React.act(async () => {
+                root.render(React.createElement(previewModule.exports.OrigamiPreview, {
+                    layout,
+                    faceCanvases,
+                    overlayFaceCanvases,
+                    dualPlan,
+                    includeOverlay: !isDualMode,
+                    onToggleOverlay: () => {},
+                    partLabels: { head: 'Head', torso: 'Torso', leftArm: 'Left arm', rightArm: 'Right arm', leftLeg: 'Left leg', rightLeg: 'Right leg' },
+                    foldDemoLabel: 'Folding demo',
+                    overlayLabel: 'Outer layer',
+                    overlayHint: 'Merge outer layer',
+                    xrayLabel: 'X-ray supports',
+                    xrayHint: 'Inspect supports',
+                    onError: () => assert.fail('OrigamiPreview setup failed'),
+                }));
+            });
+            return { closedTriangles, drawnLabels, supportCount: dualPlan ? dualPlan.supportCount : 0 };
+        } finally {
+            await React.act(async () => root.unmount());
+            global.window = previous.window;
+            global.document = previous.document;
+            global.IS_REACT_ACT_ENVIRONMENT = previous.act;
+            dom.window.close();
+        }
+    };
+
+    const dualRes = await runPreviewMarkerSpy(true);
+    assert.equal(dualRes.supportCount, 2);
+    assert.equal(dualRes.closedTriangles.length, 2 * 3, 'DUAL 3D preview draws triangle fill + halo + outline for both supports');
+    assert.deepEqual(dualRes.drawnLabels.map(l => l.text), ['1', '2'], 'DUAL 3D preview draws sequence numbers 1 and 2');
+    // Verify each label sits at the centroid of its drawn triangle
+    for (let i = 0; i < 2; i++) {
+        const [a, b, c] = dualRes.closedTriangles[i * 3];
+        const cx = (a[0] + b[0] + c[0]) / 3;
+        const cy = (a[1] + b[1] + c[1]) / 3;
+        assert.ok(Math.abs(dualRes.drawnLabels[i].x - cx) < 1e-3, `3D label #${i + 1} X centered in triangle`);
+        assert.ok(Math.abs(dualRes.drawnLabels[i].y - cy) < 2.0, `3D label #${i + 1} Y centered in triangle`);
+    }
+
+    const singleRes = await runPreviewMarkerSpy(false);
+    assert.equal(singleRes.closedTriangles.length, 0, 'SINGLE 3D preview draws zero triangle markers');
+    assert.equal(singleRes.drawnLabels.length, 0, 'SINGLE 3D preview draws zero support numbers');
 });

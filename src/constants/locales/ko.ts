@@ -291,6 +291,8 @@ export default {
         previewFailed: '이 브라우저에서는 3D 미리보기를 지원하지 않습니다. 도면 다운로드는 정상적으로 이용할 수 있습니다.',
         exportSvg: '재단·접기선 SVG 내보내기',
         downloadSheet: '도면 PNG 다운로드',
+        foldDemo: '접기 애니메이션',
+        foldDemoHint: '평면 도면을 접고 붙여 3D 피규어로 조립하는 전 과정을 애니메이션으로 보여줍니다.',
         overlayMode: '외부 레이어',
         overlayModeHint: '외부 스킨 레이어(모자, 재킷, 소매, 바지)를 내부 단일 레이어 표면에 병합합니다.',
         xrayMode: '지지대 투시',

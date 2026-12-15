@@ -291,6 +291,8 @@ export default {
         previewFailed: 'L’aperçu 3D n’est pas disponible dans ce navigateur. Les téléchargements du patron restent disponibles.',
         exportSvg: 'Exporter le SVG découpe et pliage',
         downloadSheet: 'Télécharger la planche PNG',
+        foldDemo: 'Animation de pliage',
+        foldDemoHint: 'Anime le pliage, le collage et l’assemblage des découpes papier à plat vers la figurine 3D.',
         overlayMode: 'Couche externe',
         overlayModeHint: 'Fusionne la couche externe du skin (chapeau, veste, manches, pantalon) dans la surface interne monocouche.',
         xrayMode: 'Supports rayon X',

@@ -291,6 +291,8 @@ export default {
         previewFailed: 'La vista previa 3D no está disponible en este navegador. Las descargas de plantillas siguen disponibles.',
         exportSvg: 'Exportar SVG de corte y pliegue',
         downloadSheet: 'Descargar hoja PNG',
+        foldDemo: 'Animación de plegado',
+        foldDemoHint: 'Muestra cómo las piezas planas de papel se pliegan, pegan y ensamblan para formar la figura 3D.',
         overlayMode: 'Capa exterior',
         overlayModeHint: 'Fusiona la capa exterior de la skin (sombrero, chaqueta, mangas, pantalones) en la superficie interior de una sola capa.',
         xrayMode: 'Soportes en rayos X',

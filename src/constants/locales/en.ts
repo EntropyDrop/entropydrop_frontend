@@ -291,6 +291,8 @@ export default {
         previewFailed: '3D preview is unavailable in this browser. The template downloads are still available.',
         exportSvg: 'Export Cut & Fold SVG',
         downloadSheet: 'Download Sheet PNG',
+        foldDemo: 'Folding demo',
+        foldDemoHint: 'Animate how the flat paper cutouts fold, glue, and assemble into the 3D figure.',
         overlayMode: 'Outer layer',
         overlayModeHint: 'Merge the outer skin layer (hat, jacket, sleeves, pants) into the inner single-layer surface.',
         xrayMode: 'X-ray supports',

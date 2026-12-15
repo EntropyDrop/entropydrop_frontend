@@ -291,6 +291,8 @@ export default {
         previewFailed: 'このブラウザでは 3D プレビューを利用できません。テンプレートのダウンロードは引き続きご利用いただけます。',
         exportSvg: 'カット＆折り線 SVG を書き出す',
         downloadSheet: 'シート PNG をダウンロード',
+        foldDemo: '折り紙アニメ',
+        foldDemoHint: '平面の展開図から折り曲げて接着し、3D フィギュアに組み立てる工程をアニメーション表示します。',
         overlayMode: 'アウターレイヤー',
         overlayModeHint: 'アウターレイヤー（帽子、ジャケット、袖、ズボン）を内側の単層表面へ統合します。',
         xrayMode: 'サポート透過表示',

@@ -291,6 +291,8 @@ export default {
         previewFailed: '当前浏览器无法显示 3D 预览，仍可下载折纸图纸。',
         exportSvg: '导出切割/折痕 SVG',
         downloadSheet: '下载折纸图纸 PNG',
+        foldDemo: '折纸动画',
+        foldDemoHint: '演示平面折纸图纸折叠粘合并组装为 3D 模型的全过程。',
         overlayMode: '外层贴图',
         overlayModeHint: '将外层皮肤（帽子、外套、袖子、裤脚）融合到内层皮肤表面。',
         xrayMode: '透视支撑',

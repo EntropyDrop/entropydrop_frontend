@@ -300,11 +300,69 @@ function drawFaceArtwork(
     ctx.restore()
 }
 
+export interface BaseSupportTriangleMarkerMm {
+    /** Equilateral triangle vertices `[apex, bottomRight, bottomLeft]` in A4 sheet millimetres. */
+    triangle: [Point2D, Point2D, Point2D]
+    /** Exact inscribed-circle center (centroid) of the triangle in A4 sheet millimetres. */
+    labelCenter: Point2D
+    /** Marker triangle side length in millimetres (slightly inset inside `anchor.sideMm`). */
+    sideMm: number
+}
+
 /**
- * Prints only the support index number over the untouched base skin voxel color
- * (choosing light or dark ink automatically by pixel luminance for legibility).
+ * Computes the physical 1:1 equilateral triangle glue-target marker and its inscribed-circle center
+ * on a base face's A4 quad (supporting upright rectangles, 90°-rotated heads, 180°-rotated Cute backs,
+ * tapered trapezoids, and slanted Cute side walls).
  */
-function drawBaseSupportNumber(
+export function computeBaseSupportMarkerMm(
+    anchor: SupportAnchor,
+    face: OrigamiFaceSpec,
+): BaseSupportTriangleMarkerMm {
+    const center = evalQuad(face.quad, anchor.baseU, anchor.baseV)
+    const [tl, tr, br, bl] = face.quad
+
+    const uxRaw = (tr[0] - tl[0]) + (br[0] - bl[0])
+    const uyRaw = (tr[1] - tl[1]) + (br[1] - bl[1])
+    const uLen = Math.hypot(uxRaw, uyRaw) || 1
+    const uHat: Point2D = [uxRaw / uLen, uyRaw / uLen]
+
+    const vxRaw = (bl[0] + br[0] - tl[0] - tr[0]) / 2
+    const vyRaw = (bl[1] + br[1] - tl[1] - tr[1]) / 2
+    const vLen = Math.hypot(vxRaw, vyRaw) || 1
+    const vHat: Point2D = [vxRaw / vLen, vyRaw / vLen]
+
+    const sideMm = Math.max(1.2, anchor.sideMm - 0.16)
+    const hTriMm = sideMm * (Math.sqrt(3) / 2)
+
+    const apex: Point2D = [
+        center[0] - (hTriMm / 2) * vHat[0],
+        center[1] - (hTriMm / 2) * vHat[1],
+    ]
+    const bottomRight: Point2D = [
+        center[0] + (sideMm / 2) * uHat[0] + (hTriMm / 2) * vHat[0],
+        center[1] + (sideMm / 2) * uHat[1] + (hTriMm / 2) * vHat[1],
+    ]
+    const bottomLeft: Point2D = [
+        center[0] - (sideMm / 2) * uHat[0] + (hTriMm / 2) * vHat[0],
+        center[1] - (sideMm / 2) * uHat[1] + (hTriMm / 2) * vHat[1],
+    ]
+    const labelCenter: Point2D = [
+        center[0] + (hTriMm / 6) * vHat[0],
+        center[1] + (hTriMm / 6) * vHat[1],
+    ]
+
+    return {
+        triangle: [apex, bottomRight, bottomLeft],
+        labelCenter,
+        sideMm,
+    }
+}
+
+/**
+ * Draws an equilateral triangle marker matching support `#N`'s physical footprint on the inner-layer
+ * base skin, with the sequence number centered at the triangle's incenter.
+ */
+function drawBaseSupportMarker(
     ctx: CanvasRenderingContext2D,
     anchor: SupportAnchor,
     face: OrigamiFaceSpec,
@@ -319,14 +377,46 @@ function drawBaseSupportNumber(
         const idx = (py * faceCanvas.width + px) * 4
         lum = 0.299 * faceData[idx] + 0.587 * faceData[idx + 1] + 0.114 * faceData[idx + 2]
     }
-    const [cxMm, cyMm] = evalQuad(face.quad, anchor.baseU, anchor.baseV)
+
+    const isDark = lum < 135
+    const fg = isDark ? '#ffffff' : '#0f172a'
+    const halo = isDark ? 'rgba(15,23,42,0.72)' : 'rgba(255,255,255,0.85)'
+    const badgeFill = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.12)'
+    const { triangle, labelCenter, sideMm } = computeBaseSupportMarkerMm(anchor, face)
+
     ctx.save()
-    const numPx = Math.max(7, Math.round(1.55 * s))
+    ctx.lineJoin = 'round'
+
+    drawPolygon(ctx, triangle, s)
+    ctx.fillStyle = badgeFill
+    ctx.fill()
+
+    ctx.strokeStyle = halo
+    ctx.lineWidth = Math.max(1.4, 0.32 * s)
+    drawPolygon(ctx, triangle, s)
+    ctx.stroke()
+
+    ctx.strokeStyle = fg
+    ctx.lineWidth = Math.max(1, 0.17 * s)
+    drawPolygon(ctx, triangle, s)
+    ctx.stroke()
+
+    const text = String(anchor.index)
+    const digits = text.length
+    const fontMm = Math.min(1.38, Math.max(0.62, sideMm * (digits >= 3 ? 0.27 : digits === 2 ? 0.34 : 0.42)))
+    const numPx = Math.max(5, Math.round(fontMm * s))
     ctx.font = `${numPx}px ${STICKER_FONT_FAMILY}`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillStyle = lum < 135 ? '#ffffff' : '#0f172a'
-    ctx.fillText(String(anchor.index), cxMm * s, cyMm * s)
+    const tx = labelCenter[0] * s
+    const ty = labelCenter[1] * s + numPx * 0.03
+    if (typeof ctx.strokeText === 'function') {
+        ctx.strokeStyle = halo
+        ctx.lineWidth = Math.max(1.1, 0.22 * s)
+        ctx.strokeText(text, tx, ty)
+    }
+    ctx.fillStyle = fg
+    ctx.fillText(text, tx, ty)
     ctx.restore()
 }
 
@@ -428,7 +518,7 @@ export function renderOrigamiBasePage(
             const faceAnchors = anchorsByFace.get(`${part.id}:${face.name}`)
             if (faceAnchors) {
                 for (const anchor of faceAnchors) {
-                    drawBaseSupportNumber(ctx, anchor, face, faceCanvas, s)
+                    drawBaseSupportMarker(ctx, anchor, face, faceCanvas, s)
                 }
             }
         }

@@ -523,7 +523,8 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                             setIncludeOverlay(next)
                                         }}
                                         partLabels={partLabels}
-                                        explodedLabel={t.assembly.toggle}
+                                        foldDemoLabel={t.foldDemo}
+                                        foldDemoHint={t.foldDemoHint}
                                         overlayLabel={t.overlayMode}
                                         overlayHint={t.overlayModeHint}
                                         xrayLabel={t.xrayMode}

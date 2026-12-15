@@ -291,6 +291,8 @@ export default {
         previewFailed: 'Die 3D-Vorschau ist in diesem Browser nicht verfügbar. Die Vorlagen-Downloads stehen weiterhin zur Verfügung.',
         exportSvg: 'Schnitt- & Falz-SVG exportieren',
         downloadSheet: 'Bogen als PNG herunterladen',
+        foldDemo: 'Falt-Animation',
+        foldDemoHint: 'Animiert, wie die flachen Papierzuschnitte gefaltet, geklebt und zur 3D-Figur zusammengesetzt werden.',
         overlayMode: 'Außenschicht',
         overlayModeHint: 'Fügt die äußere Skin-Schicht (Hut, Jacke, Ärmel, Hose) in die innere einlagige Oberfläche ein.',
         xrayMode: 'Röntgen-Stützen',
