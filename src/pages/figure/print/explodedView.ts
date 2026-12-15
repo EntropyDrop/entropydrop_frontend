@@ -3,7 +3,9 @@ import { assemblySockets, MODEL_MM_PER_UNIT, normalizeAssemblySettings, type Hol
 import { cuteModelPose } from '../../../lib/minefigure/web_model/src/mcModel/cute'
 import type { FigurePart, PrintPartId } from './figureEngine'
 import { createPreviewPart } from './previewParts'
+import { createFigureStickerSheet, isStickerPartId, type StickerSourcePart } from './previewStickers'
 import { DEFAULT_PRINT_MODEL, getPrintModelProfile, type PrintModelType } from './figureModels'
+import { evaluateFigureAssemblyStage, smoothWindow, type FigureAssemblyStage } from './figureAssemblyAnimation'
 
 export type AssemblyLabel = PrintPartId | 'leftHipJoint' | 'rightHipJoint' | 'leftShoulderJoint' | 'rightShoulderJoint' | 'leftTube' | 'rightTube'
 export interface AssemblyItem {
@@ -32,16 +34,27 @@ function socketPosition(socket: Socket, exploded: boolean) {
 
 /** Separate preview instances own their poses/materials, never the exported STL geometry. */
 export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, modelType: PrintModelType = DEFAULT_PRINT_MODEL) {
+    const { modelScale } = getPrintModelProfile(modelType)
     const previews: ReturnType<typeof createPreviewPart>[] = []
+    const stickerSources: StickerSourcePart[] = []
     const items: AssemblyItem[] = parts.map(part => {
-        const preview = createPreviewPart(part)
+        const stickerPartId = isStickerPartId(part.id) ? part.id : null
+        const preview = createPreviewPart(part, { cloneGeometry: stickerPartId !== null })
         previews.push(preview)
+        if (stickerPartId) {
+            stickerSources.push({
+                partId: stickerPartId,
+                pivot: preview.pivot,
+                content: preview.content,
+                meshes: preview.meshes,
+            })
+        }
         return { key: part.id, label: part.id as PrintPartId, pivot: preview.pivot, meshes: preview.meshes,
             assembled: preview.initialPosition, exploded: preview.initialPosition.clone(),
             explodedRotation: new THREE.Quaternion(), explodedOnly: false }
     })
+    const stickerSheet = createFigureStickerSheet(stickerSources, isSlim, modelScale)
     const byId = new Map(items.map(item => [item.key, item]))
-    const { modelScale } = getPrintModelProfile(modelType)
     const settings = normalizeAssemblySettings({}, true, modelScale)
     const sockets = new Map<HoleId, Socket>()
     for (const [id, index] of Object.entries(PART_INDICES)) {
@@ -84,22 +97,36 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
         }
     }
     const ownedGeometries: THREE.BufferGeometry[] = []
-    const connections: { from: Socket; to: Socket; item: AssemblyItem; color: string }[] = []
-    function connect(fromId: HoleId, toId: HoleId, key: string, color: string) {
+    type JointGroup = 'neck' | 'hip' | 'shoulder'
+    const connections: {
+        from: Socket
+        to: Socket
+        item: AssemblyItem
+        color: string
+        group: JointGroup
+        seatedOffsetFromTorso: THREE.Vector3
+        seatedRotation: THREE.Quaternion
+    }[] = []
+    function connect(fromId: HoleId, toId: HoleId, key: string, color: string, group: JointGroup) {
         const from = sockets.get(fromId), to = sockets.get(toId), item = byId.get(key)
         if (!from || !to || !item) return
         const start = socketPosition(from, true), end = socketPosition(to, true)
+        const axisVec = item.tubeLengthMm ? UP : CONNECTOR_AXIS
         item.exploded.copy(start).lerp(end, 0.5)
-        item.explodedRotation.setFromUnitVectors(item.tubeLengthMm ? UP : CONNECTOR_AXIS, end.sub(start).normalize())
-        connections.push({ from, to, item, color })
+        item.explodedRotation.setFromUnitVectors(axisVec, end.sub(start).normalize())
+        const startAsm = socketPosition(from, false), endAsm = socketPosition(to, false)
+        const seatedOffsetFromTorso = startAsm.clone().lerp(endAsm, 0.5).sub(startAsm)
+        const boreDir = from.normal.clone().normalize()
+        const seatedRotation = new THREE.Quaternion().setFromUnitVectors(axisVec, boreDir)
+        connections.push({ from, to, item, color, group, seatedOffsetFromTorso, seatedRotation })
     }
-    connect('torsoTop', 'headBottom', 'longConnector', '#9bd278')
-    connect('torsoLeftLeg', 'leftLeg', 'shortConnector', '#8cbbe8')
-    connect('torsoRightLeg', 'rightLeg', 'rightHipJoint', '#8cbbe8')
+    connect('torsoTop', 'headBottom', 'longConnector', '#9bd278', 'neck')
+    connect('torsoLeftLeg', 'leftLeg', 'shortConnector', '#8cbbe8', 'hip')
+    connect('torsoRightLeg', 'rightLeg', 'rightHipJoint', '#8cbbe8', 'hip')
 
     if (modelType === 'cute10') {
-        connect('torsoLeftArm', 'leftArm', 'leftShoulderJoint', '#e9c37b')
-        connect('torsoRightArm', 'rightArm', 'rightShoulderJoint', '#e9c37b')
+        connect('torsoLeftArm', 'leftArm', 'leftShoulderJoint', '#e9c37b', 'shoulder')
+        connect('torsoRightArm', 'rightArm', 'rightShoulderJoint', '#e9c37b', 'shoulder')
     } else for (const [fromId, toId, key] of [['torsoLeftArm', 'leftArm', 'leftTube'], ['torsoRightArm', 'rightArm', 'rightTube']] as const) {
         const from = sockets.get(fromId), to = sockets.get(toId)
         if (!from || !to) continue
@@ -126,7 +153,7 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
             explodedRotation: new THREE.Quaternion(), explodedOnly: true, tubeLengthMm: length * MODEL_MM_PER_UNIT }
         items.push(item)
         byId.set(key, item)
-        connect(fromId, toId, key, '#e9c37b')
+        connect(fromId, toId, key, '#e9c37b', 'shoulder')
     }
 
     const guides = new THREE.Group()
@@ -147,24 +174,135 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
             line.geometry.computeBoundingSphere()
         }
     }
+    const connectedKeys = new Set(lines.map(entry => entry.item.key))
+    const baseLegDropZ = byId.has('torso') && (byId.has('leftLeg') || byId.has('rightLeg')) ? 8 * modelScale : 0
+    const scratchDelta = new THREE.Vector3()
+    const scratchStart = new THREE.Vector3()
+    const scratchEnd = new THREE.Vector3()
+    const scratchFloating = new THREE.Vector3()
+    const scratchSeated = new THREE.Vector3()
+    const scratchDir = new THREE.Vector3()
+    const scratchRot = new THREE.Quaternion()
+    const identityQuat = new THREE.Quaternion()
+
     let exploded = false
     const saved = {
         assembled: items.map(item => item.assembled.clone()),
         exploded: items.map(item => item.exploded.clone()),
     }
     function applyPositions() {
+        stickerSheet.resetToPrinted()
         items.forEach((item, index) => {
             item.pivot.position.copy(saved[exploded ? 'exploded' : 'assembled'][index])
-            item.pivot.quaternion.copy(exploded ? item.explodedRotation : new THREE.Quaternion())
+            item.pivot.quaternion.copy(exploded ? item.explodedRotation : identityQuat)
             item.pivot.visible = exploded || !item.explodedOnly
+        })
+        lines.forEach(({ line }) => {
+            line.visible = true
+            ;(line.material as THREE.LineDashedMaterial).opacity = 0.7
         })
         guides.visible = exploded
         updateGuides()
     }
+    function setAnimationProgress(progress: number): FigureAssemblyStage {
+        const stage = evaluateFigureAssemblyStage(progress)
+        // Gently elevate the separated kit during Act 1 so foot-sole stickers glide cleanly above the floor grid
+        const stickerLiftZ = baseLegDropZ > 0 ? 2.4 * modelScale * (1 - smoothWindow(progress, 0.43, 0.58)) : 0
+        const torsoLiftZ = baseLegDropZ * (1 - stage.legSeat) + stickerLiftZ
+
+        for (const item of items) {
+            if (connectedKeys.has(item.key)) continue
+            if (item.key === 'torso') {
+                item.pivot.position.set(item.assembled.x, item.assembled.y, item.assembled.z + torsoLiftZ)
+                item.pivot.quaternion.copy(identityQuat)
+                item.pivot.visible = true
+            } else if (item.key === 'head') {
+                scratchDelta.copy(item.exploded).sub(item.assembled)
+                item.pivot.position.copy(item.assembled).addScaledVector(scratchDelta, 1 - stage.headSeat)
+                item.pivot.position.z += torsoLiftZ
+                item.pivot.quaternion.copy(identityQuat)
+                item.pivot.visible = true
+            } else if (item.key === 'leftArm' || item.key === 'rightArm') {
+                scratchDelta.copy(item.exploded).sub(item.assembled)
+                item.pivot.position.copy(item.assembled).addScaledVector(scratchDelta, 1 - stage.armSeat)
+                item.pivot.position.z += torsoLiftZ
+                item.pivot.quaternion.copy(identityQuat)
+                item.pivot.visible = true
+            } else if (item.key === 'leftLeg' || item.key === 'rightLeg') {
+                scratchDelta.copy(item.exploded).sub(item.assembled)
+                item.pivot.position.set(
+                    item.assembled.x + scratchDelta.x * (1 - stage.legAlign),
+                    item.assembled.y + scratchDelta.y * (1 - stage.legAlign),
+                    item.assembled.z + torsoLiftZ + scratchDelta.z * (1 - stage.legSeat),
+                )
+                item.pivot.quaternion.copy(identityQuat)
+                item.pivot.visible = true
+            } else {
+                // Standalone fallback when connectors are previewed without a full body
+                item.pivot.position.copy(item.assembled)
+                item.pivot.quaternion.copy(identityQuat)
+                item.pivot.visible = !item.explodedOnly
+            }
+        }
+
+        // Update flat sticker sheet & flying patches AFTER body pivots move so trajectories target exact live faces
+        stickerSheet.update(progress)
+
+        let anyGuideVisible = false
+        for (const { from, to, item, group, seatedOffsetFromTorso, seatedRotation, line } of lines) {
+            const insertT = group === 'hip'
+                ? stage.hipConnectorInsert
+                : group === 'shoulder'
+                    ? stage.shoulderConnectorInsert
+                    : stage.neckConnectorInsert
+            const partSeatT = group === 'hip'
+                ? stage.legSeat
+                : group === 'shoulder'
+                    ? stage.armSeat
+                    : stage.headSeat
+            const guideOpacity = group === 'hip'
+                ? stage.hipGuideOpacity
+                : group === 'shoulder'
+                    ? stage.shoulderGuideOpacity
+                    : stage.neckGuideOpacity
+
+            scratchStart.copy(from.anchor).add(from.item.pivot.position)
+            scratchEnd.copy(to.anchor).add(to.item.pivot.position)
+            scratchFloating.copy(scratchStart).lerp(scratchEnd, 0.5)
+            scratchSeated.copy(scratchStart).add(seatedOffsetFromTorso)
+            item.pivot.position.copy(scratchFloating).lerp(scratchSeated, insertT)
+
+            scratchDir.copy(scratchEnd).sub(scratchStart)
+            if (scratchDir.lengthSq() > 1e-8) {
+                scratchDir.normalize()
+                scratchRot.setFromUnitVectors(item.tubeLengthMm ? UP : CONNECTOR_AXIS, scratchDir)
+            } else {
+                scratchRot.copy(seatedRotation)
+            }
+            item.pivot.quaternion.copy(scratchRot).slerp(seatedRotation, insertT)
+            // Hide internal connectors once their mating part is fully seated to avoid wall bleed
+            item.pivot.visible = partSeatT < 0.995
+
+            const showGuide = guideOpacity > 0.01
+            line.visible = showGuide
+            ;(line.material as THREE.LineDashedMaterial).opacity = guideOpacity
+            if (showGuide) anyGuideVisible = true
+        }
+
+        guides.visible = anyGuideVisible
+        updateGuides()
+        return stage
+    }
     applyPositions()
     return {
         items, guides, connections, updateGuides,
+        stickerSheet: stickerSheet.group,
+        stickerPatches: stickerSheet.patches,
+        stickerSheetZ: stickerSheet.sheetZ,
+        stickerSheetLayout: stickerSheet.sheetLayout,
+        setAnimationProgress,
         setVoxelMode(value: boolean) {
+            stickerSheet.resetToPrinted()
             previews.forEach(preview => preview.setVoxelMode(value))
         },
         setExploded(value: boolean) {
@@ -178,6 +316,7 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
             applyPositions()
         },
         dispose() {
+            stickerSheet.dispose()
             previews.forEach(preview => preview.dispose())
             items.filter(item => item.tubeLengthMm).forEach(item => item.meshes.forEach(mesh => mesh.material.dispose()))
             ownedGeometries.forEach(geometry => geometry.dispose())

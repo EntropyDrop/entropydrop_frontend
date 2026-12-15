@@ -235,7 +235,8 @@ export default {
         voxelMode: '体素模式',
         voxelModeHint: '开启时用皮肤颜色填充边缘，关闭时显示贴纸未覆盖的白边。',
         assembly: {
-            toggle: '爆炸图',
+            toggle: '组装动画',
+            hint: '演示白模粘贴预切贴纸、插入连接件并拼装为可动手办的全过程。',
             legend: '装配连接关系',
             neck: '长连接件 ×1 · 头部 ↔ 躯干',
             hips: '短连接件 ×2 · 躯干 ↔ 双腿',

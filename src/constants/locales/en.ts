@@ -235,7 +235,8 @@ export default {
         voxelMode: 'Voxel mode',
         voxelModeHint: 'Color voxel edges with skin colors. Turn off to show the uncovered white edges.',
         assembly: {
-            toggle: 'Exploded view',
+            toggle: 'Assembly animation',
+            hint: 'Animate applying the pre-cut stickers to the white 3D-printed parts, inserting connectors, and assembling the articulated figure.',
             legend: 'Assembly connections',
             neck: 'Long joint ×1 · Head ↔ Torso',
             hips: 'Short joint ×2 · Torso ↔ Legs',
@@ -291,7 +292,7 @@ export default {
         previewFailed: '3D preview is unavailable in this browser. The template downloads are still available.',
         exportSvg: 'Export Cut & Fold SVG',
         downloadSheet: 'Download Sheet PNG',
-        foldDemo: 'Folding demo',
+        foldDemo: 'Fold animation',
         foldDemoHint: 'Animate how the flat paper cutouts fold, glue, and assemble into the 3D figure.',
         overlayMode: 'Outer layer',
         overlayModeHint: 'Merge the outer skin layer (hat, jacket, sleeves, pants) into the inner single-layer surface.',

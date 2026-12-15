@@ -9,7 +9,7 @@ const code = buildSync({
     stdin: { contents: `
         export * from './src/pages/figure/print/figureEngine';
         export { FIGURE_MODELS, getOrderPrintModel, getPrintModelProfile } from './src/pages/figure/print/figureModels';
-        export { composeMergedPages } from './src/lib/minefigure/web_sticker/src/sticker/mergedComposer.js';
+        export { composeMergedPages, computeMergedSheetLayout } from './src/lib/minefigure/web_sticker/src/sticker/mergedComposer.js';
         export { generateParts, disposeStickerParts } from './src/lib/minefigure/web_sticker/src/sticker/stickerCore.js';
         export { resizeCanvasNearest } from './src/lib/minefigure/web_sticker/src/sticker/rasterTransform.js';
         export { getAssemblyCutterSource } from './src/lib/minefigure/web_sticker/src/sticker/assemblySettings.js';
@@ -793,4 +793,210 @@ test('saved order models preserve cute7 and select cute10 only for its saved mod
     assert.equal(engine.getOrderPrintModel('CUTE-7cm'), 'cute7');
     assert.equal(engine.getOrderPrintModel(), 'cute7');
     assert.equal(engine.getPrintModelProfile().modelScale, 1.5);
+});
+
+for (const modelType of ['cute10', 'cute7']) test(`3D print assembly animation (${modelType}) applies stickers to white blanks before assembling and keeps feet & stickers above floor`, async () => {
+    const modelScale = modelType === 'cute10' ? 1.5 : 1;
+    const settings = engine.normalizeAssemblySettings({}, true, modelScale);
+    // Construct a colorful dual-layer skin (base + partial outer-layer decor across all 6 parts)
+    const pixels = new Float32Array(64 * 64 * 4);
+    for (let y = 0; y < 64; y++) {
+        for (let x = 0; x < 64; x++) {
+            const i = (y * 64 + x) * 4;
+            pixels[i] = 0.15 + 0.65 * ((x * 7) % 16) / 16;
+            pixels[i + 1] = 0.25 + 0.55 * ((y * 5) % 16) / 16;
+            pixels[i + 2] = 0.72;
+            pixels[i + 3] = 1.0;
+        }
+    }
+    // Leave half of each decor region transparent so both base and raised relief stickers exist
+    for (let y = 0; y < 16; y++) for (let x = 32; x < 64; x++) if ((x + y) % 2 === 0) pixels[(y * 64 + x) * 4 + 3] = 0;
+    for (let y = 32; y < 48; y++) for (let x = 0; x < 56; x++) if ((x + y) % 2 === 0) pixels[(y * 64 + x) * 4 + 3] = 0;
+    for (let y = 48; y < 64; y++) for (let x = 0; x < 16; x++) if ((x + y) % 2 === 0) pixels[(y * 64 + x) * 4 + 3] = 0;
+    for (let y = 48; y < 64; y++) for (let x = 48; x < 64; x++) if ((x + y) % 2 === 0) pixels[(y * 64 + x) * 4 + 3] = 0;
+    const model = await engine.buildFigure(pixels, 64, {
+        parts: Object.fromEntries(engine.PRINT_PARTS.map(id => [id, true])),
+        decor: true, cuteMode: true, modelScale, isAlex: false, fillTransparentBase: false, assemblySettings: settings,
+    });
+    const assembly = engine.createAssemblyPreview(model.results, false, modelType);
+    try {
+        const torso = assembly.items.find(item => item.key === 'torso');
+        const head = assembly.items.find(item => item.key === 'head');
+        const leftLeg = assembly.items.find(item => item.key === 'leftLeg');
+        const rightLeg = assembly.items.find(item => item.key === 'rightLeg');
+        const leftArm = assembly.items.find(item => item.key === 'leftArm');
+        const neckConn = assembly.items.find(item => item.key === 'longConnector');
+        const hipConn = assembly.items.find(item => item.key === 'shortConnector');
+
+        // Measure floor height and front edge from assembled standing figure
+        assembly.setAnimationProgress(1);
+        const world = new THREE.Group();
+        world.rotation.x = -Math.PI / 2;
+        assembly.items.forEach(item => world.add(item.pivot));
+        world.add(assembly.stickerSheet);
+        world.updateMatrixWorld(true);
+        const floorY = new THREE.Box3().setFromObject(leftLeg.pivot).min.y;
+        const headAssembledBounds = new THREE.Box3().setFromObject(head.pivot);
+        const figureFrontX = headAssembledBounds.max.x;
+
+        // Act 0 (p = 0): pure white blank parts + coplanar non-overlapping flat sticker sheet in front; connectors & parts stationary
+        const stage0 = assembly.setAnimationProgress(0);
+        world.updateMatrixWorld(true);
+        assert.equal(stage0.stickerPhase, 0);
+        assert.equal(stage0.rulerOpacity, 0);
+        assert.equal(assembly.items.filter(item => item.pivot.visible).length, 11);
+        assert.equal(assembly.guides.visible, true);
+        assert.equal(assembly.stickerSheet.visible, true, 'flat sticker sheet is visible at p=0');
+        assert.equal(assembly.stickerPatches.length, 72, 'all 6 parts x 6 faces x 2 layers extracted onto flat sheet');
+
+        // Verify all 6 body parts start pure white blank (every vertex color is white)
+        for (const key of ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg']) {
+            const item = assembly.items.find(entry => entry.key === key);
+            const colAttr = item.meshes[0].geometry.getAttribute('color');
+            let nonWhiteVerts = 0;
+            for (let i = 0; i < colAttr.count; i++) {
+                if (colAttr.getX(i) < 0.99 || colAttr.getY(i) < 0.99 || colAttr.getZ(i) < 0.99) nonWhiteVerts++;
+            }
+            assert.equal(nonWhiteVerts, 0, `${key} starts as pure white 3D-printed blank at p=0`);
+        }
+
+        // Verify every sticker sits flat in its exact mergedComposer A4 slot (layer 0 + layer 1 share the face slot,
+        // matching the right-side A4 sticker preview, with zero cross-slot overlap and < 0.02 unit slot fit error).
+        const expectedLayout = engine.computeMergedSheetLayout({ isSlim: false, cuteMode: true, modelScale });
+        assert.equal(assembly.stickerSheetLayout.compact, expectedLayout.compact);
+        assert.equal(assembly.stickerSheetLayout.groups.length, 6);
+        assert.equal(assembly.stickerSheetLayout.faces.length, 36);
+        assert.deepEqual(
+            assembly.stickerSheetLayout.groups.map(g => [g.title, g.x, g.y, g.width, g.height]),
+            expectedLayout.groups.map(g => [g.title, g.x, g.y, g.width, g.height]),
+            '3D A4 sheet groups match right-side mergedComposer layout identically',
+        );
+
+        const slotUnionBoxes = new Map();
+        const vTemp = new THREE.Vector3();
+        for (const patch of assembly.stickerPatches) {
+            assert.equal(patch.holder.visible, true, `${patch.partId} face ${patch.faceIndex} layer ${patch.layer} visible on A4 sheet`);
+            const expectedZ = assembly.stickerSheetZ + 0.12 + (patch.layer === 1 ? 0.04 : 0);
+            assert.ok(Math.abs(patch.holder.position.z - expectedZ) < 1e-5, 'sticker rests coplanar on A4 sheet plane');
+            const box = new THREE.Box3().setFromObject(patch.holder);
+            assert.ok(box.max.y - box.min.y < 1e-3, 'sticker lies completely flat on horizontal A4 plane');
+            assert.ok(box.min.x > figureFrontX, 'A4 sticker sheet sits cleanly in front of white blank figure');
+            assert.ok(box.min.y >= floorY, 'sticker sits above build plate floor');
+
+            // Verify every vertex of the patch fits inside its exact mergedComposer A4 face slot
+            const posAttr = patch.holder.children[0].geometry.getAttribute('position');
+            let pMinX = Infinity, pMaxX = -Infinity, pMinY = Infinity, pMaxY = -Infinity;
+            for (let i = 0; i < posAttr.count; i++) {
+                vTemp.fromBufferAttribute(posAttr, i).multiplyScalar(patch.sheetScale).add(patch.holder.position);
+                if (vTemp.x < pMinX) pMinX = vTemp.x; if (vTemp.x > pMaxX) pMaxX = vTemp.x;
+                if (vTemp.y < pMinY) pMinY = vTemp.y; if (vTemp.y > pMaxY) pMaxY = vTemp.y;
+            }
+            const slot = patch.slotBoundsWorld;
+            const overflow = Math.max(slot.minX - pMinX, pMaxX - slot.maxX, slot.minY - pMinY, pMaxY - slot.maxY);
+            assert.ok(overflow < 0.02, `${patch.partId} face ${patch.faceIndex} L${patch.layer} fits exact A4 slot (overflow=${overflow})`);
+
+            const slotKey = `${patch.partId}/${patch.faceIndex}`;
+            const prev = slotUnionBoxes.get(slotKey);
+            slotUnionBoxes.set(slotKey, prev
+                ? { minX: Math.min(prev.minX, pMinX), maxX: Math.max(prev.maxX, pMaxX), minY: Math.min(prev.minY, pMinY), maxY: Math.max(prev.maxY, pMaxY) }
+                : { minX: pMinX, maxX: pMaxX, minY: pMinY, maxY: pMaxY });
+        }
+        assert.equal(slotUnionBoxes.size, 36, 'all 36 distinct A4 face slots are populated');
+        const slotBoxList = Array.from(slotUnionBoxes.values());
+        for (let i = 0; i < slotBoxList.length; i++) {
+            for (let j = i + 1; j < slotBoxList.length; j++) {
+                const a = slotBoxList[i], b = slotBoxList[j];
+                const overlaps = a.minX < b.maxX - 1e-4 && a.maxX > b.minX + 1e-4
+                    && a.minY < b.maxY - 1e-4 && a.maxY > b.minY + 1e-4;
+                assert.equal(overlaps, false, `A4 face slots ${i} and ${j} must not overlap`);
+            }
+        }
+        const leftLegBounds = new THREE.Box3().setFromObject(leftLeg.pivot);
+        assert.ok(leftLegBounds.min.y >= floorY - 0.05, 'feet stay above floor grid at p=0');
+        assert.ok(torso.pivot.position.z > torso.assembled.z + 5, 'torso hovers above legs at p=0');
+        assert.ok(head.pivot.position.z > torso.pivot.position.z, 'head hovers above torso at p=0');
+        const neckStartDist = neckConn.pivot.position.distanceTo(torso.pivot.position);
+
+        // Act 1 (p = 0.25): stickers actively peel up & fly from the flat sheet onto the white blanks while connectors & assembly wait
+        const stageSticker = assembly.setAnimationProgress(0.25);
+        world.updateMatrixWorld(true);
+        assert.ok(stageSticker.stickerPhase > 0.3 && stageSticker.stickerPhase < 0.8);
+        assert.equal(stageSticker.hipConnectorInsert, 0, 'connectors wait until stickers finish');
+        assert.equal(stageSticker.shoulderConnectorInsert, 0);
+        assert.equal(stageSticker.neckConnectorInsert, 0);
+        assert.equal(stageSticker.legSeat, 0);
+        assert.equal(stageSticker.armSeat, 0);
+        assert.equal(stageSticker.headSeat, 0);
+        const flyingPatches = assembly.stickerPatches.filter(p => p.holder.visible && p.holder.position.z > assembly.stickerSheetZ + 0.5);
+        assert.ok(flyingPatches.length > 0, 'stickers visibly lift up off the flat sheet in mid-flight during Act 1');
+        assert.ok(flyingPatches.some(p => p.holder.position.x < p.sheetPos.x - 0.5), 'flying stickers travel from sheet toward white blank parts');
+        for (const p of assembly.stickerPatches) {
+            if (!p.holder.visible) continue;
+            const b = new THREE.Box3().setFromObject(p.holder);
+            assert.ok(b.min.y >= floorY - 0.01, 'in-flight stickers never dip below build plate floor');
+        }
+
+        // Act 2 (p = 0.68): all stickers landed & sheet hidden, connectors fully seated in torso, legs planted on floor before arms/head seat
+        const stageMid = assembly.setAnimationProgress(0.68);
+        assert.equal(stageMid.stickerPhase, 1);
+        assert.equal(stageMid.hipConnectorInsert, 1);
+        assert.equal(stageMid.shoulderConnectorInsert, 1);
+        assert.equal(stageMid.neckConnectorInsert, 1);
+        assert.equal(stageMid.armSeat, 0);
+        assert.equal(stageMid.headSeat, 0);
+        assert.ok(Math.abs(leftLeg.pivot.position.z - leftLeg.assembled.z) < 1e-5, 'left leg grounded on floor for assembly');
+        assert.ok(Math.abs(rightLeg.pivot.position.z - rightLeg.assembled.z) < 1e-5, 'right leg grounded on floor for assembly');
+        assert.ok(neckConn.pivot.position.distanceTo(torso.pivot.position) < neckStartDist, 'neck connector seated into torso');
+        assert.equal(hipConn.pivot.visible, true);
+        assert.ok(leftArm.pivot.position.distanceTo(leftArm.assembled) > 1);
+        assert.equal(assembly.stickerSheet.visible, false, 'flat sticker sheet hidden once Act 1 completes');
+        assert.ok(assembly.stickerPatches.every(patch => !patch.holder.visible), 'all sticker overlays hidden once Act 1 completes');
+
+        // Act 3 (p = 1): all 6 body parts seated in exact assembled positions with printed colors restored, guides & internal joints hidden
+        const stage1 = assembly.setAnimationProgress(1);
+        assert.equal(stage1.rulerOpacity, 1);
+        assert.equal(assembly.guides.visible, false);
+        for (const key of ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg']) {
+            const item = assembly.items.find(entry => entry.key === key);
+            assert.equal(item.pivot.visible, true, `${key} visible at p=1`);
+            assert.ok(item.pivot.position.distanceTo(item.assembled) < 1e-5, `${key} reaches exact assembled position`);
+            const colAttr = item.meshes[0].geometry.getAttribute('color');
+            let coloredVerts = 0;
+            for (let i = 0; i < colAttr.count; i++) {
+                if (colAttr.getX(i) < 0.99 || colAttr.getY(i) < 0.99 || colAttr.getZ(i) < 0.99) coloredVerts++;
+            }
+            assert.ok(coloredVerts > 0, `${key} displays full printed sticker colors at p=1`);
+        }
+        for (const conn of assembly.connections) {
+            assert.equal(conn.item.pivot.visible, false, `internal connector ${conn.item.key} hidden once fully seated`);
+        }
+    } finally {
+        assembly.dispose();
+        engine.disposeParts(model.results);
+    }
+});
+
+for (const [modelScale, slim] of [[1.5, false], [1.5, true], [1, false], [1, true]]) test(`computeMergedSheetLayout matches right-side composeMergedPages A4 preview (scale=${modelScale}, ${slim ? 'slim' : 'classic'})`, async () => {
+    const layout = engine.computeMergedSheetLayout({ isSlim: slim, cuteMode: true, modelScale });
+    await recordStickerSheet({ preview: true, modelScale }, slim, (_pages, sheet) => {
+        assert.equal(sheet.borders.length, layout.groups.length, 'group border count matches');
+        for (let i = 0; i < layout.groups.length; i++) {
+            const g = layout.groups[i];
+            const b = sheet.borders[i];
+            // 0.2x preview canvas floors individual face tiles to integer px (~0.5% cumulative rounding delta)
+            assert.ok(Math.abs(b.x - g.x * 0.2) <= 6, `group ${g.title} x matches preview (${b.x} vs ${g.x * 0.2})`);
+            assert.ok(Math.abs(b.y - g.y * 0.2) <= 6, `group ${g.title} y matches preview (${b.y} vs ${g.y * 0.2})`);
+            assert.ok(Math.abs(b.width - g.width * 0.2) <= 6, `group ${g.title} width matches preview`);
+            assert.ok(Math.abs(b.height - g.height * 0.2) <= 6, `group ${g.title} height matches preview`);
+        }
+        assert.equal(sheet.images.length, layout.faces.length, 'all 36 face slots drawn');
+        for (let i = 0; i < layout.faces.length; i++) {
+            const f = layout.faces[i];
+            const img = sheet.images[i];
+            assert.ok(Math.abs(img.x - f.x * 0.2) <= 6, `face ${f.partIndex}/${f.faceIndex} x matches preview (${img.x} vs ${f.x * 0.2})`);
+            assert.ok(Math.abs(img.y - f.y * 0.2) <= 6, `face ${f.partIndex}/${f.faceIndex} y matches preview (${img.y} vs ${f.y * 0.2})`);
+            assert.ok(Math.abs(img.width - f.width * 0.2) <= 3, `face ${f.partIndex}/${f.faceIndex} width matches preview`);
+            assert.ok(Math.abs(img.height - f.height * 0.2) <= 3, `face ${f.partIndex}/${f.faceIndex} height matches preview`);
+        }
+    });
 });

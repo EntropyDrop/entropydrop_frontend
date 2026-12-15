@@ -1,7 +1,7 @@
 /** Experimental A4 layout: print core/decor together, cut their masks separately. */
 
 import { createCanvas, resolveVoxelConsistency } from './skinHelper.js';
-import { PART_PIXELS_PER_UNIT } from '../../../shared/assemblySettings.js';
+import { PART_PIXELS_PER_UNIT, assemblyFaceSize } from '../../../shared/assemblySettings.js';
 import { generateParts, disposeStickerParts, pasteWithDilate, DILATE_TIMES } from './stickerCore.js';
 import { PAGE_WIDTH, PAGE_HEIGHT, PADDING, SAFE_WIDTH, scaleImage } from './pageComposer.js';
 import { renderSkinPreview } from './previewRenderer.js';
@@ -373,6 +373,160 @@ function drawCharacterGuides(ctx, skin, groupsBottom, cuteMode, layoutConfig) {
   }
   const infoX = padding + 2 * (width + faceGap) + groupGap;
   return { x: infoX, y, width: pageWidth - padding - infoX, height: height + labelHeight };
+}
+
+/**
+ * Pure deterministic A4 layout coordinates matching `composeMergedPages` exactly,
+ * usable by both 2D exports and the 3D print assembly preview without rasterizing canvases.
+ */
+export function computeMergedSheetLayout({ isSlim = false, cuteMode = true, modelScale = 1.5, assemblySettings: inputSettings } = {}) {
+  const assemblySettings = normalizeAssemblySettings(inputSettings, cuteMode, modelScale);
+  const layoutConfig = createLayoutConfig(false);
+  const scale = 542 / (9 * PART_PIXELS_PER_UNIT);
+  const groupWidth = Math.floor((layoutConfig.safeWidth - layoutConfig.groupGap) / 2);
+  const maxWidth = groupWidth - layoutConfig.inset * 2;
+  const allowReflow = modelScale > 1;
+
+  const groups = PARTS.map(part => {
+    const split = shouldSplitLimb(part.index, assemblySettings);
+    const faceSize = faceIndex => {
+      const raw = assemblyFaceSize(part.index, faceIndex, isSlim, cuteMode, modelScale);
+      const width = Math.max(1, Math.floor(raw.width * scale));
+      const fullHeight = Math.max(1, Math.floor(raw.height * scale));
+      if (!split || faceIndex < 2) return { faceIndex, width, height: fullHeight };
+      const half = Math.floor(fullHeight / 2);
+      return { faceIndex, width, height: half + layoutConfig.splitGap + (fullHeight - half - 1) };
+    };
+
+    let faceRows = part.rows;
+    if (allowReflow && faceRows.some(row => row.reduce((sum, f) => sum + faceSize(f).width, 0) + layoutConfig.faceGap * (row.length - 1) > maxWidth)) {
+      faceRows = [[]];
+      let occupiedWidth = 0;
+      for (const face of part.rows.flat()) {
+        let row = faceRows[faceRows.length - 1];
+        const fw = faceSize(face).width;
+        if (row.length && occupiedWidth + layoutConfig.faceGap + fw > maxWidth) {
+          row = [];
+          faceRows.push(row);
+          occupiedWidth = 0;
+        }
+        occupiedWidth += (row.length ? layoutConfig.faceGap : 0) + fw;
+        row.push(face);
+      }
+    }
+
+    const rows = faceRows.map(indices => {
+      const faces = indices.map(faceSize);
+      const rowWidth = faces.reduce((sum, face) => sum + face.width, 0) + layoutConfig.faceGap * (faces.length - 1);
+      return { faces, width: rowWidth, height: Math.max(...faces.map(face => face.height)) + layoutConfig.labelHeight };
+    });
+
+    return {
+      ...part,
+      split,
+      rows,
+      width: groupWidth,
+      height: layoutConfig.titleHeight + rows.reduce((sum, row) => sum + row.height, 0) + layoutConfig.rowGap * (rows.length - 1) + layoutConfig.inset,
+    };
+  });
+
+  const rowHeights = [0, 2, 4].map(index => Math.max(groups[index].height, groups[index + 1].height));
+  const compact = cuteMode && modelScale > 1;
+  const startY = compact
+    ? Math.max(layoutConfig.compactPadding + Math.round(80 * layoutConfig.scale), layoutConfig.cutTop - layoutConfig.compactGroupTitleHeight - layoutConfig.labelHeight)
+    : Math.max(layoutConfig.padding + Math.round(180 * layoutConfig.scale), layoutConfig.cutTop - layoutConfig.titleHeight - layoutConfig.labelHeight);
+  const maxBottom = Math.min(layoutConfig.cutBottom,
+    layoutConfig.pageHeight - layoutConfig.compactPadding - layoutConfig.rowGap - Math.round(436 * layoutConfig.scale));
+  const compactSheet = compact ? prepareCompactSheet(groups, startY, maxBottom, layoutConfig) : null;
+  const groupsBottom = compactSheet?.groupsBottom ?? startY + rowHeights.reduce((sum, height) => sum + height, 0) + layoutConfig.groupGap * 2;
+
+  const placedGroups = [];
+  const faces = [];
+  const faceMap = new Map();
+
+  const recordBox = (partIndex, title, rows, x, y, boxWidth, boxHeight, isCompactBox) => {
+    const titleOffset = isCompactBox ? layoutConfig.compactGroupTitleHeight : layoutConfig.titleHeight;
+    const groupEntry = {
+      partIndex,
+      title,
+      x,
+      y,
+      width: boxWidth,
+      height: boxHeight,
+      titleX: isCompactBox ? x + boxWidth / 2 : x + layoutConfig.inset,
+      titleY: y + Math.round((isCompactBox ? 10 : 14) * layoutConfig.scale),
+      titleSize: Math.round((isCompactBox ? 42 : 58) * layoutConfig.scale),
+      titleAlign: isCompactBox ? 'center' : 'left',
+      faces: [],
+    };
+    let rowY = y + titleOffset;
+    for (const row of rows) {
+      let faceX = x + Math.floor((boxWidth - row.width) / 2);
+      for (const face of row.faces) {
+        const slot = {
+          partIndex,
+          faceIndex: face.faceIndex,
+          label: FACE_LABELS[face.faceIndex],
+          labelX: faceX + face.width / 2,
+          labelY: rowY,
+          labelSize: Math.round((isCompactBox ? 34 : 40) * layoutConfig.scale),
+          x: faceX,
+          y: rowY + layoutConfig.labelHeight,
+          width: face.width,
+          height: face.height,
+          centerX: faceX + face.width / 2,
+          centerY: rowY + layoutConfig.labelHeight + face.height / 2,
+        };
+        groupEntry.faces.push(slot);
+        faces.push(slot);
+        faceMap.set(`${partIndex}/${face.faceIndex}`, slot);
+        faceX += face.width + layoutConfig.faceGap;
+      }
+      rowY += row.height + layoutConfig.rowGap;
+    }
+    placedGroups.push(groupEntry);
+  };
+
+  if (compactSheet) {
+    let rowY = startY;
+    for (const row of compactSheet.compactRows) {
+      let boxX = layoutConfig.compactPadding + Math.floor((layoutConfig.compactWidth - row.width) / 2);
+      for (const item of row.items) {
+        const partIndex = PARTS.find(p => p.title === item.title)?.index ?? 0;
+        recordBox(partIndex, item.title, item.rows, boxX, rowY, item.width, item.height, true);
+        boxX += item.width + layoutConfig.faceGap;
+      }
+      rowY += row.height + layoutConfig.rowGap;
+    }
+  } else {
+    let rowY = startY;
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 2; col++) {
+        const group = groups[row * 2 + col];
+        const boxX = layoutConfig.padding + col * (groupWidth + layoutConfig.groupGap);
+        recordBox(group.index, group.title, group.rows, boxX, rowY, group.width, rowHeights[row], false);
+      }
+      rowY += rowHeights[row] + layoutConfig.groupGap;
+    }
+  }
+
+  const infoY = groupsBottom + layoutConfig.rowGap;
+  return {
+    pageWidth: layoutConfig.pageWidth,
+    pageHeight: layoutConfig.pageHeight,
+    pixelsPerModelUnit: 542 / 9,
+    compact,
+    groups: placedGroups,
+    faces,
+    faceMap,
+    groupsBottom,
+    infoArea: {
+      x: layoutConfig.padding,
+      y: infoY,
+      width: layoutConfig.safeWidth,
+      height: layoutConfig.pageHeight - layoutConfig.padding - infoY,
+    },
+  };
 }
 
 /** Preserve physical sticker scale, fixed-size sockets and gray bleed. */

@@ -1405,7 +1405,7 @@ test('OrigamiPreview defaults folding demo checkbox to checked, omits exploded b
                 includeOverlay: false,
                 onToggleOverlay: () => {},
                 partLabels: { head: 'Head', torso: 'Torso', leftArm: 'Left arm', rightArm: 'Right arm', leftLeg: 'Left leg', rightLeg: 'Right leg' },
-                foldDemoLabel: 'Folding demo',
+                foldDemoLabel: 'Fold animation',
                 foldDemoHint: 'Animate folding',
                 overlayLabel: 'Outer layer',
                 overlayHint: 'Merge outer layer',
@@ -1424,7 +1424,7 @@ test('OrigamiPreview defaults folding demo checkbox to checked, omits exploded b
         assert.ok(checkbox, 'renders folding demo checkbox');
         assert.equal(checkbox.checked, true, 'folding demo checkbox is checked by default');
         const label = document.querySelector(`label[for="${checkbox.id}"]`);
-        assert.ok(label && label.textContent.includes('Folding demo'), 'checkbox is paired with accessible label');
+        assert.ok(label && label.textContent.includes('Fold animation'), 'checkbox is paired with accessible label');
 
         // 2) Initial animation frame starts flat (p = 0) with active RAF loop
         assert.ok(rafCallbacks.size === 1, 'animation loop is running while checked');
@@ -1593,7 +1593,7 @@ test('3D triangular supports use inward-mitered walls and stay 100% clip-free ag
                     includeOverlay: false,
                     onToggleOverlay: () => {},
                     partLabels: { head: 'Head', torso: 'Torso', leftArm: 'Left arm', rightArm: 'Right arm', leftLeg: 'Left leg', rightLeg: 'Right leg' },
-                    foldDemoLabel: 'Folding demo',
+                    foldDemoLabel: 'Fold animation',
                     overlayLabel: 'Outer layer',
                     overlayHint: 'Merge outer layer',
                     xrayLabel: 'X-ray supports',
@@ -1857,7 +1857,7 @@ test('OrigamiPreview paints numbered triangle markers onto 3D inner-layer skin t
                     includeOverlay: !isDualMode,
                     onToggleOverlay: () => {},
                     partLabels: { head: 'Head', torso: 'Torso', leftArm: 'Left arm', rightArm: 'Right arm', leftLeg: 'Left leg', rightLeg: 'Right leg' },
-                    foldDemoLabel: 'Folding demo',
+                    foldDemoLabel: 'Fold animation',
                     overlayLabel: 'Outer layer',
                     overlayHint: 'Merge outer layer',
                     xrayLabel: 'X-ray supports',

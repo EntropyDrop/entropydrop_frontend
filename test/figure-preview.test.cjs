@@ -14,11 +14,24 @@ const code = buildSync({
     external: ['react', 'react/jsx-runtime', 'three', 'three/*'],
 }).outputFiles[0].text;
 
-test('voxel switch starts on, removes resets and changes colors without resetting the scene', async () => {
+test('assembly animation checkbox defaults on, applies stickers before assembling, omits voxel switch with white step edges', async () => {
     const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
     const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
     global.window = dom.window; global.document = dom.window.document; global.IS_REACT_ACT_ENVIRONMENT = true;
+    Object.defineProperty(dom.window.document, 'visibilityState', { value: 'visible', configurable: true });
     dom.window.HTMLElement.prototype.getBoundingClientRect = () => ({ width: 900, height: 650, left: 0, top: 0 });
+
+    let nextRafId = 1;
+    const rafCallbacks = new Map();
+    dom.window.requestAnimationFrame = (cb) => {
+        const id = nextRafId++;
+        rafCallbacks.set(id, cb);
+        return id;
+    };
+    dom.window.cancelAnimationFrame = (id) => {
+        rafCallbacks.delete(id);
+    };
+
     const renderers = [];
     class Renderer {
         constructor() { this.domElement = document.createElement('canvas'); this.shadowMap = {}; renderers.push(this); }
@@ -46,9 +59,20 @@ test('voxel switch starts on, removes resets and changes colors without resettin
     });
     const geometry = new THREE.BoxGeometry(8, 8, 8).toNonIndexed();
     const count = geometry.getAttribute('position').count;
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(count * 3).fill(1), 3));
+    // First 6 vertices (+X face): colored sticker face (matching voxelColor).
+    // Remaining vertices: bare white step wall (white printed color, red voxelColor).
+    const printedColors = new Float32Array(count * 3);
     const voxelColors = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) voxelColors[i * 3] = 1;
+    for (let i = 0; i < count; i++) {
+        if (i < 6) {
+            printedColors[i * 3] = 0.2; printedColors[i * 3 + 1] = 0.8; printedColors[i * 3 + 2] = 0.4;
+            voxelColors[i * 3] = 0.2; voxelColors[i * 3 + 1] = 0.8; voxelColors[i * 3 + 2] = 0.4;
+        } else {
+            printedColors[i * 3] = 1; printedColors[i * 3 + 1] = 1; printedColors[i * 3 + 2] = 1;
+            voxelColors[i * 3] = 1; voxelColors[i * 3 + 1] = 0; voxelColors[i * 3 + 2] = 0;
+        }
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(printedColors, 3));
     geometry.setAttribute('voxelColor', new THREE.BufferAttribute(voxelColors, 3));
     let sourceDisposed = false, previewDisposed = false;
     geometry.addEventListener('dispose', () => { sourceDisposed = true; });
@@ -56,37 +80,68 @@ test('voxel switch starts on, removes resets and changes colors without resettin
     const root = createRoot(document.getElementById('root'));
     try {
         await React.act(async () => root.render(React.createElement(module.exports.FigurePreview, {
-            parts, isSlim: false, modelType: 'cute10', voxelModeLabel: 'Voxel mode', voxelModeHint: 'Show colored edges',
-            partLabels: { head: 'Head' }, assemblyLabels: { toggle: 'Exploded view', legend: 'Connections', neck: 'Neck', hips: 'Hips', shoulders: 'Shoulders', parts: {} },
+            parts, isSlim: false, modelType: 'cute10',
+            partLabels: { head: 'Head' }, assemblyLabels: { toggle: 'Assembly animation', hint: 'Animate stickers & assembly', legend: 'Connections', neck: 'Neck', hips: 'Hips', shoulders: 'Shoulders', tubes: 'Tubes', parts: {} },
             onError: () => assert.fail('preview failed'),
         })));
-        const toggle = document.querySelector('[role=switch]');
-        assert.equal(toggle.getAttribute('aria-checked'), 'true');
-        assert.deepEqual(Array.from(document.querySelectorAll('button'), b => b.textContent), ['Exploded view', 'Voxel mode']);
+        assert.equal(document.querySelector('[role=switch]'), null, 'voxel mode switch is removed');
+        assert.deepEqual(Array.from(document.querySelectorAll('button'), b => b.textContent), []);
+        const checkbox = document.querySelector('input[type="checkbox"][name="assemblyDemo"]');
+        assert.ok(checkbox, 'assembly animation checkbox is rendered');
+        assert.equal(checkbox.checked, true, 'assembly animation defaults to checked');
+        const label = document.querySelector(`label[for="${checkbox.id}"]`);
+        assert.ok(label && label.textContent.includes('Assembly animation'), 'checkbox has accessible label');
+        assert.ok(rafCallbacks.size > 0, 'assembly animation RAF loop starts automatically');
+
         const renderer = renderers[0];
         assert.equal(renderer.shadowMap.type, THREE.PCFShadowMap);
         const world = renderer.scene.children[0];
         const pivot = world.children[0];
-        const mesh = pivot.children[0].children[0];
+        const content = pivot.children[0];
+        const mesh = content.children[0];
+        const stickerSheet = world.children[world.children.length - 1];
         mesh.geometry.addEventListener('dispose', () => { previewDisposed = true; });
-        assert.equal(mesh.geometry.getAttribute('color').getY(0), 0);
-        assert.equal(geometry.getAttribute('color').getY(0), 1);
-        await React.act(async () => document.querySelector('button').click());
-        const explode = document.querySelector('button');
-        assert.equal(explode.getAttribute('aria-pressed'), 'true');
-        pivot.position.add(new THREE.Vector3(1, 2, 3));
-        const position = pivot.position.clone();
-        renderer.camera.position.add(new THREE.Vector3(3, 4, 5));
-        const camera = renderer.camera.position.clone();
-        for (const enabled of [false, true, false]) {
-            await React.act(async () => toggle.click());
-            assert.equal(toggle.getAttribute('aria-checked'), String(enabled));
-            assert.equal(mesh.geometry.getAttribute('color').getY(0), enabled ? 0 : 1);
-            assert.ok(pivot.position.equals(position));
-            assert.ok(renderer.camera.position.equals(camera));
-            assert.equal(explode.getAttribute('aria-pressed'), 'true');
-            assert.equal(renderers.length, 1);
+
+        // At p = 0: body starts pure white blank, flat sticker sheet rests visibly in front with die-cut sticker
+        assert.equal(mesh.geometry.getAttribute('color').getX(0), 1, 'stickered face starts pure white blank at p=0');
+        assert.equal(mesh.geometry.getAttribute('color').getY(6), 1, 'step wall stays white (voxel mode off)');
+        assert.equal(stickerSheet.visible, true, 'flat sticker sheet is visible at p=0');
+        const stickerPatchHolder = stickerSheet.children[1];
+        assert.ok(stickerPatchHolder && stickerPatchHolder.visible, 'die-cut sticker sits visibly on flat sheet at p=0');
+        assert.ok(stickerPatchHolder.position.x > 4, 'flat sticker sheet rests in front of white blank part');
+        // Source geometry must never be mutated
+        assert.ok(Math.abs(geometry.getAttribute('color').getX(0) - 0.2) < 1e-6);
+
+        // Step through sticker phase + assembly phase (7.2 seconds)
+        const initialZ = pivot.position.z;
+        let now = 0;
+        for (let step = 0; step < 72; step++) {
+            now += 100;
+            const entries = Array.from(rafCallbacks.entries());
+            rafCallbacks.clear();
+            for (const [, cb] of entries) cb(now);
         }
+        assert.ok(pivot.position.z < initialZ - 1, 'head lowers toward assembled pose after stickers land');
+        assert.equal(stickerSheet.visible, false, 'flat sticker sheet fades out after all stickers apply');
+        assert.ok(Math.abs(mesh.geometry.getAttribute('color').getX(0) - 0.2) < 1e-6, 'stickered face displays printed color after landing');
+
+        // Uncheck assembly animation -> cancels RAF loop, hides sticker sheet, restores native printed colors
+        await React.act(async () => checkbox.click());
+        assert.equal(checkbox.checked, false);
+        assert.equal(rafCallbacks.size, 0, 'unchecking cancels active RAF loop');
+        assert.equal(stickerSheet.visible, false, 'flat sticker sheet hidden when unchecked');
+        assert.ok(Math.abs(mesh.geometry.getAttribute('color').getX(0) - 0.2) < 1e-6);
+        assert.equal(mesh.geometry.getAttribute('color').getY(6), 1, 'white step edge preserved when unchecked');
+        const assembledPos = pivot.position.clone();
+
+        // Re-check assembly animation -> restarts RAF loop from white blank + flat sticker sheet pose
+        await React.act(async () => checkbox.click());
+        assert.equal(checkbox.checked, true);
+        assert.ok(rafCallbacks.size > 0, 're-checking resumes RAF loop');
+        assert.ok(pivot.position.z > assembledPos.z + 1, 're-checking starts from separated pose');
+        assert.equal(stickerSheet.visible, true, 're-checking shows flat sticker sheet again');
+        assert.equal(mesh.geometry.getAttribute('color').getX(0), 1, 're-checking returns body to white blank before stickers apply');
+        assert.equal(renderers.length, 1);
     } finally {
         await React.act(async () => root.unmount());
         assert.equal(previewDisposed, true);

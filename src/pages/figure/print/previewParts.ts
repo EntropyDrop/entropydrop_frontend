@@ -1,13 +1,18 @@
 import * as THREE from 'three'
 import type { FigurePart } from './figureEngine'
 
-export function createPreviewPart(part: FigurePart) {
+export function createPreviewPart(part: FigurePart, options?: { cloneGeometry?: boolean }) {
     const content = new THREE.Group()
+    const ownedGeometries: THREE.BufferGeometry[] = []
     const colors: { geometry: THREE.BufferGeometry; printed: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; voxel: THREE.BufferAttribute | THREE.InterleavedBufferAttribute }[] = []
     const meshes = part.meshes.map(({ geometry: source }) => {
         // Each viewport owns its color binding; never mutate shared export data.
-        const geometry = source.hasAttribute('voxelColor') ? source.clone() : source
-        if (geometry !== source) colors.push({ geometry, printed: geometry.getAttribute('color'), voxel: geometry.getAttribute('voxelColor') })
+        const shouldClone = source.hasAttribute('voxelColor') || Boolean(options?.cloneGeometry && source.hasAttribute('color'))
+        const geometry = shouldClone ? source.clone() : source
+        if (geometry !== source) ownedGeometries.push(geometry)
+        if (geometry !== source && geometry.hasAttribute('voxelColor')) {
+            colors.push({ geometry, printed: geometry.getAttribute('color'), voxel: geometry.getAttribute('voxelColor') })
+        }
         if (!geometry.getAttribute('normal')) geometry.computeVertexNormals()
         const hasColor = !!geometry.getAttribute('color')
         const material = new THREE.MeshLambertMaterial({
@@ -27,7 +32,7 @@ export function createPreviewPart(part: FigurePart) {
     pivot.position.copy(center).add(new THREE.Vector3(...part.position))
     pivot.add(content)
     return {
-        part, pivot, meshes, initialPosition: pivot.position.clone(),
+        part, content, pivot, meshes, initialPosition: pivot.position.clone(),
         setVoxelMode(value: boolean) {
             colors.forEach(({ geometry, printed, voxel }) => geometry.setAttribute('color', value ? voxel : printed))
         },
@@ -37,8 +42,8 @@ export function createPreviewPart(part: FigurePart) {
                 // Keep both color buffers attached so Three can release either
                 // mode's GPU allocation, including one switched out of view.
                 geometry.setAttribute('color', printed)
-                geometry.dispose()
             })
+            ownedGeometries.forEach(geometry => geometry.dispose())
         },
     }
 }

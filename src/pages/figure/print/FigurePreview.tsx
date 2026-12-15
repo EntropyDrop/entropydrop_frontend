@@ -1,40 +1,44 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js'
 import type { FigurePart, PrintPartId } from './figureEngine'
 import type { LangData } from '../../../constants/lang'
 import { ARM_TUBE_LENGTH_MM, createAssemblyPreview, type AssemblyItem } from './explodedView'
+import { sampleFigureAssemblyProgress } from './figureAssemblyAnimation'
 import { projectHeightRuler } from './heightRuler'
 import { DEFAULT_PRINT_MODEL, getPrintModelProfile, type PrintModelType } from './figureModels'
 
-export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, voxelModeLabel, voxelModeHint, partLabels, assemblyLabels, onError }: {
+function isReducedMotionPreferred(): boolean {
+    return typeof window !== 'undefined'
+        && typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, partLabels, assemblyLabels, onError }: {
     parts: FigurePart[]
     isSlim: boolean
     modelType?: PrintModelType
-    voxelModeLabel: string
-    voxelModeHint: string
     partLabels: Record<PrintPartId, string>
     assemblyLabels: LangData['figurePrint']['assembly']
     onError: () => void
 }) {
     const { heightCm } = getPrintModelProfile(modelType)
+    const assemblyDemoInputId = useId()
     const host = useRef<HTMLDivElement>(null)
     const ruler = useRef<SVGSVGElement>(null)
-    const [voxelMode, setVoxelMode] = useState(true)
-    const voxelModeRef = useRef(true)
-    const updateVoxelMode = useRef<(value: boolean) => void>(() => {})
-    const toggleExploded = useRef<() => void>(() => {})
-    const [view, setView] = useState<{ parts: FigurePart[]; exploded: boolean } | null>(null)
+    const applyAssemblyDemo = useRef<(active: boolean) => void>(() => {})
+    const [assemblyDemoActive, setAssemblyDemoActive] = useState(true)
+    const assemblyDemoActiveRef = useRef(true)
     const [selected, setSelected] = useState<{ parts: FigurePart[]; item: AssemblyItem } | null>(null)
-    const exploded = view?.parts === parts && view.exploded
     const selectedItem = selected?.parts === parts ? selected.item : null
+
     useEffect(() => {
         const container = host.current!
         let renderer: THREE.WebGLRenderer
         try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }) }
         catch { onError(); return }
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
         renderer.outputColorSpace = THREE.SRGBColorSpace
         renderer.toneMapping = THREE.ACESFilmicToneMapping
         renderer.toneMappingExposure = 1.0
@@ -43,37 +47,74 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
         renderer.domElement.style.touchAction = 'none'
         renderer.domElement.tabIndex = 0
         container.appendChild(renderer.domElement)
+
         const scene = new THREE.Scene()
         const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 1000)
         const world = new THREE.Group()
         world.rotation.x = -Math.PI / 2
         scene.add(world)
+
         const assembly = createAssemblyPreview(parts, isSlim, modelType)
-        assembly.setVoxelMode(voxelModeRef.current)
+        assembly.setVoxelMode(false)
         const previews = assembly.items
-        let isExploded = false
         const selectable = previews.flatMap(preview => preview.meshes)
         const owners = new Map(previews.flatMap(preview => preview.meshes.map(mesh => [mesh, preview] as const)))
         previews.forEach(preview => world.add(preview.pivot))
         world.add(assembly.guides)
-        const bounds = new THREE.Box3()
-        const updateBounds = () => {
+        world.add(assembly.stickerSheet)
+
+        const computeLiveBounds = (target: THREE.Box3) => {
             world.updateMatrixWorld(true)
-            bounds.makeEmpty()
-            previews.filter(preview => preview.pivot.visible).forEach(preview => bounds.expandByObject(preview.pivot))
+            target.makeEmpty()
+            previews.filter(preview => preview.pivot.visible).forEach(preview => target.expandByObject(preview.pivot))
+            if (assembly.stickerSheet.visible) target.expandByObject(assembly.stickerSheet)
+            return target
         }
-        updateBounds()
+
+        // Measure assembled standing bounds for height ruler and floor placement
+        assembly.setAnimationProgress(1)
+        const assembledBounds = computeLiveBounds(new THREE.Box3())
         const bodyBounds = new THREE.Box3()
         previews.filter(item => ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'].includes(item.key))
             .forEach(item => bodyBounds.expandByObject(item.pivot))
-        const rulerBaseY = bodyBounds.min.y
+        const rulerBaseY = bodyBounds.isEmpty() ? assembledBounds.min.y : bodyBounds.min.y
+
+        // Sample full assembly envelope (body/connectors + flat sticker sheet separately to avoid phantom sky corners)
+        const figureEnvelopeBounds = assembledBounds.clone()
+        const scratchBounds = new THREE.Box3()
+        const computePartsBounds = (target: THREE.Box3) => {
+            world.updateMatrixWorld(true)
+            target.makeEmpty()
+            previews.filter(preview => preview.pivot.visible).forEach(preview => target.expandByObject(preview.pivot))
+            return target
+        }
+        for (const sampleP of [0, 0.25, 0.55, 0.8]) {
+            assembly.setAnimationProgress(sampleP)
+            figureEnvelopeBounds.union(computePartsBounds(scratchBounds))
+        }
+        assembly.setAnimationProgress(0)
+        world.updateMatrixWorld(true)
+        const sheetBounds = new THREE.Box3()
+        if (assembly.stickerSheet.visible) {
+            sheetBounds.setFromObject(assembly.stickerSheet)
+        }
+
+        const assembledCenter = assembledBounds.getCenter(new THREE.Vector3())
+        const assembledSize = assembledBounds.getSize(new THREE.Vector3())
+        const figureEnvelopeCenter = figureEnvelopeBounds.getCenter(new THREE.Vector3())
+        const sheetCenter = sheetBounds.isEmpty() ? assembledCenter : sheetBounds.getCenter(new THREE.Vector3())
+        const cameraCenter = new THREE.Vector3(
+            THREE.MathUtils.lerp(assembledCenter.x, sheetCenter.x, 0.28),
+            THREE.MathUtils.lerp(assembledCenter.y, figureEnvelopeCenter.y, 0.42),
+            assembledCenter.z,
+        )
+
         const rulerElement = ruler.current!
         const rulerPath = rulerElement.querySelector('path')!
         const rulerLabels = Array.from(rulerElement.querySelectorAll('text'))
-        const center = bounds.getCenter(new THREE.Vector3())
-        const size = bounds.getSize(new THREE.Vector3())
-        const grid = new THREE.GridHelper(80, 40, '#3a493d', '#242c27')
-        grid.position.y = bounds.min.y - 0.1
+
+        const grid = new THREE.GridHelper(160, 80, '#3a493d', '#242c27')
+        grid.position.y = rulerBaseY - 0.1
         scene.add(grid)
 
         // Lighting rig configured to match EditPage (ambient + hemisphere + view-locked key directional shadow light)
@@ -87,15 +128,15 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
         scene.add(lightRig)
 
         const dirLight = new THREE.DirectionalLight(0xffffff, 2.8)
-        dirLight.position.set(-12, 14, 44)
+        dirLight.position.set(-14, 18, 52)
         dirLight.castShadow = true
         dirLight.shadow.mapSize.set(1024, 1024)
-        dirLight.shadow.camera.left = -30
-        dirLight.shadow.camera.right = 30
-        dirLight.shadow.camera.top = 30
-        dirLight.shadow.camera.bottom = -30
+        dirLight.shadow.camera.left = -76
+        dirLight.shadow.camera.right = 76
+        dirLight.shadow.camera.top = 76
+        dirLight.shadow.camera.bottom = -76
         dirLight.shadow.camera.near = 1
-        dirLight.shadow.camera.far = 140
+        dirLight.shadow.camera.far = 220
         dirLight.shadow.normalBias = 0.05
         dirLight.shadow.bias = -0.0005
         lightRig.add(dirLight)
@@ -103,11 +144,11 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
         dirLight.target.position.set(0, 0, 0)
 
         const shadowFloor = new THREE.Mesh(
-            new THREE.PlaneGeometry(80, 80),
-            new THREE.ShadowMaterial({ opacity: 0.35 })
+            new THREE.PlaneGeometry(160, 160),
+            new THREE.ShadowMaterial({ opacity: 0.35 }),
         )
         shadowFloor.rotation.x = -Math.PI / 2
-        shadowFloor.position.y = bounds.min.y - 0.1
+        shadowFloor.position.y = rulerBaseY - 0.1
         shadowFloor.receiveShadow = true
         scene.add(shadowFloor)
 
@@ -117,52 +158,186 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
         transform.setSpace('world')
         transform.setSize(0.85)
         scene.add(transform.getHelper())
+
         const controls = new OrbitControls(camera, renderer.domElement)
-        controls.target.copy(center)
+        controls.target.copy(cameraCenter)
         controls.enableDamping = false
         controls.minDistance = 10
-        controls.maxDistance = 180
+        controls.maxDistance = 320
+
+        let currentRulerOpacity = assemblyDemoActiveRef.current ? 0 : 1
+        const liveBounds = new THREE.Box3()
+
+        const applyBuildProgress = (progress: number) => {
+            const stage = assembly.setAnimationProgress(progress)
+            currentRulerOpacity = stage.rulerOpacity
+        }
+
         const render = () => {
             assembly.updateGuides()
-            lightRig.position.copy(center)
+            lightRig.position.copy(cameraCenter)
             lightRig.quaternion.copy(camera.quaternion)
             renderer.render(scene, camera)
-            updateBounds()
+
+            if (currentRulerOpacity <= 0.01) {
+                rulerElement.style.visibility = 'hidden'
+                return
+            }
+            const rulerBounds = assemblyDemoActiveRef.current ? assembledBounds : computeLiveBounds(liveBounds)
             const { width, height } = container.getBoundingClientRect()
-            const projected = projectHeightRuler(bounds, rulerBaseY, camera, width, height, heightCm)
+            const projected = projectHeightRuler(rulerBounds, rulerBaseY, camera, width, height, heightCm)
             rulerElement.style.visibility = projected ? 'visible' : 'hidden'
+            rulerElement.style.opacity = String(currentRulerOpacity)
             if (!projected) return
             rulerElement.setAttribute('viewBox', `0 0 ${width} ${height}`)
             rulerPath.setAttribute('d', projected.path)
             projected.labels.forEach((label, index) => {
-                rulerLabels[index].setAttribute('x', String(label.x))
-                rulerLabels[index].setAttribute('y', String(label.y))
+                rulerLabels[index]?.setAttribute('x', String(label.x))
+                rulerLabels[index]?.setAttribute('y', String(label.y))
             })
         }
+
         transform.addEventListener('change', render)
         transform.addEventListener('dragging-changed', () => { controls.enabled = !transform.dragging })
+
+        const viewDir = new THREE.Vector3(1, 0.56, 0.82).normalize()
+        const worldUp = new THREE.Vector3(0, 1, 0)
+        const camRight = new THREE.Vector3().crossVectors(worldUp, viewDir).normalize()
+        const camUp = new THREE.Vector3().crossVectors(viewDir, camRight).normalize()
+        const envelopeCorners: THREE.Vector3[] = []
+        for (const box of [figureEnvelopeBounds, sheetBounds]) {
+            if (box.isEmpty()) continue
+            for (let mask = 0; mask < 8; mask++) {
+                envelopeCorners.push(new THREE.Vector3(
+                    mask & 1 ? box.max.x : box.min.x,
+                    mask & 2 ? box.max.y : box.min.y,
+                    mask & 4 ? box.max.z : box.min.z,
+                ))
+            }
+        }
+
         const frame = () => {
-            updateBounds()
-            bounds.getCenter(center)
-            bounds.getSize(size)
-            grid.position.y = bounds.min.y - 0.1
-            shadowFloor.position.y = bounds.min.y - 0.1
-            // Leave room for the toolbar and ruler captions when fitting the preview.
             const { height } = container.getBoundingClientRect()
             const paddingScale = Math.max(1, height / Math.max(height - 80, height / 2, 1))
-            const distance = Math.max(size.y, size.x / camera.aspect) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * (isExploded ? 1.25 : 1.4) * paddingScale
-            camera.position.copy(center).add(new THREE.Vector3(1, 0.5, 0.8).normalize().multiplyScalar(distance))
-            controls.target.copy(center)
+            const halfFovTan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+            const assembledSpan = Math.max(assembledSize.y, assembledSize.x / camera.aspect) * 1.42 * paddingScale
+            let distance = assembledSpan / (2 * halfFovTan)
+            const targetCenter = assemblyDemoActiveRef.current ? cameraCenter : assembledCenter
+            if (assemblyDemoActiveRef.current && envelopeCorners.length > 0) {
+                const margin = Math.min(paddingScale, 1.1)
+                const rel = new THREE.Vector3()
+                for (const corner of envelopeCorners) {
+                    rel.subVectors(corner, targetCenter)
+                    const rx = Math.abs(rel.dot(camRight))
+                    const ry = Math.abs(rel.dot(camUp))
+                    const rz = rel.dot(viewDir)
+                    const neededV = rz + (ry * margin) / halfFovTan
+                    const neededH = rz + (rx * margin) / (halfFovTan * camera.aspect)
+                    distance = Math.max(distance, neededV, neededH)
+                }
+            }
+            camera.position.copy(targetCenter).addScaledVector(viewDir, distance)
+            controls.target.copy(targetCenter)
             controls.update()
             render()
         }
-        updateVoxelMode.current = value => {
-            assembly.setVoxelMode(value)
-            render()
-        }
+
         controls.addEventListener('change', render)
+
         const raycaster = new THREE.Raycaster()
         let pointer: { id: number; x: number; y: number; moved: boolean; gizmo: boolean } | null = null
+
+        const clearSelection = () => {
+            transform.detach()
+            transform.dragging = false
+            controls.enabled = true
+            setSelected(null)
+            render()
+        }
+
+        let rafId: number | null = null
+        let lastFrameMs: number | null = null
+        let elapsedMs = 0
+        let reducedMotion = isReducedMotionPreferred()
+
+        const cancelLoop = () => {
+            if (rafId !== null) {
+                window.cancelAnimationFrame(rafId)
+                rafId = null
+            }
+            lastFrameMs = null
+        }
+
+        const isDocumentHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
+
+        const tick = (nowMs: number) => {
+            rafId = null
+            if (!assemblyDemoActiveRef.current || isDocumentHidden()) {
+                lastFrameMs = null
+                return
+            }
+            if (lastFrameMs !== null) {
+                elapsedMs += Math.min(Math.max(0, nowMs - lastFrameMs), 100)
+            }
+            lastFrameMs = nowMs
+            const p = sampleFigureAssemblyProgress(elapsedMs, reducedMotion)
+            applyBuildProgress(p)
+            render()
+            rafId = window.requestAnimationFrame(tick)
+        }
+
+        const startLoop = (resetElapsed: boolean) => {
+            cancelLoop()
+            if (resetElapsed) elapsedMs = 0
+            applyBuildProgress(sampleFigureAssemblyProgress(elapsedMs, reducedMotion))
+            render()
+            if (!isDocumentHidden()) {
+                rafId = window.requestAnimationFrame(tick)
+            }
+        }
+
+        applyAssemblyDemo.current = (active: boolean) => {
+            assemblyDemoActiveRef.current = active
+            pointer = null
+            if (active) {
+                transform.detach()
+                transform.dragging = false
+                controls.enabled = true
+                setSelected(null)
+                startLoop(true)
+            } else {
+                cancelLoop()
+                applyBuildProgress(1)
+                render()
+            }
+        }
+
+        const handleVisibilityChange = () => {
+            if (!assemblyDemoActiveRef.current) return
+            if (isDocumentHidden()) {
+                cancelLoop()
+            } else if (rafId === null) {
+                lastFrameMs = null
+                rafId = window.requestAnimationFrame(tick)
+            }
+        }
+        document.addEventListener('visibilitychange', handleVisibilityChange)
+
+        const mql = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+            ? window.matchMedia('(prefers-reduced-motion: reduce)')
+            : null
+        const handleMotionChange = () => {
+            reducedMotion = Boolean(mql?.matches)
+        }
+        mql?.addEventListener?.('change', handleMotionChange)
+
+        // Initialize initial pose before first resize/frame
+        if (assemblyDemoActiveRef.current) {
+            applyBuildProgress(0)
+        } else {
+            applyBuildProgress(1)
+        }
+
         const pointerDown = (event: PointerEvent) => {
             if (event.button !== 0 || !event.isPrimary) { pointer = null; return }
             renderer.domElement.focus({ preventScroll: true })
@@ -171,25 +346,10 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
         const pointerMove = (event: PointerEvent) => {
             if (pointer?.id === event.pointerId && Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 5) pointer.moved = true
         }
-        const clearSelection = () => {
-            transform.detach()
-            transform.dragging = false
-            controls.enabled = true
-            setSelected(null)
-            render()
-        }
-        toggleExploded.current = () => {
-            pointer = null
-            clearSelection()
-            isExploded = !isExploded
-            assembly.setExploded(isExploded)
-            setView({ parts, exploded: isExploded })
-            frame()
-        }
         const pointerUp = (event: PointerEvent) => {
             const click = pointer
             pointer = null
-            if (!click || click.id !== event.pointerId || click.moved || click.gizmo) return
+            if (!click || click.id !== event.pointerId || click.moved || click.gizmo || assemblyDemoActiveRef.current) return
             const rect = renderer.domElement.getBoundingClientRect()
             raycaster.setFromCamera(new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1), camera)
             const hit = raycaster.intersectObjects(selectable.filter(mesh => owners.get(mesh)?.pivot.visible), false)[0]
@@ -208,12 +368,14 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
         const keyDown = (event: KeyboardEvent) => {
             if (event.key === 'Escape') { pointer = null; clearSelection() }
         }
+
         renderer.domElement.addEventListener('pointerdown', pointerDown)
         renderer.domElement.addEventListener('pointermove', pointerMove)
         renderer.domElement.addEventListener('pointerup', pointerUp)
         renderer.domElement.addEventListener('pointercancel', cancelPointer)
         renderer.domElement.addEventListener('lostpointercapture', cancelPointer)
         renderer.domElement.addEventListener('keydown', keyDown)
+
         const resize = () => {
             const { width, height } = container.getBoundingClientRect()
             if (!width || !height) return
@@ -225,11 +387,19 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
         const observer = new ResizeObserver(resize)
         observer.observe(container)
         resize()
+
+        if (assemblyDemoActiveRef.current) {
+            startLoop(true)
+        }
+
         const contextLost = (event: Event) => { event.preventDefault(); onError() }
         renderer.domElement.addEventListener('webglcontextlost', contextLost)
+
         return () => {
-            updateVoxelMode.current = () => {}
-            toggleExploded.current = () => {}
+            cancelLoop()
+            applyAssemblyDemo.current = () => {}
+            document.removeEventListener('visibilitychange', handleVisibilityChange)
+            mql?.removeEventListener?.('change', handleMotionChange)
             observer.disconnect()
             renderer.domElement.removeEventListener('pointerdown', pointerDown)
             renderer.domElement.removeEventListener('pointermove', pointerMove)
@@ -255,10 +425,11 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
             rulerElement.style.visibility = 'hidden'
         }
     }, [parts, isSlim, modelType, heightCm, onError])
+
     const selectedLabel = selectedItem ? (selectedItem.label in partLabels
         ? partLabels[selectedItem.label as PrintPartId]
-        : !exploded && selectedItem.label === 'leftHipJoint' ? partLabels.shortConnector
         : assemblyLabels.parts[selectedItem.label as keyof typeof assemblyLabels.parts]) : ''
+
     return <div className="relative h-full">
         <div ref={host} className="absolute inset-0" />
         <svg ref={ruler} aria-label={`${heightCm} cm`} role="img" className="pointer-events-none absolute inset-0 h-full w-full overflow-hidden text-white/70" style={{ visibility: 'hidden' }}>
@@ -266,16 +437,30 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
             {Array.from({ length: heightCm + 1 }, (_, index) => <text key={index} dominantBaseline="middle" fill="currentColor" stroke="#111711" strokeWidth="3" strokeLinejoin="round" paintOrder="stroke" className="text-[10px]">{index === heightCm ? `${heightCm} cm` : index}</text>)}
         </svg>
         <div className="absolute top-3 left-24 right-3 flex flex-wrap justify-end gap-2">
-            <button type="button" aria-pressed={exploded} onClick={() => toggleExploded.current()} className={`border px-3 py-1.5 text-xs cursor-pointer ${exploded ? 'border-[#84c96b]/50 bg-[#3c8527] text-white' : 'border-white/15 bg-black/50 text-white/70 hover:text-white'}`}>{assemblyLabels.toggle}</button>
-            <button type="button" role="switch" aria-checked={voxelMode} title={voxelModeHint} onClick={() => {
-                const next = !voxelMode
-                voxelModeRef.current = next
-                updateVoxelMode.current(next)
-                setVoxelMode(next)
-            }} className="flex items-center gap-2 border border-white/15 bg-black/50 px-3 py-1.5 text-xs text-white/60 hover:text-white/80 cursor-pointer">
-                {voxelModeLabel}
-                <span aria-hidden="true" className="relative inline-block h-3.5 w-6 shrink-0 rounded-full bg-white/15"><span className={`absolute top-0.5 left-0.5 h-2.5 w-2.5 rounded-full bg-white/60 transition-transform ${voxelMode ? 'translate-x-2.5' : 'translate-x-0'}`} /></span>
-            </button>
+            <label
+                htmlFor={assemblyDemoInputId}
+                title={assemblyLabels.hint}
+                className={`relative flex items-center gap-2 border px-3 py-1.5 text-xs cursor-pointer select-none transition-colors after:content-[''] after:absolute after:-inset-y-2 after:inset-x-0 ${
+                    assemblyDemoActive
+                        ? 'border-[#84c96b]/50 bg-black/60 text-white'
+                        : 'border-white/15 bg-black/50 text-white/70 hover:text-white'
+                }`}
+            >
+                <input
+                    id={assemblyDemoInputId}
+                    name="assemblyDemo"
+                    type="checkbox"
+                    checked={assemblyDemoActive}
+                    onChange={event => {
+                        const next = event.target.checked
+                        assemblyDemoActiveRef.current = next
+                        setAssemblyDemoActive(next)
+                        applyAssemblyDemo.current(next)
+                    }}
+                    className="w-[1.1em] aspect-square m-0 shrink-0 accent-[#4ea632] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#84c96b]"
+                />
+                <span>{assemblyLabels.toggle}</span>
+            </label>
         </div>
         <div className="absolute bottom-3 left-3 max-w-[36%] bg-black/65 px-3 py-2 text-[10px] leading-relaxed pointer-events-none">
             <div aria-label={assemblyLabels.legend}>

@@ -235,7 +235,8 @@ export default {
         voxelMode: 'Voxel-Modus',
         voxelModeHint: 'Färbt Voxel-Kanten in den Skin-Farben ein. Deaktivieren, um die unbedeckten weißen Kanten anzuzeigen.',
         assembly: {
-            toggle: 'Explosionsansicht',
+            toggle: 'Montage-Animation',
+            hint: 'Animiert das Aufkleben der vorgestanzten Sticker auf die weißen 3D-Druckteile, das Einsetzen der Verbinder und die Montage der Gelenkfigur.',
             legend: 'Montageverbindungen',
             neck: 'Langes Gelenk ×1 · Kopf ↔ Torso',
             hips: 'Kurzes Gelenk ×2 · Torso ↔ Beine',

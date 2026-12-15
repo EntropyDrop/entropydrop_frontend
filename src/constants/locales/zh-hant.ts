@@ -235,7 +235,8 @@ export default {
         voxelMode: '體素模式',
         voxelModeHint: '開啟時用皮膚顏色填充邊緣，關閉時顯示貼紙未覆蓋的白邊。',
         assembly: {
-            toggle: '爆炸圖',
+            toggle: '組裝動畫',
+            hint: '演示白模黏貼預切貼紙、插入連接件並拼裝為可動公仔的全過程。',
             legend: '裝配連接關係',
             neck: '長連接件 ×1 · 頭部 ↔ 軀幹',
             hips: '短連接件 ×2 · 軀幹 ↔ 雙腿',

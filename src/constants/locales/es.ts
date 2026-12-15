@@ -235,7 +235,8 @@ export default {
         voxelMode: 'Modo vóxel',
         voxelModeHint: 'Colorea los bordes de los vóxeles con los colores de la skin. Desactívalo para ver los bordes blancos sin cubrir.',
         assembly: {
-            toggle: 'Vista explosionada',
+            toggle: 'Animación de montaje',
+            hint: 'Muestra paso a paso cómo se aplican las pegatinas precortadas a las piezas blancas impresas en 3D, se insertan los conectores y se ensambla la figura articulada.',
             legend: 'Conexiones de ensamblaje',
             neck: 'Articulación larga ×1 · Cabeza ↔ Torso',
             hips: 'Articulación corta ×2 · Torso ↔ Piernas',

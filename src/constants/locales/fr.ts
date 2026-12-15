@@ -235,7 +235,8 @@ export default {
         voxelMode: 'Mode voxel',
         voxelModeHint: 'Colore les arêtes des voxels avec les couleurs du skin. Désactivez pour afficher les arêtes blanches non recouvertes.',
         assembly: {
-            toggle: 'Vue éclatée',
+            toggle: 'Animation d’assemblage',
+            hint: 'Anime la pose des autocollants prédécoupés sur les pièces blanches imprimées en 3D, l’insertion des connecteurs et l’assemblage de la figurine articulée.',
             legend: 'Connexions d’assemblage',
             neck: 'Articulation longue ×1 · Tête ↔ Torse',
             hips: 'Articulation courte ×2 · Torse ↔ Jambes',
