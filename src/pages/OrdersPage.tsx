@@ -138,7 +138,7 @@ export function OrdersPage({ current }: OrdersPageProps) {
     })
 
     const closePreview = useCallback(() => setSkin3DModalConfig({ isOpen: false, textureUrl: null }), [])
-    const figurePreview = FIGURE_MODELS.some((model) => model.orderModelType === skin3DModalConfig.modelType)
+    const figurePreview = FIGURE_MODELS.some((model) => Boolean(model.orderModelType) && model.orderModelType === skin3DModalConfig.modelType)
 
     const fetchOrders = useCallback(
         async (pageNum = 1, append = false) => {

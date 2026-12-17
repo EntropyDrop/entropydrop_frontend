@@ -25,7 +25,7 @@ const checkoutButtonClass = 'min-h-13 border border-white/20 px-4 py-3 text-sm f
 
 interface Address { id: string; recipient_name: string; country: string; phone: string; zip_code: string; state: string; city: string; detail_address: string; is_default: boolean }
 interface Stock extends FigureOffer { available: boolean; shipping_fee: number; stock?: number; kit_specifications?: KitSpecifications | null }
-interface Props { current: LangData; source: FigureSkinSource; model: FigureModel; onClose: () => void }
+interface Props { current: LangData; source: FigureSkinSource; model: FigureModel & { orderModelType: string }; onClose: () => void }
 
 export function FigureCommissionDialog(props: Props) {
     const session = useAuthSession()

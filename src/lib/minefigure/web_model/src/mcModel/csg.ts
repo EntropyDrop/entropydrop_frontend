@@ -43,9 +43,10 @@ export async function buildPartGeometry(
   block: THREE.BufferGeometry,
   decorGeoms: THREE.BufferGeometry[] | undefined,
   tokens: MaterialToken[],
-  cutters: CutterWithToken[]
+  cutters: CutterWithToken[],
+  stickerAssemblyClearance = 0,
 ): Promise<THREE.BufferGeometry | null> {
-  return buildClosedPartGeometry(block, decorGeoms, tokens, cutters);
+  return buildClosedPartGeometry(block, decorGeoms, tokens, cutters, stickerAssemblyClearance);
 }
 
 /**

@@ -8,16 +8,22 @@ sibling checkout.
 
 The CUTE-10cm sticker layout was updated on 2026-10-16 from Minefigure revision
 `2d76477af1d53f27059f84e16eb21c3e2a7e4aa8` (the latest layout change in local
-HEAD `b969ae95add4290b68af9ad1f2dee0d891b77f74`). Each part keeps all six faces
-inside one labeled print border: head and torso share the top row, with all four
-limbs below. PNG placement and SVG cutting geometry use the same coordinates.
-The layout includes the upstream 10 mm side inset, 20 mm top/bottom no-cut
-areas, and 2.1 mm vertical cutter reserve without changing physical face sizes.
+HEAD `b969ae95add4290b68af9ad1f2dee0d891b77f74`). On 2026-12-16 the core was
+synced to Minefigure revision `3b6a940c2799de3e325f63666c635cec860c054c` to
+migrate `STD-10cm` (`standard`) and unify shared defaults: centered limb splits
+on the middle voxel seam, solid connector bars, `0.5 mm` beveled sticker
+assembly clearance with flat downward walls, `0.2 mm` outer-first print bleed,
+`0.1 mm` per-face cut size compensation (keeping assembly circles fixed),
+`11 mm` `CUTE-10cm` shoulder socket depth, and front-matched sticker limb order
+(`RIGHT` on left, `LEFT` on right). Each part keeps all six faces inside one
+labeled print border. PNG placement and SVG cutting geometry use the same
+coordinates.
 
-The React integration is in `src/pages/figure/print`. It fixes Cute mode, the
-0.5 alpha threshold, and Cute assembly defaults; it does not read Minefigure's
-saved settings. Both the preview and STL use the same Manifold solids, while
-the merged A4 sticker composer uses the same skin data and assembly settings.
+The React integration is in `src/pages/figure/print`. It exposes fixed model
+presets (`CUTE-10cm` and `STD-10cm`) with the 0.5 alpha threshold and Minefigure
+assembly defaults; it does not read Minefigure's saved settings. Both the
+preview and STL use the same Manifold solids, while the merged A4 sticker
+composer uses the same skin data and assembly settings.
 
 Local adaptations:
 

@@ -7,21 +7,38 @@ import {
     type MergedSheetLayout,
 } from '../../../lib/minefigure/web_sticker/src/sticker/mergedComposer.js'
 import { evaluateStickerLayerSeat, smoothWindow, type StickerPartId } from './figureAssemblyAnimation'
+import { DEFAULT_PRINT_MODEL, getPrintModelProfile, type PrintModelType } from './figureModels'
 
-const STICKER_PART_INDICES: Record<StickerPartId, number> = {
-    head: 0,
-    torso: 1,
-    leftArm: 2,
-    rightArm: 3,
-    leftLeg: 4,
-    rightLeg: 5,
+type StickerHalf = 'whole' | 'upper' | 'lower'
+
+const STICKER_PART_META: Record<StickerPartId, { index: number; half: StickerHalf }> = {
+    head: { index: 0, half: 'whole' },
+    torso: { index: 1, half: 'whole' },
+    leftArm: { index: 2, half: 'whole' },
+    leftArmUpper: { index: 2, half: 'upper' },
+    leftArmLower: { index: 2, half: 'lower' },
+    rightArm: { index: 3, half: 'whole' },
+    rightArmUpper: { index: 3, half: 'upper' },
+    rightArmLower: { index: 3, half: 'lower' },
+    leftLeg: { index: 4, half: 'whole' },
+    leftLegUpper: { index: 4, half: 'upper' },
+    leftLegLower: { index: 4, half: 'lower' },
+    rightLeg: { index: 5, half: 'whole' },
+    rightLegUpper: { index: 5, half: 'upper' },
+    rightLegLower: { index: 5, half: 'lower' },
 }
 
 // 3D normal order: [0:+X Front, 1:-X Back, 2:+Y Left, 3:-Y Right, 4:+Z Top, 5:-Z Bottom]
 // mergedComposer order: [0:Top, 1:Bottom, 2:Front, 3:Back, 4:Left, 5:Right]
 const THREE_D_TO_COMPOSER_FACE = [2, 3, 4, 5, 0, 1] as const
 
-const PART_PACK_ORDER: readonly StickerPartId[] = ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg']
+const PART_PACK_ORDER: readonly StickerPartId[] = [
+    'head', 'torso',
+    'rightArm', 'rightArmUpper', 'rightArmLower',
+    'leftArm', 'leftArmUpper', 'leftArmLower',
+    'rightLeg', 'rightLegUpper', 'rightLegLower',
+    'leftLeg', 'leftLegUpper', 'leftLegLower',
+]
 
 export interface StickerSourcePart {
     partId: StickerPartId
@@ -83,18 +100,56 @@ export interface FigureStickerSheetAnimator {
 }
 
 export function isStickerPartId(key: string): key is StickerPartId {
-    return key in STICKER_PART_INDICES
+    return key in STICKER_PART_META
 }
 
-function buildPartFaceNormals(partId: StickerPartId, isSlim: boolean, modelScale: number): {
+function standardBuiltCenter(partIndex: number, isSlim: boolean): [number, number, number] {
+    const armY = isSlim ? 5.5 : 6
+    if (partIndex === 0) return [0, 0, 14]
+    if (partIndex === 1) return [0, 0, 4]
+    if (partIndex === 2) return [0, armY, 4]
+    if (partIndex === 3) return [0, -armY, 4]
+    if (partIndex === 4) return [0, 2, -8]
+    return [0, -2, -8]
+}
+
+function buildPartFaceNormals(
+    partId: StickerPartId,
+    isSlim: boolean,
+    cuteMode: boolean,
+    modelScale: number,
+): {
     normals: THREE.Vector3[]
     partRot: THREE.Quaternion
     posePosition: THREE.Vector3
+    expectedSamplePoint: THREE.Vector3
 } {
-    const pose = cuteModelPose(STICKER_PART_INDICES[partId], isSlim, modelScale)
+    const { index: partIndex, half } = STICKER_PART_META[partId]
+    if (!cuteMode) {
+        const center = standardBuiltCenter(partIndex, isSlim)
+        const posePosition = new THREE.Vector3(...center)
+        const expectedSamplePoint = posePosition.clone()
+        if (half === 'upper') expectedSamplePoint.z += 3
+        else if (half === 'lower') expectedSamplePoint.z -= 3
+        return {
+            normals: [
+                new THREE.Vector3(1, 0, 0),
+                new THREE.Vector3(-1, 0, 0),
+                new THREE.Vector3(0, 1, 0),
+                new THREE.Vector3(0, -1, 0),
+                new THREE.Vector3(0, 0, 1),
+                new THREE.Vector3(0, 0, -1),
+            ],
+            partRot: new THREE.Quaternion(),
+            posePosition,
+            expectedSamplePoint,
+        }
+    }
+
+    const pose = cuteModelPose(partIndex, isSlim, modelScale)
     const partRot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), pose.rotationX)
 
-    const normals: THREE.Vector3[] = partId === 'torso'
+    const normals: THREE.Vector3[] = partIndex === 1
         ? [
             new THREE.Vector3(1, 0, 0),
             new THREE.Vector3(-1, 0, 0),
@@ -113,10 +168,12 @@ function buildPartFaceNormals(partId: StickerPartId, isSlim: boolean, modelScale
         ]
 
     for (const n of normals) n.applyQuaternion(partRot).normalize()
+    const posePosition = new THREE.Vector3(...pose.position)
     return {
         normals,
         partRot,
-        posePosition: new THREE.Vector3(...pose.position),
+        posePosition,
+        expectedSamplePoint: posePosition.clone(),
     }
 }
 
@@ -170,9 +227,10 @@ function writeTriangleColor(track: MeshColorTrack, triIndex: number, usePrinted:
 
 /**
  * Renders the crisp white A4 backing paper texture matching `mergedComposer.js`
- * (group borders, part titles, face labels, and light gray empty die-cut slots).
+ * (group borders, part titles, face labels, and light gray empty die-cut slots,
+ * including upper/lower split limb rectangles for STD-10cm).
  */
-function createA4BackingTexture(layout: MergedSheetLayout, modelScale: number): THREE.CanvasTexture | null {
+function createA4BackingTexture(layout: MergedSheetLayout, modelName: string): THREE.CanvasTexture | null {
     if (typeof document === 'undefined' || (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent))) {
         return null
     }
@@ -219,21 +277,23 @@ function createA4BackingTexture(layout: MergedSheetLayout, modelScale: number): 
         for (const slot of group.faces) {
             drawText(slot.label, slot.labelX * scale, slot.labelY * scale, slot.labelSize * scale, 'center')
 
-            const sx = slot.x * scale
-            const sy = slot.y * scale
-            const sw = slot.width * scale
-            const sh = slot.height * scale
-            ctx.fillStyle = '#f0f0f0'
-            ctx.fillRect(sx, sy, sw, sh)
-            ctx.strokeStyle = '#d9e0e7'
-            ctx.lineWidth = 1
-            ctx.strokeRect(sx + 0.5, sy + 0.5, Math.max(0, sw - 1), Math.max(0, sh - 1))
+            const rects = slot.pieces?.length ? slot.pieces : [slot]
+            for (const piece of rects) {
+                const sx = piece.x * scale
+                const sy = piece.y * scale
+                const sw = piece.width * scale
+                const sh = piece.height * scale
+                ctx.fillStyle = '#f0f0f0'
+                ctx.fillRect(sx, sy, sw, sh)
+                ctx.strokeStyle = '#d9e0e7'
+                ctx.lineWidth = 1
+                ctx.strokeRect(sx + 0.5, sy + 0.5, Math.max(0, sw - 1), Math.max(0, sh - 1))
+            }
         }
     }
 
-    const label = modelScale > 1 ? 'EntropyDrop · CUTE-10cm' : 'EntropyDrop · CUTE-7cm'
     drawText(
-        label,
+        `EntropyDrop · ${modelName}`,
         layout.infoArea.x * scale,
         layout.infoArea.y * scale + 10,
         Math.max(12, 46 * scale),
@@ -252,19 +312,21 @@ function createA4BackingTexture(layout: MergedSheetLayout, modelScale: number): 
 }
 
 /**
- * Extracts exact die-cut stickers for every body part, lays them out flat onto a white A4
- * sticker sheet matching the right-side `mergedComposer` preview layout identically, and
- * animates each sticker peeling up from its exact labeled A4 slot onto the pure-white 3D blanks.
+ * Extracts exact die-cut stickers for every body part (including split limb halves for STD-10cm),
+ * lays them out flat onto a white A4 sticker sheet matching the right-side `mergedComposer`
+ * preview layout identically, and animates each sticker peeling up from its exact labeled A4 slot
+ * onto the pure-white 3D blanks.
  */
 export function createFigureStickerSheet(
     sourceParts: StickerSourcePart[],
     isSlim: boolean,
-    modelScale: number,
+    modelType: PrintModelType = DEFAULT_PRINT_MODEL,
 ): FigureStickerSheetAnimator {
+    const { cuteMode, modelScale, name: modelName } = getPrintModelProfile(modelType)
     const group = new THREE.Group()
     group.visible = false
 
-    const sheetLayout = computeMergedSheetLayout({ isSlim, cuteMode: true, modelScale })
+    const sheetLayout = computeMergedSheetLayout({ isSlim, cuteMode, modelScale })
 
     // Measure assembled footprint of the body parts in `world` local coordinates
     const bodyLocalBounds = new THREE.Box3()
@@ -284,19 +346,20 @@ export function createFigureStickerSheet(
 
     // Exact A4 portrait proportions (210mm x 297mm) laid flat on the build plate in front of the figure (+X).
     // A4 top-to-bottom (pageY: 0 -> 5940) maps to +X; A4 left-to-right (pageX: 0 -> 4200) maps to +Y.
-    const sheetDepthX = 28 * modelScale
+    const visualScale = !cuteMode ? 1.4 : modelScale
+    const sheetDepthX = 28 * visualScale
     const sheetWidthY = sheetDepthX * (sheetLayout.pageWidth / sheetLayout.pageHeight)
     const unitsPerPagePx = sheetDepthX / sheetLayout.pageHeight
     const sheetScale = sheetLayout.pixelsPerModelUnit * unitsPerPagePx
 
-    const sheetMinX = figureFrontX + 2.2 * modelScale
+    const sheetMinX = figureFrontX + 2.2 * visualScale
     const sheetCenterX = sheetMinX + sheetDepthX / 2
     const sheetZ = floorZ + 0.05
     const stickerRestZ = sheetZ + 0.12
 
     // Build physical white A4 backing paper with exact group borders, titles, and face labels
     const backingSheet = new THREE.Group()
-    const backingTexture = createA4BackingTexture(sheetLayout, modelScale)
+    const backingTexture = createA4BackingTexture(sheetLayout, modelName)
     // PlaneGeometry(width=sheetWidthY, height=sheetDepthX) rotated +90 deg around Z maps:
     // canvas top-left (u=0,v=1) -> (-sheetDepthX/2, -sheetWidthY/2) = A4 top-left (nearest figure, screen left)
     const sheetGeo = new THREE.PlaneGeometry(sheetWidthY, sheetDepthX)
@@ -343,6 +406,7 @@ export function createFigureStickerSheet(
 
     const allTracks: MeshColorTrack[] = []
     const patches: StickerPatch[] = []
+    const unassignedCoveredTris: Array<{ track: MeshColorTrack; triIndex: number }> = []
 
     const va = new THREE.Vector3()
     const vb = new THREE.Vector3()
@@ -362,16 +426,21 @@ export function createFigureStickerSheet(
     )
 
     for (const part of orderedParts) {
-        const partIndex = STICKER_PART_INDICES[part.partId]
-        const { normals: faceNormals, partRot, posePosition } = buildPartFaceNormals(part.partId, isSlim, modelScale)
+        const { index: partIndex, half } = STICKER_PART_META[part.partId]
+        const { normals: faceNormals, partRot, posePosition, expectedSamplePoint } = buildPartFaceNormals(
+            part.partId,
+            isSlim,
+            cuteMode,
+            modelScale,
+        )
 
         const partGeomBounds = new THREE.Box3()
         for (const mesh of part.meshes) {
             mesh.geometry.computeBoundingBox()
             if (mesh.geometry.boundingBox) partGeomBounds.union(mesh.geometry.boundingBox)
         }
-        const usesCutePoseOrigin = !partGeomBounds.isEmpty() && partGeomBounds.containsPoint(posePosition)
-        const partOrigin = usesCutePoseOrigin
+        const usesKnownPoseOrigin = !partGeomBounds.isEmpty() && partGeomBounds.containsPoint(expectedSamplePoint)
+        const partOrigin = usesKnownPoseOrigin
             ? posePosition
             : (partGeomBounds.isEmpty() ? new THREE.Vector3() : partGeomBounds.getCenter(new THREE.Vector3()))
 
@@ -408,6 +477,7 @@ export function createFigureStickerSheet(
             }
             allTracks.push(track)
 
+            const coverageAttr = geom.getAttribute('stickerCoverage')
             const voxelCol = geom.getAttribute('voxelColor')
 
             for (let t = 0; t < triCount; t++) {
@@ -415,28 +485,11 @@ export function createFigureStickerSheet(
                 const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1
                 const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2
 
-                va.fromBufferAttribute(pos, i0)
-                vb.fromBufferAttribute(pos, i1)
-                vc.fromBufferAttribute(pos, i2)
-                ab.subVectors(vb, va)
-                ac.subVectors(vc, va)
-                tn.crossVectors(ab, ac)
-                const lenSq = tn.lengthSq()
-                if (lenSq < 1e-12) continue
-                tn.multiplyScalar(1 / Math.sqrt(lenSq))
-
-                let bestFace = -1
-                let bestDot = 0.99
-                for (let f = 0; f < 6; f++) {
-                    const dot = tn.dot(faceNormals[f])
-                    if (dot > bestDot) {
-                        bestDot = dot
-                        bestFace = f
+                if (coverageAttr) {
+                    if (coverageAttr.getX(i0) < 0.5 || coverageAttr.getX(i1) < 0.5 || coverageAttr.getX(i2) < 0.5) {
+                        continue
                     }
-                }
-                if (bestFace < 0) continue
-
-                if (voxelCol) {
+                } else if (voxelCol) {
                     const r = printed[i0 * 3]
                     const g = printed[i0 * 3 + 1]
                     const b = printed[i0 * 3 + 2]
@@ -448,6 +501,35 @@ export function createFigureStickerSheet(
                         continue
                     }
                 }
+
+                va.fromBufferAttribute(pos, i0)
+                vb.fromBufferAttribute(pos, i1)
+                vc.fromBufferAttribute(pos, i2)
+                ab.subVectors(vb, va)
+                ac.subVectors(vc, va)
+                tn.crossVectors(ab, ac)
+                const lenSq = tn.lengthSq()
+                if (lenSq < 1e-12) {
+                    if (coverageAttr) unassignedCoveredTris.push({ track, triIndex: t })
+                    continue
+                }
+                tn.multiplyScalar(1 / Math.sqrt(lenSq))
+
+                let bestFace = -1
+                let bestDot = 0.99
+                for (let f = 0; f < 6; f++) {
+                    const dot = tn.dot(faceNormals[f])
+                    if (dot > bestDot) {
+                        bestDot = dot
+                        bestFace = f
+                    }
+                }
+                if (bestFace < 0) {
+                    if (coverageAttr) unassignedCoveredTris.push({ track, triIndex: t })
+                    continue
+                }
+                // Skip cut split planes on split limb halves (only Top belongs to Upper, Bottom to Lower).
+                if ((half === 'upper' && bestFace === 5) || (half === 'lower' && bestFace === 4)) continue
 
                 const n = faceNormals[bestFace]
                 const cx = (va.x + vb.x + vc.x) / 3
@@ -467,6 +549,10 @@ export function createFigureStickerSheet(
             const composerFaceIndex = THREE_D_TO_COMPOSER_FACE[faceIndex]
             const slot = sheetLayout.faceMap.get(`${partIndex}/${composerFaceIndex}`)
             if (!slot) return
+            const targetPiece = slot.split
+                ? slot.pieces.find(p => p.kind === half)
+                : (slot.pieces?.[0] ?? slot)
+            if (!targetPiece) return
 
             const normal = faceNormals[faceIndex]
             const sheetQuat = computeFlatSheetQuaternion(normal, partRot)
@@ -491,10 +577,13 @@ export function createFigureStickerSheet(
             // Exact symmetric face center in part-local geometry space so partial decor (e.g. bangs)
             // aligns pixel-for-pixel inside the exact A4 face slot alongside its complementary core.
             const faceOrigin = partOrigin.clone()
-            if (usesCutePoseOrigin && part.partId === 'torso' && (faceIndex === 2 || faceIndex === 3)) {
+            if (usesKnownPoseOrigin && cuteMode && partIndex === 1 && (faceIndex === 2 || faceIndex === 3)) {
                 const side = faceIndex === 2 ? 1 : -1
                 const halfWidth = layer === 1 ? 4.25 : 4
                 faceOrigin.y += side * halfWidth * CUTE_SCALE * (1 - CUTE_TAPER / 2) * modelScale
+            } else if (usesKnownPoseOrigin && !cuteMode && slot.split && faceIndex < 4) {
+                // Split limb side faces span [lz, lz + 6.25] (upper) and [lz - 6.25, lz] (lower) in model units.
+                faceOrigin.z += (half === 'upper' ? 3.125 : -3.125) * modelScale
             }
 
             const positions = new Float32Array(triRefs.length * 9)
@@ -530,9 +619,9 @@ export function createFigureStickerSheet(
             geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3))
             geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
 
-            // Map A4 slot center & patch offset directly into horizontal tabletop coordinates
-            const slotWorldX = sheetMinX + slot.centerY * unitsPerPagePx
-            const slotWorldY = (slot.centerX - sheetLayout.pageWidth / 2) * unitsPerPagePx
+            // Map A4 slot/piece center & patch offset directly into horizontal tabletop coordinates
+            const slotWorldX = sheetMinX + targetPiece.centerY * unitsPerPagePx
+            const slotWorldY = (targetPiece.centerX - sheetLayout.pageWidth / 2) * unitsPerPagePx
             offsetFromFaceOrigin.copy(patchCenter).sub(faceOrigin).applyQuaternion(sheetQuat)
 
             const sheetPos = new THREE.Vector3(
@@ -541,10 +630,10 @@ export function createFigureStickerSheet(
                 stickerRestZ + (layer === 1 ? 0.04 : 0),
             )
             const slotBoundsWorld = {
-                minX: sheetMinX + slot.y * unitsPerPagePx,
-                maxX: sheetMinX + (slot.y + slot.height) * unitsPerPagePx,
-                minY: (slot.x - sheetLayout.pageWidth / 2) * unitsPerPagePx,
-                maxY: (slot.x + slot.width - sheetLayout.pageWidth / 2) * unitsPerPagePx,
+                minX: sheetMinX + targetPiece.y * unitsPerPagePx,
+                maxX: sheetMinX + (targetPiece.y + targetPiece.height) * unitsPerPagePx,
+                minY: (targetPiece.x - sheetLayout.pageWidth / 2) * unitsPerPagePx,
+                maxY: (targetPiece.x + targetPiece.width - sheetLayout.pageWidth / 2) * unitsPerPagePx,
             }
 
             const frontMesh = new THREE.Mesh(geometry, frontMat)
@@ -606,6 +695,8 @@ export function createFigureStickerSheet(
                         decorTris.push({ track: item.track, triIndex: item.triIndex })
                     } else if (Math.abs(item.planeD - innerD) <= planeTol) {
                         coreTris.push({ track: item.track, triIndex: item.triIndex })
+                    } else {
+                        unassignedCoveredTris.push({ track: item.track, triIndex: item.triIndex })
                     }
                 }
                 addPatch(f, 0, coreTris)
@@ -615,6 +706,8 @@ export function createFigureStickerSheet(
                 for (const item of list) {
                     if (Math.abs(item.planeD - maxD) <= planeTol) {
                         singleTris.push({ track: item.track, triIndex: item.triIndex })
+                    } else {
+                        unassignedCoveredTris.push({ track: item.track, triIndex: item.triIndex })
                     }
                 }
                 addPatch(f, 0, singleTris)
@@ -632,15 +725,25 @@ export function createFigureStickerSheet(
     }
 
     let allLanded = true
+    let unassignedPrinted = true
     const dirtyTracks = new Set<MeshColorTrack>()
     const identityQuat = new THREE.Quaternion()
     const p1 = new THREE.Vector3()
     const p2 = new THREE.Vector3()
     const p3 = new THREE.Vector3()
 
+    const syncUnassignedCovered = (usePrinted: boolean) => {
+        if (unassignedCoveredTris.length === 0 || unassignedPrinted === usePrinted) return
+        unassignedPrinted = usePrinted
+        for (const { track, triIndex } of unassignedCoveredTris) {
+            writeTriangleColor(track, triIndex, usePrinted)
+            dirtyTracks.add(track)
+        }
+    }
+
     const resetToPrinted = () => {
-        if (allLanded && !group.visible) return
-        if (!allLanded) {
+        if (allLanded && unassignedPrinted && !group.visible) return
+        if (!allLanded || !unassignedPrinted) {
             ensureWorkingColorsBound()
             dirtyTracks.clear()
             for (const patch of patches) {
@@ -653,6 +756,7 @@ export function createFigureStickerSheet(
                 }
                 patch.holder.visible = false
             }
+            syncUnassignedCovered(true)
             for (const track of dirtyTracks) {
                 track.workingAttr.needsUpdate = true
             }
@@ -662,8 +766,8 @@ export function createFigureStickerSheet(
         group.visible = false
     }
 
-    const liftHeight = 3.6 * modelScale
-    const approachDist = 2.4 * modelScale
+    const liftHeight = 3.6 * visualScale
+    const approachDist = 2.4 * visualScale
 
     const update = (progress: number) => {
         if (patches.length === 0) return
@@ -715,11 +819,11 @@ export function createFigureStickerSheet(
             const isBackFace = patch.normal.x < -0.5
             p1.copy(patch.sheetPos)
             if (isBackFace) {
-                p1.y += (patch.sheetPos.y >= 0 ? 1 : -1) * 4.5 * modelScale
+                p1.y += (patch.sheetPos.y >= 0 ? 1 : -1) * 4.5 * visualScale
             }
-            const targetArcZ = p3.z + (isBackFace ? 4.5 * modelScale : 1.5 * modelScale)
+            const targetArcZ = p3.z + (isBackFace ? 4.5 * visualScale : 1.5 * visualScale)
             p1.z = Math.max(
-                patch.sheetPos.z + liftHeight + (patch.layer === 1 ? 1.2 * modelScale : 0),
+                patch.sheetPos.z + liftHeight + (patch.layer === 1 ? 1.2 * visualScale : 0),
                 THREE.MathUtils.lerp(patch.sheetPos.z + liftHeight, targetArcZ, isBackFace ? 0.85 : 0.45),
             )
             // Control point P2: hover perpendicularly in front of the target 3D face along +normal
@@ -745,6 +849,7 @@ export function createFigureStickerSheet(
             patch.holder.scale.setScalar(THREE.MathUtils.lerp(patch.sheetScale, 1, orientT))
         }
 
+        syncUnassignedCovered(nextAllLanded)
         for (const track of dirtyTracks) {
             track.workingAttr.needsUpdate = true
         }

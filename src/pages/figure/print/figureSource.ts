@@ -1,4 +1,6 @@
 import type { GenerationLogItem } from '../../../types/log'
+import type { FigureModel } from './figureModels'
+import type { OrigamiModelId } from '../origami/origamiModels'
 
 export interface FigureSkinSource {
     id: string
@@ -39,10 +41,12 @@ export function figureSourceUrl(id: string) {
     return `https://entropydrop.com${figureSourcePath(id)}`
 }
 
-export function figurePrintPath(source: FigureSkinSource) {
-    return `/figure/3dprint?id=${encodeURIComponent(source.id)}`
+export function figurePrintPath(source: FigureSkinSource, modelId?: FigureModel['id']) {
+    const base = `/figure/3dprint?id=${encodeURIComponent(source.id)}`
+    return modelId ? `${base}&model=${encodeURIComponent(modelId)}` : base
 }
 
-export function figureOrigamiPath(source: FigureSkinSource) {
-    return `/figure/origami?id=${encodeURIComponent(source.id)}`
+export function figureOrigamiPath(source: FigureSkinSource, modelId?: OrigamiModelId) {
+    const base = `/figure/origami?id=${encodeURIComponent(source.id)}`
+    return modelId ? `${base}&model=${encodeURIComponent(modelId)}` : base
 }

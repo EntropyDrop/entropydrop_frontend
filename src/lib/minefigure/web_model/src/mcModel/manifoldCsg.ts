@@ -4,25 +4,28 @@ import { getManifold } from '../manifoldRuntime.js';
 import type { MaterialToken } from '../types/index.js';
 import type { CutterWithToken } from './csg.js';
 import { CUT_TOKEN } from './tokens.js';
+import { buildStickerClearanceTool } from './stickerClearance.js';
 
 /** Keep material seams as property vertices, while welding their topology. */
 function toSolid(wasm: ManifoldToplevel, geometry: THREE.BufferGeometry, tokens: MaterialToken[]): Manifold {
   const position = geometry.getAttribute('position');
   const color = geometry.getAttribute('color');
   const voxelColor = geometry.getAttribute('voxelColor');
+  const coverage = geometry.getAttribute('stickerCoverage');
   const index = geometry.getIndex();
   const count = index?.count ?? position.count;
   const materials = new Uint32Array(count / 3);
   for (const group of geometry.groups) {
     materials.fill(group.materialIndex ?? 0, group.start / 3, Math.min(count, group.start + group.count) / 3);
   }
-  const properties = new Float32Array(count * 9);
+  // XYZ + printed RGB + voxel RGB + sticker coverage (10 channels).
+  const properties = new Float32Array(count * 10);
   const triangles = new Uint32Array(count);
   const skinColor = new THREE.Color();
   const wallColor = new THREE.Color();
   for (let corner = 0; corner < count; corner++) {
     const vertex = index ? index.getX(corner) : corner;
-    const offset = corner * 9;
+    const offset = corner * 10;
     properties[offset] = position.getX(vertex);
     properties[offset + 1] = position.getY(vertex);
     properties[offset + 2] = position.getZ(vertex);
@@ -35,10 +38,11 @@ function toSolid(wasm: ManifoldToplevel, geometry: THREE.BufferGeometry, tokens:
     properties[offset + 6] = voxelColor ? voxelColor.getX(vertex) : token.voxelColor ? wallColor.r : properties[offset + 3];
     properties[offset + 7] = voxelColor ? voxelColor.getY(vertex) : token.voxelColor ? wallColor.g : properties[offset + 4];
     properties[offset + 8] = voxelColor ? voxelColor.getZ(vertex) : token.voxelColor ? wallColor.b : properties[offset + 5];
+    properties[offset + 9] = coverage ? coverage.getX(vertex) : token.stickerCovered === false ? 0 : 1;
     triangles[corner] = corner;
   }
   const mesh = new wasm.Mesh({
-    numProp: 9,
+    numProp: 10,
     vertProperties: properties,
     triVerts: triangles,
     // Preserve pixel/material boundaries through coplanar simplification.
@@ -60,11 +64,13 @@ function toGeometry(solid: Manifold): THREE.BufferGeometry | null {
   const positions = new Float32Array(mesh.triVerts.length * 3);
   const colors = new Float32Array(positions.length);
   const voxelColors = new Float32Array(positions.length);
+  const coverage = new Float32Array(mesh.triVerts.length);
   for (let i = 0; i < mesh.triVerts.length; i++) {
     const source = mesh.triVerts[i] * mesh.numProp;
     positions.set(mesh.vertProperties.subarray(source, source + 3), i * 3);
     colors.set(mesh.vertProperties.subarray(source + 3, source + 6), i * 3);
     voxelColors.set(mesh.vertProperties.subarray(source + 6, source + 9), i * 3);
+    coverage[i] = mesh.vertProperties[source + 9];
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -72,6 +78,7 @@ function toGeometry(solid: Manifold): THREE.BufferGeometry | null {
   if (voxelColors.some((value, index) => value !== colors[index])) {
     geometry.setAttribute('voxelColor', new THREE.BufferAttribute(voxelColors, 3));
   }
+  geometry.setAttribute('stickerCoverage', new THREE.BufferAttribute(coverage, 1));
   geometry.computeVertexNormals();
   return geometry;
 }
@@ -86,6 +93,7 @@ export async function buildClosedPartGeometry(
   decor: THREE.BufferGeometry[] | undefined,
   tokens: MaterialToken[],
   cutters: CutterWithToken[],
+  stickerAssemblyClearance = 0,
 ): Promise<THREE.BufferGeometry | null> {
   const wasm = await getManifold();
   const owned = new Set<Manifold>();
@@ -98,11 +106,38 @@ export async function buildClosedPartGeometry(
     });
     let solid = keep(wasm.Manifold.union(inputs));
     requireValid(solid, '皮肤实体合并');
+    const tools: Manifold[] = [];
     for (const cutter of cutters) {
       const tool = keep(toSolid(wasm, cutter.geometry, [cutter.token ?? CUT_TOKEN]));
+      tools.push(tool);
       requireValid(tool, '切割体构建');
       solid = keep(solid.subtract(tool));
       requireValid(solid, cutter.label ?? '布尔切割');
+    }
+    if (stickerAssemblyClearance > 0 && decor?.length) {
+      let core = inputs[0]!, outer = keep(wasm.Manifold.union(inputs.slice(1)));
+      // Locate recesses and retain supports on the actual socket/split result.
+      // Otherwise a later socket can remove a narrow voxel's only support.
+      for (const tool of tools) {
+        core = keep(core.subtract(tool));
+        outer = keep(outer.subtract(tool));
+      }
+      // Negative-volume shells enclose cavities, not separate pieces of plastic.
+      const countComponents = (value: Manifold) => value.decompose().map(keep).filter(component => component.volume() > 1e-8).length;
+      const originalCount = countComponents(solid);
+      // Reduce the bevel itself when sockets leave an unusually small foot.
+      for (let attempt = 0; attempt < 7; attempt++) {
+        const relief = buildStickerClearanceTool(wasm, block, decor, tokens, core, outer, stickerAssemblyClearance / 2 ** attempt);
+        if (!relief) break;
+        keep(relief);
+        requireValid(relief, '贴纸装配容错斜面');
+        const recessed = keep(solid.subtract(relief));
+        requireValid(recessed, '贴纸装配容错');
+        if (countComponents(recessed) <= originalCount) { solid = recessed; break; }
+        if (attempt === 6) {
+          throw new Error('贴纸装配容错斜面会使细小体素断开，请减小容错值');
+        }
+      }
     }
     return toGeometry(solid);
   } finally {

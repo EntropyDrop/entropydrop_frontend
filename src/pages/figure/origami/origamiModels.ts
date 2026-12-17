@@ -1,3 +1,5 @@
+import type { MCModalPreviewMode } from '../print/figureModels'
+
 export type OrigamiModelId =
     | 'paper-std-10cm'
     | 'paper-std-13cm'
@@ -77,4 +79,13 @@ export const ORIGAMI_MODELS: readonly OrigamiModel[] = [
 
 export function getOrigamiModelProfile(id: OrigamiModelId = DEFAULT_ORIGAMI_MODEL): OrigamiModel {
     return ORIGAMI_MODELS.find(model => model.id === id) ?? ORIGAMI_MODELS[0]
+}
+
+export function getOrigamiModelForPreviewMode(mode: MCModalPreviewMode): OrigamiModelId {
+    return mode === 'cute' ? 'paper-cute-10cm' : 'paper-std-10cm'
+}
+
+export function getOrigamiModelFromSearch(search: string): OrigamiModel {
+    const value = new URLSearchParams(search).get('model')
+    return ORIGAMI_MODELS.find(item => item.id === value) ?? ORIGAMI_MODELS[0]
 }

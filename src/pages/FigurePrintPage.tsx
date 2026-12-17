@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { PageContainer } from '../components/PageContainer'
 import { Footer } from '../components/Footer'
@@ -15,7 +15,7 @@ import { figureSourcePath, figureSourceUrl, readFigureSource, type FigureSkinSou
 import { orderStickerInfo } from './figure/print/orderSticker'
 import { useOrderProductionSource } from './figure/print/useOrderProductionSource'
 import { useFigureSourceById } from './figure/print/useFigureSourceById'
-import { getOrderPrintModel, FIGURE_MODELS, type FigureModel } from './figure/print/figureModels'
+import { getFigureModelFromSearch, getOrderPrintModel, FIGURE_MODELS, type FigureModel } from './figure/print/figureModels'
 import { FigureKitPrice } from './figure/print/FigureKitPrice'
 import { analyzeHeadSymmetryFromSource, type HeadSymmetryReport } from './figure/headSymmetry'
 import { HeadSymmetryWarning } from './figure/HeadSymmetryWarning'
@@ -59,9 +59,18 @@ export function FigurePrintPage({ current }: { current: LangData }) {
             // ignore
         }
     }, [])
-    const [model, setModel] = useState<FigureModel>(FIGURE_MODELS[0])
     const location = useLocation()
-    const production = useOrderProductionSource(location.search || '')
+    const navigate = useNavigate()
+    const currentSearch = location.search || ''
+    const [modelState, setModelState] = useState<{ search: string; model: FigureModel }>(() => ({
+        search: currentSearch,
+        model: getFigureModelFromSearch(currentSearch),
+    }))
+    if (modelState.search !== currentSearch) {
+        setModelState({ search: currentSearch, model: getFigureModelFromSearch(currentSearch) })
+    }
+    const model = modelState.search === currentSearch ? modelState.model : getFigureModelFromSearch(currentSearch)
+    const production = useOrderProductionSource(currentSearch)
     const linkedSource = useFigureSourceById(production.active ? '' : location.search || '')
     const savedSticker = production.data?.sticker_snapshot
     const printModelType = production.active ? getOrderPrintModel(savedSticker?.model_name) : model.id
@@ -69,7 +78,9 @@ export function FigurePrintPage({ current }: { current: LangData }) {
     const textureUrl = production.active ? production.data?.skin_url || '' : linkedSource.active ? linkedSource.data?.textureUrl || '' : typeof state?.textureUrl === 'string' ? state.textureUrl : ''
     const source = useMemo(() => production.active ? savedSticker ? { id: savedSticker.skin_id, name: savedSticker.skin_name, publisher: savedSticker.publisher_name, publisherId: savedSticker.publisher_id, parentId: '', publicLicense: '' } : null : linkedSource.active ? linkedSource.data?.source || null : readFigureSource(state?.source), [production.active, savedSticker, linkedSource.active, linkedSource.data, state?.source])
     const name = source?.name || (!linkedSource.active && !production.active && typeof state?.name === 'string' ? state.name : '')
+    const canCommission = !production.active && Boolean(model.orderModelType)
     const stickerInfo = useMemo(() => savedSticker ? orderStickerInfo(savedSticker) : ({
+        modelName: model.name,
         name: name || t.unnamedSkin,
         publisher: source?.publisher || t.unknownPublisher,
         publisherId: source?.publisherId || '',
@@ -77,7 +88,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
         sourceUrl: source ? figureSourceUrl(source.id) : '',
         sourceIsPublic: source?.isPublic,
         labels: t.stickerInfo,
-    }), [savedSticker, name, source, t.unnamedSkin, t.unknownPublisher, t.stickerInfo])
+    }), [savedSticker, model.name, name, source, t.unnamedSkin, t.unknownPublisher, t.stickerInfo])
     const [output, setOutput] = useState<FigureOutput | null>(null)
     const [progress, setProgress] = useState(0)
     const [busy, setBusy] = useState(!!textureUrl)
@@ -322,7 +333,16 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                         <div className="flex flex-wrap items-center gap-3">
                             <label className="flex items-center gap-2 text-xs text-white/60">{t.modelType}<span className="relative inline-flex"><select aria-label={t.modelType} value={printModelType} disabled={production.active} onChange={event => {
                                 const selected = FIGURE_MODELS.find(item => item.id === event.target.value)
-                                if (selected) { setCommissionSource(null); setPendingDownload(null); setModel(selected) }
+                                if (selected) {
+                                    setCommissionSource(null)
+                                    setPendingDownload(null)
+                                    setModelState({ search: currentSearch, model: selected })
+                                    const params = new URLSearchParams(currentSearch)
+                                    if (linkedSource.active || params.has('model')) {
+                                        params.set('model', selected.id)
+                                        navigate({ search: `?${params.toString()}` }, { replace: true, state: location.state })
+                                    }
+                                }
                             }} className="h-9 appearance-none rounded-none border border-white/15 bg-white/5 pl-3 pr-8 py-0 text-xs text-white/80 cursor-pointer hover:bg-white/10 hover:text-white transition-colors focus:outline-none focus:border-[#84c96b]">{production.active && printModelType === 'cute7' && <option value="cute7" className="bg-[#182018]">CUTE-7cm</option>}{FIGURE_MODELS.map(item => <option key={item.id} value={item.id} className="bg-[#182018]">{item.name}</option>)}</select><Icon icon="pixelarticons:chevron-down" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" /></span></label>
                             <Link to="/figure/showcase" className={`${buttonClass} h-9 shrink-0 !py-0 no-underline`}><Icon icon="pixelarticons:image" />{current.nav.showcase}</Link>
                             {!production.active && <Link to="/skin/collection" className={`${buttonClass} h-9 shrink-0 !py-0 no-underline`}><Icon icon="pixelarticons:folder" />{t.chooseCollection}</Link>}
@@ -332,7 +352,16 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                 <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-2">
                     {!production.active && <>
                         <span className="text-xs leading-relaxed text-white/50">{t.commissionIntro}</span>
-                        <button type="button" disabled={!source || !canDownload} onClick={() => setCommissionSource(source)} className={`${buttonClass} h-9 shrink-0 !py-0 !bg-[#3c8527] hover:!bg-[#4ea632] !text-white`}><Icon icon="pixelarticons:box" />{t.commission}<FigureKitPrice modelType={model.orderModelType} current={current} /></button>
+                        <button
+                            type="button"
+                            disabled={!canCommission || !source || !canDownload}
+                            onClick={() => { if (canCommission && source) setCommissionSource(source) }}
+                            className={`${buttonClass} h-9 shrink-0 !py-0 ${canCommission ? '!bg-[#3c8527] hover:!bg-[#4ea632] !text-white' : 'hover:!bg-white/5 hover:!text-white/80'}`}
+                        >
+                            <Icon icon="pixelarticons:box" />
+                            {t.commission}
+                            {canCommission && model.orderModelType && <FigureKitPrice modelType={model.orderModelType} current={current} />}
+                        </button>
                     </>}
                     {production.active && <Link to="/figure/manage" className={buttonClass}>{t.backToManagement}</Link>}
                 </div>
@@ -405,7 +434,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
             <Footer current={current} />
         </div>
         {pendingDownload && pendingDownload.output === output && !busy && <FigureDownloadDialog current={current} onClose={closeDownload} onDownload={completeDownload} />}
-        {commissionSource && commissionSource === source && canDownload && <Suspense fallback={null}><FigureCommissionDialog key={model.id} current={current} source={commissionSource} model={model} onClose={closeCommission} /></Suspense>}
+        {canCommission && model.orderModelType && commissionSource && commissionSource === source && canDownload && <Suspense fallback={null}><FigureCommissionDialog key={model.id} current={current} source={commissionSource} model={{ ...model, orderModelType: model.orderModelType }} onClose={closeCommission} /></Suspense>}
         {showHeadSymmetryModal && headSymmetry && (
             <Suspense fallback={null}>
                 <HeadSymmetryModal

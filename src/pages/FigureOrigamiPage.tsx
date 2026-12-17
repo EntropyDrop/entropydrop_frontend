@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { PageContainer } from '../components/PageContainer'
 import { Footer } from '../components/Footer'
@@ -15,6 +15,7 @@ import {
     DEFAULT_ORIGAMI_LAYER,
     ORIGAMI_LAYERS,
     ORIGAMI_MODELS,
+    getOrigamiModelFromSearch,
     type OrigamiLayerMode,
     type OrigamiModel,
 } from './figure/origami/origamiModels'
@@ -74,13 +75,22 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
         }
     }, [])
 
-    const [model, setModel] = useState<OrigamiModel>(ORIGAMI_MODELS[0])
+    const location = useLocation()
+    const navigate = useNavigate()
+    const currentSearch = location.search || ''
+    const [modelState, setModelState] = useState<{ search: string; model: OrigamiModel }>(() => ({
+        search: currentSearch,
+        model: getOrigamiModelFromSearch(currentSearch),
+    }))
+    if (modelState.search !== currentSearch) {
+        setModelState({ search: currentSearch, model: getOrigamiModelFromSearch(currentSearch) })
+    }
+    const model = modelState.search === currentSearch ? modelState.model : getOrigamiModelFromSearch(currentSearch)
     const [layerMode, setLayerMode] = useState<OrigamiLayerMode>(DEFAULT_ORIGAMI_LAYER)
     const [includeOverlay, setIncludeOverlay] = useState(true)
     const [showGuideLines, setShowGuideLines] = useState(true)
     const [pageChoice, setPageChoice] = useState<{ output: OrigamiOutput; index: number } | null>(null)
-    const location = useLocation()
-    const linkedSource = useFigureSourceById(location.search || '')
+    const linkedSource = useFigureSourceById(currentSearch)
     const state = location.state as OrigamiSourceState | null
     const textureUrl = linkedSource.active
         ? linkedSource.data?.textureUrl || ''
@@ -381,7 +391,12 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                                 const selected = ORIGAMI_MODELS.find(item => item.id === event.target.value)
                                                 if (selected) {
                                                     setPendingDownload(null)
-                                                    setModel(selected)
+                                                    setModelState({ search: currentSearch, model: selected })
+                                                    const params = new URLSearchParams(currentSearch)
+                                                    if (linkedSource.active || params.has('model')) {
+                                                        params.set('model', selected.id)
+                                                        navigate({ search: `?${params.toString()}` }, { replace: true, state: location.state })
+                                                    }
                                                 }
                                             }}
                                             className="h-9 max-w-full appearance-none rounded-none border border-white/15 bg-white/5 pl-3 pr-8 py-0 text-xs text-white/80 cursor-pointer hover:bg-white/10 hover:text-white transition-colors focus:outline-none focus:border-[#84c96b]"
@@ -429,6 +444,17 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                 </Link>
                             </div>
                         </div>
+                    </div>
+                    <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-2">
+                        <span className="text-xs leading-relaxed text-white/50">{printT.commissionIntro}</span>
+                        <button
+                            type="button"
+                            disabled
+                            className={`${buttonClass} h-9 shrink-0 !py-0 hover:!bg-white/5 hover:!text-white/80`}
+                        >
+                            <Icon icon="pixelarticons:box" />
+                            {printT.commission}
+                        </button>
                     </div>
                 </header>
 

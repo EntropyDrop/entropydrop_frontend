@@ -309,6 +309,25 @@ test('switching Strong/Slim shows a subtle temporary-effect reminder with clicka
         assert.equal(document.querySelector('[role="status"]'), null);
         await render({ showModelTempNotice: true });
         assert.ok(document.querySelector('[role="status"]'));
+
+        // 3D Print and Origami actions render as semantic new-tab links with noopener noreferrer.
+        await render({
+            printHref: '/figure/3dprint?id=skin123&model=standard',
+            origamiHref: '/figure/origami?id=skin123&model=paper-std-10cm',
+            current: {
+                ...props.current,
+                mcmodal: { ...props.current.mcmodal, print: '3D PRINT', origami: 'ORIGAMI' },
+            },
+        });
+        const links = Array.from(document.querySelectorAll('a'));
+        const printLink = links.find(a => a.getAttribute('href') === '/figure/3dprint?id=skin123&model=standard');
+        const origamiLink = links.find(a => a.getAttribute('href') === '/figure/origami?id=skin123&model=paper-std-10cm');
+        assert.ok(printLink, '3D Print should render as a native <a> link');
+        assert.ok(origamiLink, 'Origami should render as a native <a> link');
+        assert.equal(printLink.getAttribute('target'), '_blank');
+        assert.equal(printLink.getAttribute('rel'), 'noopener noreferrer');
+        assert.equal(origamiLink.getAttribute('target'), '_blank');
+        assert.equal(origamiLink.getAttribute('rel'), 'noopener noreferrer');
     } finally {
         await React.act(async () => root.unmount());
         global.window = previous.window; global.document = previous.document; global.IS_REACT_ACT_ENVIRONMENT = previous.act;

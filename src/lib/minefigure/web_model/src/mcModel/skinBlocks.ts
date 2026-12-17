@@ -220,7 +220,7 @@ export function createSolidBlock(
     pxAt(pixels, width, sx, sy, _pixel);
     // A missing base texel means no sticker at this location. Keep the solid
     // closed and show its bare surface instead of inventing a skin color.
-    if (_pixel[3] < 1) return reg.get(WHITE);
+    if (_pixel[3] < 1) return reg.withoutSticker(reg.get(WHITE));
     return reg.get(_pixel);
   };
 

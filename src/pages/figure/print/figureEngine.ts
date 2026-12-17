@@ -12,7 +12,12 @@ import { drawStickerInfo, loadStickerFont, type StickerInfo } from './stickerInf
 
 export type { FigurePart }
 export const PRINT_PARTS = ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg', 'shortConnector', 'longConnector'] as const
-export type PrintPartId = typeof PRINT_PARTS[number]
+export type PrintPartId =
+    | typeof PRINT_PARTS[number]
+    | 'leftArmUpper' | 'leftArmLower'
+    | 'rightArmUpper' | 'rightArmLower'
+    | 'leftLegUpper' | 'leftLegLower'
+    | 'rightLegUpper' | 'rightLegLower'
 export interface FigureOutput {
     parts: FigurePart[]
     modelType?: PrintModelType
@@ -59,15 +64,15 @@ export function generateFigure(source: HTMLImageElement, signal: AbortSignal, on
         const skin = processSkin(source, 0.5)
         resolveVoxelConsistency(skin)
         const modelType = options?.modelType ?? DEFAULT_PRINT_MODEL
-        const { modelScale } = getPrintModelProfile(modelType)
-        const assemblySettings = validateStickerAssemblySettings(normalizeAssemblySettings({}, true, modelScale), skin.isSlim, true, modelScale)
+        const { cuteMode, modelScale } = getPrintModelProfile(modelType)
+        const assemblySettings = validateStickerAssemblySettings(normalizeAssemblySettings({}, cuteMode, modelScale), skin.isSlim, cuteMode, modelScale)
         let parts: FigurePart[] = []
         const urls: string[] = []
         try {
             const isFull = !!options?.fullRes
             const model = await buildFigure(Float32Array.from(skin.data, channel => channel / 255), skin.width, {
                 parts: Object.fromEntries(PRINT_PARTS.map(id => [id, true])),
-                decor: true, cuteMode: true, modelScale, isAlex: skin.isSlim, fillTransparentBase: false, assemblySettings,
+                decor: true, cuteMode, modelScale, isAlex: skin.isSlim, fillTransparentBase: false, assemblySettings,
             }, (_message, done, total) => { if (!signal.aborted) onProgress(Math.round(done / total * (isFull ? 65 : 75))) })
             parts = model.results
             signal.throwIfAborted()
@@ -78,7 +83,7 @@ export function generateFigure(source: HTMLImageElement, signal: AbortSignal, on
                 return { parts, modelType, isSlim: skin.isSlim, stickerUrl: '', cutterUrl: '', source, info }
             }
 
-            const pages = await composeMergedPages(skin, { alphaThreshold: 0.5, cuteMode: true, modelScale, assemblySettings, preview: !isFull, signal }, percent => {
+            const pages = await composeMergedPages(skin, { alphaThreshold: 0.5, cuteMode, modelScale, assemblySettings, preview: !isFull, signal }, percent => {
                 if (!signal.aborted) onProgress(isFull ? (65 + Math.round(percent * 0.3)) : (75 + Math.round(percent * 0.2)))
             })
             const page = pages[0]
@@ -140,12 +145,12 @@ export function generateFullFigureAssets(output: FigureOutput, signal: AbortSign
         signal.throwIfAborted()
         const skin = processSkin(source, 0.5)
         resolveVoxelConsistency(skin)
-        const { modelScale } = getPrintModelProfile(output.modelType)
-        const assemblySettings = validateStickerAssemblySettings(normalizeAssemblySettings({}, true, modelScale), skin.isSlim, true, modelScale)
+        const { cuteMode, modelScale } = getPrintModelProfile(output.modelType)
+        const assemblySettings = validateStickerAssemblySettings(normalizeAssemblySettings({}, cuteMode, modelScale), skin.isSlim, cuteMode, modelScale)
         const urls: string[] = []
         try {
             onProgress(10)
-            const pages = await composeMergedPages(skin, { alphaThreshold: 0.5, cuteMode: true, modelScale, assemblySettings, preview: false, signal }, percent => {
+            const pages = await composeMergedPages(skin, { alphaThreshold: 0.5, cuteMode, modelScale, assemblySettings, preview: false, signal }, percent => {
                 if (!signal.aborted) onProgress(10 + Math.round(percent * 0.6))
             })
             const page = pages[0]

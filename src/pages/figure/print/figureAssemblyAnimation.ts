@@ -1,17 +1,34 @@
 export const FIGURE_ASSEMBLY_CYCLE_MS = 12000
 export const FIGURE_ASSEMBLY_REDUCED_CYCLE_MS = 22000
 
-export type StickerPartId = 'head' | 'torso' | 'leftArm' | 'rightArm' | 'leftLeg' | 'rightLeg'
+export type StickerPartId =
+    | 'head'
+    | 'torso'
+    | 'leftArm'
+    | 'rightArm'
+    | 'leftLeg'
+    | 'rightLeg'
+    | 'leftArmUpper'
+    | 'leftArmLower'
+    | 'rightArmUpper'
+    | 'rightArmLower'
+    | 'leftLegUpper'
+    | 'leftLegLower'
+    | 'rightLegUpper'
+    | 'rightLegLower'
 
 export interface FigureAssemblyStage {
     stickerPhase: number
+    limbJointConnectorInsert: number
     hipConnectorInsert: number
     shoulderConnectorInsert: number
     neckConnectorInsert: number
+    limbJoin: number
     legAlign: number
     legSeat: number
     armSeat: number
     headSeat: number
+    limbGuideOpacity: number
     hipGuideOpacity: number
     shoulderGuideOpacity: number
     neckGuideOpacity: number
@@ -23,8 +40,16 @@ const STICKER_PART_STAGGER: Record<StickerPartId, number> = {
     torso: 0.025,
     leftArm: 0.045,
     rightArm: 0.045,
+    leftArmUpper: 0.042,
+    rightArmUpper: 0.042,
+    leftArmLower: 0.052,
+    rightArmLower: 0.052,
     leftLeg: 0.06,
     rightLeg: 0.06,
+    leftLegUpper: 0.056,
+    rightLegUpper: 0.056,
+    leftLegLower: 0.066,
+    rightLegLower: 0.066,
 }
 
 // Face order: 0:+X (front), 1:-X (back), 2:+Y (left), 3:-Y (right), 4:+Z (top), 5:-Z (bottom)
@@ -67,8 +92,8 @@ export function sampleFigureAssemblyProgress(elapsedMs: number, reducedMotion = 
 /**
  * Evaluates normalized seating progress `[0, 1]` for a specific die-cut sticker layer
  * on a body part during Act 1 (`p in [0.02, 0.42]`):
- * - `layer = 0` (base/core face stickers) land first (`0.02..0.28`)
- * - `layer = 1` (raised outer-layer relief stickers) land right after (`0.16..0.42`)
+ * - `layer = 0` (base/core face stickers) land first (`0.02..0.29`)
+ * - `layer = 1` (raised outer-layer relief stickers) land right after (`0.16..0.43`)
  */
 export function evaluateStickerLayerSeat(
     progress: number,
@@ -91,23 +116,27 @@ export function evaluateStickerLayerSeat(
 /**
  * Evaluates staggered physical DIY assembly stages for progress `p` in `[0, 1]`:
  * 1) Pre-cut stickers press onto pure-white 3D-printed blanks (`0.02..0.42`)
- * 2) Connectors & tubes insert coaxially into torso sockets (`0.44..0.66`)
- * 3) Standing legs align & torso lowers onto hip connectors (`0.60..0.78`)
- * 4) Arms glide coaxially onto seated shoulder connectors / PTFE tubes (`0.72..0.87`)
- * 5) Head lowers straight onto the seated long neck connector (`0.81..0.96`)
+ * 2) Connectors & tubes insert coaxially into sockets (`0.44..0.66`)
+ * 3) Split lower/upper limb halves join coaxially on STD-10cm (`0.55..0.67`)
+ * 4) Standing legs align & torso lowers onto hip connectors (`0.60..0.78`)
+ * 5) Arms glide coaxially onto seated shoulder connectors / PTFE tubes (`0.72..0.87`)
+ * 6) Head lowers straight onto the seated long neck connector (`0.81..0.96`)
  */
 export function evaluateFigureAssemblyStage(progress: number): FigureAssemblyStage {
     const p = clamp01(progress)
     if (p <= 0) {
         return {
             stickerPhase: 0,
+            limbJointConnectorInsert: 0,
             hipConnectorInsert: 0,
             shoulderConnectorInsert: 0,
             neckConnectorInsert: 0,
+            limbJoin: 0,
             legAlign: 0,
             legSeat: 0,
             armSeat: 0,
             headSeat: 0,
+            limbGuideOpacity: 0.75,
             hipGuideOpacity: 0.75,
             shoulderGuideOpacity: 0.75,
             neckGuideOpacity: 0.75,
@@ -117,13 +146,16 @@ export function evaluateFigureAssemblyStage(progress: number): FigureAssemblySta
     if (p >= 1) {
         return {
             stickerPhase: 1,
+            limbJointConnectorInsert: 1,
             hipConnectorInsert: 1,
             shoulderConnectorInsert: 1,
             neckConnectorInsert: 1,
+            limbJoin: 1,
             legAlign: 1,
             legSeat: 1,
             armSeat: 1,
             headSeat: 1,
+            limbGuideOpacity: 0,
             hipGuideOpacity: 0,
             shoulderGuideOpacity: 0,
             neckGuideOpacity: 0,
@@ -133,10 +165,12 @@ export function evaluateFigureAssemblyStage(progress: number): FigureAssemblySta
 
     const stickerPhase = smoothWindow(p, 0.02, 0.42)
 
+    const limbJointConnectorInsert = smoothWindow(p, 0.44, 0.55)
     const hipConnectorInsert = smoothWindow(p, 0.44, 0.56)
     const shoulderConnectorInsert = smoothWindow(p, 0.49, 0.61)
     const neckConnectorInsert = smoothWindow(p, 0.54, 0.66)
 
+    const limbJoin = smoothWindow(p, 0.55, 0.67)
     const legAlign = smoothWindow(p, 0.60, 0.70)
     const legSeat = smoothWindow(p, 0.64, 0.78)
     const armSeat = smoothWindow(p, 0.72, 0.87)
@@ -144,13 +178,16 @@ export function evaluateFigureAssemblyStage(progress: number): FigureAssemblySta
 
     return {
         stickerPhase,
+        limbJointConnectorInsert,
         hipConnectorInsert,
         shoulderConnectorInsert,
         neckConnectorInsert,
+        limbJoin,
         legAlign,
         legSeat,
         armSeat,
         headSeat,
+        limbGuideOpacity: 0.75 * (1 - smoothWindow(limbJoin, 0.72, 0.98)),
         hipGuideOpacity: 0.75 * (1 - smoothWindow(legSeat, 0.72, 0.98)),
         shoulderGuideOpacity: 0.75 * (1 - smoothWindow(armSeat, 0.72, 0.98)),
         neckGuideOpacity: 0.75 * (1 - smoothWindow(headSeat, 0.72, 0.98)),

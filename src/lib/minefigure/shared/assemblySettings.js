@@ -13,8 +13,8 @@ export const ASSEMBLY_HOLES = [
   { id: 'torsoRightArm', label: '躯干右侧 · 手臂孔', face: '1/5', diameterMm: DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, cuteDiameterMm: 4.1, cute10DiameterMm: 7.8, depthMm: 7.5, cuteDepthMm: 4, cute10DepthMm: 7 },
   { id: 'torsoLeftLeg', label: '躯干底部 · 左腿孔', face: '1/1', diameterMm: DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, depthMm: 8.1 },
   { id: 'torsoRightLeg', label: '躯干底部 · 右腿孔', face: '1/1', diameterMm: DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, depthMm: 8.1 },
-  { id: 'leftArm', label: '左臂 · 肩孔', face: '2/5', diameterMm: DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, cuteDiameterMm: 4.1, cute10DiameterMm: 7.8, depthMm: 9, cuteDepthMm: 7, cute10DepthMm: 10 },
-  { id: 'rightArm', label: '右臂 · 肩孔', face: '3/4', diameterMm: DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, cuteDiameterMm: 4.1, cute10DiameterMm: 7.8, depthMm: 9, cuteDepthMm: 7, cute10DepthMm: 10 },
+  { id: 'leftArm', label: '左臂 · 肩孔', face: '2/5', diameterMm: DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, cuteDiameterMm: 4.1, cute10DiameterMm: 7.8, depthMm: 9, cuteDepthMm: 7, cute10DepthMm: 11 },
+  { id: 'rightArm', label: '右臂 · 肩孔', face: '3/4', diameterMm: DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, cuteDiameterMm: 4.1, cute10DiameterMm: 7.8, depthMm: 9, cuteDepthMm: 7, cute10DepthMm: 11 },
   { id: 'leftLeg', label: '左腿 · 顶孔', face: '4/0', diameterMm: DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, depthMm: 9, cuteDepthMm: 12 },
   { id: 'rightLeg', label: '右腿 · 顶孔', face: '5/0', diameterMm: DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, depthMm: 9, cuteDepthMm: 12 },
 ];
@@ -56,6 +56,10 @@ export function normalizeAssemblySettings(settings = {}, cuteMode = false, model
   if (typeof stickerHoleAllowanceMm !== 'number' || !Number.isFinite(stickerHoleAllowanceMm) || stickerHoleAllowanceMm < 0 || stickerHoleAllowanceMm > 10) {
     throw new Error('贴纸孔径补偿必须为 0–10 mm 的数字');
   }
+  const stickerAssemblyClearanceMm = settings.stickerAssemblyClearanceMm ?? 0.5;
+  if (typeof stickerAssemblyClearanceMm !== 'number' || !Number.isFinite(stickerAssemblyClearanceMm) || stickerAssemblyClearanceMm < 0 || stickerAssemblyClearanceMm > 3) {
+    throw new Error('贴纸装配容错必须为 0–3 mm 的数字');
+  }
   const torsoSideHoleTopDistanceMm = settings.torsoSideHoleTopDistanceMm ?? (cuteMode ? 5 : 7) * modelScale;
   if (typeof torsoSideHoleTopDistanceMm !== 'number' || !Number.isFinite(torsoSideHoleTopDistanceMm) || torsoSideHoleTopDistanceMm < 0 || torsoSideHoleTopDistanceMm > 50) {
     throw new Error('躯干侧孔圆心距顶部必须为 0–50 mm 的数字');
@@ -70,7 +74,7 @@ export function normalizeAssemblySettings(settings = {}, cuteMode = false, model
   if (typeof torsoBottomHoleEdgeDistanceMm !== 'number' || !Number.isFinite(torsoBottomHoleEdgeDistanceMm) || torsoBottomHoleEdgeDistanceMm < 0 || torsoBottomHoleEdgeDistanceMm > 50) {
     throw new Error('躯干底孔圆心距左右边缘必须为 0–50 mm 的数字');
   }
-  const result = { holeDiameters, holeDepths, wideArmHoleDepthMm, stickerHoleAllowanceMm, torsoSideHoleTopDistanceMm, armHoleTopDistanceMm, torsoBottomHoleEdgeDistanceMm };
+  const result = { holeDiameters, holeDepths, wideArmHoleDepthMm, stickerHoleAllowanceMm, stickerAssemblyClearanceMm, torsoSideHoleTopDistanceMm, armHoleTopDistanceMm, torsoBottomHoleEdgeDistanceMm };
   for (const key of ['splitArms', 'splitLegs']) {
     const value = settings[key] ?? !cuteMode;
     if (typeof value !== 'boolean') throw new Error('肢体分切设置无效');

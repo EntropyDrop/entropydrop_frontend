@@ -6,7 +6,6 @@ import { Icon } from '@iconify/react'
 import { useCallback, useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useNavigate } from 'react-router-dom'
 import type { GenerationLogItem } from '../types/log'
 import { MCModalSidebar } from './MCModalSidebar'
 import { MCModalPreview } from './MCModalPreview'
@@ -20,6 +19,8 @@ import { formatDate } from '../utils/date'
 import { GoogleSignInButton } from './GoogleSignInButton'
 import { LoadingSpinner } from './LoadingPlaceholder'
 import { createFigureSource, figureOrigamiPath, figurePrintPath } from '../pages/figure/print/figureSource'
+import { getPrintModelForPreviewMode } from '../pages/figure/print/figureModels'
+import { getOrigamiModelForPreviewMode } from '../pages/figure/origami/origamiModels'
 
 
 export interface Collection {
@@ -58,7 +59,6 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
 
 
 
-    const navigate = useNavigate();
     const { item, setItem, textureUrl, setTextureUrl, isLoadingDetails, parentItem, isParentDeleted, isNotFound,
         derivedCount, relatedCollectionsCount, setRelatedCollectionsCount, loadDetails } = useSkinDetails(initialItem, initialTextureUrl);
     const handleEditImage = (src?: string) => {
@@ -66,18 +66,6 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
         if (onAiEdit && src) {
             onAiEdit(src, item.id, item.is_public === true);
         }
-    };
-
-    const handlePrint = () => {
-        const source = createFigureSource(item);
-        close();
-        navigate(figurePrintPath(source));
-    };
-
-    const handleOrigami = () => {
-        const source = createFigureSource(item);
-        close();
-        navigate(figureOrigamiPath(source));
     };
 
     const [mode, setModeState] = useState<'voxel' | 'plane' | 'cute'>(() => {
@@ -99,6 +87,10 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
             console.error(e);
         }
     }, []);
+
+    const figureSource = createFigureSource(item);
+    const printHref = figurePrintPath(figureSource, getPrintModelForPreviewMode(mode));
+    const origamiHref = figureOrigamiPath(figureSource, getOrigamiModelForPreviewMode(mode));
 
     const [action, setActionState] = useState<'idle' | 'walk' | 'dance'>(() => {
         try {
@@ -945,8 +937,8 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                 convertModel={convertModel}
                                                 showModelTempNotice={showModelTempNotice}
                                                 onEdit={onEdit ? () => onEdit(textureUrl, item.id, item.is_public === true, item.name) : undefined}
-                                                onPrint={handlePrint}
-                                                onOrigami={handleOrigami}
+                                                printHref={printHref}
+                                                origamiHref={origamiHref}
                                                 downloadFilename={item.id ? `skin_${item.id.toString().substring(0, 8)}.png` : 'skin.png'}
                                                 current={current}
                                             />

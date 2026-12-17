@@ -5,6 +5,7 @@ import { TransformControls } from 'three/examples/jsm/controls/TransformControls
 import type { FigurePart, PrintPartId } from './figureEngine'
 import type { LangData } from '../../../constants/lang'
 import { ARM_TUBE_LENGTH_MM, createAssemblyPreview, type AssemblyItem } from './explodedView'
+import { isStickerPartId } from './previewStickers'
 import { sampleFigureAssemblyProgress } from './figureAssemblyAnimation'
 import { projectHeightRuler } from './heightRuler'
 import { DEFAULT_PRINT_MODEL, getPrintModelProfile, type PrintModelType } from './figureModels'
@@ -75,7 +76,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
         assembly.setAnimationProgress(1)
         const assembledBounds = computeLiveBounds(new THREE.Box3())
         const bodyBounds = new THREE.Box3()
-        previews.filter(item => ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg'].includes(item.key))
+        previews.filter(item => isStickerPartId(item.key))
             .forEach(item => bodyBounds.expandByObject(item.pivot))
         const rulerBaseY = bodyBounds.isEmpty() ? assembledBounds.min.y : bodyBounds.min.y
 
@@ -467,6 +468,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
                 <div className="text-[#9bd278]">{assemblyLabels.neck}</div>
                 <div className="text-[#8cbbe8]">{assemblyLabels.hips}</div>
                 <div className="text-[#e9c37b]">{modelType === 'cute7' ? assemblyLabels.tubes.replace('{length}', String(ARM_TUBE_LENGTH_MM)) : assemblyLabels.shoulders}</div>
+                {modelType === 'standard' && assemblyLabels.limbs && <div className="text-[#c8a6e8]">{assemblyLabels.limbs}</div>}
             </div>
             {selectedItem && <div className="mt-1 flex flex-wrap items-center gap-3 border-t border-white/15 pt-1 text-xs" role="status"><span className="text-white/80">{selectedLabel}</span><span className="text-red-400">X</span><span className="text-green-400">Y</span><span className="text-blue-400">Z</span></div>}
         </div>

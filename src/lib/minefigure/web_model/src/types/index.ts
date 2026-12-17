@@ -48,6 +48,8 @@ export interface BuildOptions {
   headOnly?: boolean;
   isAlex?: boolean;
   cuteMode?: boolean;
+  modelType?: string;
+  /** Body size relative to Cute7; applied before sockets, never to connectors. */
   modelScale?: number;
   /** Fill missing base texels from neighbours; false leaves an untextured white surface. */
   fillTransparentBase?: boolean;
@@ -102,6 +104,8 @@ export interface MaterialToken {
   /** Preview-only color for exposed decor voxel walls; printed surfaces stay white. */
   voxelColor?: ColorRGBA | Float32Array | number[];
   opacity: number;
+  /** False for bare voxel sidewalls, sockets, split faces and connectors. */
+  stickerCovered?: boolean;
 }
 
 export interface LimbSpec {

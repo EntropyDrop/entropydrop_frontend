@@ -2,6 +2,7 @@
  * Vector contour tracer: converts raster cutter masks into clean, ultra-compact SVG vector polygons.
  * Matches VTracer output with `width="210mm" height="297mm" viewBox="0 0 4200 5940"`.
  */
+import { createCutterResizeTransform, resizeCutterPaths } from './cutSizeCompensation.js';
 
 /**
  * Traces connected boundaries in a binary mask using Marching Squares contour extraction.
@@ -292,8 +293,8 @@ function vectorPointKey(point) {
   return point.map((value) => Number(value.toFixed(8))).join(',');
 }
 
-/** Clip each unique mask edge against analytic circles, then add each arc once. */
-function circularHoleGraph(source, circles, tolerance) {
+/** Resize unpunched edges, clip against fixed circles, then add each arc once. */
+function circularHoleGraph(source, circles, tolerance, sizeCompensationPixels) {
   const epsilon = 1e-9;
   const tau = Math.PI * 2;
   const vertexPoints = [], vertexIds = new Map(), edgeIds = new Set(), edges = [];
@@ -319,7 +320,10 @@ function circularHoleGraph(source, circles, tolerance) {
     return new Map([[key(point), { angle: 0, point }]]);
   });
   const inside = ([x, y], circle) => (x - circle.cx) ** 2 + (y - circle.cy) ** 2 < circle.radius ** 2;
-  const sourcePoint = (id) => [id % source.stride, Math.floor(id / source.stride)];
+  const gridPoint = (id) => [id % source.stride, Math.floor(id / source.stride)];
+  const transform = createCutterResizeTransform(
+    source.edges.flatMap(({ a, b }) => [gridPoint(a), gridPoint(b)]), sizeCompensationPixels);
+  const sourcePoint = (id) => transform.forward(gridPoint(id));
   for (const edge of source.edges) {
     const a = sourcePoint(edge.a), b = sourcePoint(edge.b);
     const dx = b[0] - a[0], dy = b[1] - a[1];
@@ -362,7 +366,10 @@ function circularHoleGraph(source, circles, tolerance) {
       const span = endAngle - start.angle;
       if (span <= 0) continue;
       const middle = onCircle(start.angle + span / 2);
-      const x = Math.floor(middle[0]), y = Math.floor(middle[1]);
+      // Query the resized material via its inverse transform. Sampling the old
+      // mask at the new coordinates would omit arcs near an expanded boundary.
+      const original = transform.inverse(middle);
+      const x = Math.floor(original[0]), y = Math.floor(original[1]);
       // A circle crossing existing transparent skin contributes only the arcs
       // bordering sticker material. Internal core/decor seams end on the arc.
       if (x < 0 || y < 0 || x >= source.width || y >= source.height || !source.union[y * source.width + x]) continue;
@@ -679,10 +686,10 @@ function graphPaths(graph, coordinateScale, ordered = true) {
 }
 
 /** Exact circle/straight-edge intersections with a bounded smooth approximation. */
-export function traceCutterPathsWithCircularHoles(source, circles, { tolerance = 0.1 } = {}) {
+export function traceCutterPathsWithCircularHoles(source, circles, { tolerance = 0.1, sizeCompensationPixels = 0 } = {}) {
   if (!Number.isFinite(tolerance) || tolerance <= 0) throw new Error('圆孔刀路细分误差必须大于 0');
   if (circles.some(({ cx, cy, radius }) => ![cx, cy, radius].every(Number.isFinite) || radius <= 0)) throw new Error('圆孔刀路几何无效');
-  const graph = circularHoleGraph(cutterGraph(cutterCanvases(source), 1), circles, tolerance);
+  const graph = circularHoleGraph(cutterGraph(cutterCanvases(source), 1), circles, tolerance, sizeCompensationPixels);
   return graphPaths(graph, 1, false);
 }
 
@@ -693,25 +700,31 @@ export function traceCutterPathsWithCircularHoles(source, circles, { tolerance =
  * Vector faces replace their raster masks and are sorted with the other cuts.
  * @returns {Array<{points: Array<[number, number]>, closed: boolean}>} Source coordinates.
  */
-export function traceCutterPaths(source, { traceScale = 2, vectorPaths = [] } = {}) {
+export function traceCutterPaths(source, { traceScale = 2, vectorPaths = [], sizeCompensationPixels = 0, ordered = true } = {}) {
   const canvases = cutterCanvases(source);
   const coordinateScale = Math.max(1, Math.floor(traceScale));
-  const paths = graphPaths(cutterGraph(canvases, coordinateScale), coordinateScale, !vectorPaths.length)
+  if (sizeCompensationPixels > 0 && vectorPaths.length) throw new Error('尺寸补偿须按单个面执行，不能整体缩放整页刀路');
+  const paths = graphPaths(cutterGraph(canvases, coordinateScale), coordinateScale, ordered && !vectorPaths.length)
     .map(({ points, closed }) => ({ points: points.map(([x, y]) => [x * coordinateScale, y * coordinateScale]), closed }));
-  if (!vectorPaths.length) return paths;
+  if (!vectorPaths.length) return resizeCutterPaths(paths, sizeCompensationPixels);
   // Clone stored vector paths: choosing an entry/reversing a stroke must not
   // mutate the page's geometry between preview, download and a cutting request.
-  return orderPathsForCutting(paths.concat(vectorPaths.map(({ points, closed }) => ({ points: [...points], closed }))), 1);
+  const combined = paths.concat(vectorPaths.map(({ points, closed }) => ({ points: [...points], closed })));
+  return ordered ? orderPathsForCutting(combined, 1) : combined;
 }
 
-/** Serialize the shared raster/vector geometry using only straight SVG lines. */
-export function traceCutterPathData(source, options) {
-  const paths = traceCutterPaths(source, options);
+function serializeCutterPaths(paths) {
   const number = (value) => Number(value.toFixed(6));
   return paths.map(({ points, closed }) => {
     const commands = points.map(([x, y], index) => `${index ? 'L' : 'M'}${number(x)},${number(y)}`);
     return commands.join(' ') + (closed ? ' Z' : '');
   }).join(' ');
+}
+
+/** Serialize the shared raster/vector geometry using only straight SVG lines. */
+export function traceCutterPathData(source, options) {
+  const paths = traceCutterPaths(source, options);
+  return serializeCutterPaths(paths);
 }
 
 /**
@@ -752,6 +765,16 @@ ${bgRect}<path d="${pathD}" ${fillAttr} ${strokeAttr} fill-rule="evenodd"/>
 
 /** Shared export for preview downloads and the actual cutting request. */
 export function generatePageCutterSVG(page, { includeBackground = true } = {}) {
+  if (page.vectorCutterPaths) {
+    const [w, h] = page.cutterViewBox ?? [page.pageCanvas.width, page.pageCanvas.height];
+    const bgRect = includeBackground ? '<rect width="100%" height="100%" fill="white"/>\n' : '';
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<!-- Generator: EntropyDrop Figure Sticker SVG Vectorizer -->
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 ${w} ${h}">
+${bgRect}<path d="${tracePageCutterPathData(page)}" fill="none" stroke="#2368A5" stroke-width="2" fill-rule="evenodd"/>
+</svg>
+`;
+  }
   return generateCutterSVG(page.cutterLayers ?? page.cutterCanvas, {
     ...page.cutterTraceOptions,
     fillColor: 'none', strokeColor: '#2368A5', strokeWidth: 2, includeBackground,
@@ -760,5 +783,9 @@ export function generatePageCutterSVG(page, { includeBackground = true } = {}) {
 
 /** Preview uses exactly the same vector faces as SVG export and cutting. */
 export function tracePageCutterPathData(page) {
+  if (page.vectorCutterPaths) {
+    return serializeCutterPaths(orderPathsForCutting(
+      page.vectorCutterPaths.map(path => ({ points: path.points.map(point => [...point]), closed: path.closed })), 1));
+  }
   return traceCutterPathData(page.cutterLayers ?? page.cutterCanvas, page.cutterTraceOptions);
 }

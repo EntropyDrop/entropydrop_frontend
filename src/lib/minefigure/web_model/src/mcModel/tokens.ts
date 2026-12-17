@@ -20,11 +20,12 @@ export const CUTTER_COLORS = {
 //   0:+X  1:+Y  2:-Y  3:+Z  4:-Z  5:-X
 export const FACE_GROUPS = [0, 2, 3, 4, 5, 1] as const;
 
-export const CUT_TOKEN: MaterialToken = { color: CUT_SURFACE_COLOR, opacity: 1 };
+export const CUT_TOKEN: MaterialToken = { color: CUT_SURFACE_COLOR, opacity: 1, stickerCovered: false };
 
 /** Registry mapping skin colors to lightweight material tokens (no THREE.Material). */
 export class TokenRegistry {
   private map: Map<string, number>;
+  private uncovered = new Map<number, number>();
   public tokens: MaterialToken[];
 
   constructor() {
@@ -38,7 +39,7 @@ export class TokenRegistry {
     let index = this.map.get(key);
     if (index === undefined) {
       index = this.tokens.length;
-      this.tokens.push({ color: WHITE, voxelColor: this.tokens[skinToken]!.color, opacity: 1 });
+      this.tokens.push({ color: WHITE, voxelColor: this.tokens[skinToken]!.color, opacity: 1, stickerCovered: false });
       this.map.set(key, index);
     }
     return index;
@@ -79,10 +80,23 @@ export class TokenRegistry {
     let idx = this.map.get(key);
     if (idx === undefined) {
       idx = this.tokens.length;
-      this.tokens.push({ color: [r, gg, bb, aa], opacity });
+      this.tokens.push({ color: [r, gg, bb, aa], opacity, stickerCovered: true });
       this.map.set(key, idx);
     }
     return idx;
+  }
+
+  /** Mark a bare surface as uncovered by stickers while keeping its display color. */
+  withoutSticker(index: number): number {
+    const token = this.tokens[index]!;
+    if (token.stickerCovered === false) return index;
+    let bare = this.uncovered.get(index);
+    if (bare === undefined) {
+      bare = this.tokens.length;
+      this.tokens.push({ ...token, stickerCovered: false });
+      this.uncovered.set(index, bare);
+    }
+    return bare;
   }
 }
 

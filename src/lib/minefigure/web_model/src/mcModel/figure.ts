@@ -12,7 +12,7 @@ import { pxAt, fillTransparentPixels } from './skinBlocks.js';
 import { buildPartGeometry } from './csg.js';
 import { buildHead, buildTorso, limbSpecs, buildLimb, buildConnector } from './parts.js';
 import { placeCuteParts, resampleCutePixels } from './cute.js';
-import { validateAssemblySettings } from '../../../shared/assemblySettings.js';
+import { MODEL_MM_PER_UNIT, normalizeAssemblySettings, validateAssemblySettings } from '../../../shared/assemblySettings.js';
 
 export const PART_IDS: PartId[] = [
   'head',
@@ -101,6 +101,7 @@ export async function buildFigure(
     : (pxAt(pixels, width, 51, 16, [0, 0, 0, 0])[3] ?? 1) < 1.0; // load_skin() check: pixels[16][51][3] < 1.0
   opts = { ...opts, isAlex };
   if (opts.assemblySettings) opts.assemblySettings = validateAssemblySettings(opts.assemblySettings, isAlex, !!opts.cuteMode, opts.modelScale);
+  const stickerAssemblyClearance = normalizeAssemblySettings(opts.assemblySettings, !!opts.cuteMode, opts.modelScale).stickerAssemblyClearanceMm / MODEL_MM_PER_UNIT;
 
   // close see-through holes on a working clone (never mutate caller's pixels in place)
   const workPixels = new Float32Array(pixels);
@@ -229,7 +230,7 @@ export async function buildFigure(
       if (!block) throw new Error(`Missing geometry for ${task.id}`);
       let geometry;
       try {
-        geometry = await buildPartGeometry(block, decorGeoms, reg.tokens, cutters);
+        geometry = await buildPartGeometry(block, decorGeoms, reg.tokens, cutters, stickerAssemblyClearance);
       } finally {
         block.dispose();
         for (const decor of decorGeoms) decor.dispose();

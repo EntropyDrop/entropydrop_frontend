@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Vec3, BuildOptions, LimbSpec } from '../types/index.js';
 import { TokenRegistry, CUT_TOKEN, CUTTER_COLORS, WHITE } from './tokens.js';
-import { boxAt, cylinderZ, cylinderY, sphere, createBeveledBox } from './primitives.js';
+import { boxAt, cylinderZ, sphere, createBeveledBox } from './primitives.js';
 import { createSolidBlock, createDecorCubes } from './skinBlocks.js';
 import { buildPartGeometry, type CutterWithToken } from './csg.js';
 import { CUTE_HEIGHT } from '../../../shared/characterProportions.js';
@@ -261,23 +261,24 @@ export async function buildLimb(
   const includeDecor = opts.decor !== false;
   const [lx, ly, lz] = spec.position;
   const modelScale = opts.modelScale ?? 1;
-  const splitZ = lz + 0.01 * modelScale;
+  const splitGap = 0.01 * modelScale;
   const isArm = spec.name.endsWith('_arm');
   const cute = !!opts.cuteMode;
   const settings = normalizeAssemblySettings(opts.assemblySettings, cute, modelScale);
   const split = isArm ? settings.splitArms : settings.splitLegs;
 
-  // split cutters (port of split_limb, with obj.location = (0,0,0))
+  // Center the gap on the middle voxel seam. Moving it into either row
+  // leaves a thin strip of that row on the other half.
   const upperSplit: CutterWithToken & { label: string; color: string } = {
-    geometry: boxAt([lx, ly, splitZ - 50], [100, 100, 100 + 0.01 * modelScale], 0),
-    visual: boxAt([lx, ly, splitZ], [18 * modelScale, 18 * modelScale, 0.02 * modelScale], 0),
+    geometry: boxAt([lx, ly, lz - 50], [100, 100, 100 + splitGap], 0),
+    visual: boxAt([lx, ly, lz], [18 * modelScale, 18 * modelScale, 2 * splitGap], 0),
     token: CUT_TOKEN,
     label: '拆分平面（上半）',
     color: CUTTER_COLORS.split,
   };
   const lowerSplit: CutterWithToken & { label: string; color: string } = {
-    geometry: boxAt([lx, ly, splitZ + 50], [100, 100, 100 + 0.01 * modelScale], 0),
-    visual: boxAt([lx, ly, splitZ], [18 * modelScale, 18 * modelScale, 0.02 * modelScale], 0),
+    geometry: boxAt([lx, ly, lz + 50], [100, 100, 100 + splitGap], 0),
+    visual: boxAt([lx, ly, lz], [18 * modelScale, 18 * modelScale, 2 * splitGap], 0),
     token: CUT_TOKEN,
     label: '拆分平面（下半）',
     color: CUTTER_COLORS.split,
@@ -291,7 +292,7 @@ export async function buildLimb(
   // the cutter's outside extension or the scaled split gap as hole depth.
   const makeJoint = (upper: boolean): CutterWithToken & { label: string; color: string } => {
     const side = upper ? 1 : -1;
-    const surfaceZ = splitZ + side * 0.005 * modelScale;
+    const surfaceZ = lz + side * splitGap / 2;
     const outside = 0.3;
     return {
       geometry: cylinderZ([lx, ly, surfaceZ + side * (depth - outside) / 2], jointRadius, depth + outside),
@@ -320,7 +321,7 @@ export async function buildLimb(
     try {
       // Both halves start from the complete outer solid. Filtering cubes by
       // their centre drops portions of voxels that cross the split plane.
-      return await buildPartGeometry(block, allDecor, reg.tokens, cutters);
+      return await buildPartGeometry(block, allDecor, reg.tokens, cutters, settings.stickerAssemblyClearanceMm / MODEL_MM_PER_UNIT);
     } finally {
       block.dispose();
     }
@@ -363,7 +364,7 @@ export async function buildConnector(short = true, location: Vec3 = [0, 0, 0]): 
   const rectangleHeight = short ? 1.9 : 3.0;
 
   // Connectors have no matching sticker faces.
-  const tokens = [{ color: WHITE, opacity: 1 }];
+  const tokens = [{ color: WHITE, opacity: 1, stickerCovered: false }];
   const buildHalfMesh = async (halfLoc: Vec3) => {
     const boxGeom = boxAt(halfLoc, [rectangleWidth, rectangleHeight, rectangleWidth], 0);
     const sphereGeom = sphere(
@@ -383,12 +384,10 @@ export async function buildConnector(short = true, location: Vec3 = [0, 0, 0]): 
       [3.0, 1.0, 3.0],
       0
     );
-    const c3 = cylinderY(halfLoc, 0.3, 5.0, 32);
 
     const halfCutters = [
       { geometry: c1, label: '弹性开槽', color: CUTTER_COLORS.split },
       { geometry: c2, label: '端部切平', color: CUTTER_COLORS.split },
-      { geometry: c3, label: '插销孔', color: CUTTER_COLORS.joint },
     ];
 
     try {

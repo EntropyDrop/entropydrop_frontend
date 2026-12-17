@@ -2,17 +2,36 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { getGoogleSignInLocale, type LangData } from '../../../constants/lang'
-import { FIGURE_PRINT_TERMS } from '../../../constants/figurePrintTerms'
+import { FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, FIGURE_PRINT_TERMS, TERMS_OF_SERVICE_VERSION } from '../../../constants/figurePrintTerms'
 import { useAuthSession } from '../../../hooks/useAuthSession'
 import { apiFetch, apiResponseJson } from '../../../utils/api'
 import { getAuthSessionKey } from '../../../utils/authSession'
 import { waitForAuthReady } from '../../../utils/authClient'
 
 const GoogleSignInButton = lazy(() => import('../../../components/GoogleSignInButton').then(m => ({ default: m.GoogleSignInButton })))
-const buttonClass = 'border border-white/20 px-4 py-2 text-sm hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer'
+const buttonClass = 'border border-white/20 px-4 py-2 text-sm hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
+const primaryButtonClass = 'border border-black bg-[#3c8527] px-4 py-2 text-sm text-white hover:bg-[#4ea632] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#84c96b]'
 
 interface Props { current: LangData; onClose: () => void; onDownload: () => void }
-type Phase = 'checking' | 'guest' | 'loggingIn' | 'loginFailed'
+type Phase = 'checking' | 'notice' | 'guest' | 'loggingIn' | 'loginFailed'
+
+function isNonCommercialNoticeDismissed(): boolean {
+    try {
+        return typeof localStorage !== 'undefined' && localStorage.getItem(FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY) === TERMS_OF_SERVICE_VERSION
+    } catch {
+        return false
+    }
+}
+
+function dismissNonCommercialNotice(): void {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, TERMS_OF_SERVICE_VERSION)
+        }
+    } catch {
+        // Ignore storage write errors (e.g. private browsing restrictions).
+    }
+}
 
 export function FigureDownloadDialog(props: Props) {
     const session = useAuthSession()
@@ -26,13 +45,14 @@ export function FigureDownloadDialog(props: Props) {
     return <DownloadSession {...props} session={session} />
 }
 
-// Signed-in accounts download straight away (Section 18 of the Terms of Service applies);
-// guests see the non-commercial notice and must sign in first.
+// Signed-in accounts see a personal non-commercial reminder before downloading
+// unless they opted out via "Don't show this again"; guests must sign in first.
 function DownloadSession({ current, onClose, onDownload, session }: Props & { session: string | null }) {
     const t = current.figurePrint
     const dialog = useRef<HTMLDialogElement>(null)
     const pending = useRef<AbortController | null>(null)
     const [phase, setPhase] = useState<Phase>('checking')
+    const [dontShowAgain, setDontShowAgain] = useState(false)
     const open = phase !== 'checking'
 
     useEffect(() => {
@@ -48,12 +68,22 @@ function DownloadSession({ current, onClose, onDownload, session }: Props & { se
         async function start() {
             await waitForAuthReady()
             if (controller.signal.aborted || getAuthSessionKey() !== session) return
-            if (session) onDownload()
-            else setPhase('guest')
+            if (!session) setPhase('guest')
+            else if (isNonCommercialNoticeDismissed()) onDownload()
+            else setPhase('notice')
         }
         void start()
         return () => { controller.abort(); pending.current?.abort() }
     }, [session, onDownload])
+
+    function confirmNoticeDownload() {
+        if (getAuthSessionKey() !== session) {
+            onClose()
+            return
+        }
+        if (dontShowAgain) dismissNonCommercialNotice()
+        onDownload()
+    }
 
     async function login({ credential }: { credential?: string }) {
         if (!credential || phase === 'loggingIn') return
@@ -78,20 +108,40 @@ function DownloadSession({ current, onClose, onDownload, session }: Props & { se
     }
 
     if (!open) return null
+    const isNotice = phase === 'notice'
     return createPortal(<dialog ref={dialog} onCancel={event => { event.preventDefault(); onClose() }} aria-labelledby="print-download-title" aria-describedby="print-download-summary"
         className={`m-auto w-[calc(100%-2rem)] max-w-lg max-h-[90dvh] overflow-y-auto border-2 border-white/20 bg-[#181b17] p-5 sm:p-6 text-white shadow-2xl backdrop:bg-black/75 backdrop:backdrop-blur-sm ${current.fontClass}`}>
-        <h2 id="print-download-title" className="mt-0 mb-3 text-lg">{t.downloadSignInTitle}</h2>
-        <h3 className="mt-0 mb-2 text-sm text-amber-200">{t.nonCommercialTitle}</h3>
-        <p id="print-download-summary" className="border-l-2 border-amber-300 pl-3 text-sm leading-relaxed text-amber-100">{current.figurePrintTerms.summary}</p>
-        <p className="text-xs leading-relaxed text-white/65">{t.existingRights}</p>
-        <Link to={FIGURE_PRINT_TERMS.path} target="_blank" rel="noopener noreferrer" className="text-sm text-amber-200 underline underline-offset-4">{current.figurePrintTerms.sectionTitle}</Link>
-        <div className="my-4 flex flex-col items-start gap-3">
-            <p className="m-0 text-sm text-white/75">{t.loginForDownload}</p>
-            {phase === 'loggingIn' ? <p role="status">{t.loggingIn}</p> : <Suspense fallback={<span>{t.loggingIn}</span>}><GoogleSignInButton onSuccess={login} onError={() => setPhase('loginFailed')} locale={getGoogleSignInLocale(current.lang)} /></Suspense>}
-            {phase === 'loginFailed' && <p role="alert" className="text-sm text-red-300">{t.downloadLoginFailed}</p>}
-        </div>
+        <h2 id="print-download-title" className={`mt-0 mb-3 text-lg ${isNotice ? 'text-amber-200' : ''}`}>{isNotice ? t.nonCommercialTitle : t.downloadSignInTitle}</h2>
+        {!isNotice && <>
+            <h3 className="mt-0 mb-2 text-sm text-amber-200">{t.nonCommercialTitle}</h3>
+            <p id="print-download-summary" className="border-l-2 border-amber-300 pl-3 text-sm leading-relaxed text-amber-100">{current.figurePrintTerms.summary}</p>
+            <p className="text-xs leading-relaxed text-white/65">{t.existingRights}</p>
+        </>}
+        <p id={isNotice ? 'print-download-summary' : undefined} className={isNotice ? 'mt-0 mb-0 text-sm leading-relaxed text-white/80' : 'mt-3 mb-0 text-xs leading-relaxed text-white/75'}>
+            {t.nonCommercialTosPrompt}{' '}
+            <Link to={FIGURE_PRINT_TERMS.path} target="_blank" rel="noopener noreferrer" className="text-amber-200 underline underline-offset-4 hover:text-amber-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-200">{current.figurePrintTerms.sectionTitle}</Link>
+        </p>
+        {isNotice ? (
+            <label htmlFor="print-download-dont-show-again" className="mt-4 inline-flex min-h-11 cursor-pointer select-none items-center gap-2.5 text-xs text-white/75 hover:text-white">
+                <input
+                    id="print-download-dont-show-again"
+                    type="checkbox"
+                    checked={dontShowAgain}
+                    onChange={event => setDontShowAgain(event.target.checked)}
+                    className="m-0 h-4 w-4 shrink-0 cursor-pointer accent-[#4ea632] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#84c96b]"
+                />
+                <span>{t.dontShowAgain}</span>
+            </label>
+        ) : (
+            <div className="my-4 flex flex-col items-start gap-3">
+                <p className="m-0 text-sm text-white/75">{t.loginForDownload}</p>
+                {phase === 'loggingIn' ? <p role="status">{t.loggingIn}</p> : <Suspense fallback={<span>{t.loggingIn}</span>}><GoogleSignInButton onSuccess={login} onError={() => setPhase('loginFailed')} locale={getGoogleSignInLocale(current.lang)} /></Suspense>}
+                {phase === 'loginFailed' && <p role="alert" className="text-sm text-red-300">{t.downloadLoginFailed}</p>}
+            </div>
+        )}
         <div className="mt-5 flex flex-wrap justify-end gap-3">
             <button type="button" onClick={onClose} className={buttonClass}>{current.modal.cancel}</button>
+            {isNotice && <button type="button" autoFocus onClick={confirmNoticeDownload} className={primaryButtonClass}>{t.continueDownload}</button>}
         </div>
     </dialog>, document.body)
 }

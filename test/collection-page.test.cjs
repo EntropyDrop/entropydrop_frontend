@@ -22,7 +22,7 @@ const compiled = build({
     platform: 'node',
     format: 'cjs',
     jsx: 'automatic',
-    external: ['react', 'react/jsx-runtime', 'react-router-dom', 'collection-visuals'],
+    external: ['react', 'react/jsx-runtime', 'react-dom', 'react-router-dom', 'collection-visuals'],
     define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify('https://api.example.test') },
     // Keep the page, router, authentication and API code real. Only replace
     // visuals that do not participate in collection loading.
@@ -66,6 +66,8 @@ async function mount(fetch, { userId = 42, width = 1920, collectionId, loggedIn 
         url: `https://app.example.test${initialPath}`,
     });
     const { window } = dom;
+    window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
+    window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
     const errors = [], revokedImageUrls = [];
     window.addEventListener('global-error', event => errors.push(event.detail.message));
     window.innerWidth = width;
@@ -260,7 +262,7 @@ async function chooseUploadImage(env, file = new File(['skin'], 'skin.png', { ty
     const input = env.node.querySelector('input[type="file"]');
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     await React.act(async () => { input.dispatchEvent(new env.window.Event('change', { bubbles: true })); });
-    return env.node.querySelector('[role="dialog"]');
+    return env.window.document.querySelector('dialog');
 }
 
 async function mountUploader(isPro, { previewResponse, collectionResponse, uploadTargets, ...mountOptions } = {}) {
@@ -495,6 +497,7 @@ for (const custom of [false, true]) {
             Object.defineProperty(input, 'files', { value: [new File(['skin'], 'skin.png', { type: 'image/png' })], configurable: true });
             await React.act(() => input.dispatchEvent(new env.window.Event('change', { bubbles: true })));
             assert.equal(env.node.querySelector('[role="dialog"]'), null);
+            assert.equal(env.window.document.querySelector('dialog'), null);
             assert.equal(previews.length, 0);
             assert.equal(writes.length, custom ? 2 : 1);
             assert.equal(writes[0].path, '/api/collections/creations_private/upload');
@@ -516,6 +519,7 @@ for (const collectionId of ['creations_private', '42-false-1', '42-false-2']) {
             Object.defineProperty(input, 'files', { value: [new File(['skin'], 'skin.png', { type: 'image/png' })], configurable: true });
             await React.act(() => input.dispatchEvent(new env.window.Event('change', { bubbles: true })));
             assert.equal(env.node.querySelector('[role="dialog"]'), null);
+            assert.equal(env.window.document.querySelector('dialog'), null);
             assert.equal(writes[0].path, '/api/collections/creations_private/upload');
             assert.equal(writes[0].body.get('public_license_consent'), 'false');
             const custom = collectionId !== 'creations_private';
@@ -631,6 +635,7 @@ for (const { isPublic, skinIsPublic } of [
             await click(env, 'Later collection', dialog);
             assert.deepEqual(writes, [{ path: '/api/collections/items/item-1/move', body: { target_collection_id: 'later-target' } }]);
             assert.equal(env.node.querySelector('[role="dialog"]'), null);
+            assert.equal(env.window.document.querySelector('dialog'), null);
         } finally { await env.close(); }
     });
 }
@@ -985,3 +990,135 @@ for (const locale of ['en', 'zh-hans']) {
         } finally { await env.close(); }
     });
 }
+
+test('Confirm Upload License dialog mounts in document.body top-layer and supports "don\'t show again"', async () => {
+    const { env, writes } = await mountUploader(true);
+    try {
+        // First upload opens a native <dialog> portaled directly to document.body (outside #root / PageContainer).
+        const dialog1 = await openUpload(env, true);
+        assert.ok(dialog1, 'upload license confirm dialog opens');
+        assert.equal(dialog1.tagName, 'DIALOG');
+        assert.equal(dialog1.parentElement, env.window.document.body, 'confirm dialog must portal to document.body so viewport mask is never clipped');
+        assert.equal(env.node.contains(dialog1), false, 'confirm dialog must not be nested inside CollectionPage container');
+        assert.match(dialog1.className, /\bz-\[1000000\]/);
+        const checkbox1 = dialog1.querySelector('input[type="checkbox"]');
+        assert.ok(checkbox1, 'upload license confirm dialog offers "don\'t show again" checkbox');
+        assert.equal(checkbox1.checked, false);
+
+        // Checking "don't show again" then cancelling does not upload or persist dismissal.
+        await React.act(async () => { checkbox1.click(); });
+        assert.equal(checkbox1.checked, true);
+        await click(env, env.current.modal.cancel, dialog1);
+        assert.equal(env.window.document.querySelector('dialog'), null);
+        assert.equal(writes.length, 0);
+        assert.equal(env.window.localStorage.getItem('collection_upload_license_dismissed'), null);
+
+        // Confirming without checking uploads once and prompts again next time.
+        const dialog2 = await openUpload(env, true);
+        assert.equal(dialog2.querySelector('input[type="checkbox"]').checked, false);
+        await click(env, env.current.modal.confirm, dialog2);
+        assert.equal(writes.length, 1);
+        assert.equal(env.window.localStorage.getItem('collection_upload_license_dismissed'), null);
+
+        // Checking "don't show again" and confirming persists dismissal and skips prompt on subsequent uploads.
+        const dialog3 = await openUpload(env, true);
+        assert.ok(dialog3);
+        await React.act(async () => { dialog3.querySelector('input[type="checkbox"]').click(); });
+        await click(env, env.current.modal.confirm, dialog3);
+        assert.equal(writes.length, 2);
+        assert.equal(env.window.localStorage.getItem('collection_upload_license_dismissed'), '1');
+
+        const dialog4 = await openUpload(env, true);
+        assert.equal(dialog4, null, 'subsequent public uploads skip the dismissed license prompt');
+        assert.equal(writes.length, 3);
+    } finally { await env.close(); }
+});
+
+test('delete skin confirm dialogs portal to document.body, support "don\'t show again", and isolate permanent delete from shortcut removal', async () => {
+    const deletes = [];
+    let currentItems = [
+        { id: 'skin-1', collection_id: 'creations_public', name: 'Skin 1', type: 'human_upload', data: { result: 'a.png', is_public: true } },
+        { id: 'skin-2', collection_id: 'creations_public', name: 'Skin 2', type: 'human_upload', data: { result: 'b.png', is_public: true } },
+        { id: 'skin-3', collection_id: 'creations_public', name: 'Skin 3', type: 'human_upload', data: { result: 'c.png', is_public: true } },
+    ];
+    let folderItems = [
+        { id: 'item-1', collection_id: '42-true-1', name: 'Folder Skin 1', type: 'human_upload', data: { result: 'a.png', is_public: true } },
+        { id: 'item-2', collection_id: '42-true-1', name: 'Folder Skin 2', type: 'human_upload', data: { result: 'b.png', is_public: true } },
+    ];
+    const env = await mount((input, options = {}) => {
+        const url = new URL(input);
+        if (url.pathname === '/api/users/me') return Promise.resolve(json({ id: 42, is_pro: true }));
+        if (options.method === 'DELETE') {
+            deletes.push(url.pathname);
+            const targetId = url.pathname.split('/').pop();
+            currentItems = currentItems.filter(item => item.id !== targetId);
+            folderItems = folderItems.filter(item => item.id !== targetId);
+            return Promise.resolve(json({ ok: true }));
+        }
+        if (url.pathname === '/api/collections/items') {
+            const colId = url.searchParams.get('collection_id');
+            const list = colId === '42-true-1' ? folderItems : currentItems;
+            return Promise.resolve(json({ items: list, page: 1, total_pages: 1, total: list.length }));
+        }
+        if (url.pathname === '/api/collections' && !url.searchParams.has('is_public')) {
+            return Promise.resolve(json({
+                items: [{ id: '42-true-1', name: 'custom-42-true-1', user_id: 42, is_public: true, item_count: folderItems.length, original_creation: false }],
+                page: 1, total_pages: 1,
+            }));
+        }
+        return Promise.resolve(collections(url));
+    }, { userId: 42, collectionId: 'creations_public' });
+    try {
+        const firstTrash = () => [...env.node.querySelectorAll('button')].find(button => button.title === env.current.collection.btnDelete);
+
+        // Permanent skin delete opens portaled top-layer <dialog> with checkbox.
+        await React.act(async () => { firstTrash().dispatchEvent(new env.window.MouseEvent('click', { bubbles: true })); });
+        const delDialog1 = env.window.document.querySelector('dialog');
+        assert.ok(delDialog1, 'permanent delete confirm dialog opens');
+        assert.equal(delDialog1.parentElement, env.window.document.body);
+        assert.equal(env.node.contains(delDialog1), false);
+        assert.match(delDialog1.className, /\bz-\[1000000\]/);
+        const delCheckbox1 = delDialog1.querySelector('input[type="checkbox"]');
+        assert.ok(delCheckbox1);
+        assert.equal(delCheckbox1.checked, false);
+
+        // Cancel does not delete or persist dismissal.
+        await React.act(async () => { delCheckbox1.click(); });
+        await click(env, env.current.modal.cancel, delDialog1);
+        assert.equal(deletes.length, 0);
+        assert.equal(env.window.localStorage.getItem('collection_delete_skin_permanent_dismissed'), null);
+
+        // Confirm without checking deletes once and prompts again next time.
+        await React.act(async () => { firstTrash().dispatchEvent(new env.window.MouseEvent('click', { bubbles: true })); });
+        const delDialog2 = env.window.document.querySelector('dialog');
+        assert.equal(delDialog2.querySelector('input[type="checkbox"]').checked, false);
+        await click(env, env.current.modal.confirm, delDialog2);
+        assert.deepEqual(deletes, ['/api/logs/skin-1']);
+
+        // Confirm WITH "don't show again" checked deletes skin-2 and skips confirmation for skin-3.
+        await React.act(async () => { firstTrash().dispatchEvent(new env.window.MouseEvent('click', { bubbles: true })); });
+        const delDialog3 = env.window.document.querySelector('dialog');
+        await React.act(async () => { delDialog3.querySelector('input[type="checkbox"]').click(); });
+        await click(env, env.current.modal.confirm, delDialog3);
+        assert.deepEqual(deletes, ['/api/logs/skin-1', '/api/logs/skin-2']);
+        assert.equal(env.window.localStorage.getItem('collection_delete_skin_permanent_dismissed'), '1');
+
+        await React.act(async () => { firstTrash().dispatchEvent(new env.window.MouseEvent('click', { bubbles: true })); });
+        assert.equal(env.window.document.querySelector('dialog'), null, 'subsequent permanent skin delete skips dismissed dialog');
+        assert.deepEqual(deletes, ['/api/logs/skin-1', '/api/logs/skin-2', '/api/logs/skin-3']);
+
+        // Custom folder shortcut removal has its own independent dismissal key and still prompts first time.
+        await env.navigate('/skin/collection/42/42-true-1');
+        await React.act(async () => { firstTrash().dispatchEvent(new env.window.MouseEvent('click', { bubbles: true })); });
+        const folderDialog = env.window.document.querySelector('dialog');
+        assert.ok(folderDialog, 'custom folder shortcut removal still prompts independently');
+        await React.act(async () => { folderDialog.querySelector('input[type="checkbox"]').click(); });
+        await click(env, env.current.modal.confirm, folderDialog);
+        assert.equal(env.window.localStorage.getItem('collection_remove_skin_shortcut_dismissed'), '1');
+        assert.equal(deletes.at(-1), '/api/collections/items/item-1');
+
+        await React.act(async () => { firstTrash().dispatchEvent(new env.window.MouseEvent('click', { bubbles: true })); });
+        assert.equal(env.window.document.querySelector('dialog'), null, 'subsequent folder shortcut removal skips dismissed dialog');
+        assert.equal(deletes.at(-1), '/api/collections/items/item-2');
+    } finally { await env.close(); }
+});

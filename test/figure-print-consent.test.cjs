@@ -12,7 +12,7 @@ const compiled = build({
         export { FigurePrintOfferBadge } from './src/components/FigureDiscountBadge';
         export { default as en } from './src/constants/locales/en';
         export { default as zh } from './src/constants/locales/zh-hans';
-        export { FIGURE_PRINT_TERMS } from './src/constants/figurePrintTerms';`,
+        export { FIGURE_PRINT_TERMS, FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, TERMS_OF_SERVICE_VERSION } from './src/constants/figurePrintTerms';`,
         resolveDir: path.resolve(__dirname, '..'), loader: 'tsx' },
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
     supported: { 'dynamic-import': false },
@@ -33,8 +33,12 @@ async function withPage(options, check) {
     global.window = dom.window; global.document = dom.window.document; global.IS_REACT_ACT_ENVIRONMENT = true;
     dom.window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
     dom.window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
-    const downloads = [], requests = [], stored = [], generatedInfo = [], imageRequests = [];
-    dom.window.Storage.prototype.setItem = (...args) => stored.push(args);
+    const downloads = [], requests = [], stored = [], generatedInfo = [], imageRequests = [], navigations = [];
+    const originalSetItem = dom.window.Storage.prototype.setItem;
+    dom.window.Storage.prototype.setItem = function (...args) {
+        stored.push(args);
+        return originalSetItem.apply(this, args);
+    };
     const generation = deferred();
     const ids = ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg', 'shortConnector', 'longConnector'];
     let session = options.guest ? null : 'account-a';
@@ -80,30 +84,31 @@ async function withPage(options, check) {
                 disposeFigure() {}, exportPartStl: part => part,
             };
             if (name.endsWith('/print/download')) return { downloadUrl: (...args) => downloads.push(args) };
-            if (name === 'react-router-dom') return { useLocation: () => location, useNavigate: () => () => {},
+            if (name === 'react-router-dom') return { useLocation: () => location, useNavigate: () => (...args) => navigations.push(args),
                 Link: ({ to, children, state, ...props }) => React.createElement('a', { href: to, 'data-route-state': state ? JSON.stringify(state) : undefined, ...props }, children) };
             if (name === '@iconify/react') return { Icon: () => null };
             return require(name);
         },
     });
     const node = document.getElementById('root'); let root = createRoot(node);
-    const { FigurePrintPage, FIGURE_PRINT_TERMS } = module.exports;
+    const { FigurePrintPage, FIGURE_PRINT_TERMS, FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, TERMS_OF_SERVICE_VERSION } = module.exports;
     const current = module.exports[options.lang || 'en'];
     const render = () => React.act(async () => { root.render(React.createElement(options.badge ? module.exports.FigurePrintOfferBadge : FigurePrintPage, { current })); });
     const button = text => Array.from(document.querySelectorAll('button')).find(button => button.textContent === text || (text === current.figurePrint.commission && button.textContent.startsWith(text)));
     const click = element => { assert.ok(element, 'expected a clickable element'); return React.act(async () => element.click()); };
     try {
         await render();
-        await check({ node, downloads, requests, imageRequests, stored, generatedInfo, server, current, terms: FIGURE_PRINT_TERMS, button, click,
+        await check({ node, downloads, requests, imageRequests, stored, generatedInfo, navigations, server, current,
+            terms: FIGURE_PRINT_TERMS, noticeDismissedKey: FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, tosVersion: TERMS_OF_SERVICE_VERSION, button, click,
             modal: () => document.querySelector('dialog'),
             finish: () => React.act(async () => generation.resolve()), resolve: pending => React.act(async () => pending.resolve()),
             cancel: () => click(button(current.modal.cancel)),
+            confirmDownload: () => click(button(current.figurePrint.continueDownload)),
             switchAccount: account => React.act(async () => { session = account; listeners.forEach(listener => listener()); }),
             replaceSource: async () => { location.state = { textureUrl: 'data:image/png;base64,replacement' }; await render(); },
             navigate: async (search, state = null) => { location.search = search; location.state = state; await render(); },
             remount: async () => { await React.act(() => root.unmount()); root = createRoot(node); await render(); },
         });
-        assert.equal(stored.length, 0, 'acceptance must not be persisted in browser storage');
     } finally {
         await React.act(() => root.unmount());
         global.window = previous.window; global.document = previous.document; global.IS_REACT_ACT_ENVIRONMENT = previous.act;
@@ -139,7 +144,7 @@ for (const lang of ['zh', 'en']) {
             const models = env.node.querySelector('select');
             assert.equal(models.getAttribute('aria-label'), env.current.figurePrint.modelType);
             assert.equal(models.value, 'cute10');
-            assert.deepEqual(Array.from(models.options).map(option => option.textContent), ['CUTE-10cm']);
+            assert.deepEqual(Array.from(models.options).map(option => option.textContent), ['CUTE-10cm', 'STD-10cm']);
             assert.ok(env.requests.every(request => request.url.includes('/model-stock')), 'opening commissioning must not accept the download terms');
         });
     });
@@ -170,19 +175,37 @@ const publicSkin = {
     license: { public_license: 'cc-by-nc-4.0' },
 };
 
-test('print URLs carry the ID of public and private skins alike', () => {
+test('print URLs carry the ID of public and private skins alike and map MCModal modes to STD-10cm or CUTE-10cm', () => {
     const module = { exports: {} };
     const { buildSync } = require('esbuild');
     vm.runInNewContext(buildSync({
-        entryPoints: [path.resolve(__dirname, '../src/pages/figure/print/figureSource.ts')],
+        stdin: {
+            contents: `export { createFigureSource, figurePrintPath } from './src/pages/figure/print/figureSource';
+                export { getPrintModelForPreviewMode, getFigureModelFromSearch } from './src/pages/figure/print/figureModels';`,
+            resolveDir: path.resolve(__dirname, '..'),
+            loader: 'ts',
+        },
         bundle: true, write: false, platform: 'node', format: 'cjs',
-    }).outputFiles[0].text, { module, exports: module.exports });
-    const { createFigureSource, figurePrintPath } = module.exports;
+    }).outputFiles[0].text, { module, exports: module.exports, URLSearchParams });
+    const { createFigureSource, figurePrintPath, getPrintModelForPreviewMode, getFigureModelFromSearch } = module.exports;
     for (const is_public of [true, false, undefined, null]) {
-        assert.equal(figurePrintPath(createFigureSource({ ...publicSkin, is_public })), '/figure/3dprint?id=shared-skin');
+        const source = createFigureSource({ ...publicSkin, is_public });
+        assert.equal(figurePrintPath(source), '/figure/3dprint?id=shared-skin');
+        assert.equal(figurePrintPath(source, 'standard'), '/figure/3dprint?id=shared-skin&model=standard');
+        assert.equal(figurePrintPath(source, 'cute10'), '/figure/3dprint?id=shared-skin&model=cute10');
     }
+    assert.equal(getPrintModelForPreviewMode('plane'), 'standard');
+    assert.equal(getPrintModelForPreviewMode('voxel'), 'standard');
+    assert.equal(getPrintModelForPreviewMode('cute'), 'cute10');
+    assert.equal(getFigureModelFromSearch('?id=shared-skin&model=standard').id, 'standard');
+    assert.equal(getFigureModelFromSearch('?id=shared-skin&model=cute10').id, 'cute10');
+    assert.equal(getFigureModelFromSearch('?id=shared-skin').id, 'cute10');
+    assert.equal(getFigureModelFromSearch('?id=shared-skin&model=unknown').id, 'cute10');
     const modal = require('node:fs').readFileSync(path.resolve(__dirname, '../src/components/MCModal.tsx'), 'utf8');
-    assert.match(modal, /navigate\(figurePrintPath\(source\)\);/, 'the skin dialog opens the ID link without router state');
+    const modalPreview = require('node:fs').readFileSync(path.resolve(__dirname, '../src/components/MCModalPreview.tsx'), 'utf8');
+    assert.match(modal, /figurePrintPath\(figureSource,\s*getPrintModelForPreviewMode\(mode\)\)/, 'the skin dialog builds the ID + model print link');
+    assert.match(modal, /printHref=\{printHref\}/, 'the skin dialog passes printHref to MCModalPreview without router state');
+    assert.match(modalPreview, /<a[\s\S]*?href=\{printHref\}[\s\S]*?target="_blank"[\s\S]*?rel="noopener noreferrer"/, '3D Print opens in a new tab with noopener noreferrer');
 });
 
 for (const lang of ['zh', 'en']) test(`${lang}: a guest can open and refresh a shared print URL without navigation state`, async () => {
@@ -330,19 +353,73 @@ test('raw image URLs in the query cannot open a shared print preview', async () 
 });
 
 for (const lang of ['zh', 'en']) {
-    test(`${lang}: a signed-in account downloads every format directly, without a separate agreement step`, async () => {
+    test(`${lang}: signed-in users see a non-commercial TOS notice before downloading and can opt out with "don't show again"`, async () => {
         await withPage({ lang }, async env => {
             assert.equal(env.node.querySelector('a[href="/pro"]'), null);
             assert.ok(downloadButtons(env.node).every(button => button.disabled));
             await env.finish(); const buttons = downloadButtons(env.node); assert.equal(buttons.length, 10);
-            for (const button of buttons) { await env.click(button); assert.equal(env.modal(), null); }
+
+            // First click shows the non-commercial notice with TOS link and unchecked "don't show again".
+            await env.click(buttons[0]);
+            const dialog1 = env.modal();
+            assert.ok(dialog1, 'non-commercial notice dialog should open before download');
+            assert.ok(dialog1.textContent.includes(env.current.figurePrint.nonCommercialTitle));
+            assert.equal(dialog1.textContent.includes(env.current.figurePrintTerms.summary), false);
+            assert.equal(dialog1.textContent.includes(env.current.figurePrint.existingRights), false);
+            assert.ok(dialog1.textContent.includes(env.current.figurePrint.nonCommercialTosPrompt));
+            const tosLink = dialog1.querySelector(`a[href="${env.terms.path}"]`);
+            assert.ok(tosLink, 'notice must link to Terms of Service section');
+            assert.equal(tosLink.target, '_blank');
+            assert.equal(tosLink.rel, 'noopener noreferrer');
+            const checkbox1 = dialog1.querySelector('input[type="checkbox"]');
+            assert.ok(checkbox1, 'notice must offer a "don\'t show again" checkbox');
+            assert.equal(checkbox1.checked, false);
+            assert.equal(env.downloads.length, 0);
+
+            // Ticking "don't show again" and cancelling neither downloads nor persists the dismissal.
+            await env.click(checkbox1);
+            assert.equal(checkbox1.checked, true);
+            await env.cancel();
+            assert.equal(env.modal(), null);
+            assert.equal(env.downloads.length, 0);
+            assert.equal(env.stored.length, 0);
+
+            // Confirming without ticking "don't show again" downloads once without persisting dismissal.
+            await env.click(buttons[0]);
+            assert.equal(env.modal().querySelector('input[type="checkbox"]').checked, false);
+            await env.confirmDownload();
+            assert.equal(env.modal(), null);
+            assert.equal(env.downloads.length, 1);
+            assert.equal(env.stored.length, 0);
+            assert.ok(env.node.querySelector('a[href="/pro"]'));
+
+            // Second download still prompts because "don't show again" was not checked; checking it persists dismissal.
+            await env.click(buttons[1]);
+            const dialog2 = env.modal();
+            assert.ok(dialog2);
+            await env.click(dialog2.querySelector('input[type="checkbox"]'));
+            await env.confirmDownload();
+            assert.equal(env.modal(), null);
+            assert.equal(env.downloads.length, 2);
+            assert.deepEqual(env.stored, [[env.noticeDismissedKey, env.tosVersion]]);
+
+            // Remaining formats (STL, PNG, SVG) download immediately with no dialog.
+            for (const button of buttons.slice(2)) {
+                await env.click(button);
+                assert.equal(env.modal(), null);
+            }
             assert.equal(env.downloads.length, 10);
             assert.equal(env.downloads.filter(([, name]) => name.endsWith('.stl')).length, 8);
             assert.equal(env.downloads.filter(([, name]) => name.endsWith('.png')).length, 1);
             assert.equal(env.downloads.filter(([, name]) => name.endsWith('.svg')).length, 1);
-            assert.equal(env.node.querySelector('input[type="checkbox"]'), null);
-            assert.ok(env.node.querySelector('a[href="/pro"]'));
             assert.equal(env.requests.some(request => request.url.includes('figure_print_terms')), false);
+
+            // Reloading the page remembers "don't show again".
+            await env.remount();
+            await env.finish();
+            await env.click(downloadButtons(env.node)[0]);
+            assert.equal(env.modal(), null);
+            assert.equal(env.downloads.length, 11);
         });
     });
 }
@@ -355,6 +432,7 @@ test('guests can preview but must sign in before downloading; the notice has no 
         assert.equal(env.modal().querySelector(`a[href="${env.terms.path}"]`).target, '_blank');
         assert.ok(env.requests.every(request => request.url.includes('/model-stock'))); assert.equal(env.downloads.length, 0);
         await env.cancel(); assert.equal(env.modal(), null); assert.equal(env.downloads.length, 0);
+        assert.equal(env.stored.length, 0);
     });
 });
 for (const action of ['switchAccount', 'replaceSource']) {
@@ -363,6 +441,13 @@ for (const action of ['switchAccount', 'replaceSource']) {
             await env.finish(); await env.click(downloadButtons(env.node)[0]); assert.ok(env.modal());
             await env[action](action === 'switchAccount' ? 'account-b' : undefined);
             assert.equal(env.modal(), null); assert.equal(env.downloads.length, 0);
+        });
+    });
+    test(`${action} while the signed-in non-commercial notice is open cancels the pending download`, async () => {
+        await withPage({}, async env => {
+            await env.finish(); await env.click(downloadButtons(env.node)[0]); assert.ok(env.modal());
+            await env[action](action === 'switchAccount' ? 'account-b' : undefined);
+            assert.equal(env.modal(), null); assert.equal(env.downloads.length, 0); assert.equal(env.stored.length, 0);
         });
     });
 }
@@ -471,6 +556,8 @@ test('non-pro users see the Pro support prompt only after downloading and can di
         await env.finish();
         assert.equal(env.node.querySelector('a[href="/pro"]'), null);
         await env.click(downloadButtons(env.node)[0]);
+        assert.equal(env.node.querySelector('a[href="/pro"]'), null, 'Pro support prompt waits until download is confirmed');
+        await env.confirmDownload();
         assert.equal(env.downloads.length, 1);
         const proLink = env.node.querySelector('a[href="/pro"]');
         assert.ok(proLink, 'Pro support link should be present for non-pro user');
@@ -482,6 +569,7 @@ test('non-pro users see the Pro support prompt only after downloading and can di
         await env.click(dismissBtn);
         assert.equal(env.node.querySelector('a[href="/pro"]'), null, 'Prompt should be dismissed');
         await env.click(downloadButtons(env.node)[1]);
+        await env.confirmDownload();
         assert.equal(env.node.querySelector('a[href="/pro"]'), null, 'Further downloads should keep the prompt dismissed');
     });
 });
@@ -500,6 +588,7 @@ test('Pro members do not see the Pro support prompt banner', async () => {
     await withPage({ isPro: true }, async env => {
         await env.finish();
         await env.click(downloadButtons(env.node)[0]);
+        await env.confirmDownload();
         assert.equal(env.downloads.length, 1);
         assert.equal(env.node.querySelector('a[href="/pro"]'), null, 'Pro support link should NOT be present for Pro member');
         assert.ok(!env.node.textContent.includes(env.current.figurePrint.proSupportPrompt));
@@ -510,6 +599,7 @@ test('production orders do not display the Pro support banner', async () => {
     await withPage({ search: '?order=order-a&item=kit-a', isPro: false, server: { production: productionSource } }, async env => {
         await env.finish();
         await env.click(downloadButtons(env.node)[0]);
+        await env.confirmDownload();
         assert.equal(env.downloads.length, 1);
         assert.equal(env.node.querySelector('a[href="/pro"]'), null, 'Pro support link should NOT be present in production order view');
     });
@@ -542,4 +632,194 @@ for (const lang of ['en', 'zh']) test(`${lang}: the modal badge follows the save
         await React.act(async () => window.dispatchEvent(new window.Event('focus')));
         assert.equal(env.node.textContent, '');
     });
+});
+
+test('switching to STD-10cm disables commissioning without price, passes STD-10cm model metadata, and restores commissioning for CUTE-10cm', async () => {
+    const source = { id: 'skin123', name: 'Test skin', publisher: 'Sample maker', publisherId: 'maker456', parentId: '', publicLicense: '' };
+    await withPage({ source }, async env => {
+        await env.finish();
+        const select = env.node.querySelector('select');
+        assert.ok(select);
+        assert.deepEqual(Array.from(select.options, opt => [opt.value, opt.textContent]), [
+            ['cute10', 'CUTE-10cm'],
+            ['standard', 'STD-10cm'],
+        ]);
+        assert.equal(select.value, 'cute10');
+        const cuteBtn = env.button(env.current.figurePrint.commission);
+        assert.ok(cuteBtn, 'CUTE-10cm shows commission button');
+        assert.equal(cuteBtn.disabled, false, 'CUTE-10cm commission button is clickable');
+        assert.ok(cuteBtn.textContent.includes('$40 USD'), 'CUTE-10cm commission button shows price');
+        assert.equal(env.generatedInfo.at(-1).generatedModelType, 'cute10');
+        assert.equal(env.generatedInfo.at(-1).modelName, 'CUTE-10cm');
+
+        const nativeValueSetter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+        await React.act(async () => {
+            nativeValueSetter.call(select, 'standard');
+            select.dispatchEvent(new window.Event('change', { bubbles: true }));
+        });
+        assert.equal(select.value, 'standard');
+        assert.equal(env.node.textContent.includes(env.current.figurePrint.commissionIntro), true, 'STD-10cm keeps commission intro visible');
+        const stdBtn = env.button(env.current.figurePrint.commission);
+        assert.ok(stdBtn, 'STD-10cm keeps commission button visible');
+        assert.equal(stdBtn.disabled, true, 'STD-10cm disables commission button');
+        assert.equal(stdBtn.textContent, env.current.figurePrint.commission, 'STD-10cm omits price on disabled commission button');
+        assert.equal(env.node.querySelector('aside'), null);
+        assert.equal(env.generatedInfo.at(-1).generatedModelType, 'standard');
+        assert.equal(env.generatedInfo.at(-1).modelName, 'STD-10cm');
+
+        await React.act(async () => {
+            nativeValueSetter.call(select, 'cute10');
+            select.dispatchEvent(new window.Event('change', { bubbles: true }));
+        });
+        assert.equal(select.value, 'cute10');
+        const restoredBtn = env.button(env.current.figurePrint.commission);
+        assert.ok(restoredBtn);
+        assert.equal(restoredBtn.disabled, false, 'switching back to CUTE-10cm re-enables commission button');
+    });
+});
+
+test('query model=standard selects STD-10cm on load and syncs model changes, while model=cute10 selects CUTE-10cm', async () => {
+    await withPage({ guest: true, empty: true, search: '?id=shared-skin&model=standard', server: { skins: { 'shared-skin': { data: publicSkin } } } }, async env => {
+        await env.finish();
+        const select = env.node.querySelector('select');
+        assert.equal(select.value, 'standard');
+        const stdBtn = env.button(env.current.figurePrint.commission);
+        assert.ok(stdBtn);
+        assert.equal(stdBtn.disabled, true);
+        assert.equal(stdBtn.textContent, env.current.figurePrint.commission);
+        assert.equal(env.generatedInfo.at(-1).generatedModelType, 'standard');
+        assert.equal(env.generatedInfo.at(-1).modelName, 'STD-10cm');
+
+        await env.remount();
+        assert.equal(env.node.querySelector('select').value, 'standard');
+        assert.equal(env.generatedInfo.at(-1).generatedModelType, 'standard');
+
+        const nativeValueSetter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+        await React.act(async () => {
+            const currentSelect = env.node.querySelector('select');
+            nativeValueSetter.call(currentSelect, 'cute10');
+            currentSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
+        });
+        assert.equal(env.node.querySelector('select').value, 'cute10');
+        assert.equal(env.button(env.current.figurePrint.commission).disabled, false);
+        assert.deepEqual(JSON.parse(JSON.stringify(env.navigations.at(-1))), [{ search: '?id=shared-skin&model=cute10' }, { replace: true, state: null }]);
+
+        await env.navigate('?id=shared-skin&model=cute10');
+        assert.equal(env.node.querySelector('select').value, 'cute10');
+        assert.equal(env.generatedInfo.at(-1).generatedModelType, 'cute10');
+        assert.equal(env.generatedInfo.at(-1).modelName, 'CUTE-10cm');
+
+        await env.navigate('?id=shared-skin&model=standard');
+        assert.equal(env.node.querySelector('select').value, 'standard');
+        assert.equal(env.generatedInfo.at(-1).generatedModelType, 'standard');
+    });
+});
+
+test('query model=standard cannot override a historical cute7 production order', async () => {
+    const legacy = { ...productionSource, sticker_snapshot: { ...productionSource.sticker_snapshot, model_name: 'CUTE-7cm' } };
+    await withPage({ search: '?order=order-a&item=kit-a&model=standard', server: { production: legacy } }, async env => {
+        await env.finish();
+        assert.equal(env.node.querySelector('select').value, 'cute7');
+        assert.equal(env.node.querySelector('select').disabled, true);
+        assert.equal(env.generatedInfo.at(-1).generatedModelType, 'cute7');
+    });
+});
+
+test('MCModal builds new-tab STD-10cm links in plane/voxel modes and CUTE-10cm links in cute mode without router state', async () => {
+    const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
+    const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
+    global.window = dom.window; global.document = dom.window.document; global.IS_REACT_ACT_ENVIRONMENT = true;
+    let closedCount = 0;
+    let latestPreviewProps = null;
+    const modalBundle = await build({
+        entryPoints: [path.resolve(__dirname, '../src/components/MCModal.tsx')],
+        bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
+        external: ['react', 'react/jsx-runtime', 'react-dom', 'react-router-dom'],
+        plugins: [{ name: 'mcmodal-boundaries', setup(build) {
+            build.onResolve({ filter: /^(?:@iconify\/react|framer-motion)$|\/mcmodal\/useSkinDetails$|\/hooks\/(?:useCurrentUser|useAuthSession)$|(?:^\.\/|\/components\/)(?:MCModalSidebar|MCModalPreview|MCModalDropdown|Skin2DImg|SkinAvatarImage|GoogleSignInButton|LoadingPlaceholder|utils)$|\/utils\/(?:alert|api|date)$/ },
+                args => ({ path: args.path, external: true }));
+        } }],
+    });
+    const module = { exports: {} };
+    const langBundle = await build({
+        entryPoints: [path.resolve(__dirname, '../src/constants/locales/en.ts')],
+        bundle: true, write: false, platform: 'node', format: 'cjs',
+    });
+    const langMod = { exports: {} };
+    vm.runInNewContext(langBundle.outputFiles[0].text, { module: langMod, exports: langMod.exports });
+    vm.runInNewContext(modalBundle.outputFiles[0].text, {
+        module, exports: module.exports, console, document, URLSearchParams,
+        window: dom.window, localStorage: dom.window.localStorage,
+        Image: class { set src(_v) {} },
+        require(name) {
+            if (name === 'framer-motion') return {
+                AnimatePresence: ({ children }) => children,
+                motion: new Proxy({}, { get: () => ({ children, ...props }) => React.createElement('div', props, children) }),
+            };
+            if (name === '@iconify/react') return { Icon: () => null };
+            if (name.endsWith('/mcmodal/useSkinDetails')) return {
+                useSkinDetails: (initialItem, initialTextureUrl) => ({
+                    item: initialItem, setItem() {}, textureUrl: initialTextureUrl, setTextureUrl() {},
+                    isLoadingDetails: false, parentItem: null, isParentDeleted: false, isNotFound: false,
+                    derivedCount: 0, relatedCollectionsCount: 0, setRelatedCollectionsCount() {}, loadDetails: async () => {},
+                }),
+            };
+            if (name.endsWith('/hooks/useCurrentUser')) return { useCurrentUser: () => ({ user: null }) };
+            if (name.endsWith('/hooks/useAuthSession')) return { useAuthSession: () => null };
+            if (name.endsWith('/MCModalPreview')) return {
+                MCModalPreview: props => {
+                    latestPreviewProps = props;
+                    return React.createElement('div', null,
+                        React.createElement('a', { 'data-testid': 'print-link', href: props.printHref, target: '_blank', rel: 'noopener noreferrer' }, '3D PRINT'),
+                        React.createElement('a', { 'data-testid': 'origami-link', href: props.origamiHref, target: '_blank', rel: 'noopener noreferrer' }, 'ORIGAMI'),
+                    );
+                },
+            };
+            if (name.endsWith('/MCModalSidebar')) return { MCModalSidebar: () => null };
+            if (name.endsWith('/MCModalDropdown')) return { MCModalDropdown: () => null };
+            if (name.endsWith('/Skin2DImg')) return { Skin2DImg: () => null };
+            if (name.endsWith('/SkinAvatarImage')) return { SkinAvatarImage: () => null };
+            if (name.endsWith('/GoogleSignInButton')) return { GoogleSignInButton: () => null };
+            if (name.endsWith('/LoadingPlaceholder')) return { LoadingSpinner: () => null };
+            if (name.endsWith('/utils')) return { Skin2D: () => null, isSlim: () => false, convertSkinLayout: async x => x };
+            if (name.endsWith('/utils/alert')) return { showError() {} };
+            if (name.endsWith('/utils/api')) return { apiFetch: async () => ({ ok: false, json: async () => ({}) }), apiResponseJson: r => r.json() };
+            if (name.endsWith('/utils/date')) return { formatDate: () => '' };
+            return require(name);
+        },
+    });
+    const root = createRoot(document.getElementById('root'));
+    try {
+        await React.act(async () => {
+            root.render(React.createElement(module.exports.MCModal, {
+                item: publicSkin,
+                textureUrl: publicSkin.result,
+                closeModal: () => { closedCount += 1; },
+                current: langMod.exports.default,
+                embedded: true,
+            }));
+        });
+        assert.equal(latestPreviewProps.mode, 'cute');
+        assert.equal(latestPreviewProps.printHref, '/figure/3dprint?id=shared-skin&model=cute10');
+        assert.equal(latestPreviewProps.origamiHref, '/figure/origami?id=shared-skin&model=paper-cute-10cm');
+
+        await React.act(async () => { latestPreviewProps.setMode('plane'); });
+        assert.equal(latestPreviewProps.mode, 'plane');
+        assert.equal(latestPreviewProps.printHref, '/figure/3dprint?id=shared-skin&model=standard');
+        assert.equal(latestPreviewProps.origamiHref, '/figure/origami?id=shared-skin&model=paper-std-10cm');
+
+        await React.act(async () => { latestPreviewProps.setMode('voxel'); });
+        assert.equal(latestPreviewProps.mode, 'voxel');
+        assert.equal(latestPreviewProps.printHref, '/figure/3dprint?id=shared-skin&model=standard');
+        assert.equal(latestPreviewProps.origamiHref, '/figure/origami?id=shared-skin&model=paper-std-10cm');
+
+        await React.act(async () => { latestPreviewProps.setMode('cute'); });
+        assert.equal(latestPreviewProps.printHref, '/figure/3dprint?id=shared-skin&model=cute10');
+        assert.equal(latestPreviewProps.origamiHref, '/figure/origami?id=shared-skin&model=paper-cute-10cm');
+        assert.equal(closedCount, 0);
+    } finally {
+        await React.act(() => root.unmount());
+        global.window = previous.window; global.document = previous.document; global.IS_REACT_ACT_ENVIRONMENT = previous.act;
+        dom.window.close();
+    }
 });

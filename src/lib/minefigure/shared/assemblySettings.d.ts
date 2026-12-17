@@ -5,6 +5,7 @@ export interface AssemblySettings {
   holeDepths: Record<HoleId | JointId, number>;
   wideArmHoleDepthMm: number;
   stickerHoleAllowanceMm: number;
+  stickerAssemblyClearanceMm: number;
   torsoSideHoleTopDistanceMm: number;
   armHoleTopDistanceMm: number;
   torsoBottomHoleEdgeDistanceMm: number;
@@ -16,6 +17,7 @@ export interface AssemblyInput {
   holeDepths?: Partial<Record<HoleId | JointId, number>>;
   wideArmHoleDepthMm?: number;
   stickerHoleAllowanceMm?: number;
+  stickerAssemblyClearanceMm?: number;
   torsoSideHoleTopDistanceMm?: number;
   armHoleTopDistanceMm?: number;
   torsoBottomHoleEdgeDistanceMm?: number;

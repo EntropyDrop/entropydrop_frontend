@@ -20,8 +20,8 @@ interface MCModalPreviewProps {
     convertModel: (target: 'steve' | 'alex') => void;
     showModelTempNotice?: boolean;
     onEdit?: () => void;
-    onPrint?: () => void;
-    onOrigami?: () => void;
+    printHref?: string;
+    origamiHref?: string;
     downloadFilename?: string;
     current: LangData;
     fbxUrl?: string;
@@ -496,8 +496,8 @@ export function MCModalPreview({
     convertModel,
     showModelTempNotice,
     onEdit,
-    onPrint,
-    onOrigami,
+    printHref,
+    origamiHref,
     downloadFilename,
     current,
     fbxUrl,
@@ -704,30 +704,32 @@ export function MCModalPreview({
                             </button>
                         </div>
 
-                        {onPrint && (
+                        {printHref && (
                             <div className="bg-black/40 backdrop-blur-md p-1 border border-white/10 min-w-32">
-                                <button
-                                    type="button"
-                                    onClick={onPrint}
-                                    className="w-full px-2 py-1.5 bg-[#3c8527] hover:bg-[#4ea632] text-white font-pixel-hans text-[10px] uppercase flex items-center justify-center gap-1.5 cursor-pointer transition-colors group border-none outline-none"
+                                <a
+                                    href={printHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="w-full px-2 py-1.5 bg-[#3c8527] hover:bg-[#4ea632] text-white hover:text-white font-pixel-hans text-[10px] uppercase flex items-center justify-center gap-1.5 cursor-pointer transition-colors group no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                                 >
-                                    <Icon icon="pixelarticons:box" className="text-sm shrink-0" />
+                                    <Icon icon="pixelarticons:box" aria-hidden="true" className="text-sm shrink-0" />
                                     <span>{current.mcmodal?.print || '3D PRINT'}</span>
                                     <FigurePrintOfferBadge current={current} />
-                                </button>
+                                </a>
                             </div>
                         )}
 
-                        {onOrigami && (
+                        {origamiHref && (
                             <div className="bg-black/40 backdrop-blur-md p-1 border border-white/10 min-w-32">
-                                <button
-                                    type="button"
-                                    onClick={onOrigami}
-                                    className="w-full px-2 py-1.5 bg-[#a67332] hover:bg-[#be863d] text-white font-pixel-hans text-[10px] uppercase flex items-center justify-center gap-1.5 cursor-pointer transition-colors group border-none outline-none"
+                                <a
+                                    href={origamiHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="w-full px-2 py-1.5 bg-[#a67332] hover:bg-[#be863d] text-white hover:text-white font-pixel-hans text-[10px] uppercase flex items-center justify-center gap-1.5 cursor-pointer transition-colors group no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                                 >
-                                    <Icon icon="pixelarticons:scissors" className="text-sm shrink-0" />
+                                    <Icon icon="pixelarticons:scissors" aria-hidden="true" className="text-sm shrink-0" />
                                     <span>{current.mcmodal?.origami || 'ORIGAMI'}</span>
-                                </button>
+                                </a>
                             </div>
                         )}
 

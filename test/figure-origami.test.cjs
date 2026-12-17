@@ -42,6 +42,7 @@ const engineContext = {
     Blob,
     AbortController,
     DOMException,
+    URLSearchParams,
     URL: {
         createObjectURL(blob) {
             const url = `blob:origami-${++blobSeq}`;
@@ -860,12 +861,23 @@ test('route, navigation, sitemap, and MCModal entry use /figure/origami', () => 
     assert.match(sitemapSource, /'\/figure\/origami'/);
 
     const modalSource = fs.readFileSync(path.resolve(__dirname, '../src/components/MCModal.tsx'), 'utf8');
-    assert.match(modalSource, /navigate\(figureOrigamiPath\(source\)\);/);
+    const modalPreviewSource = fs.readFileSync(path.resolve(__dirname, '../src/components/MCModalPreview.tsx'), 'utf8');
+    assert.match(modalSource, /figureOrigamiPath\(figureSource,\s*getOrigamiModelForPreviewMode\(mode\)\)/);
+    assert.match(modalSource, /origamiHref=\{origamiHref\}/);
+    assert.match(modalPreviewSource, /<a[\s\S]*?href=\{origamiHref\}[\s\S]*?target="_blank"[\s\S]*?rel="noopener noreferrer"/);
 
-    assert.equal(
-        engine.figureOrigamiPath(engine.createFigureSource({ id: 'abc_123', name: 'Hero', is_public: true })),
-        '/figure/origami?id=abc_123',
-    );
+    const heroSource = engine.createFigureSource({ id: 'abc_123', name: 'Hero', is_public: true });
+    assert.equal(engine.figureOrigamiPath(heroSource), '/figure/origami?id=abc_123');
+    assert.equal(engine.figureOrigamiPath(heroSource, 'paper-std-10cm'), '/figure/origami?id=abc_123&model=paper-std-10cm');
+    assert.equal(engine.figureOrigamiPath(heroSource, 'paper-cute-10cm'), '/figure/origami?id=abc_123&model=paper-cute-10cm');
+    assert.equal(engine.getOrigamiModelForPreviewMode('plane'), 'paper-std-10cm');
+    assert.equal(engine.getOrigamiModelForPreviewMode('voxel'), 'paper-std-10cm');
+    assert.equal(engine.getOrigamiModelForPreviewMode('cute'), 'paper-cute-10cm');
+    assert.equal(engine.getOrigamiModelFromSearch('?id=abc_123&model=paper-cute-10cm').id, 'paper-cute-10cm');
+    assert.equal(engine.getOrigamiModelFromSearch('?id=abc_123&model=paper-std-10cm').id, 'paper-std-10cm');
+    assert.equal(engine.getOrigamiModelFromSearch('?id=abc_123&model=paper-cute-13cm').id, 'paper-cute-13cm');
+    assert.equal(engine.getOrigamiModelFromSearch('?id=abc_123&model=unknown').id, 'paper-std-10cm');
+    assert.equal(engine.getOrigamiModelFromSearch('?id=abc_123').id, 'paper-std-10cm');
 });
 
 const pageCompiled = build({
@@ -916,6 +928,7 @@ async function withOrigamiPage(options, check) {
     const requests = [];
     const generatedCalls = [];
     const previewPropsLog = [];
+    const navigations = [];
     let currentDeferred = deferred();
     let session = options.guest ? null : 'account-a';
     const listeners = new Set();
@@ -1043,7 +1056,7 @@ async function withOrigamiPage(options, check) {
             if (name === 'react-router-dom') {
                 return {
                     useLocation: () => location,
-                    useNavigate: () => () => {},
+                    useNavigate: () => (...args) => navigations.push(args),
                     Link: ({ to, children, state, ...props }) => React.createElement('a', { href: to, 'data-route-state': state ? JSON.stringify(state) : undefined, ...props }, children),
                 };
             }
@@ -1053,7 +1066,7 @@ async function withOrigamiPage(options, check) {
     });
 
     const node = document.getElementById('root');
-    const root = createRoot(node);
+    let root = createRoot(node);
     const { FigureOrigamiPage } = mod.exports;
     const current = mod.exports[options.lang || 'en'];
     const render = () => React.act(async () => { root.render(React.createElement(FigureOrigamiPage, { current })); });
@@ -1076,10 +1089,13 @@ async function withOrigamiPage(options, check) {
             requests,
             generatedCalls,
             previewPropsLog,
+            navigations,
             current,
             button,
             click,
             modal: () => document.querySelector('dialog'),
+            cancel: () => click(button(current.modal.cancel)),
+            confirmDownload: () => click(button(current.figurePrint.continueDownload)),
             finish: async () => {
                 const toResolve = currentDeferred;
                 currentDeferred = deferred();
@@ -1088,6 +1104,8 @@ async function withOrigamiPage(options, check) {
             selectModel: value => setSelect(node.querySelectorAll('header select')[0], value),
             selectLayer: value => setSelect(node.querySelectorAll('header select')[1], value),
             switchAccount: account => React.act(async () => { session = account; listeners.forEach(l => l()); }),
+            navigate: async (search, state = null) => { location.search = search; location.state = state; await render(); },
+            remount: async () => { await React.act(() => root.unmount()); root = createRoot(node); await render(); },
         });
     } finally {
         await React.act(() => root.unmount());
@@ -1103,8 +1121,11 @@ for (const lang of ['zh', 'en']) {
         const source = { id: 'skin123', name: 'Paper Knight', publisher: 'CraftMaker', publisherId: 'm1', parentId: '', publicLicense: 'CC BY-NC 4.0', isPublic: true };
         await withOrigamiPage({ lang, source }, async env => {
             assert.equal(env.node.querySelector('input[type="file"]'), null);
-            assert.equal(env.button(env.current.figurePrint.commission), undefined, 'no purchase/commission button');
-            assert.equal(env.node.textContent.includes(env.current.figurePrint.commissionIntro), false, 'no commission copy');
+            assert.equal(env.node.textContent.includes(env.current.figurePrint.commissionIntro), true, 'header shows commission intro');
+            const commissionBtn = env.button(env.current.figurePrint.commission);
+            assert.ok(commissionBtn, 'header shows Order a Figure Kit button');
+            assert.equal(commissionBtn.disabled, true, 'Order a Figure Kit button is disabled on origami page');
+            assert.equal(commissionBtn.textContent, env.current.figurePrint.commission, 'disabled button omits price');
             assert.equal(env.requests.some(r => r.url.includes('/model-stock') || r.url.includes('/production-source')), false, 'no store/order API calls');
 
             const selects = Array.from(env.node.querySelectorAll('header select'));
@@ -1150,8 +1171,34 @@ for (const lang of ['zh', 'en']) {
             assert.equal(stdDualTabs.length, 2);
             await env.click(stdDualTabs[1]);
             await env.click(env.button(`${env.current.figureOrigami.exportSvg} (2/2)`));
+            const firstNotice = env.modal();
+            assert.ok(firstNotice, 'non-commercial notice dialog opens before first origami download');
+            assert.ok(firstNotice.textContent.includes(env.current.figurePrint.nonCommercialTitle));
+            assert.equal(firstNotice.textContent.includes(env.current.figurePrintTerms.summary), false);
+            assert.equal(firstNotice.textContent.includes(env.current.figurePrint.existingRights), false);
+            assert.ok(firstNotice.textContent.includes(env.current.figurePrint.nonCommercialTosPrompt));
+            const tosLink = firstNotice.querySelector('a[href="/skin/tos#custom-product-files"]');
+            assert.ok(tosLink, 'origami notice links to Terms of Service');
+            assert.equal(tosLink.target, '_blank');
+            assert.equal(tosLink.rel, 'noopener noreferrer');
+            assert.equal(env.downloads.length, 0);
+            await env.cancel();
+            assert.equal(env.modal(), null);
+            assert.equal(env.downloads.length, 0);
+
+            // Confirm without checking "don't show again" -> downloads SVG, prompts again for PNG
+            await env.click(env.button(`${env.current.figureOrigami.exportSvg} (2/2)`));
+            await env.confirmDownload();
+            assert.equal(env.modal(), null);
+            assert.equal(env.downloads.length, 1);
+
+            // Check "don't show again" and confirm -> downloads PNG and skips notice for later downloads
             await env.click(env.button(`${env.current.figureOrigami.downloadSheet} (2/2)`));
-            assert.equal(env.modal(), null, 'signed-in users download directly');
+            const secondNotice = env.modal();
+            assert.ok(secondNotice, 'notice reappears until "don\'t show again" is checked');
+            await env.click(secondNotice.querySelector('input[type="checkbox"]'));
+            await env.confirmDownload();
+            assert.equal(env.modal(), null);
             assert.deepEqual(env.downloads.map(([, filename]) => filename), [
                 'PAPER-STD-10cm_DUAL_P2_overlay_supports_cut_fold_A4.svg',
                 'PAPER-STD-10cm_DUAL_P2_overlay_supports_A4.png',
@@ -1168,6 +1215,7 @@ for (const lang of ['zh', 'en']) {
             // Switch Model to PAPER-CUTE-10cm (while SINGLE) -> 2 base pages (Head & Torso + Limbs)
             await env.selectModel('paper-cute-10cm');
             await env.finish();
+            assert.equal(env.button(env.current.figurePrint.commission).disabled, true, 'Order a Figure Kit stays disabled even for PAPER-CUTE-10cm on origami page');
             const cuteSingleTabs = Array.from(env.node.querySelectorAll('[role="tab"]'));
             assert.deepEqual(
                 cuteSingleTabs.map(el => el.textContent),
@@ -1891,4 +1939,54 @@ test('OrigamiPreview paints numbered triangle markers onto 3D inner-layer skin t
     const singleRes = await runPreviewMarkerSpy(false);
     assert.equal(singleRes.closedTriangles.length, 0, 'SINGLE 3D preview draws zero triangle markers');
     assert.equal(singleRes.drawnLabels.length, 0, 'SINGLE 3D preview draws zero support numbers');
+});
+
+test('origami page reads ?model= query parameter on load, persists across remount, syncs manual changes, and updates on navigation', async () => {
+    const publicSkin = {
+        id: 'origami-skin',
+        name: 'Paper Hero',
+        is_public: true,
+        result: 'https://cdn.example.test/origami-skin.png',
+        creator: { id: 'maker1', username: 'CraftMaker' },
+    };
+    await withOrigamiPage({
+        guest: true,
+        empty: true,
+        search: '?id=origami-skin&model=paper-cute-10cm',
+        skins: { 'origami-skin': { data: publicSkin } },
+    }, async env => {
+        await env.finish();
+        assert.equal(env.node.querySelectorAll('header select')[0].value, 'paper-cute-10cm');
+        assert.equal(env.generatedCalls.at(-1).opts.modelId, 'paper-cute-10cm');
+        assert.equal(env.generatedCalls.at(-1).info.modelName, 'PAPER-CUTE-10cm · DUAL');
+
+        await env.remount();
+        await env.finish();
+        assert.equal(env.node.querySelectorAll('header select')[0].value, 'paper-cute-10cm');
+        assert.equal(env.generatedCalls.at(-1).opts.modelId, 'paper-cute-10cm');
+
+        await env.selectModel('paper-std-10cm');
+        await env.finish();
+        assert.equal(env.node.querySelectorAll('header select')[0].value, 'paper-std-10cm');
+        assert.equal(env.generatedCalls.at(-1).opts.modelId, 'paper-std-10cm');
+        assert.deepEqual(
+            JSON.parse(JSON.stringify(env.navigations.at(-1))),
+            [{ search: '?id=origami-skin&model=paper-std-10cm' }, { replace: true, state: null }],
+        );
+
+        await env.navigate('?id=origami-skin&model=paper-std-10cm');
+        await env.finish();
+        assert.equal(env.node.querySelectorAll('header select')[0].value, 'paper-std-10cm');
+        assert.equal(env.generatedCalls.at(-1).opts.modelId, 'paper-std-10cm');
+
+        await env.navigate('?id=origami-skin&model=paper-cute-10cm');
+        await env.finish();
+        assert.equal(env.node.querySelectorAll('header select')[0].value, 'paper-cute-10cm');
+        assert.equal(env.generatedCalls.at(-1).opts.modelId, 'paper-cute-10cm');
+
+        await env.navigate('?id=origami-skin&model=unknown-model');
+        await env.finish();
+        assert.equal(env.node.querySelectorAll('header select')[0].value, 'paper-std-10cm');
+        assert.equal(env.generatedCalls.at(-1).opts.modelId, 'paper-std-10cm');
+    });
 });

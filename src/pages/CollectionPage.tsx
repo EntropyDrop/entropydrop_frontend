@@ -6,6 +6,7 @@ import { PageContainer } from '../components/PageContainer';
 import { Footer } from '../components/Footer';
 import { Icon } from '@iconify/react'
 import { useState, useEffect, useRef, useCallback, useEffectEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
 import { type LangData } from '../constants/lang'
 import { SEO } from '../components/SEO'
@@ -18,6 +19,137 @@ import { apiFetch, apiResponseJson } from '../utils/api'
 import { CollectionUploadPicker } from '../components/CollectionUploadPicker'
 import { SkinAvatarImage } from '../components/SkinAvatarImage'
 
+
+const UPLOAD_LICENSE_DISMISSED_KEY = 'collection_upload_license_dismissed'
+const DELETE_SKIN_PERMANENT_DISMISSED_KEY = 'collection_delete_skin_permanent_dismissed'
+const REMOVE_SKIN_SHORTCUT_DISMISSED_KEY = 'collection_remove_skin_shortcut_dismissed'
+const REMOVE_LIKED_SKIN_DISMISSED_KEY = 'collection_remove_liked_skin_dismissed'
+
+function isCollectionPromptDismissed(key: string): boolean {
+    try {
+        return typeof localStorage !== 'undefined' && localStorage.getItem(key) === '1'
+    } catch {
+        return false
+    }
+}
+
+function dismissCollectionPrompt(key: string): void {
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(key, '1')
+        }
+    } catch {
+        // Ignore storage write errors (e.g. private browsing restrictions).
+    }
+}
+
+interface CollectionConfirmDialogProps {
+    title: string
+    message: string
+    dismissKey?: string
+    isUploadConfirmation: boolean
+    uploadPolicy: { ready: boolean; code: string }
+    current: LangData
+    onClose: () => void
+    onConfirm: () => void
+}
+
+function CollectionConfirmDialog({
+    title,
+    message,
+    dismissKey,
+    isUploadConfirmation,
+    uploadPolicy,
+    current,
+    onClose,
+    onConfirm,
+}: CollectionConfirmDialogProps) {
+    const dialogRef = useRef<HTMLDialogElement>(null)
+    const [dontShowAgain, setDontShowAgain] = useState(false)
+
+    useEffect(() => {
+        const element = dialogRef.current
+        if (!element) return
+        element.showModal()
+        return () => element.close()
+    }, [])
+
+    return createPortal(
+        <dialog
+            ref={dialogRef}
+            onCancel={event => {
+                event.preventDefault()
+                onClose()
+            }}
+            aria-labelledby="collection-confirm-title"
+            aria-describedby="collection-confirm-message"
+            className="m-auto w-[calc(100%-2rem)] max-w-sm max-h-[90dvh] overflow-y-auto bg-[#1a1a1a] border-2 border-white/10 p-6 text-white shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm z-[1000000]"
+        >
+            <div className="flex flex-col gap-5">
+                <h3 id="collection-confirm-title" className={`text-white text-xl m-0 ${current.fontClass}`}>
+                    {title}
+                </h3>
+
+                <p id="collection-confirm-message" className={`text-white/60 text-sm whitespace-pre-wrap m-0 ${current.fontClass}`}>
+                    {message}
+                </p>
+
+                {isUploadConfirmation && !uploadPolicy.ready && (
+                    <p
+                        role={uploadPolicy.code === 'unavailable' ? 'alert' : 'status'}
+                        className={`m-0 text-xs text-white/55 ${current.fontClass}`}
+                    >
+                        {uploadPolicy.code === 'unavailable'
+                            ? current.skinLicense.unavailableDescription
+                            : current.skinLicense.loading}
+                    </p>
+                )}
+
+                {dismissKey && (
+                    <label
+                        htmlFor="collection-confirm-dont-show-again"
+                        className={`inline-flex min-h-11 cursor-pointer select-none items-center gap-2.5 text-xs text-white/75 hover:text-white ${current.fontClass}`}
+                    >
+                        <input
+                            id="collection-confirm-dont-show-again"
+                            type="checkbox"
+                            checked={dontShowAgain}
+                            onChange={event => setDontShowAgain(event.target.checked)}
+                            className="m-0 h-4 w-4 shrink-0 cursor-pointer accent-[#4ea632] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#84c96b]"
+                        />
+                        <span>{current.figurePrint.dontShowAgain}</span>
+                    </label>
+                )}
+
+                <div className="flex gap-3 justify-end mt-1">
+                    <button
+                        type="button"
+                        autoFocus={!isUploadConfirmation}
+                        onClick={onClose}
+                        className={`px-4 py-2 text-white/40 hover:text-white text-xs cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${current.fontClass}`}
+                    >
+                        {current.modal.cancel}
+                    </button>
+                    <button
+                        type="button"
+                        autoFocus={isUploadConfirmation}
+                        onClick={() => {
+                            if (isUploadConfirmation && !uploadPolicy.ready) return
+                            if (dismissKey && dontShowAgain) dismissCollectionPrompt(dismissKey)
+                            onConfirm()
+                            onClose()
+                        }}
+                        disabled={isUploadConfirmation && !uploadPolicy.ready}
+                        className={`disabled:opacity-40 disabled:cursor-not-allowed px-6 py-2 bg-red-800 hover:bg-red-600 text-white border-2 border-black cursor-pointer text-xs transition-all active:translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${current.fontClass}`}
+                    >
+                        {current.modal.confirm}
+                    </button>
+                </div>
+            </div>
+        </dialog>,
+        document.body,
+    )
+}
 
 interface Collection {
     id: number | string
@@ -106,6 +238,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
         message: string;
         onConfirm: () => void;
         uploadIsPublic?: boolean;
+        dismissKey?: string;
     }>({ isOpen: false, title: '', message: '', onConfirm: () => { } })
     const isUploadConfirmation = confirmModal.uploadIsPublic !== undefined;
     const uploadPolicy = useSkinLicensePolicy({ operation: 'save',
@@ -555,7 +688,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
             showError(current.collection.privateQuotaExceeded);
             return;
         }
-        if (!collection.is_public) {
+        if (!collection.is_public || isCollectionPromptDismissed(UPLOAD_LICENSE_DISMISSED_KEY)) {
             void uploadConfirmedItem(file, collection);
             return;
         }
@@ -565,6 +698,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
             title: current.collection.uploadLicenseTitle,
             message: current.collection.uploadLicenseMessage,
             uploadIsPublic: true,
+            dismissKey: UPLOAD_LICENSE_DISMISSED_KEY,
             onConfirm: () => {
                 void uploadConfirmedItem(file, collection);
             }
@@ -701,28 +835,83 @@ export function CollectionPage({ current }: CollectionPageProps) {
         const pageToFetch = (items.length - 1 === 0 && itemPage > 1) ? itemPage - 1 : itemPage;
 
         if (currentCollection?.id === 'liked') {
+            const removeLikedItem = async () => {
+                try {
+                    const response = await apiFetch(`/api/like/${id}`, {
+                        method: 'POST'
+                    })
+                    if (response.ok) {
+                        fetchItems('liked', pageToFetch)
+                    }
+                } catch (e) {
+                    console.error('Failed to delete liked item', e)
+                }
+            }
+            if (isCollectionPromptDismissed(REMOVE_LIKED_SKIN_DISMISSED_KEY)) {
+                void removeLikedItem()
+                return
+            }
             const msg = current.collection.confirmRemoveLike
             setConfirmModal({
                 isOpen: true,
                 title: current.collection.confirmRemove,
                 message: msg,
-                onConfirm: async () => {
-                    try {
-                        const response = await apiFetch(`/api/like/${id}`, {
-                            method: 'POST'
-                        })
-                        if (response.ok) {
-                            fetchItems('liked', pageToFetch)
-                        }
-                    } catch (e) {
-                        console.error('Failed to delete liked item', e)
-                    }
-                }
+                dismissKey: REMOVE_LIKED_SKIN_DISMISSED_KEY,
+                onConfirm: removeLikedItem,
             })
             return
         }
 
         if (currentCollection?.id === 'creations_public' || currentCollection?.id === 'creations_private') {
+            const permanentlyDeleteSkin = async () => {
+                try {
+                    const response = await apiFetch(`/api/logs/${id}`, {
+                        method: 'DELETE'
+                    })
+                    if (!response.ok) {
+                        if (response.status === 403) {
+                            setTimeout(() => {
+                                setConfirmModal({
+                                    isOpen: true,
+                                    title: current.collection.deleteQuotaExceededTitle,
+                                    message: current.collection.deleteQuotaExceeded,
+                                    onConfirm: () => {
+                                        navigate('/pro');
+                                    }
+                                });
+                            }, 200);
+                            return;
+                        }
+                        const err = await apiResponseJson(response).catch(() => ({}));
+                        const isCdnPending = typeof err?.detail === 'string' && (
+                            err.detail.includes('CDN withdrawal is pending') ||
+                            err.detail.toLowerCase().includes('cdn')
+                        );
+                        if (isCdnPending) {
+                            window.dispatchEvent(new Event('user-updated'));
+                            if (currentCollection) {
+                                fetchItems(currentCollection.id, pageToFetch);
+                            }
+                            return;
+                        }
+                        alert(err.detail || err.error || current.common.requestFailed);
+                        return;
+                    }
+                    if (response.ok) {
+                        window.dispatchEvent(new Event('user-updated'));
+                        if (currentCollection) {
+                            fetchItems(currentCollection.id, pageToFetch);
+                        }
+                    }
+                } catch (e) {
+                    console.error('Failed to delete creation', e)
+                    alert(current.common.requestFailed)
+                }
+            }
+            if (isCollectionPromptDismissed(DELETE_SKIN_PERMANENT_DISMISSED_KEY)) {
+                void permanentlyDeleteSkin()
+                return
+            }
             const warnMsg = current.collection.confirmPermanentDelete + 
                 (!isPro ? current.collection.freeDeleteWarning : '');
             
@@ -730,75 +919,38 @@ export function CollectionPage({ current }: CollectionPageProps) {
                 isOpen: true,
                 title: current.collection.confirmDeleteTitle,
                 message: warnMsg,
-                onConfirm: async () => {
-                    try {
-                        const response = await apiFetch(`/api/logs/${id}`, {
-                            method: 'DELETE'
-                        })
-                        if (!response.ok) {
-                            if (response.status === 403) {
-                                setTimeout(() => {
-                                    setConfirmModal({
-                                        isOpen: true,
-                                        title: current.collection.deleteQuotaExceededTitle,
-                                        message: current.collection.deleteQuotaExceeded,
-                                        onConfirm: () => {
-                                            navigate('/pro');
-                                        }
-                                    });
-                                }, 200);
-                                return;
-                            }
-                            const err = await apiResponseJson(response).catch(() => ({}));
-                            const isCdnPending = typeof err?.detail === 'string' && (
-                                err.detail.includes('CDN withdrawal is pending') ||
-                                err.detail.toLowerCase().includes('cdn')
-                            );
-                            if (isCdnPending) {
-                                window.dispatchEvent(new Event('user-updated'));
-                                if (currentCollection) {
-                                    fetchItems(currentCollection.id, pageToFetch);
-                                }
-                                return;
-                            }
-                            alert(err.detail || err.error || current.common.requestFailed);
-                            return;
-                        }
-                        if (response.ok) {
-                            window.dispatchEvent(new Event('user-updated'));
-                            if (currentCollection) {
-                                fetchItems(currentCollection.id, pageToFetch);
-                            }
-                        }
-                    } catch (e) {
-                        console.error('Failed to delete creation', e)
-                        alert(current.common.requestFailed)
-                    }
-                }
+                dismissKey: DELETE_SKIN_PERMANENT_DISMISSED_KEY,
+                onConfirm: permanentlyDeleteSkin,
             })
             return
         }
 
         // Normal Collection Item deletion
+        const removeShortcutItem = async () => {
+            try {
+                const response = await apiFetch(`/api/collections/items/${id}`, {
+                    method: 'DELETE'
+                })
+                if (response.ok) {
+                    if (currentCollection) {
+                        fetchItems(currentCollection.id, pageToFetch)
+                    }
+                }
+            } catch (e) {
+                console.error('Failed to delete item', e)
+            }
+        }
+        if (isCollectionPromptDismissed(REMOVE_SKIN_SHORTCUT_DISMISSED_KEY)) {
+            void removeShortcutItem()
+            return
+        }
         const msg = current.collection.confirmRemoveShortcut
         setConfirmModal({
             isOpen: true,
             title: current.collection.confirmRemove,
             message: msg,
-            onConfirm: async () => {
-                try {
-                    const response = await apiFetch(`/api/collections/items/${id}`, {
-                        method: 'DELETE'
-                    })
-                    if (response.ok) {
-                        if (currentCollection) {
-                            fetchItems(currentCollection.id, pageToFetch)
-                        }
-                    }
-                } catch (e) {
-                    console.error('Failed to delete item', e)
-                }
-            }
+            dismissKey: REMOVE_SKIN_SHORTCUT_DISMISSED_KEY,
+            onConfirm: removeShortcutItem,
         })
     }
 
@@ -1782,46 +1934,17 @@ export function CollectionPage({ current }: CollectionPageProps) {
 
                 {/* Confirm Prompt Modal */}
                 {confirmModal.isOpen && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 pointer-events-auto">
-                        <div role="dialog" aria-modal="true" aria-label={confirmModal.title} className="w-full max-w-sm bg-[#1a1a1a] border-2 border-white/10 p-6 flex flex-col gap-6 shadow-2xl">
-                            <h3 className={`text-white text-xl m-0 ${current.fontClass}`}>
-                                {confirmModal.title}
-                            </h3>
-
-                            <p className={`text-white/60 text-sm whitespace-pre-wrap ${current.fontClass}`}>
-                                {confirmModal.message}
-                            </p>
-
-                            {isUploadConfirmation && !uploadPolicy.ready && (
-                                <p role={uploadPolicy.code === 'unavailable' ? 'alert' : 'status'}
-                                    className={`m-0 text-xs text-white/55 ${current.fontClass}`}>
-                                    {uploadPolicy.code === 'unavailable'
-                                        ? current.skinLicense.unavailableDescription
-                                        : current.skinLicense.loading}
-                                </p>
-                            )}
-
-                            <div className="flex gap-3 justify-end mt-1">
-                                <button
-                                    onClick={() => setConfirmModal({ ...confirmModal, isOpen: false })}
-                                    className={`px-4 py-2 text-white/40 hover:text-white text-xs cursor-pointer transition-colors ${current.fontClass}`}
-                                >
-                                    {current.modal.cancel}
-                                </button>
-                                <button
-                                    onClick={() => {
-                                        if (isUploadConfirmation && !uploadPolicy.ready) return;
-                                        confirmModal.onConfirm();
-                                        setConfirmModal({ ...confirmModal, isOpen: false });
-                                    }}
-                                    disabled={isUploadConfirmation && !uploadPolicy.ready}
-                                    className={`disabled:opacity-40 disabled:cursor-not-allowed px-6 py-2 bg-red-800 hover:bg-red-600 text-white border-2 border-black cursor-pointer text-xs transition-all active:translate-y-0.5 ${current.fontClass}`}
-                                >
-                                    {current.modal.confirm}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
+                    <CollectionConfirmDialog
+                        key={`${confirmModal.title}:${confirmModal.dismissKey || ''}`}
+                        title={confirmModal.title}
+                        message={confirmModal.message}
+                        dismissKey={confirmModal.dismissKey}
+                        isUploadConfirmation={isUploadConfirmation}
+                        uploadPolicy={uploadPolicy}
+                        current={current}
+                        onClose={() => setConfirmModal({ ...confirmModal, isOpen: false })}
+                        onConfirm={confirmModal.onConfirm}
+                    />
                 )}
                 <AnimatePresence>
                     {showShareToast && (
