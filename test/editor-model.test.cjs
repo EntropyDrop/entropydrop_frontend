@@ -33,6 +33,15 @@ vm.runInNewContext(code, {
     },
 });
 const { MinecraftCharacterInner, MC } = moduleRef.exports;
+const walkPoseModule = { exports: {} };
+vm.runInNewContext(
+    buildSync({
+        entryPoints: [path.resolve(__dirname, '../src/utils/mcWalkPose.ts')],
+        bundle: true, write: false, platform: 'node', format: 'cjs',
+    }).outputFiles[0].text,
+    { module: walkPoseModule, exports: walkPoseModule.exports, require },
+);
+const { computeStandardWalkPose } = walkPoseModule.exports;
 
 function findAll(node, predicate) {
     if (Array.isArray(node)) return node.flatMap(child => findAll(child, predicate));
@@ -410,4 +419,163 @@ test('3D color picker raycasts front-to-back through transparent/overlapping/Dou
     firePick(noHeadCtx, new THREE.Vector3(0, 15.5, 2.0));
     assert.equal(picked.at(-1).isOverlay, false);
     assert.ok(picked.at(-1).x >= 20 && picked.at(-1).x < 28 && picked.at(-1).y >= 20 && picked.at(-1).y < 32, 'ray skips hidden head and hits torso');
+});
+
+function mountAnimatedRig(node) {
+    const groups = [];
+    const build = (n) => {
+        if (!n || typeof n !== 'object') return null;
+        if (n.type === 'group') {
+            const group = new THREE.Group();
+            if (n.props.position) group.position.set(...n.props.position);
+            if (n.props.scale) {
+                if (Array.isArray(n.props.scale)) group.scale.set(...n.props.scale);
+                else group.scale.setScalar(n.props.scale);
+            }
+            if (typeof n.props.ref === 'function') n.props.ref(group);
+            else if (n.props.ref && typeof n.props.ref === 'object') n.props.ref.current = group;
+            groups.push(group);
+            const children = Array.isArray(n.props.children) ? n.props.children : [n.props.children];
+            for (const child of children.flat(Infinity)) {
+                const built = build(child);
+                if (built) group.add(built);
+            }
+            return group;
+        }
+        return null;
+    };
+    const root = build(node);
+    return { root, groups };
+}
+
+test('standard plane/voxel walk uses cute-inspired sway, grounded bob, outward ZYX arms, and anatomical shoulder pivots', () => {
+    // 1. Pure pose math checks across a full walk cycle for Steve and Alex.
+    for (const isAlex of [false, true]) {
+        const midStance = computeStandardWalkPose(0, isAlex, 10);
+        const rightForward = computeStandardWalkPose(Math.PI / 2, isAlex, 10);
+        const leftForward = computeStandardWalkPose((3 * Math.PI) / 2, isAlex, 10);
+
+        // Smooth vertical gait vault: higher at mid-stance than stride contact.
+        assert.ok(midStance.bodyPosY > 10.2 && midStance.bodyPosY < 10.5);
+        assert.ok(Math.abs(rightForward.bodyPosY - 10) < 1e-6);
+        assert.ok(Math.abs(leftForward.bodyPosY - 10) < 1e-6);
+
+        // Weight-shift roll and head counter-roll mirror cute mode's opposite signs.
+        assert.ok(rightForward.bodyRot[2] > 0);
+        assert.ok(rightForward.headRot[2] < 0);
+        assert.ok(Math.abs(rightForward.bodyRot[2] + leftForward.bodyRot[2]) < 1e-6);
+        assert.ok(Math.abs(rightForward.headRot[2] + leftForward.headRot[2]) < 1e-6);
+
+        // Contralateral limb swing with calmer amplitude than the legacy 0.8 rad march.
+        assert.ok(rightForward.leftLegRot[0] > 0.35 && rightForward.leftLegRot[0] < 0.6);
+        assert.ok(rightForward.rightLegRot[0] < -0.35 && rightForward.rightLegRot[0] > -0.6);
+        assert.ok(rightForward.leftArmRot[0] < -0.3 && rightForward.leftArmRot[0] > -0.55);
+        assert.ok(rightForward.rightArmRot[0] > 0.3 && rightForward.rightArmRot[0] < 0.55);
+        assert.equal(rightForward.leftArmRot[3], 'ZYX');
+        assert.equal(rightForward.rightArmRot[3], 'ZYX');
+        assert.ok(rightForward.leftArmRot[2] > 0.04 && rightForward.leftArmRot[2] < 0.1);
+        assert.ok(Math.abs(rightForward.leftArmRot[2] + rightForward.rightArmRot[2]) < 1e-6);
+
+        // Alex stance carries subtle leg turnout and stronger roll than Steve (like cute mode).
+        if (isAlex) {
+            assert.ok(rightForward.leftLegRot[1] > 0);
+            assert.ok(Math.abs(rightForward.leftLegRot[1] + rightForward.rightLegRot[1]) < 1e-6);
+        } else {
+            assert.equal(rightForward.leftLegRot[1], 0);
+            assert.equal(rightForward.rightLegRot[1], 0);
+        }
+
+        // Grounded foot stability: lowest foot point stays above the -8.0 shadow plane with tight vertical spread.
+        let minFootY = Infinity;
+        let maxFootY = -Infinity;
+        for (let step = 0; step < 64; step++) {
+            const phase = (step / 64) * Math.PI * 2;
+            const pose = computeStandardWalkPose(phase, isAlex, 10);
+            const legAngle = Math.abs(Math.sin(phase) * 0.5);
+            const reach = 12 * Math.cos(legAngle) + 2 * Math.sin(legAngle);
+            const footY = pose.bodyPosY - 6 - reach;
+            minFootY = Math.min(minFootY, footY);
+            maxFootY = Math.max(maxFootY, footY);
+        }
+        assert.ok(minFootY > -8.0, `feet must not sink below the shadow plane (got ${minFootY})`);
+        assert.ok(maxFootY - minFootY < 0.45, `feet should stay grounded with minimal bounce drift (got ${maxFootY - minFootY})`);
+    }
+    assert.ok(
+        computeStandardWalkPose(Math.PI / 2, true).bodyRot[2] > computeStandardWalkPose(Math.PI / 2, false).bodyRot[2],
+        'Slim (Alex) walk retains slightly livelier torso roll than Classic (Steve), matching cute mode',
+    );
+
+    // 2. Rig & useFrame integration for plane, voxel, and cute modes.
+    for (const mode of ['plane', 'voxel']) {
+        const texture = new THREE.Texture({ width: 64, height: 64, complete: false, slim: false });
+        const tree = MinecraftCharacterInner({ texture, mode, action: 'walk' });
+        const walkFrame = frameCallbacks.at(-1);
+        const { root } = mountAnimatedRig(tree);
+        const body = root.children[0];
+        const [, head, leftArm, rightArm, leftLeg, rightLeg] = body.children;
+
+        // Standard shoulder pivot sits 2 px below top of torso (y = 4) while rest arm bounds remain [0, 6] & [-6, 0].
+        assert.equal(leftArm.position.y, 4);
+        assert.equal(rightArm.position.y, 4);
+        assert.equal(leftArm.children[0].position.y, -1); // 4 + (-1) = 3 -> spans [0, 6]
+        assert.equal(leftArm.children[1].position.y, -4); // 4 + (-4) = 0 -> lower arm pivot at elbow y = 0
+
+        // Seed stale dance rotations on lower limbs and verify walk clears all four.
+        const leftLowArm = leftArm.children[1];
+        const rightLowArm = rightArm.children[1];
+        const leftLowLeg = leftLeg.children[1];
+        const rightLowLeg = rightLeg.children[1];
+        leftLowArm.rotation.set(0.5, 0.2, 0.1);
+        rightLowArm.rotation.set(-0.4, 0.1, 0.2);
+        leftLowLeg.rotation.set(0.6, 0, 0);
+        rightLowLeg.rotation.set(0.7, 0, 0);
+
+        // elapsed = PI / 10 -> t = PI -> phase = t * 0.5 = PI / 2 (peak stride)
+        walkFrame({ clock: { getElapsedTime: () => Math.PI / 10 } });
+        const expected = computeStandardWalkPose(Math.PI / 2, false, 10);
+        assert.ok(Math.abs(body.position.y - expected.bodyPosY) < 1e-6);
+        assert.ok(Math.abs(body.rotation.z - expected.bodyRot[2]) < 1e-6);
+        assert.ok(Math.abs(head.rotation.z - expected.headRot[2]) < 1e-6);
+        assert.equal(leftArm.rotation.order, 'ZYX');
+        assert.equal(rightArm.rotation.order, 'ZYX');
+        assert.ok(Math.abs(leftArm.rotation.x - expected.leftArmRot[0]) < 1e-6);
+        assert.ok(Math.abs(leftArm.rotation.z - expected.leftArmRot[2]) < 1e-6);
+        assert.ok(Math.abs(leftLeg.rotation.x - expected.leftLegRot[0]) < 1e-6);
+        assert.equal(leftLowArm.rotation.x, 0);
+        assert.equal(rightLowArm.rotation.x, 0);
+        assert.equal(leftLowLeg.rotation.x, 0);
+        assert.equal(rightLowLeg.rotation.x, 0);
+
+        // Verify idle resets all lower limbs (including lower legs) and Euler orders cleanly.
+        const idleTree = MinecraftCharacterInner({ texture, mode, action: 'idle' });
+        const idleFrame = frameCallbacks.at(-1);
+        const { root: idleRoot } = mountAnimatedRig(idleTree);
+        const idleBody = idleRoot.children[0];
+        const [, , idleLeftArm, , idleLeftLeg, idleRightLeg] = idleBody.children;
+        idleLeftArm.rotation.set(-0.4, 0, 0.06, 'ZYX');
+        idleLeftLeg.children[1].rotation.set(0.5, 0, 0);
+        idleRightLeg.children[1].rotation.set(0.5, 0, 0);
+        idleFrame({ clock: { getElapsedTime: () => 1.0 } });
+        assert.equal(idleBody.position.y, 10);
+        assert.equal(idleLeftArm.rotation.order, 'XYZ');
+        assert.equal(idleLeftArm.rotation.x, 0);
+        assert.equal(idleLeftArm.rotation.z, 0);
+        assert.equal(idleLeftLeg.children[1].rotation.x, 0);
+        assert.equal(idleRightLeg.children[1].rotation.x, 0);
+    }
+
+    // 3. Cute mode keeps its existing shoulder pivot and walk behavior unchanged.
+    const cuteTexture = new THREE.Texture({ width: 64, height: 64, complete: false, slim: true });
+    const cuteTree = MinecraftCharacterInner({ texture: cuteTexture, mode: 'cute', action: 'walk' });
+    const cuteFrame = frameCallbacks.at(-1);
+    const { root: cuteRoot } = mountAnimatedRig(cuteTree);
+    const cuteBody = cuteRoot.children[0];
+    const [, cuteHead, cuteLeftArm, , cuteLeftLeg] = cuteBody.children;
+    assert.ok(Math.abs(cuteLeftArm.position.y - 3.4) < 1e-6);
+    cuteLeftLeg.children[1].rotation.set(0.4, 0, 0);
+    cuteFrame({ clock: { getElapsedTime: () => Math.PI / 10 } });
+    assert.ok(Math.abs(cuteBody.position.y - 8.7) < 1e-6);
+    assert.ok(Math.abs(cuteBody.rotation.z - 0.06) < 1e-6);
+    assert.ok(Math.abs(cuteHead.rotation.z + 0.03) < 1e-6);
+    assert.equal(cuteLeftLeg.children[1].rotation.x, 0);
 });

@@ -4,12 +4,14 @@ import type { LangData } from '../../constants/lang'
 
 export interface SaveSuccessModalProps {
     current: LangData
+    isPublic: boolean
     onContinue: () => void
     onGoToCollections: () => void
 }
 
 export function SaveSuccessModal({
     current,
+    isPublic,
     onContinue,
     onGoToCollections,
 }: SaveSuccessModalProps) {
@@ -115,7 +117,7 @@ export function SaveSuccessModal({
             <div className="flex items-center gap-2.5">
                 <Icon icon="pixelarticons:check" className="text-lg text-[#84c96b] shrink-0" aria-hidden="true" />
                 <h1 id={titleId} className="m-0 text-base sm:text-lg font-semibold text-white text-balance">
-                    {current.edit.saveSuccess}
+                    {isPublic ? current.edit.publishSuccess : current.edit.privateSaveSuccess}
                 </h1>
             </div>
 

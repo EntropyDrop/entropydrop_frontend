@@ -728,6 +728,8 @@ export function createFigureStickerSheet(
     let unassignedPrinted = true
     const dirtyTracks = new Set<MeshColorTrack>()
     const identityQuat = new THREE.Quaternion()
+    const worldNormal = new THREE.Vector3()
+    const worldTargetQuat = new THREE.Quaternion()
     const p1 = new THREE.Vector3()
     const p2 = new THREE.Vector3()
     const p3 = new THREE.Vector3()
@@ -813,10 +815,14 @@ export function createFigureStickerSheet(
                 continue
             }
 
-            // Live world-local resting center on the target body part
-            p3.copy(patch.partPivot.position).add(patch.contentOffset).add(patch.patchCenter)
+            // Live world-local resting center & outward normal on the (possibly rotated) target body part
+            worldNormal.copy(patch.normal).applyQuaternion(patch.partPivot.quaternion)
+            p3.copy(patch.contentOffset)
+                .add(patch.patchCenter)
+                .applyQuaternion(patch.partPivot.quaternion)
+                .add(patch.partPivot.position)
             // Control point P1: peel straight UP (+Z) off the A4 sheet in a clear sweeping arc
-            const isBackFace = patch.normal.x < -0.5
+            const isBackFace = worldNormal.x < -0.5
             p1.copy(patch.sheetPos)
             if (isBackFace) {
                 p1.y += (patch.sheetPos.y >= 0 ? 1 : -1) * 4.5 * visualScale
@@ -826,12 +832,13 @@ export function createFigureStickerSheet(
                 patch.sheetPos.z + liftHeight + (patch.layer === 1 ? 1.2 * visualScale : 0),
                 THREE.MathUtils.lerp(patch.sheetPos.z + liftHeight, targetArcZ, isBackFace ? 0.85 : 0.45),
             )
-            // Control point P2: hover perpendicularly in front of the target 3D face along +normal
-            p2.copy(p3).addScaledVector(patch.normal, approachDist)
+            // Control point P2: hover perpendicularly in front of the target 3D face along +worldNormal
+            p2.copy(p3).addScaledVector(worldNormal, approachDist)
             if (p2.z < floorZ + 0.15) p2.z = floorZ + 0.15
 
             // Smooth cubic Bezier from P0 (A4 slot) -> P1 (peel up) -> P2 (face approach) -> P3 (flush press)
-            const t = seat
+            // Blend with accelerating magnetic pull right into contact (matches Blender v3 flight curve)
+            const t = Math.min(1, 0.72 * seat + 0.28 * Math.pow(seat, 2.2))
             const omt = 1 - t
             const b0 = omt * omt * omt
             const b1 = 3 * omt * omt * t
@@ -844,8 +851,9 @@ export function createFigureStickerSheet(
             )
 
             // Rotate and expand smoothly from A4 sheet scale to exact 1:1 3D face placement before final press
-            const orientT = smoothWindow(t, 0.08, 0.78)
-            patch.holder.quaternion.copy(identityQuat).slerp(patch.targetQuat, orientT)
+            const orientT = smoothWindow(seat, 0.08, 0.78)
+            worldTargetQuat.copy(patch.partPivot.quaternion).multiply(patch.targetQuat)
+            patch.holder.quaternion.copy(identityQuat).slerp(worldTargetQuat, orientT)
             patch.holder.scale.setScalar(THREE.MathUtils.lerp(patch.sheetScale, 1, orientT))
         }
 

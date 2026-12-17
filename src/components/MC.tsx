@@ -8,6 +8,7 @@ import { OrbitControls, useTexture, Stage, useFBX, useAnimations } from '@react-
 import { ensureSkinVoxelModeConsistency, isSlim } from './utils';
 import { EditorLighting } from './EditorLighting';
 import { createVoxelGeometry } from '../utils/voxelGeometry';
+import { computeStandardWalkPose, STANDARD_SHOULDER_PIVOT_OFFSET } from '../utils/mcWalkPose';
 import { useCanvasContextHandlers } from '../hooks/useCanvasContextHandlers';
 
 const CUTE_BODY_WIDTH = 8;
@@ -1121,7 +1122,8 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
                 headScale: [1, 1, 1] as [number, number, number],
                 armScale: [1, 1, 1] as [number, number, number],
                 legScale: [1, 1, 1] as [number, number, number],
-                shoulderPosY: 6,
+                shoulderPosY: 6 - STANDARD_SHOULDER_PIVOT_OFFSET,
+                shoulderPivotOffset: STANDARD_SHOULDER_PIVOT_OFFSET,
                 shoulderPosX: armConfig.armPositionX,
                 hipPosY: -6,
                 hipPosX: 2,
@@ -1139,6 +1141,7 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
             armScale: [cuteLimbScale, cuteLimbScale, slimDanceArms ? cuteLimbScale : 1] as [number, number, number],
             legScale: [cuteLimbScale, cuteLimbScale, 1] as [number, number, number],
             shoulderPosY: CUTE_BODY_HEIGHT * cuteLimbScale / 2,
+            shoulderPivotOffset: 0,
             // Account for the rotated arm's width so its inner side follows the torso.
             shoulderPosX: shoulderHalfWidth + armHalfWidth / Math.cos(CUTE_ARM_TILT),
             hipPosY: -3.4,
@@ -1165,6 +1168,8 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
                 setRot('right_low_arm', 0, 0, 0);
                 setRot('left_leg', 0, isAlex ? 0.04 : 0, 0);
                 setRot('right_leg', 0, isAlex ? -0.04 : 0, 0);
+                setRot('left_low_leg', 0, 0, 0);
+                setRot('right_low_leg', 0, 0, 0);
                 setRot('head', 0, 0, headTilt);
                 setRot('body', 0, 0, 0);
                 if (refs['body']) {
@@ -1177,10 +1182,12 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
                 setRot('right_low_arm', 0, 0, 0);
                 setRot('left_leg', 0, 0, 0);
                 setRot('right_leg', 0, 0, 0);
+                setRot('left_low_leg', 0, 0, 0);
+                setRot('right_low_leg', 0, 0, 0);
                 setRot('head', 0, 0, 0);
                 setRot('body', 0, 0, 0);
                 if (refs['body']) {
-                    refs['body'].position.set(0, 10, 0);
+                    refs['body'].position.set(0, cuteConfig.bodyPosY, 0);
                 }
             }
             if (characterRef.current) {
@@ -1199,23 +1206,27 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
                 setRot('right_low_arm', 0, 0, 0);
                 setRot('left_leg', swing, isAlex ? 0.04 : 0, 0);
                 setRot('right_leg', -swing, isAlex ? -0.04 : 0, 0);
+                setRot('left_low_leg', 0, 0, 0);
+                setRot('right_low_leg', 0, 0, 0);
                 setRot('head', 0, 0, -roll * 0.5);
                 setRot('body', 0, 0, roll);
                 if (refs['body']) {
                     refs['body'].position.set(0, cuteConfig.bodyPosY + bob, 0);
                 }
             } else {
-                const swing = Math.sin(t * 0.5) * 0.8;
-                setRot('left_arm', -swing, 0, 0);
-                setRot('right_arm', swing, 0, 0);
+                const pose = computeStandardWalkPose(t * 0.5, isAlex, cuteConfig.bodyPosY);
+                setRot('left_arm', ...pose.leftArmRot);
+                setRot('right_arm', ...pose.rightArmRot);
                 setRot('left_low_arm', 0, 0, 0);
                 setRot('right_low_arm', 0, 0, 0);
-                setRot('left_leg', swing, 0, 0);
-                setRot('right_leg', -swing, 0, 0);
-                setRot('head', 0, 0, 0);
-                setRot('body', 0, 0, 0);
+                setRot('left_leg', ...pose.leftLegRot);
+                setRot('right_leg', ...pose.rightLegRot);
+                setRot('left_low_leg', 0, 0, 0);
+                setRot('right_low_leg', 0, 0, 0);
+                setRot('head', ...pose.headRot);
+                setRot('body', ...pose.bodyRot);
                 if (refs['body']) {
-                    refs['body'].position.set(0, 10, 0);
+                    refs['body'].position.set(0, pose.bodyPosY, 0);
                 }
             }
             if (characterRef.current) {
@@ -1272,7 +1283,7 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
 
                 {/* Left Arm & Left Lower Arm */}
                 <group ref={setPartRef('left_arm')} position={[cuteConfig.shoulderPosX, cuteConfig.shoulderPosY, 0]} scale={cuteConfig.armScale} visible={visibleParts.leftArm !== false}>
-                    <group position={[0, -armSegmentHeight / 2, 0]}>
+                    <group position={[0, cuteConfig.shoulderPivotOffset - armSegmentHeight / 2, 0]}>
                         <mesh castShadow={litMaterials} receiveShadow={litMaterials} material={charData.mats.leftArm} {...pointerHandlers('leftArm', false)}>
                             <boxGeometry args={[charData.armWidth, armSegmentHeight, charData.armDepth]} />
                             {showEdges && (
@@ -1288,7 +1299,7 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
                         )}
                     </group>
                     {!useUnifiedArms && (
-                        <group ref={setPartRef('left_low_arm')} position={[0, isCute ? -4 : -6, 0]}>
+                        <group ref={setPartRef('left_low_arm')} position={[0, isCute ? -4 : cuteConfig.shoulderPivotOffset - 6, 0]}>
                             <group position={[0, isCute ? -1.95 : -2.95, 0]}>
                                 <mesh castShadow={litMaterials} receiveShadow={litMaterials} material={charData.mats.leftArmLow} {...pointerHandlers('leftArmLow', false)}>
                                     <boxGeometry args={[charData.armWidth + 0.002, isCute ? 4 : 6, charData.armDepth + 0.002]} />
@@ -1310,7 +1321,7 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
 
                 {/* Right Arm & Right Lower Arm */}
                 <group ref={setPartRef('right_arm')} position={[-cuteConfig.shoulderPosX, cuteConfig.shoulderPosY, 0]} scale={cuteConfig.armScale} visible={visibleParts.rightArm !== false}>
-                    <group position={[0, -armSegmentHeight / 2, 0]}>
+                    <group position={[0, cuteConfig.shoulderPivotOffset - armSegmentHeight / 2, 0]}>
                         <mesh castShadow={litMaterials} receiveShadow={litMaterials} material={charData.mats.rightArm} {...pointerHandlers('rightArm', false)}>
                             <boxGeometry args={[charData.armWidth, armSegmentHeight, charData.armDepth]} />
                             {showEdges && (
@@ -1326,7 +1337,7 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
                         )}
                     </group>
                     {!useUnifiedArms && (
-                        <group ref={setPartRef('right_low_arm')} position={[0, isCute ? -4 : -6, 0]}>
+                        <group ref={setPartRef('right_low_arm')} position={[0, isCute ? -4 : cuteConfig.shoulderPivotOffset - 6, 0]}>
                             <group position={[0, isCute ? -1.95 : -2.95, 0]}>
                                 <mesh castShadow={litMaterials} receiveShadow={litMaterials} material={charData.mats.rightArmLow} {...pointerHandlers('rightArmLow', false)}>
                                     <boxGeometry args={[charData.armWidth + 0.002, isCute ? 4 : 6, charData.armDepth + 0.002]} />

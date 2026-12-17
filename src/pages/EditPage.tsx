@@ -218,8 +218,9 @@ export function EditPage({ current }: EditPageProps) {
     });
     const [showOverlay, setShowOverlay] = useState(true);
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-    const [isSavingToCreation, setIsSavingToCreation] = useState(false);
-    const [showSaveSuccessModal, setShowSaveSuccessModal] = useState(false);
+    const [savingTarget, setSavingTarget] = useState<'public' | 'private' | null>(null);
+    const [savedSuccessMode, setSavedSuccessMode] = useState<'public' | 'private' | null>(null);
+    const isSavingToCreation = savingTarget !== null;
     const importRequestRef = useRef(0);
     const [pendingImport, setPendingImport] = useState<{ image: HTMLImageElement; requestId: number; name: string } | null>(null);
     const { saveLicensePreview, isProUser, parentIsPrivate } = useSaveLicensePreview(parentSkinId);
@@ -394,10 +395,10 @@ export function EditPage({ current }: EditPageProps) {
         const canvas = canvasRef.current;
         if (!canvas || !isSaveLicenseReady || (isPublic ? sourceIsPrivate : !isProUser)) return;
 
-        setIsSavingToCreation(true);
+        setSavingTarget(isPublic ? 'public' : 'private');
         canvas.toBlob(async (blob) => {
             if (!blob) {
-                setIsSavingToCreation(false);
+                setSavingTarget(null);
                 return;
             }
             const formData = new FormData();
@@ -418,17 +419,17 @@ export function EditPage({ current }: EditPageProps) {
                     body: formData
                 });
                 if (res.ok) {
-                    setShowSaveSuccessModal(true);
+                    setSavedSuccessMode(isPublic ? 'public' : 'private');
                     setIsDropdownOpen(false);
                 } else {
-                    showError(current.edit.saveFailed);
+                    showError(isPublic ? current.edit.publishFailed : current.edit.saveFailed);
                 }
             } catch (e) {
                 console.error(e);
-                showError(current.edit.saveFailed);
+                showError(isPublic ? current.edit.publishFailed : current.edit.saveFailed);
             } finally {
 
-                setIsSavingToCreation(false);
+                setSavingTarget(null);
             }
         }, 'image/png');
     };
@@ -912,6 +913,7 @@ export function EditPage({ current }: EditPageProps) {
     const isSaveLicenseReady = saveLicensePreview !== 'loading' && saveLicensePreview !== 'unavailable';
     const isPublicSaveDisabled = isSavingToCreation || sourceIsPrivate || !isSaveLicenseReady;
     const isPrivateSaveDisabled = isSavingToCreation || !isProUser || !isSaveLicenseReady;
+    const primaryActionLabel = sourceIsPrivate ? current.edit.collect : current.edit.publish;
 
     return (
         <PageContainer
@@ -1234,17 +1236,17 @@ export function EditPage({ current }: EditPageProps) {
                                                 <button
                                                     onClick={() => setIsDropdownOpen(prev => !prev)}
                                                     className={`p-1.5 px-2.5 bg-[#e09f3e] hover:bg-[#9e2a2b] text-white border border-black cursor-pointer flex items-center gap-1.5 transition-colors active:translate-y-px ${current.fontClass}`}
-                                                    title={current.edit.collect}
+                                                    title={primaryActionLabel}
                                                 >
-                                                    <Icon icon="pixelarticons:bookmark" className="text-sm" />
-                                                    <span className="text-[11px] font-bold">{current.edit.collect}</span>
+                                                    <Icon icon={sourceIsPrivate ? 'pixelarticons:lock' : 'pixelarticons:cloud-upload'} className="text-sm" />
+                                                    <span className="text-[11px] font-bold">{primaryActionLabel}</span>
                                                 </button>
 
                                                 {isDropdownOpen && (
                                                     <div className="absolute top-full right-0 mt-1 z-30 bg-[#121212] border border-white/10 p-2 flex flex-col gap-1 w-64 max-h-[calc(100dvh-15rem)] overflow-y-auto shadow-lg">
                                                         <div className="flex flex-col gap-2 p-1">
                                                             <div className="text-[10px] text-white/60 pb-1 border-b border-white/5 mb-1 font-pixel-hans">
-                                                                {current.edit.saveToCreations}
+                                                                {sourceIsPrivate ? current.edit.saveToPrivateCreations : current.edit.publishOrSave}
                                                             </div>
                                                             <label className={`flex flex-col gap-1.5 text-xs text-white/70 ${current.fontClass}`}>
                                                                 {current.edit.nameLabel}
@@ -1264,7 +1266,7 @@ export function EditPage({ current }: EditPageProps) {
                                                                     : 'cursor-pointer bg-[#3c8527]/20 border border-[#3c8527]/40 hover:bg-[#3c8527]/40 text-white/80'
                                                                     }`}
                                                             >
-                                                                <Icon icon="pixelarticons:folder" className="text-[#4ea632]" />
+                                                                <Icon icon="pixelarticons:globe" className="text-[#4ea632]" />
                                                                 <span className={current.fontClass}>{current.edit.saveAsPublic}</span>
                                                             </button>
                                                             {sourceIsPrivate && (
@@ -1280,7 +1282,7 @@ export function EditPage({ current }: EditPageProps) {
                                                                     : 'cursor-pointer bg-white/5 border-white/10 text-white/80 hover:bg-white/10'
                                                                     }`}
                                                             >
-                                                                <Icon icon="pixelarticons:folder" className="text-white/60" />
+                                                                <Icon icon="pixelarticons:lock" className="text-white/60" />
                                                                 <span className={current.fontClass}>{current.edit.saveAsPrivate}</span>
                                                                 <span className="ml-auto px-1 py-0.5 border border-amber-400/40 bg-amber-500/10 text-amber-300 text-[8px] font-pixel-hans">PRO</span>
                                                             </button>
@@ -1289,7 +1291,7 @@ export function EditPage({ current }: EditPageProps) {
                                                                     {current.edit.privateProRequired}
                                                                 </div>
                                                             )}
-                                                            {isSavingToCreation && <div className="text-[9px] text-white/40 text-center animate-pulse">{current.edit.saving}</div>}
+                                                            {isSavingToCreation && <div className="text-[9px] text-white/40 text-center animate-pulse">{savingTarget === 'public' ? current.edit.publishing : current.edit.saving}</div>}
                                                         </div>
                                                     </div>
                                                 )}
@@ -1447,12 +1449,13 @@ export function EditPage({ current }: EditPageProps) {
                     confirmText={current.edit.confirmImport}
                     onClose={() => { importRequestRef.current += 1; setPendingImport(null); }}
                     onConfirm={confirmImport} />
-                {showSaveSuccessModal && (
+                {savedSuccessMode && (
                     <SaveSuccessModal
                         current={current}
-                        onContinue={() => setShowSaveSuccessModal(false)}
+                        isPublic={savedSuccessMode === 'public'}
+                        onContinue={() => setSavedSuccessMode(null)}
                         onGoToCollections={() => {
-                            setShowSaveSuccessModal(false);
+                            setSavedSuccessMode(null);
                             navigate('/skin/collection');
                         }}
                     />

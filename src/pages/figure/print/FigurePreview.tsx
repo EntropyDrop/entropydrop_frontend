@@ -7,6 +7,7 @@ import type { LangData } from '../../../constants/lang'
 import { ARM_TUBE_LENGTH_MM, createAssemblyPreview, type AssemblyItem } from './explodedView'
 import { isStickerPartId } from './previewStickers'
 import { sampleFigureAssemblyProgress } from './figureAssemblyAnimation'
+import { STD10_SHOWCASE_CYCLE_MS, STD10_VIRTUAL_FRAMES } from './std10Showcase'
 import { projectHeightRuler } from './heightRuler'
 import { DEFAULT_PRINT_MODEL, getPrintModelProfile, type PrintModelType } from './figureModels'
 
@@ -93,6 +94,13 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
             assembly.setAnimationProgress(sampleP)
             figureEnvelopeBounds.union(computePartsBounds(scratchBounds))
         }
+        if (assembly.hasArticulatedShowcase) {
+            // Also envelope grounded articulation poses (arm raise F170, forward stride F204, opposite stride F244, hero pose F286)
+            for (const sampleFrame of [170, 204, 244, 286]) {
+                assembly.setShowcaseTime((sampleFrame / STD10_VIRTUAL_FRAMES) * STD10_SHOWCASE_CYCLE_MS, false)
+                figureEnvelopeBounds.union(computePartsBounds(scratchBounds))
+            }
+        }
         assembly.setAnimationProgress(0)
         world.updateMatrixWorld(true)
         const sheetBounds = new THREE.Box3()
@@ -174,8 +182,17 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
             currentRulerOpacity = stage.rulerOpacity
         }
 
+        const applyDemoFrame = (ms: number, reduced: boolean) => {
+            if (assembly.hasArticulatedShowcase) {
+                const { rulerOpacity } = assembly.setShowcaseTime(ms, reduced)
+                currentRulerOpacity = rulerOpacity
+            } else {
+                applyBuildProgress(sampleFigureAssemblyProgress(ms, reduced))
+            }
+        }
+
         const render = () => {
-            assembly.updateGuides()
+            if (assembly.guides.visible) assembly.updateGuides()
             lightRig.position.copy(cameraCenter)
             lightRig.quaternion.copy(camera.quaternion)
             renderer.render(scene, camera)
@@ -281,8 +298,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
                 elapsedMs += Math.min(Math.max(0, nowMs - lastFrameMs), 100)
             }
             lastFrameMs = nowMs
-            const p = sampleFigureAssemblyProgress(elapsedMs, reducedMotion)
-            applyBuildProgress(p)
+            applyDemoFrame(elapsedMs, reducedMotion)
             render()
             rafId = window.requestAnimationFrame(tick)
         }
@@ -290,7 +306,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
         const startLoop = (resetElapsed: boolean) => {
             cancelLoop()
             if (resetElapsed) elapsedMs = 0
-            applyBuildProgress(sampleFigureAssemblyProgress(elapsedMs, reducedMotion))
+            applyDemoFrame(elapsedMs, reducedMotion)
             render()
             if (!isDocumentHidden()) {
                 rafId = window.requestAnimationFrame(tick)
@@ -334,7 +350,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
 
         // Initialize initial pose before first resize/frame
         if (assemblyDemoActiveRef.current) {
-            applyBuildProgress(0)
+            applyDemoFrame(0, reducedMotion)
         } else {
             applyBuildProgress(1)
         }

@@ -61,9 +61,10 @@ async function mount({ isPro = true, parent = null, previewFails = false, confir
                 data = { id: 'saved' };
             } else if (url.pathname === '/api/licenses/preview') {
                 if (previewFails) return new Response('{}', { status: 403 });
-                data = { code: parent ? (String(parent.creator.id) === '42' ? parent.license.code : 'cc-by-nc-4.0')
+                const activeParent = url.searchParams.get('parent') ? parent : null;
+                data = { code: activeParent ? (String(activeParent.creator.id) === '42' ? activeParent.license.code : 'cc-by-nc-4.0')
                     : url.searchParams.get('source_rights') === 'original' ? 'original-work' : 'source-license',
-                    is_pro: isPro, parent_is_private: parent?.is_public === false, public_license: 'cc-by-nc-4.0' };
+                    is_pro: isPro, parent_is_private: activeParent?.is_public === false, public_license: 'cc-by-nc-4.0' };
             } else data = url.pathname === '/api/users/me' ? { id: '42', is_pro: isPro } : parent;
             return new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
         },
@@ -125,13 +126,17 @@ for (const isPro of [false, true]) {
     test(`editor public imports preserve source rights for ${isPro ? 'Pro' : 'Free'} accounts`, async () => {
         const env = await mount({ isPro });
         try {
-            await click(env, env.current.edit.collect);
+            const trigger = [...env.node.querySelectorAll('button')].find(button => button.title === env.current.edit.publish);
+            assert.ok(trigger, 'Shows Publish button for non-private sources');
+            assert.ok(trigger.querySelector('[data-icon="pixelarticons:cloud-upload"]'));
+            await click(env, env.current.edit.publish);
+            assert.ok(env.node.textContent.includes(env.current.edit.publishOrSave));
             assert.ok(env.node.textContent.includes(env.current.edit.publicSaveLicenseNotice));
             assert.equal(env.node.textContent.includes(env.current.skinLicense.yourRights), false);
             assert.equal(env.node.querySelector('[role="radiogroup"]'), null);
             assert.equal(env.node.textContent.includes(env.current.skinLicense.sourceTitle), false);
             await click(env, env.current.edit.saveAsPublic);
-            assert.equal(env.node.querySelector('[role="dialog"]'), null, 'Public save submits directly without a redundant confirmation modal');
+            assert.equal(env.node.querySelector('[role="dialog"]'), null, 'Public publish submits directly without a redundant confirmation modal');
             assert.equal(env.writes.length, 1);
             assert.equal(env.writes[0].path, '/api/collections/creations_public/upload');
             assert.equal(env.writes[0].body.get('mode'), 'human_upload');
@@ -146,7 +151,7 @@ for (const isPro of [false, true]) {
 test('editor private imports keep source rights without public confirmation or license choice', async () => {
     const env = await mount();
     try {
-        await click(env, env.current.edit.collect);
+        await click(env, env.current.edit.publish);
         assert.equal(env.node.querySelector('[role="radiogroup"]'), null);
         assert.ok(env.node.textContent.includes(env.current.edit.privateSaveLicenseNotice));
         await click(env, env.current.edit.saveAsPrivate);
@@ -157,11 +162,16 @@ test('editor private imports keep source rights without public confirmation or l
     } finally { await env.close(); }
 });
 
-test('existing private edits inherit without a license panel or public prompt', async () => {
+test('existing private edits inherit without a license panel or public prompt and fall back to Save trigger', async () => {
     const env = await mount({ parent: { id: 'private-parent', is_public: false,
         creator: { id: '42' }, license: { code: 'entropydrop-commercial-1.0' } } });
     try {
+        assert.equal([...env.node.querySelectorAll('button')].some(button => button.title === env.current.edit.publish), false);
+        const trigger = [...env.node.querySelectorAll('button')].find(button => button.title === env.current.edit.collect);
+        assert.ok(trigger, 'Falls back to Save button for private parent skins');
+        assert.ok(trigger.querySelector('[data-icon="pixelarticons:lock"]'));
         await click(env, env.current.edit.collect);
+        assert.ok(env.node.textContent.includes(env.current.edit.saveToPrivateCreations));
         assert.equal(env.node.textContent.includes(env.current.skinLicense.yourRights), false);
         assert.ok(env.node.textContent.includes(env.current.skinLicense.privateInherited));
         const publicSave = [...env.node.querySelectorAll('button')].find(node => node.textContent === env.current.edit.saveAsPublic);
@@ -177,13 +187,13 @@ test('import requires upload/edit confirmation and allows canceling then choosin
     const env = await mount({ confirmImport: false });
     try {
         assert.ok(env.node.textContent.includes(env.current.edit.importRightsMessage));
-        assert.equal([...env.node.querySelectorAll('button')].some(button => button.title === env.current.edit.collect), false);
+        assert.equal([...env.node.querySelectorAll('button')].some(button => button.title === env.current.edit.publish || button.title === env.current.edit.collect), false);
         assert.equal(env.writes.length, 0);
         await click(env, env.current.modal.cancel);
         assert.equal(env.node.querySelector('[role="dialog"]'), null);
         await env.pickImport();
         await click(env, env.current.edit.confirmImport);
-        await click(env, env.current.edit.collect);
+        await click(env, env.current.edit.publish);
         assert.equal(env.node.textContent.includes(env.current.skinLicense.sourceTitle), false);
         await click(env, env.current.edit.saveAsPrivate);
         assert.equal(env.writes.length, 1);
@@ -214,7 +224,7 @@ test('canceling replacement import preserves the current skin and its inherited 
 test('a failed permission preview disables both saves', async () => {
     const env = await mount({ previewFails: true });
     try {
-        await click(env, env.current.edit.collect);
+        await click(env, env.current.edit.publish);
         for (const label of [env.current.edit.saveAsPublic, env.current.edit.saveAsPrivate]) {
             assert.equal([...env.node.querySelectorAll('button')].find(node => node.textContent.includes(label)).disabled, true);
         }
@@ -227,7 +237,7 @@ for (const isPublic of [false, true]) {
         const env = await mount({ parent: { id: 'named-parent', name: '  森林冒险家 v2  ', is_public: true,
             creator: { id: '42' }, license: { code: 'entropydrop-commercial-1.0' } } });
         try {
-            await click(env, env.current.edit.collect);
+            await click(env, env.current.edit.publish);
             const input = env.node.querySelector('input[type="text"]');
             assert.equal(input.value, '  森林冒险家 v2  ');
             assert.equal(input.maxLength, 100);
@@ -256,7 +266,7 @@ test('replacement imports use the file name only after confirmation, and blank n
         await env.pickImport();
         await click(env, env.current.edit.confirmImport);
         assert.equal(env.node.querySelector('[title="named-parent"]'), null);
-        await click(env, env.current.edit.collect);
+        await click(env, env.current.edit.publish);
         assert.equal(env.node.querySelector('input[type="text"]').value, 'skin');
         await click(env, env.current.edit.saveAsPrivate);
         assert.equal(env.writes[1].body.get('name'), 'skin');
@@ -290,17 +300,18 @@ test('editor lighting starts enabled and toggles without clearing source attribu
     } finally { await env.close(); }
 });
 
-test('saving shows a success dialog with Continue (stays in editor) and Go to Collections (navigates to /skin/collection)', async () => {
+test('publishing and saving privately show distinct success messages with Continue and Go to Collections actions', async () => {
     const env = await mount({ isPro: true });
     try {
-        await click(env, env.current.edit.collect);
+        await click(env, env.current.edit.publish);
         await click(env, env.current.edit.saveAsPublic);
 
         const dialog = env.node.querySelector('dialog[data-save-success-modal="true"]');
-        assert.ok(dialog, 'save success modal opens as native <dialog>');
+        assert.ok(dialog, 'publish success modal opens as native <dialog>');
         assert.equal(dialog.getAttribute('role'), null);
         assert.equal(dialog.getAttribute('aria-modal'), null);
-        assert.ok(dialog.textContent.includes(env.current.edit.saveSuccess));
+        assert.ok(dialog.textContent.includes(env.current.edit.publishSuccess));
+        assert.equal(dialog.textContent.includes(env.current.edit.privateSaveSuccess), false);
         assert.ok(dialog.textContent.includes(env.current.edit.continueEditing));
         assert.ok(dialog.textContent.includes(env.current.edit.goToCollections));
 
@@ -309,10 +320,13 @@ test('saving shows a success dialog with Continue (stays in editor) and Go to Co
         assert.equal(env.node.querySelector('dialog[data-save-success-modal="true"]'), null);
         assert.equal(env.node.querySelector('[data-collections-page="true"]'), null);
 
-        // Saving again and clicking Go to Collections navigates to /skin/collection
-        await click(env, env.current.edit.collect);
+        // Saving privately shows private success copy, and Go to Collections navigates to /skin/collection
+        await click(env, env.current.edit.publish);
         await click(env, env.current.edit.saveAsPrivate);
-        assert.ok(env.node.querySelector('dialog[data-save-success-modal="true"]'));
+        const privateDialog = env.node.querySelector('dialog[data-save-success-modal="true"]');
+        assert.ok(privateDialog);
+        assert.ok(privateDialog.textContent.includes(env.current.edit.privateSaveSuccess));
+        assert.equal(privateDialog.textContent.includes(env.current.edit.publishSuccess), false);
         await click(env, env.current.edit.goToCollections);
         assert.ok(env.node.querySelector('[data-collections-page="true"]'), 'navigates to /skin/collection');
     } finally { await env.close(); }
