@@ -28,6 +28,7 @@ import {
 import { OrigamiPreview } from './figure/origami/OrigamiPreview'
 import { analyzeHeadSymmetryFromSource, type HeadSymmetryReport } from './figure/headSymmetry'
 import { HeadSymmetryWarning } from './figure/HeadSymmetryWarning'
+import { FigureCommissionComingSoon } from './figure/FigureCommissionComingSoon'
 
 const HeadSymmetryModal = lazy(() => import('./figure/HeadSymmetryModal').then(m => ({ default: m.HeadSymmetryModal })))
 
@@ -399,7 +400,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                                     }
                                                 }
                                             }}
-                                            className="h-9 max-w-full appearance-none rounded-none border border-white/15 bg-white/5 pl-3 pr-8 py-0 text-xs text-white/80 cursor-pointer hover:bg-white/10 hover:text-white transition-colors focus:outline-none focus:border-[#84c96b]"
+                                            className="figure-header-select h-9 max-w-full inline-flex items-center appearance-none rounded-none border border-white/15 bg-white/5 pl-3 pr-8 py-2 text-xs leading-4 text-white/80 cursor-pointer hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] focus:border-[#84c96b]"
                                         >
                                             {ORIGAMI_MODELS.map(item => (
                                                 <option key={item.id} value={item.id} className="bg-[#182018]">
@@ -407,7 +408,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                                 </option>
                                             ))}
                                         </select>
-                                        <Icon icon="pixelarticons:chevron-down" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" />
+                                        <Icon icon="pixelarticons:chevron-down" aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" />
                                     </span>
                                 </label>
                                 <label className="flex items-center gap-2 text-xs text-white/60 max-w-full">
@@ -423,7 +424,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                                     setLayerMode(selected)
                                                 }
                                             }}
-                                            className="h-9 max-w-full appearance-none rounded-none border border-white/15 bg-white/5 pl-3 pr-8 py-0 text-xs text-white/80 cursor-pointer hover:bg-white/10 hover:text-white transition-colors focus:outline-none focus:border-[#84c96b]"
+                                            className="figure-header-select h-9 max-w-full inline-flex items-center appearance-none rounded-none border border-white/15 bg-white/5 pl-3 pr-8 py-2 text-xs leading-4 text-white/80 cursor-pointer hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] focus:border-[#84c96b]"
                                         >
                                             {ORIGAMI_LAYERS.map(mode => (
                                                 <option key={mode} value={mode} className="bg-[#182018]">
@@ -431,7 +432,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                                 </option>
                                             ))}
                                         </select>
-                                        <Icon icon="pixelarticons:chevron-down" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" />
+                                        <Icon icon="pixelarticons:chevron-down" aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" />
                                     </span>
                                 </label>
                                 <Link to="/figure/showcase" className={`${buttonClass} h-9 shrink-0 !py-0 no-underline`}>
@@ -446,15 +447,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                         </div>
                     </div>
                     <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-2">
-                        <span className="text-xs leading-relaxed text-white/50">{printT.commissionIntro}</span>
-                        <button
-                            type="button"
-                            disabled
-                            className={`${buttonClass} h-9 shrink-0 !py-0 hover:!bg-white/5 hover:!text-white/80`}
-                        >
-                            <Icon icon="pixelarticons:box" />
-                            {printT.commission}
-                        </button>
+                        <FigureCommissionComingSoon current={current} />
                     </div>
                 </header>
 

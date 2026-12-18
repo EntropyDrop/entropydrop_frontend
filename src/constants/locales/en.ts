@@ -160,6 +160,7 @@ export default {
         "discoverSkins": "Discover skins",
         commission: 'Order a Figure Kit',
         commissionIntro: 'Make it yourself with the files below, or',
+        commissionComingSoon: 'Coming soon',
         proSupportPrompt: 'If this 3D printing tool helps you, consider getting Pro Membership to support our ongoing development!',
         proSupportAction: 'Get Pro',
         dismissProPrompt: 'Dismiss notice',
@@ -584,8 +585,8 @@ export default {
         publicWarning: 'Generated skins from public must be public',
         ok: 'OK',
         dailyQuota: 'Daily Quota',
-        remainingQuota: 'Credits: ',
-        quotaExceeded: 'Insufficient credits',
+        remainingQuota: 'AI Credits: ',
+        quotaExceeded: 'Insufficient AI Credits',
         proTag: 'Pro',
         loadingModels: 'Loading...',
         btnLoadingModel: 'Loading model...',
@@ -792,7 +793,7 @@ export default {
         profile: 'Profile',
         settings: 'Settings',
         orders: 'My Orders',
-        credits: 'Credits',
+        credits: 'AI Credits',
         logout: 'Logout',
         regular: 'Regular',
         proExpires: 'Expires:',
@@ -900,8 +901,8 @@ export default {
         removeOne: 'Remove one',
         confirmRemoveOne: 'Remove one kit from this order?',
         subscription: 'Pro Membership',
-        creditPurchase: 'Credit purchase',
-        purchasedCredits: '{credits} credits',
+        creditPurchase: 'AI Generation Pack',
+        purchasedCredits: '{credits} AI Credits',
         partiallyRefunded: 'Partially refunded',
         receipt: {
             download: 'Download PDF receipt',
@@ -928,9 +929,9 @@ export default {
         cancelOrder: 'Cancel Order',
         payNow: 'Pay Now',
         payShipping: 'Pay Shipping',
-        creditsRedeemedBadge: 'PRO CREDITS',
-        creditsRedeemedAmount: '{credits} Credits',
-        creditsRedeemedRefundNote: 'Cancelling returns {credits} Credits to your balance.',
+        creditsRedeemedBadge: 'PRO AI CREDITS',
+        creditsRedeemedAmount: '{credits} AI Credits',
+        creditsRedeemedRefundNote: 'Cancelling returns {credits} AI Credits to your account.',
         paymentUnderMaintenance: 'Payment service is under maintenance. Orders cannot be paid at this time.',
         openingPayment: 'Opening Stripe Checkout…',
         popupBlocked: 'Please allow pop-ups for this website, then try again.',
@@ -1019,12 +1020,12 @@ This section governs your use of this website’s service. It does not replace s
         extend: 'Extend +{period}',
         recommended: 'RECOMMENDED',
         supportText: 'Support & Refunds: ',
-        successMessage: 'Pro Membership Updated! Your Pro benefits and credits have been applied to your account.',
+        successMessage: 'Pro Membership Updated! Your Pro benefits and AI Credits have been applied to your account.',
         upgrade: 'Upgrade Remaining {days} Days',
-        upgradeConfirm: 'Upgrade your remaining {days} Pro-Plus days to Pro-Max for {price} USD (one-time via Stripe)? Your expiration date stays unchanged, you immediately receive +{credits} Credits, and future cycles grant +280 Credits each.',
+        upgradeConfirm: 'Upgrade your remaining {days} Pro-Plus days to Pro-Max for {price} USD (one-time via Stripe)? Your expiration date stays unchanged, you immediately receive +{credits} AI Credits, and future cycles grant +280 AI Credits each.',
         upgradeFreeFallbackNote: 'Less than 5 days remain on Pro-Plus — buying a new Pro-Max membership upgrades your remaining days for free and stacks the new duration.',
-        upgradeSummaryNote: 'Prorated difference for {days} remaining days (expiration unchanged) · +{credits} Credits immediately · Future cycles grant +280 Credits/cycle.',
-        billingFootnote: 'One-time purchase · No auto-renewal · 31 days per month (93 days / 3 months, 372 days / year; bonus credits granted every 31 days) · Savings % and crossed-out prices are calculated against buying the equivalent Pro bonus credits directly ($1.00 = 10 Credits) ·',
+        upgradeSummaryNote: 'Prorated difference for {days} remaining days (expiration unchanged) · +{credits} AI Credits immediately · Future cycles grant +280 AI Credits/cycle.',
+        billingFootnote: 'One-time purchase · No auto-renewal · 31 days per month (93 days / 3 months, 372 days / year; bonus AI Credits granted every 31 days) · Savings % and crossed-out prices are calculated against buying the equivalent AI Generation Packs directly ·',
         activeUntil: 'Active until {date} · Manual renewal (no auto-charge)',
         nextProGrantInfo: 'Next cycle bonus: {date} ({remaining} cycles remaining)',
         duration1m: '1 Month',
@@ -1033,9 +1034,9 @@ This section governs your use of this website’s service. It does not replace s
         saveBadge: 'Save {percent}%',
         cannotDowngradeNote: 'Active Pro-Max memberships cannot be downgraded to Pro-Plus until expiration.',
         paymentUnderMaintenance: 'Payment service is under maintenance. Pro Membership purchases are temporarily unavailable.',
-        buyCreditsTip: 'You can purchase Credits directly as needed.',
-        buyCreditsBtn: 'Buy Credits Directly',
-        monthlyCreditsFormulaTitle: 'Total Monthly Credits',
+        buyCreditsTip: 'Need extra generations? Purchase a one-time AI Generation Pack anytime.',
+        buyCreditsBtn: 'Buy AI Generation Packs',
+        monthlyCreditsFormulaTitle: 'Total Monthly AI Credits',
         formulaPrefix: 'Formula:',
         plansData: {
             free: 'Free',
@@ -1047,10 +1048,10 @@ This section governs your use of this website’s service. It does not replace s
             free: {
                 title: 'Free',
                 price: '0',
-                totalCreditsLabel: 'Monthly Credits',
-                totalCreditsValue: '10 Credits',
-                creditFormula: '10 login credits every 31 days',
-                quota: 'Claim 10 credits every 31 days upon login',
+                totalCreditsLabel: 'Monthly AI Credits',
+                totalCreditsValue: '10 AI Credits',
+                creditFormula: '10 login AI Credits every 31 days',
+                quota: 'Claim 10 AI Credits every 31 days upon login',
                 figureRedeem: '',
                 collections: 'Public collections only',
                 private: 'No private space',
@@ -1061,11 +1062,11 @@ This section governs your use of this website’s service. It does not replace s
             pro_plus: {
                 title: 'Pro-Plus',
                 price: '8',
-                totalCreditsLabel: 'Monthly Credits',
-                totalCreditsValue: '100 Credits',
-                creditFormula: '10 login credits + 90 Pro bonus credits = 100 credits',
-                quota: 'Get extra 90 credits per 31-day cycle',
-                figureRedeem: 'Redeem custom 3D figures with 300 Credits (excl. shipping)',
+                totalCreditsLabel: 'Monthly AI Credits',
+                totalCreditsValue: '100 AI Credits',
+                creditFormula: '10 login AI Credits + 90 Pro bonus AI Credits = 100 AI Credits',
+                quota: 'Get extra 90 AI Credits per 31-day cycle',
+                figureRedeem: '',
                 collections: 'Support private collections',
                 private: '1,000 private skins limit',
                 priority: 'High priority queue',
@@ -1075,11 +1076,11 @@ This section governs your use of this website’s service. It does not replace s
             pro_max: {
                 title: 'Pro-Max',
                 price: '20',
-                totalCreditsLabel: 'Monthly Credits',
-                totalCreditsValue: '290 Credits',
-                creditFormula: '10 login credits + 280 Pro bonus credits = 290 credits',
-                quota: 'Get extra 280 credits per 31-day cycle',
-                figureRedeem: 'Redeem custom 3D figures with 300 Credits (excl. shipping)',
+                totalCreditsLabel: 'Monthly AI Credits',
+                totalCreditsValue: '290 AI Credits',
+                creditFormula: '10 login AI Credits + 280 Pro bonus AI Credits = 290 AI Credits',
+                quota: 'Get extra 280 AI Credits per 31-day cycle',
+                figureRedeem: '',
                 collections: 'Support private collections',
                 private: '5,000 private skins limit',
                 priority: 'High priority queue',
@@ -1089,83 +1090,83 @@ This section governs your use of this website’s service. It does not replace s
         }
     },
     credits: {
-        pageTitle: 'Credit Balance Details',
-        pageDesc: 'View your credit logs, including balance increases and generation consumption.',
-        balanceLabel: 'Current Balance',
-        topUpTitle: 'Buy Credits',
+        pageTitle: 'AI Credits & Usage',
+        pageDesc: 'View your available AI Credits, usage history, and one-time AI generation packs.',
+        balanceLabel: 'Available AI Credits',
+        topUpTitle: 'AI Generation Packs',
         supportText: 'Support & Refunds: ',
-        creditsFor: '{credits} Credits',
-        stripeButton: 'Purchase',
+        creditsFor: '{credits} AI Credits',
+        stripeButton: 'Purchase Pack',
         waitingPayment: 'Waiting for payment...',
-        purchaseSuccess: 'Credits Added!',
-        purchaseSuccessMsg: '{credits} credits have been added to your account.',
-        paymentUnderMaintenance: 'Payment service is under maintenance. Credit purchases are temporarily unavailable.',
+        purchaseSuccess: 'AI Credits Added!',
+        purchaseSuccessMsg: '{credits} AI Credits have been added to your account.',
+        paymentUnderMaintenance: 'Payment service is under maintenance. AI Generation Pack purchases are temporarily unavailable.',
         tableTime: 'Time',
         tableType: 'Type',
         tableSource: 'Source / Description',
-        tableAmount: 'Amount',
-        loading: 'Loading transactions...',
-        empty: 'No credit logs found',
+        tableAmount: 'AI Credits',
+        loading: 'Loading usage history...',
+        empty: 'No usage history found',
         prevPage: 'PREV',
         nextPage: 'NEXT',
         pageInfo: 'PAGE {page} OF {total}',
         actionDailyLogin: 'Daily Login',
         actionMonthlyLogin: 'Monthly Login',
-        actionGeneration: 'Generation',
+        actionGeneration: 'AI Generation',
         actionRefund: 'Refund',
         actionSubscriptionGrant: 'Pro Membership Bonus',
-        actionPurchase: 'Purchase',
+        actionPurchase: 'AI Pack Purchase',
         actionSystemGift: 'System Gift',
         actionDisputeHold: 'Dispute Hold',
         actionDisputeWon: 'Dispute Restored',
-        actionFigureRedemption: 'Figure Redemption',
-        actionFigureRedemptionRefund: 'Figure Redemption Refund',
-        nextMonthlyRewardLabel: 'Next Monthly Login Bonus (+10 Credits)',
+        actionFigureRedemption: 'Legacy Figure Redemption',
+        actionFigureRedemptionRefund: 'Legacy Redemption Refund',
+        nextMonthlyRewardLabel: 'Next Monthly Login Bonus (+10 AI Credits)',
         nextMonthlyRewardDays: 'In {days} days',
         nextMonthlyRewardDate: 'Unlocks {date}',
         nextMonthlyRewardReady: 'Available now on login',
         nextProGrantNotice: 'Next Pro cycle bonus: {date} ({remaining} left)',
-        purchasePolicyNotice: 'Credits are for in-platform digital use and Pro-exclusive figure redemptions only, have no cash value, cannot be transferred or withdrawn, and are non-refundable except for billing errors or confirmed failures.',
-        exchangeRateHint: '$1.00 USD = 10 Credits · Min $5 / Max $200 USD',
-        customAmountLabel: 'Custom',
-        customAmountLegend: 'Choose top-up amount',
-        customAmountRangeError: 'Enter a whole dollar amount between $5 and $200 USD.',
+        purchasePolicyNotice: 'AI Credits are digital usage allowances for EntropyDrop’s first-party AI generation features only. They have no cash value, cannot be transferred, withdrawn, or redeemed for cash or physical products, and are non-refundable except for billing errors, duplicate charges, or confirmed service failures.',
+        exchangeRateHint: 'One-time AI Generation Packs · $5, $10, $20, or $50 USD',
+        customAmountLabel: 'Pack',
+        customAmountLegend: 'Choose an AI Generation Pack',
+        customAmountRangeError: 'Please select one of the available AI Generation Packs.',
         proUpsell: {
-            textFree: 'Save up to 42% vs. buying Credits directly with Pro Membership — plus commercial rights & perks.',
-            textActive: 'Extend Pro Membership to save up to 42% vs. buying Credits directly.',
+            textFree: 'Save up to 42% vs. buying AI Generation Packs with Pro Membership — plus commercial digital rights & perks.',
+            textActive: 'Extend Pro Membership to save up to 42% vs. buying AI Generation Packs directly.',
             ctaFree: 'View Pro Membership',
             ctaActive: 'Extend / Upgrade Pro',
         },
-        paySummaryText: 'Pay ${amount} USD to receive {credits} Credits',
+        paySummaryText: 'Pay ${amount} USD for {credits} AI Credits',
         bestValueBadge: 'BEST VALUE',
-        tabTopUp: 'Instant Top-up',
+        tabTopUp: 'Generation Packs',
         tabEarn: 'How to Earn',
-        tabHistory: 'Transaction Logs',
-        quickTopUpBtn: 'Top-up Now',
-        minAmountNotice: 'Minimum purchase amount is $5.00 USD',
-        earnSubtitle: 'Explore all channels to accumulate credits for creations and digital usage.',
+        tabHistory: 'Usage History',
+        quickTopUpBtn: 'Buy Pack',
+        minAmountNotice: 'Packs start at $5.00 USD (50 AI Credits)',
+        earnSubtitle: 'Explore ways to earn AI Credits for digital AI skin generation.',
         earnMonthlyTitle: 'Monthly Login Bonus',
-        earnMonthlyReward: '+10 Credits / 31 Days',
-        earnMonthlyDesc: 'Receive 10 credits automatically upon login every 31 days from your previous claim, available to all users.',
+        earnMonthlyReward: '+10 AI Credits / 31 Days',
+        earnMonthlyDesc: 'Receive 10 AI Credits automatically upon login every 31 days from your previous claim, available to all users.',
         earnMonthlyBtn: 'Start Generating',
         earnProTitle: 'Pro Membership Cycle Grants',
-        earnProReward: '+90 ~ 280 Credits / 31 Days',
-        earnProDesc: 'Pro-Plus memberships grant +90 credits every 31 days; Pro-Max memberships grant +280 credits every 31 days on your personal cycle date, plus prioritized queues and 300-Credit figure redemptions.',
+        earnProReward: '+90 ~ 280 AI Credits / 31 Days',
+        earnProDesc: 'Pro-Plus memberships grant +90 AI Credits every 31 days; Pro-Max memberships grant +280 AI Credits every 31 days on your personal cycle date, plus prioritized generation queues and commercial digital rights.',
         earnProBtn: 'Explore Pro Membership',
         earnBugTitle: 'Bug Report',
-        earnBugReward: '+100 ~ 600 Credits',
-        earnBugDesc: 'Found a system bug, display glitch, or vulnerability? Contact us via email with reproduction steps. Verified reports will be rewarded 100 ~ 600 Credits.',
+        earnBugReward: '+100 ~ 600 AI Credits',
+        earnBugDesc: 'Found a system bug, display glitch, or vulnerability? Contact us via email with reproduction steps. Verified reports will be rewarded 100 ~ 600 AI Credits.',
         earnBugBtn: 'Contact via Email',
         earnFeedbackTitle: 'Feedback & Suggestions',
-        earnFeedbackReward: '+100 ~ 600 Credits / Adopted',
-        earnFeedbackDesc: 'Share constructive feedback or feature suggestions via email or our Discord community. Once evaluated and adopted by the team, you will receive 100 ~ 600 Credits.',
+        earnFeedbackReward: '+100 ~ 600 AI Credits / Adopted',
+        earnFeedbackDesc: 'Share constructive feedback or feature suggestions via email or our Discord community. Once evaluated and adopted by the team, you will receive 100 ~ 600 AI Credits.',
         earnFeedbackBtn: 'Email Feedback',
         earnFeedbackDiscordBtn: 'Discord Community',
         filterAll: 'All',
-        filterIncome: 'Incoming (+)',
-        filterExpense: 'Outgoing (-)',
-        logsTitle: 'Transaction History',
-        totalLogs: '{total} logs',
+        filterIncome: 'Added (+)',
+        filterExpense: 'Used (-)',
+        logsTitle: 'Usage History',
+        totalLogs: '{total} entries',
     },
     modal: {
         payOrder: 'Pay Order',
@@ -1232,25 +1233,25 @@ This section governs your use of this website’s service. It does not replace s
         sections: [
             {
                 title: '1. Scope',
-                content: `This policy applies to purchases from EntropyDrop LLC (“EntropyDrop,” “we”) through entropydrop.com and our related applications: digital items (Credits, Pro Memberships, passes or subscriptions, and other digital services) and custom physical products (such as 3D-printed collectible figures, kits, and merchandise). It is part of the Terms of Service. Prices are quoted and charged in US dollars (USD) or another supported currency displayed at checkout.`
+                content: `This policy applies to purchases from EntropyDrop LLC (“EntropyDrop,” “we”) through entropydrop.com and our related applications: digital services (AI Generation Packs / AI Credits, Pro Memberships, passes or subscriptions, and other digital features) and custom physical products (such as 3D-printed collectible figures, kits, and merchandise). It is part of the Terms of Service. Prices are quoted and charged in US dollars (USD) or another supported currency displayed at checkout.`
             },
             {
                 title: '2. Payments, Currency, Taxes, and Import Duties',
                 content: `Payments are processed through our supported third-party payment processors (such as Stripe) as displayed at checkout. We do not receive or store your full credit or debit card number.
 
-The total due is the item price, applicable shipping fee, and any taxes or duties displayed at checkout (or, for eligible Credit redemptions, the applicable Credit amount plus any checkout charges such as shipping). For international shipments, whether an order ships on a Delivered Duty Paid (DDP) basis (import duties, tariffs, and customs clearance included at checkout) or a Delivered at Place (DAP/DDU) basis (recipient responsible for destination import taxes, duties, or customs fees upon delivery) depends on the destination and shipping method and is disclosed at checkout.`
+The total due is the item price, applicable shipping fee, and any taxes or duties displayed at checkout. For international shipments, whether an order ships on a Delivered Duty Paid (DDP) basis (import duties, tariffs, and customs clearance included at checkout) or a Delivered at Place (DAP/DDU) basis (recipient responsible for destination import taxes, duties, or customs fees upon delivery) depends on the destination and shipping method and is disclosed at checkout.`
             },
             {
                 title: '3. Digital Purchases',
-                content: `Credits: Credits are non-refundable once purchased, except for a billing error, a duplicate charge, or a Platform failure confirmed by us. Credits returned for a failed generation are handled under Section 5 of the Terms of Service, and Credits redeemed toward custom physical orders are handled under Sections 4, 6, and 7 below.
+                content: `AI Credits (AI Generation Packs): AI Credits are non-refundable once purchased, except for a billing error, a duplicate charge, or a Platform failure confirmed by us. AI Credits returned for a failed generation are handled under Section 5 of the Terms of Service. AI Credits are for EntropyDrop’s first-party digital AI generation features only and cannot be redeemed for cash or physical products.
 
-Pro Memberships and Subscriptions: Paid plans (such as Pro Memberships, passes, or subscriptions) are offered with the tier, duration, billing model (one-time manual-renewal membership or, if offered, recurring subscription), upgrade/downgrade eligibility, and bonus Credit schedule displayed on the purchase page and at checkout. One-time manual-renewal memberships never automatically renew. If a recurring subscription is offered and selected, its renewal cadence and cancellation method are disclosed prior to purchase. Once a paid plan period or upgrade is activated, it is generally not refunded or prorated for unused time, except for a billing error, a duplicate charge, or where applicable law requires otherwise.
+Pro Memberships and Subscriptions: Paid plans (such as Pro Memberships, passes, or subscriptions) are offered with the tier, duration, billing model (one-time manual-renewal membership or, if offered, recurring subscription), upgrade/downgrade eligibility, and bonus AI Credit schedule displayed on the purchase page and at checkout. One-time manual-renewal memberships never automatically renew. If a recurring subscription is offered and selected, its renewal cadence and cancellation method are disclosed prior to purchase. Once a paid plan period or upgrade is activated, it is generally not refunded or prorated for unused time, except for a billing error, a duplicate charge, or where applicable law requires otherwise.
 
 To request a refund under one of these exceptions, use the refund or support option on your Orders page or contact support@entropydrop.com within 14 days after the charge.`
             },
             {
                 title: '4. Custom Physical Products: Orders and Cancellation',
-                content: `Paid orders are reviewed by us before production. If an order is rejected, any monetary amount paid is refunded in full to the original payment method, any redeemed Credits are returned to your account balance, and the reason is sent to your website mailbox or account email.
+                content: `Paid orders are reviewed by us before production. If an order is rejected, any monetary amount paid is refunded in full to the original payment method, and the reason is sent to your website mailbox or account email.
 
 You can cancel an unpaid order on your Orders page. After payment, contact support@entropydrop.com; we can cancel and refund the order only if production has not begun. Once production begins, the order cannot be canceled except as described in Section 6.`
             },
@@ -1276,15 +1277,15 @@ Nothing in this policy limits rights you have under mandatory consumer-protectio
             },
             {
                 title: '7. Refunds',
-                content: `An approved monetary refund is returned to the original payment method through the applicable payment processor (such as Stripe), and we initiate it within 5 business days after approval. Your bank, card issuer, or payment provider decides when it appears on your statement, usually within 5 to 10 business days. For eligible orders paid in whole or in part with Credits, any approved Credit refund is returned to your account balance.
+                content: `An approved monetary refund is returned to the original payment method through the applicable payment processor (such as Stripe), and we initiate it within 5 business days after approval. Your bank, card issuer, or payment provider decides when it appears on your statement, usually within 5 to 10 business days.
 
-A refund covers the amount (and/or Credits) you actually paid for the affected item, and the shipping fee when the whole order is refunded or the problem was ours. Promotional discounts are not paid out in cash.`
+A refund covers the amount you actually paid for the affected item, and the shipping fee when the whole order is refunded or the problem was ours. Promotional discounts are not paid out in cash.`
             },
             {
                 title: '8. Payment Disputes',
                 content: `If you do not recognize a charge or have a problem with an order, contact support@entropydrop.com first. We reply within 2 business days.
 
-If you file a dispute or chargeback with your bank, card issuer, or payment processor (such as Stripe), we may submit order, delivery, and communication records in response, and may suspend the related order, Credits, paid plan benefits, or account while it is reviewed. Benefits obtained through a charge that is reversed may be revoked. We may decline future orders from accounts that repeatedly file unfounded disputes.`
+If you file a dispute or chargeback with your bank, card issuer, or payment processor (such as Stripe), we may submit order, delivery, and communication records in response, and may suspend the related order, AI Credits, paid plan benefits, or account while it is reviewed. Benefits obtained through a charge that is reversed may be revoked. We may decline future orders from accounts that repeatedly file unfounded disputes.`
             },
             {
                 title: '9. Promotions',
@@ -1319,7 +1320,7 @@ EntropyDrop LLC is the seller and manufacturer of custom products sold through t
 
 By clicking “Agree & Continue,” registering an account, purchasing a Service, or continuing to use EntropyDrop, you acknowledge that you have read, understood, and agreed to these Terms and the Privacy Policy. If you do not agree, stop using the Services.
 
-The “Services” include the entropydrop.com website, its subdomains, and related desktop, mobile, or client applications, together with their AI image, game character skin, and 3D model generation, editing, and conversion tools; content storage, display, search, collections, likes, and sharing; forums and community features; friend connections, Space chat, direct messages, and other social features; the EntropyDrop Space multiplayer world, world editing, programmable entities, and resource marketplace; AI Agents, developer APIs, Credits, Pro Memberships and subscriptions, custom physical products (including 3D printing); and other related features we may introduce. Some features may be experimental or subject to additional rules displayed in the applicable interface, API documentation, or developer console.
+The “Services” include the entropydrop.com website, its subdomains, and related desktop, mobile, or client applications, together with their AI image, game character skin, and 3D model generation, editing, and conversion tools; content storage, display, search, collections, likes, and sharing; forums and community features; friend connections, Space chat, direct messages, and other social features; the EntropyDrop Space multiplayer world, world editing, and programmable entities; AI Agents, developer APIs, AI Credits (AI Generation Packs), Pro Memberships and subscriptions, custom physical products (including 3D printing); and other related features we may introduce. Some features may be experimental or subject to additional rules displayed in the applicable interface, API documentation, or developer console.
 
 EntropyDrop is an independent service. NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT. “Minecraft” and “Mojang” are trademarks of their respective owners.`
             },
@@ -1350,16 +1351,16 @@ If we provide developer APIs, you must follow the API documentation and protect 
 Before publishing, selling, commercially using, or relying on generated content, Agent results, or API outputs, you must review their content, technical suitability, and rights status. Do not use them as the sole basis for medical, legal, financial, personal-safety, or other high-impact decisions. You are responsible for obtaining any necessary permission for content involving a person’s likeness, brand, character, building, artwork, or other third-party material.`
             },
             {
-                title: '5. Credits, Paid Plans, and Virtual Items',
-                content: `Credits are digital benefits usable only for designated EntropyDrop features, Space virtual items or resources, and eligible custom physical product redemptions or discounts as displayed in the Services. Credits are not currency, have no cash value, and generally may not be transferred, sold, redeemed for cash, or traded outside the Platform. Unless the purchase page states otherwise, acquiring a virtual item provides only a limited right to use it within the Services under the displayed rules; it does not transfer intellectual-property rights or ownership of real-world property. Virtual items may not be redeemed for cash or traded outside the Platform.
+                title: '5. AI Credits and Paid Plans',
+                content: `AI Credits are digital usage allowances usable solely for EntropyDrop’s own first-party AI generation tools and designated digital software features as displayed in the Services. AI Credits are not currency, stored value, or gift cards, have no cash value, and may not be transferred, sold, exchanged for cash, redeemed for physical products, or traded outside the Platform.
 
-If a generation fails because of a technical failure confirmed by us, or a marketplace purchase for which Credits were deducted is not delivered because of a Platform failure, we may return the corresponding Credits. Credits used for a successfully processed generation or a properly delivered virtual item are generally non-refundable unless the purchase page states otherwise, a systemic Platform error occurred, or applicable requirements provide otherwise. Credits redeemed toward a custom physical product order are governed by our Shipping, Returns & Refunds Policy.
+If an AI generation fails because of a technical failure confirmed by us, we return the corresponding AI Credits to your account. AI Credits used for a successfully processed generation are non-refundable unless the purchase page states otherwise, a systemic Platform error occurred, or applicable law requires otherwise.
 
-Paid plans (such as Pro Memberships, passes, or subscriptions) are processed through our supported payment processors (such as Stripe) with the tier, duration, billing type (one-time manual-renewal membership or, if offered, recurring subscription), upgrade/downgrade rules, and bonus Credit schedule displayed on the purchase page and at checkout. One-time manual-renewal memberships never automatically renew; if a recurring subscription is offered and selected, its renewal and cancellation terms are disclosed prior to purchase. Unless the purchase page, payment-provider rules, or mandatory requirements provide otherwise, a paid plan period or upgrade that has already begun is generally not prorated or refunded based on unused time.
+Paid plans (such as Pro Memberships, passes, or subscriptions) are processed through our supported payment processors (such as Stripe) with the tier, duration, billing type (one-time manual-renewal membership or, if offered, recurring subscription), upgrade/downgrade rules, and bonus AI Credit schedule displayed on the purchase page and at checkout. One-time manual-renewal memberships never automatically renew; if a recurring subscription is offered and selected, its renewal and cancellation terms are disclosed prior to purchase. Unless the purchase page, payment-provider rules, or mandatory requirements provide otherwise, a paid plan period or upgrade that has already begun is generally not prorated or refunded based on unused time.
 
 AI Agent or API Services may be billed by request count, input and output volume, compute time, tool calls, storage, bandwidth, or another metric displayed on the purchase page or developer console. Fees charged by third-party tools or services may be billed separately by those providers. Except for billing errors, duplicate charges, a confirmed Service failure, or another applicable exception, Agent or API usage that was actually processed is generally non-refundable.
 
-We may change prices, allowances, or plan features. We will provide reasonable advance notice of material changes to renewal prices or core benefits. We may revoke Credits, paid plan benefits, or virtual resources obtained through fraud, chargebacks, exploitation of a vulnerability, or other improper means.
+We may change prices, allowances, or plan features. We will provide reasonable advance notice of material changes to renewal prices or core benefits. We may revoke AI Credits or paid plan benefits obtained through fraud, chargebacks, exploitation of a vulnerability, or other improper means.
 
 Refunds, cancellations, shipping, and payment disputes are further described in our Shipping, Returns & Refunds Policy (published on our website, currently at entropydrop.com/skin/refund-policy).`
             },
@@ -1396,18 +1397,14 @@ If you delete Public Content, we will stop using it for new public displays and 
 Direct messages, chats limited to specified participants, and non-public friend information are also treated as Private Content. Private Content is used only to provide generation, storage, editing, download, message delivery, security, and necessary technical support. Without your separate permission, we will not publicly display Private Content, provide it to ordinary users other than recipients or participants you designate, or use it for model fine-tuning or training. Authorized personnel and service providers may process Private Content on a need-to-know basis to complete a generation or deliver a message, respond to a report or security incident, investigate an issue you submit, or fulfill necessary obligations.`
             },
             {
-                title: '8. Social Features, Space Multiplayer World, and Marketplace',
+                title: '8. Social Features and Space Multiplayer World',
                 content: `In the future, the Platform may provide friend requests, friend lists, blocking, Space chat, direct messages, and other social features on the main site or in Space. Respect other users’ choices. You may not evade a rejection or block by repeatedly sending requests or messages or by switching accounts. We do not guarantee another user’s identity, statements, or intentions. If you encounter harassment, fraud, threats, or inappropriate content, stop interacting and use available blocking, reporting, or support channels.
 
 World, channel, group, or proximity chat in Space may be visible to other participants within the applicable audience. Direct messages are generally displayed only to recipients you select, but “direct” or “private” does not mean end-to-end encrypted unless the product expressly says so. A recipient may save, capture, forward, or report a message. Do not send passwords, API keys, payment credentials, identity documents, precise locations, or other information you do not want the recipient to retain.
 
 Space is a shared multiplayer environment. Other players may see your display name, character appearance, position, actions, world edits, and public resources in real time. Your terrain or structure edits may be merged with edits made by other players. To preserve world integrity, respond to abuse, and protect other users’ creations, some edits already incorporated into a shared world may remain in de-identified form after account deletion.
 
-Blocksets, entities, colorsets, scripts, and other resources you publish to the Space marketplace are governed by the license and usage rules displayed in the publishing interface or resource detail page. We may change the licenses available for future publications or otherwise update marketplace rules, but doing so will not revoke licenses or usage entitlements already lawfully obtained by other users.
-
-In the future, the Space marketplace may allow users to use Credits to obtain virtual items, resources, or related usage entitlements. The price, functionality, license scope, availability period, transfer restrictions, and other conditions shown on the resource detail page at the time of purchase apply. Purchasing a virtual item does not transfer intellectual-property rights belonging to the publisher or another rights holder.
-
-You must ensure that published scripts and resources do not contain malicious code, backdoors, undisclosed data collection, or material that infringes third-party rights.`
+You must ensure that any scripts or shared resources you upload or use in Space do not contain malicious code, backdoors, undisclosed data collection, or material that infringes third-party rights.`
             },
             {
                 title: '9. Community Conduct and Prohibited Uses',
@@ -1482,7 +1479,7 @@ These Terms do not exclude or restrict any right you have to complain, report, s
                 title: '16. Account Termination and Data Handling',
                 content: `You may stop using the Services and request account deletion by contacting support@entropydrop.com.
 
-After deletion, you will no longer be able to access your works, Credits, paid plan benefits, Space state, virtual items, or other account data. Order, payment, tax, security, and dispute records that must be retained may continue to be stored for the necessary period.
+After deletion, you will no longer be able to access your works, AI Credits, paid plan benefits, Space state, or other account data. Order, payment, tax, security, and dispute records that must be retained may continue to be stored for the necessary period.
 
 Termination does not affect payment obligations accrued before termination, valid licenses or usage entitlements already lawfully obtained by third parties, necessary preservation of evidence, or provisions that by their nature should survive.`
             },
@@ -1512,7 +1509,7 @@ Email: support@entropydrop.com`
                 title: '1. Scope and Controller',
                 content: `EntropyDrop LLC is the controller of personal information processed in connection with EntropyDrop. We process personal information lawfully, fairly, transparently, and only to the extent reasonably necessary.
 
-This Policy applies to the EntropyDrop website, subdomains, and related applications, AI generation services, AI Agents and developer APIs we may offer in the future, friend, chat, direct-message, and other social features, community, Space, Pro Memberships and subscriptions, Credits, and custom-product services.`
+This Policy applies to the EntropyDrop website, subdomains, and related applications, AI generation services, AI Agents and developer APIs we may offer in the future, friend, chat, direct-message, and other social features, community, Space, Pro Memberships and subscriptions, AI Credits (AI Generation Packs), and custom-product services.`
             },
             {
                 title: '2. Information We Collect',
@@ -1521,12 +1518,12 @@ This Policy applies to the EntropyDrop website, subdomains, and related applicat
 • Browsing and access data: IP address, browser and device type, language, page visits, timestamps, network data, and error information, used to deliver pages, protect security, rate-limit requests, troubleshoot failures, and improve the Services;
 • Account and sign-in data (such as Google Sign-In or other supported sign-in methods): provider account identifier, email address, account name, and avatar, used to create and authenticate accounts, send notices, and manage accounts;
 • Profile data: display name, avatar, game character skin, and character model type, used for author attribution, community profiles, and Space characters;
-• AI generation, editing, and license data: prompts, source images, outputs, intermediate results, model versions, parameters, seeds, visibility settings, license type and version, grant timestamp, commercial licensee, upload-license confirmation, and feedback, used to complete generations, store history, display and enforce licenses, record grants, charge Credits, recover from failures, and improve models;
+• AI generation, editing, and license data: prompts, source images, outputs, intermediate results, model versions, parameters, seeds, visibility settings, license type and version, grant timestamp, commercial licensee, upload-license confirmation, and feedback, used to complete generations, store history, display and enforce licenses, record grants, deduct AI Credits, recover from failures, and improve models;
 • AI Agent and API data: conversations, instructions, context, files, and objects you choose to provide; tool calls and returned results; generated code; execution and action records; API-key identifiers; request and response metadata; usage, quotas, errors, and audit logs, used to understand requests, perform tasks, provide APIs, bill usage, debug failures, audit security, and prevent abuse;
 • Community data: posts, comments, images, video links, collections, likes, reports, and notifications, used to provide community interaction, display content, and address violations;
 • Friend and communications data: friend requests, friend lists, blocks, sender and recipient identifiers, chat and direct-message content and attachments, the relevant Space or channel, sent, delivery, and read status, timestamps, reports, and moderation records, used to establish friend connections, deliver and synchronize messages, provide blocking and reporting, protect safety, and prevent abuse;
-• Space data: user and player identifiers, world identifiers, character position and state, world edits, public resources, scripts, marketplace listings, purchases, downloads, and virtual-item entitlement records, used for multiplayer synchronization, reconnect recovery, world persistence, marketplace operations, virtual-item delivery, and abuse prevention;
-• Paid plan, payment, and Credit data: plans, Credit balances and history, records of Credits used for virtual items or eligible physical redemptions, payment-processor session, payment, and plan identifiers (such as from Stripe), plan status, payment amounts, and timestamps, used for payment, entitlement delivery, renewal, refunds, reconciliation, and fraud prevention (we do not receive or store full card numbers, which are handled by our payment processors);
+• Space data: user and player identifiers, world identifiers, character position and state, world edits, public resources, and scripts, used for multiplayer synchronization, reconnect recovery, world persistence, and abuse prevention;
+• Paid plan, payment, and AI Credit data: plans, AI Credit usage allowances and history, payment-processor session, payment, and plan identifiers (such as from Stripe), plan status, payment amounts, and timestamps, used for payment, entitlement delivery, renewal, refunds, reconciliation, and fraud prevention (we do not receive or store full card numbers, which are handled by our payment processors);
 • Custom-product data: recipient name, country or region, telephone number, postal code, state or province, city, street address, custom model, order, and shipment status, used for production, delivery, support, and necessary recordkeeping;
 • Analytics data: page visits, interaction events, referrer sources, device and browser type, and approximate region (we use privacy-friendly, cookieless analytics that do not store tracking cookies or collect personally identifiable information), used to understand usage and improve the product; and
 • Support data: email address, message content, attachments, and communication timestamps, used to answer questions, handle complaints, and provide after-sales support.
@@ -1550,7 +1547,7 @@ Refusing optional information will not affect basic features. Refusing informati
             },
             {
                 title: '5. Public and Private Content',
-                content: `If you choose “Public,” outputs, source images, intermediate processing results, prompts, titles, model parameters, derivation relationships, license type and status, display name, avatar, character skin, generating-user identifier, public collections, like counts, forum content, world- or channel-visible Space chat, and Space marketplace resources may be visible to the applicable participants or anyone. Other users may view, download, capture, share, link to, or redistribute Public Content outside the Platform. Copies previously saved by third parties may remain beyond our control after you delete the content, and an irrevocable license already validly received by a third party may remain effective.
+                content: `If you choose “Public,” outputs, source images, intermediate processing results, prompts, titles, model parameters, derivation relationships, license type and status, display name, avatar, character skin, generating-user identifier, public collections, like counts, forum content, world- or channel-visible Space chat, and public Space resources may be visible to the applicable participants or anyone. Other users may view, download, capture, share, link to, or redistribute Public Content outside the Platform. Copies previously saved by third parties may remain beyond our control after you delete the content, and an irrevocable license already validly received by a third party may remain effective.
 
 Under the Free plan, generated content generally can only be stored as Public and is offered to anyone for non-commercial use under CC BY-NC 4.0. For saved and generated skins, we record the applicable source or account rights, public license, license version, grant time, and associated work. Eligible Pro generations may receive a creator-only commercial license subject to source restrictions; uploading a skin does not grant commercial rights through Pro. New public saves and generations require confirmation of the right to share under CC BY-NC 4.0. Legacy uploads may display “Unknown license.” Check the visibility and license notice before submission, and do not upload personal photographs, sensitive information, or a work you lack authority to license. After clear notice and the relevant authorization, we may use Public Content, prompts, and quality feedback for model evaluation, fine-tuning, or training.
 
@@ -1598,7 +1595,6 @@ We will take appropriate measures such as data minimization, contractual safegua
 • Chats and direct messages: for the period shown in the product, or until you delete a message, the relevant conversation ends, or the account is deleted; delivered messages may remain in a recipient’s account, and report evidence or safety records may remain for the necessary period;
 • System backups: generally overwritten on a rolling basis within 90 days;
 • Space player state: until account deletion; shared-world edits may remain in de-identified form;
-• Space marketplace resources and virtual-item records: while a resource is listed or as needed to provide purchasers with entitlements or maintain transaction integrity; publisher identity links may be removed after account deletion, while necessary transaction and entitlement records may remain;
 • Technical and security logs: generally no longer than six months unless a longer period is necessary for an active security incident or another applicable requirement;
 • Shipping addresses: until you delete the address or account;
 • Order, payment, refund, and financial records: for necessary tax, accounting, and consumer-protection retention periods;

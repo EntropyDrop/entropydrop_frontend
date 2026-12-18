@@ -10,6 +10,7 @@ const { createRoot } = require('react-dom/client');
 const compiled = build({
     stdin: { contents: `export { FigurePrintPage } from './src/pages/FigurePrintPage';
         export { FigurePrintOfferBadge } from './src/components/FigureDiscountBadge';
+        export { FigureKitPrice } from './src/pages/figure/print/FigureKitPrice';
         export { default as en } from './src/constants/locales/en';
         export { default as zh } from './src/constants/locales/zh-hans';
         export { FIGURE_PRINT_TERMS, FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, TERMS_OF_SERVICE_VERSION } from './src/constants/figurePrintTerms';`,
@@ -93,7 +94,14 @@ async function withPage(options, check) {
     const node = document.getElementById('root'); let root = createRoot(node);
     const { FigurePrintPage, FIGURE_PRINT_TERMS, FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, TERMS_OF_SERVICE_VERSION } = module.exports;
     const current = module.exports[options.lang || 'en'];
-    const render = () => React.act(async () => { root.render(React.createElement(options.badge ? module.exports.FigurePrintOfferBadge : FigurePrintPage, { current })); });
+    const render = () => React.act(async () => {
+        const element = options.badge
+            ? React.createElement(module.exports.FigurePrintOfferBadge, { current })
+            : options.kitPrice
+                ? React.createElement(module.exports.FigureKitPrice, { modelType: options.kitPrice, current })
+                : React.createElement(FigurePrintPage, { current });
+        root.render(element);
+    });
     const button = text => Array.from(document.querySelectorAll('button')).find(button => button.textContent === text || (text === current.figurePrint.commission && button.textContent.startsWith(text)));
     const click = element => { assert.ok(element, 'expected a clickable element'); return React.act(async () => element.click()); };
     try {
@@ -116,8 +124,31 @@ async function withPage(options, check) {
     }
 }
 
+async function assertComingSoonCommission(env) {
+    assert.equal(env.node.textContent.includes(env.current.figurePrint.commissionIntro), true, 'header shows commission intro');
+    const commissionBtn = env.button(env.current.figurePrint.commission);
+    assert.ok(commissionBtn, 'header shows commission button');
+    assert.equal(commissionBtn.textContent, env.current.figurePrint.commission, 'coming-soon button omits price');
+    assert.equal(commissionBtn.getAttribute('aria-disabled'), 'true', 'coming-soon button is aria-disabled');
+    assert.equal(commissionBtn.disabled, false, 'coming-soon button stays focusable so assistive tech can read the reason');
+    const reasonId = commissionBtn.getAttribute('aria-describedby');
+    assert.ok(reasonId, 'coming-soon button references a visible reason via aria-describedby');
+    const reasonEl = document.getElementById(reasonId);
+    assert.ok(reasonEl, 'aria-describedby target exists');
+    assert.equal(reasonEl.textContent, env.current.figurePrint.commissionComingSoon);
+    const clickEvent = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+    await React.act(async () => { commissionBtn.dispatchEvent(clickEvent); });
+    assert.equal(clickEvent.defaultPrevented, true, 'clicking coming-soon button is prevented');
+    for (const key of ['Enter', ' ']) {
+        const keyEvent = new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        await React.act(async () => { commissionBtn.dispatchEvent(keyEvent); });
+        assert.equal(keyEvent.defaultPrevented, true, `pressing ${JSON.stringify(key)} on coming-soon button is prevented`);
+    }
+    assert.equal(env.node.querySelector('aside'), null, 'coming-soon button never opens FigureCommissionDialog');
+}
+
 for (const lang of ['zh', 'en']) {
-    test(`${lang}: a selected skin keeps its source in the page, sticker and commissioning handoff`, async () => {
+    test(`${lang}: a selected skin keeps its source in the page and sticker while keeping commissioning non-clickable with coming-soon reason`, async () => {
         const source = { id: 'skin123', name: 'Test skin', publisher: 'Sample maker', publisherId: 'maker456', parentId: 'original789', publicLicense: 'CC BY-NC 4.0', isPublic: false };
         await withPage({ lang, source }, async env => {
             assert.equal(env.node.querySelector('input[type="file"]'), null);
@@ -138,14 +169,12 @@ for (const lang of ['zh', 'en']) {
             assert.equal(env.generatedInfo[0].publisher, source.publisher);
             assert.equal(env.generatedInfo[0].publisherId, source.publisherId);
             assert.equal(env.generatedInfo[0].generatedModelType, 'cute10');
-            await env.click(env.button(env.current.figurePrint.commission));
-            assert.equal(env.node.querySelector('aside').dataset.sourceId, source.id);
-            assert.equal(env.node.querySelector('aside').dataset.modelId, 'cute10');
+            await assertComingSoonCommission(env);
             const models = env.node.querySelector('select');
             assert.equal(models.getAttribute('aria-label'), env.current.figurePrint.modelType);
             assert.equal(models.value, 'cute10');
             assert.deepEqual(Array.from(models.options).map(option => option.textContent), ['CUTE-10cm', 'STD-10cm']);
-            assert.ok(env.requests.every(request => request.url.includes('/model-stock')), 'opening commissioning must not accept the download terms');
+            assert.equal(env.requests.length, 0, 'coming-soon commissioning makes no catalog or terms requests');
         });
     });
 }
@@ -159,7 +188,7 @@ test('an empty page offers collections, Discover and Showcase without a local up
         assert.equal(env.node.querySelector('input[type="file"]'), null);
         assert.equal(env.node.querySelector('select:not(#footer-language-select)'), null);
         assert.equal(downloadButtons(env.node).length, 0);
-        assert.equal(Array.from(env.node.querySelectorAll('a')).filter(link => !link.closest('footer')).length, 4);
+        assert.equal(Array.from(env.node.querySelectorAll('a')).filter(link => !link.closest('footer')).length, 3);
         assert.ok(env.node.querySelector('a[href="/skin/refund-policy"]'));
         assert.ok(env.node.querySelector('footer'));
         assert.equal(env.node.querySelector('header'), null);
@@ -262,8 +291,7 @@ for (const lang of ['zh', 'en']) test(`${lang}: the signed-in owner can open a p
         assert.equal(lookups[0].credentials, 'omit');
         await env.finish();
         assert.ok(downloadButtons(env.node).every(button => !button.disabled));
-        await env.click(env.button(env.current.figurePrint.commission));
-        assert.equal(env.node.querySelector('aside').dataset.sourceId, privateSkin.id);
+        await assertComingSoonCommission(env);
     });
 });
 
@@ -522,9 +550,9 @@ for (const [reason, production] of [
 });
 
 
-for (const [price, label] of [[40, '$40 USD'], [42.5, '$42.50 USD']]) test(`order button displays the selected kit's catalog price ${label} for guests`, async () => {
-    await withPage({ guest: true, server: { stock: [{ model_type: 'Older model', price: 60 }, { model_type: 'Cute DIY Kit', price }] } }, async env => {
-        assert.equal(env.button(env.current.figurePrint.commission).textContent, `${env.current.figurePrint.commission}· ${label}`);
+for (const [price, label] of [[40, '$40 USD'], [42.5, '$42.50 USD']]) test(`FigureKitPrice displays the selected kit's catalog price ${label} for guests`, async () => {
+    await withPage({ kitPrice: 'Cute DIY Kit', guest: true, server: { stock: [{ model_type: 'Older model', price: 60 }, { model_type: 'Cute DIY Kit', price }] } }, async env => {
+        assert.equal(env.node.textContent, `· ${label}`);
         assert.equal(env.requests.find(request => request.url.includes('/model-stock')).auth, 'none');
     });
 });
@@ -533,9 +561,9 @@ for (const [reason, server] of [
     ['request failure', { stockStatus: 500 }],
     ['missing model', { stock: [{ model_type: 'Older model', price: 60 }] }],
     ['invalid price', { stock: [{ model_type: 'Cute DIY Kit', price: -10 }] }],
-]) test(`order button never invents a price on ${reason}`, async () => {
-    await withPage({ server }, async env => {
-        assert.equal(env.button(env.current.figurePrint.commission).textContent, env.current.figurePrint.commission);
+]) test(`FigureKitPrice never invents a price on ${reason}`, async () => {
+    await withPage({ kitPrice: 'Cute DIY Kit', server }, async env => {
+        assert.equal(env.node.textContent, '');
     });
 });
 
@@ -613,12 +641,19 @@ test('production orders do not display choose from collection link', async () =>
 });
 
 
-test('the print purchase button shows the original price, discounted price and offer', async () => {
+test('FigureKitPrice shows the original price, discounted price and offer', async () => {
+    await withPage({ kitPrice: 'Cute DIY Kit', guest: true, server: { stock: [{ model_type: 'Cute DIY Kit', price: 30, discounted_price: 15, global_discount_bps: 5000 }] } }, async env => {
+        assert.equal(env.node.querySelector('del').textContent, '$30');
+        assert.ok(env.node.textContent.includes('$15'));
+        assert.ok(env.node.textContent.includes(env.current.figureDiscount.badge.replace('{percent}', '50')));
+    });
+});
+
+test('3D print page header keeps purchase button non-clickable with Coming Soon reason even when catalog stock has discounts', async () => {
     await withPage({ guest: true, server: { stock: [{ model_type: 'Cute DIY Kit', price: 30, discounted_price: 15, global_discount_bps: 5000 }] } }, async env => {
-        const purchase = env.button(env.current.figurePrint.commission);
-        assert.equal(purchase.querySelector('del').textContent, '$30');
-        assert.ok(purchase.textContent.includes('$15'));
-        assert.ok(purchase.textContent.includes(env.current.figureDiscount.badge.replace('{percent}', '50')));
+        await env.finish();
+        await assertComingSoonCommission(env);
+        assert.equal(env.requests.some(request => request.url.includes('/model-stock')), false);
     });
 });
 
@@ -634,7 +669,7 @@ for (const lang of ['en', 'zh']) test(`${lang}: the modal badge follows the save
     });
 });
 
-test('switching to STD-10cm disables commissioning without price, passes STD-10cm model metadata, and restores commissioning for CUTE-10cm', async () => {
+test('both CUTE-10cm and STD-10cm keep commissioning non-clickable with coming-soon reason while switching passes model metadata', async () => {
     const source = { id: 'skin123', name: 'Test skin', publisher: 'Sample maker', publisherId: 'maker456', parentId: '', publicLicense: '' };
     await withPage({ source }, async env => {
         await env.finish();
@@ -645,10 +680,7 @@ test('switching to STD-10cm disables commissioning without price, passes STD-10c
             ['standard', 'STD-10cm'],
         ]);
         assert.equal(select.value, 'cute10');
-        const cuteBtn = env.button(env.current.figurePrint.commission);
-        assert.ok(cuteBtn, 'CUTE-10cm shows commission button');
-        assert.equal(cuteBtn.disabled, false, 'CUTE-10cm commission button is clickable');
-        assert.ok(cuteBtn.textContent.includes('$40 USD'), 'CUTE-10cm commission button shows price');
+        await assertComingSoonCommission(env);
         assert.equal(env.generatedInfo.at(-1).generatedModelType, 'cute10');
         assert.equal(env.generatedInfo.at(-1).modelName, 'CUTE-10cm');
 
@@ -658,12 +690,7 @@ test('switching to STD-10cm disables commissioning without price, passes STD-10c
             select.dispatchEvent(new window.Event('change', { bubbles: true }));
         });
         assert.equal(select.value, 'standard');
-        assert.equal(env.node.textContent.includes(env.current.figurePrint.commissionIntro), true, 'STD-10cm keeps commission intro visible');
-        const stdBtn = env.button(env.current.figurePrint.commission);
-        assert.ok(stdBtn, 'STD-10cm keeps commission button visible');
-        assert.equal(stdBtn.disabled, true, 'STD-10cm disables commission button');
-        assert.equal(stdBtn.textContent, env.current.figurePrint.commission, 'STD-10cm omits price on disabled commission button');
-        assert.equal(env.node.querySelector('aside'), null);
+        await assertComingSoonCommission(env);
         assert.equal(env.generatedInfo.at(-1).generatedModelType, 'standard');
         assert.equal(env.generatedInfo.at(-1).modelName, 'STD-10cm');
 
@@ -672,9 +699,7 @@ test('switching to STD-10cm disables commissioning without price, passes STD-10c
             select.dispatchEvent(new window.Event('change', { bubbles: true }));
         });
         assert.equal(select.value, 'cute10');
-        const restoredBtn = env.button(env.current.figurePrint.commission);
-        assert.ok(restoredBtn);
-        assert.equal(restoredBtn.disabled, false, 'switching back to CUTE-10cm re-enables commission button');
+        await assertComingSoonCommission(env);
     });
 });
 
@@ -683,10 +708,7 @@ test('query model=standard selects STD-10cm on load and syncs model changes, whi
         await env.finish();
         const select = env.node.querySelector('select');
         assert.equal(select.value, 'standard');
-        const stdBtn = env.button(env.current.figurePrint.commission);
-        assert.ok(stdBtn);
-        assert.equal(stdBtn.disabled, true);
-        assert.equal(stdBtn.textContent, env.current.figurePrint.commission);
+        await assertComingSoonCommission(env);
         assert.equal(env.generatedInfo.at(-1).generatedModelType, 'standard');
         assert.equal(env.generatedInfo.at(-1).modelName, 'STD-10cm');
 
@@ -701,7 +723,7 @@ test('query model=standard selects STD-10cm on load and syncs model changes, whi
             currentSelect.dispatchEvent(new window.Event('change', { bubbles: true }));
         });
         assert.equal(env.node.querySelector('select').value, 'cute10');
-        assert.equal(env.button(env.current.figurePrint.commission).disabled, false);
+        await assertComingSoonCommission(env);
         assert.deepEqual(JSON.parse(JSON.stringify(env.navigations.at(-1))), [{ search: '?id=shared-skin&model=cute10' }, { replace: true, state: null }]);
 
         await env.navigate('?id=shared-skin&model=cute10');

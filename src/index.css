@@ -433,3 +433,12 @@
   animation-play-state: paused;
   opacity: 0.92;
 }
+
+.figure-header-select {
+  display: inline-flex;
+  align-items: center;
+}
+
+.figure-header-select::picker-icon {
+  display: none;
+}

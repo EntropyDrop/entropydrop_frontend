@@ -1,11 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { getGoogleSignInLocale, type LangData } from '../../../constants/lang'
 import { AddressManager } from '../../../components/AddressManager'
 import { useAuthSession } from '../../../hooks/useAuthSession'
-import { useCurrentUser } from '../../../hooks/useCurrentUser'
 import { useOrderPayment } from '../../../hooks/useOrderPayment'
 import { usePaymentStatus } from '../../../hooks/usePaymentStatus'
 import { apiFetch, apiResponseJson } from '../../../utils/api'
@@ -38,7 +37,6 @@ export function FigureCommissionDialog(props: Props) {
 
 function CommissionSession({ current, source, model, onClose, session }: Props & { session: string | null }) {
     const t = current.figurePrint.commissionOrder
-    const { user: userProfile } = useCurrentUser()
     const { isPaymentUnderMaintenance } = usePaymentStatus()
     const navigate = useNavigate()
     const dialog = useRef<HTMLDialogElement>(null)
@@ -57,23 +55,13 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
     const [error, setError] = useState('')
     const [retry, setRetry] = useState(0)
     const [quantity, setQuantity] = useState(1)
-    const [paymentMethod, setPaymentMethod] = useState<'usd' | 'credits'>('usd')
     const unitPrice = stock?.price ?? 0
-    const creditsPerKit = stock?.credits_price ?? 300
-    const creditsTotal = creditsPerKit * quantity
-    const isPro = Boolean(userProfile?.is_pro)
-    const userCredits = userProfile?.credits ?? 0
-    const useCredits = paymentMethod === 'credits'
-    const creditsInsufficient = useCredits && isPro && userCredits < creditsTotal
-    const creditsBlocked = useCredits && (!isPro || userCredits < creditsTotal)
-    const globalBps = useCredits ? 0 : (stock?.global_discount_bps ?? 0)
+    const globalBps = stock?.global_discount_bps ?? 0
     const discountedUnitPrice = unitPrice - figureDiscountAmount(unitPrice, 1, globalBps)
-    const globalDiscount = !useCredits && stock ? figureDiscountAmount(stock.price, quantity, stock.global_discount_bps) : 0
+    const globalDiscount = stock ? figureDiscountAmount(stock.price, quantity, stock.global_discount_bps) : 0
     const shippingFee = stock?.shipping_fee
     const totalPrice = stock
-        ? useCredits
-            ? Math.round(stock.shipping_fee * 100) / 100
-            : Math.round((stock.price * quantity - globalDiscount + stock.shipping_fee) * 100) / 100
+        ? Math.round((stock.price * quantity - globalDiscount + stock.shipping_fee) * 100) / 100
         : 0
     const maxQuantity = Math.min(10, Math.max(0, stock?.stock ?? 10))
     const available = !!stock?.available && !!stock.kit_specifications && quantity <= maxQuantity
@@ -91,7 +79,6 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
     const busy = saving || isProcessing
     const orderFields = {
         order_type: 'print',
-        payment_method: paymentMethod,
         log_id: source.id,
         model_type: model.orderModelType,
         shipping_source: 'address_book' as const,
@@ -99,7 +86,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
         quantity,
         // Backend /api/orders currently validates sticker_language as Literal["en", "zh-hans"].
         sticker_language: current.lang === 'zh-hans' ? 'zh-hans' : 'en',
-        global_discount_version: useCredits ? undefined : stock?.global_discount_version,
+        global_discount_version: stock?.global_discount_version,
         expected_shipping_fee: stock?.shipping_fee,
     }
 
@@ -119,48 +106,20 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
                     ? current.address.validation.country_unsupported
                     : current.address.completeAddress)
             }
-            if (typeof data.detail === 'string' && data.detail.includes('exclusive to active Pro')) {
-                throw new Error(t.creditsExclusiveError)
-            }
-            if (typeof data.detail === 'string' && data.detail.includes('Insufficient credits')) {
-                throw new Error(t.insufficientCreditsError)
-            }
             throw new Error(data.detail === 'Kit specifications are unavailable' ? t.specificationsUnavailable
                 : data.detail === 'Item limit for unpaid orders reached' ? t.limitReached
                 : data.detail === 'This model is sold out' || data.detail === 'Insufficient stock for this quantity' ? t.unavailable
                 : t.createFailed)
         }
         if (typeof data.id !== 'string' || !data.id) throw new Error(t.createFailed)
-        if (useCredits) window.dispatchEvent(new Event('user-updated'))
         return { id: data.id, status: typeof data.status === 'string' ? data.status : undefined }
     }
 
     function buyNow() {
-        if (submitting.current || busy || !session || session !== getAuthSessionKey() || !shippingReady || !available || loading || creditsBlocked) return
+        if (submitting.current || busy || !session || session !== getAuthSessionKey() || !shippingReady || !available || loading) return
         submitting.current = true
         setError('')
         const selection = JSON.stringify({ ...orderFields, address, unitPrice: stock?.price, shippingFee: stock?.shipping_fee })
-        if (useCredits && totalPrice <= 0) {
-            const controller = new AbortController()
-            pending.current = controller
-            setSaving(true)
-            void createOrder(controller.signal, true)
-                .then(({ id }) => {
-                    if (controller.signal.aborted || session !== getAuthSessionKey()) return
-                    onClose()
-                    navigate(`/skin/orders?order=${encodeURIComponent(id)}`)
-                })
-                .catch(err => {
-                    if (!controller.signal.aborted && session === getAuthSessionKey()) {
-                        setError(err instanceof Error ? err.message : t.createFailed)
-                    }
-                })
-                .finally(() => {
-                    submitting.current = false
-                    if (!controller.signal.aborted) setSaving(false)
-                })
-            return
-        }
         void pay(async signal => {
             // A cancelled checkout or uncertain capture resumes the same order.
             if (directOrder.current?.selection === selection) return directOrder.current.id
@@ -260,7 +219,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
     }
 
     async function order() {
-        if (submitting.current || busy || !session || session !== getAuthSessionKey() || !shippingReady || !available || loading || creditsBlocked) return
+        if (submitting.current || busy || !session || session !== getAuthSessionKey() || !shippingReady || !available || loading) return
         submitting.current = true
         setSaving(true)
         setError('')
@@ -291,49 +250,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
                     </div>
                 </div>
                 {loading ? <p role="status" className="text-sm">{t.loading}</p> : <>
-                    {stock && <div className="space-y-2">
-                        <div className="text-xs text-white/55">{t.paymentMethodLabel}</div>
-                        <div className="grid grid-cols-2 gap-2">
-                            <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => { setPaymentMethod('usd'); setError('') }}
-                                className={`border px-3 py-2 text-left transition-colors cursor-pointer disabled:opacity-40 ${!useCredits ? 'border-[#84c96b] bg-[#84c96b]/15 text-white' : 'border-white/15 bg-white/[0.03] text-white/60 hover:border-white/30'}`}
-                            >
-                                <div className="text-xs font-bold">
-                                    {t.payWithUsd.replace('{price}', (globalBps > 0 ? discountedUnitPrice : unitPrice).toFixed(2))}
-                                </div>
-                                {globalBps > 0 && <del className="text-[10px] text-white/40">${unitPrice.toFixed(2)}</del>}
-                            </button>
-                            <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => { setPaymentMethod('credits'); setError('') }}
-                                className={`border px-3 py-2 text-left transition-colors cursor-pointer disabled:opacity-40 ${useCredits ? 'border-[#84c96b] bg-[#84c96b]/15 text-white' : 'border-white/15 bg-white/[0.03] text-white/60 hover:border-white/30'}`}
-                            >
-                                <div className="flex items-center justify-between gap-1">
-                                    <span className="text-xs font-bold">{t.payWithCredits.replace('{credits}', String(creditsPerKit))}</span>
-                                    <span className="border border-purple-400/40 bg-purple-500/20 px-1 py-0.5 text-[9px] font-bold text-purple-200">{t.proOnlyBadge}</span>
-                                </div>
-                            </button>
-                        </div>
-                        {useCredits && session && !isPro && (
-                            <p className="m-0 text-xs text-amber-200">
-                                {t.proRequiredHint}{' '}
-                                <Link to="/pro" onClick={onClose} className="underline text-[#a6df7a] hover:text-white">
-                                    {t.upgradeToProLink}
-                                </Link>
-                            </p>
-                        )}
-                        {useCredits && session && isPro && (
-                            <p className={`m-0 text-xs ${creditsInsufficient ? 'text-amber-200' : 'text-[#a6df7a]'}`}>
-                                {creditsInsufficient
-                                    ? t.insufficientCreditsHint.replace('{needed}', String(creditsTotal)).replace('{balance}', String(userCredits))
-                                    : t.creditsBalanceHint.replace('{balance}', String(userCredits))}
-                            </p>
-                        )}
-                    </div>}
-                    {stock && !useCredits && <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{t.price}</span><span className="inline-flex items-center gap-2">
+                    {stock && <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{t.price}</span><span className="inline-flex items-center gap-2">
                         {globalBps > 0 ? <><del className="text-white/45">${unitPrice.toFixed(2)}</del><strong>${discountedUnitPrice.toFixed(2)} USD</strong><FigureDiscountBadge current={current} bps={globalBps} /></> : <strong>${unitPrice.toFixed(2)} USD</strong>}
                     </span></div>}
                     {!available && !error && <p role="status" className="text-sm text-amber-200">{stock?.available && !stock.kit_specifications ? t.specificationsUnavailable : t.unavailable}</p>}
@@ -348,7 +265,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                     <dt className="text-white/50">{t.shipping}</dt><dd className="m-0 text-right">{shippingFee !== undefined ? t.shippingPerOrder.replace('{amount}', shippingFee.toFixed(2)) : '—'}</dd>
                     {globalDiscount > 0 && <><dt>{current.figureDiscount.discount}</dt><dd className="m-0 text-right text-[#a6df7a]">−${globalDiscount.toFixed(2)} USD</dd></>}
-                    {stock && <><dt>{t.total}</dt><dd className="m-0 text-right"><strong>{useCredits ? `${creditsTotal} Credits${totalPrice > 0 ? ` + $${totalPrice.toFixed(2)} USD` : ''}` : `$${totalPrice.toFixed(2)} USD`}</strong></dd></>}
+                    {stock && <><dt>{t.total}</dt><dd className="m-0 text-right"><strong>{`$${totalPrice.toFixed(2)} USD`}</strong></dd></>}
                     <dt className="text-white/50">{t.production}</dt><dd className="m-0 text-right">{t.productionTime}</dd>
                     <dt className="text-white/50">{t.delivery}</dt><dd className="m-0 text-right">{t.deliveryTime}</dd>
                 </dl>
@@ -385,18 +302,14 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
                         </div>
                     )}
                     <div className="grid grid-cols-2 gap-3">
-                        <button type="button" disabled={loading || busy || !available || !shippingReady || creditsBlocked} onClick={order} className={checkoutButtonClass}>{saving ? t.submitting : t.checkout}</button>
-                        <button type="button" disabled={loading || busy || !available || !shippingReady || creditsBlocked || (totalPrice > 0 && isPaymentUnderMaintenance)} onClick={buyNow} className={`${checkoutButtonClass} ${(totalPrice > 0 && isPaymentUnderMaintenance) || creditsBlocked ? 'bg-white/10 text-white/30 cursor-not-allowed border-white/10' : 'bg-[#3c8527] hover:bg-[#4ea632]'}`}>
+                        <button type="button" disabled={loading || busy || !available || !shippingReady} onClick={order} className={checkoutButtonClass}>{saving ? t.submitting : t.checkout}</button>
+                        <button type="button" disabled={loading || busy || !available || !shippingReady || isPaymentUnderMaintenance} onClick={buyNow} className={`${checkoutButtonClass} ${isPaymentUnderMaintenance ? 'bg-white/10 text-white/30 cursor-not-allowed border-white/10' : 'bg-[#3c8527] hover:bg-[#4ea632]'}`}>
                             {isProcessing
                                 ? t.buying
-                                : totalPrice > 0 && isPaymentUnderMaintenance
+                                : isPaymentUnderMaintenance
                                     ? current.common.paymentUnderMaintenanceBtn
                                     : stock
-                                        ? useCredits
-                                            ? totalPrice > 0
-                                                ? t.redeemBuyNow.replace('{credits}', String(creditsTotal)).replace('{shipping}', totalPrice.toFixed(2))
-                                                : t.redeemFreeShipping.replace('{credits}', String(creditsTotal))
-                                            : `${t.buyNow} · $${totalPrice.toFixed(2)} USD`
+                                        ? `${t.buyNow} · $${totalPrice.toFixed(2)} USD`
                                         : t.buyNow}
                         </button>
                     </div>

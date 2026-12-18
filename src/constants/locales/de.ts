@@ -160,6 +160,7 @@ export default {
         "discoverSkins": "Skins entdecken",
         commission: 'Figuren-Bausatz bestellen',
         commissionIntro: 'Stellen Sie sie mit den folgenden Dateien selbst her oder',
+        commissionComingSoon: 'Demnächst',
         proSupportPrompt: 'Hilft Ihnen dieses 3D-Druck-Tool? Unterstützen Sie unsere Weiterentwicklung mit einer Pro-Mitgliedschaft!',
         proSupportAction: 'Pro holen',
         dismissProPrompt: 'Hinweis schließen',
@@ -584,8 +585,8 @@ export default {
         publicWarning: 'Aus öffentlichen Quellen generierte Skins müssen öffentlich sein',
         ok: 'OK',
         dailyQuota: 'Tageskontingent',
-        remainingQuota: 'Credits: ',
-        quotaExceeded: 'Nicht genügend Credits',
+        remainingQuota: 'AI Credits: ',
+        quotaExceeded: 'Nicht genügend AI Credits',
         proTag: 'Pro',
         loadingModels: 'Wird geladen...',
         btnLoadingModel: 'Modell wird geladen...',
@@ -792,7 +793,7 @@ export default {
         profile: 'Profil',
         settings: 'Einstellungen',
         orders: 'Meine Bestellungen',
-        credits: 'Credits',
+        credits: 'AI Credits',
         logout: 'Abmelden',
         regular: 'Standard',
         proExpires: 'Läuft ab:',
@@ -900,8 +901,8 @@ export default {
         removeOne: 'Eins entfernen',
         confirmRemoveOne: 'Einen Bausatz aus dieser Bestellung entfernen?',
         subscription: 'Pro-Mitgliedschaft',
-        creditPurchase: 'Credit-Kauf',
-        purchasedCredits: '{credits} Credits',
+        creditPurchase: 'KI-Generierungspaket',
+        purchasedCredits: '{credits} AI Credits',
         partiallyRefunded: 'Teilweise erstattet',
         receipt: {
             download: 'PDF-Beleg herunterladen',
@@ -928,9 +929,9 @@ export default {
         cancelOrder: 'Bestellung stornieren',
         payNow: 'Jetzt bezahlen',
         payShipping: 'Versand bezahlen',
-        creditsRedeemedBadge: 'PRO-CREDITS',
-        creditsRedeemedAmount: '{credits} Credits',
-        creditsRedeemedRefundNote: 'Bei einer Stornierung werden {credits} Credits Ihrem Guthaben wieder gutgeschrieben.',
+        creditsRedeemedBadge: 'PRO AI CREDITS',
+        creditsRedeemedAmount: '{credits} AI Credits',
+        creditsRedeemedRefundNote: 'Bei einer Stornierung werden {credits} AI Credits Ihrem Konto wieder gutgeschrieben.',
         paymentUnderMaintenance: 'Der Zahlungsdienst befindet sich in Wartung. Bestellungen können derzeit nicht bezahlt werden.',
         openingPayment: 'Stripe Checkout wird geöffnet…',
         popupBlocked: 'Bitte erlauben Sie Pop-ups für diese Website und versuchen Sie es erneut.',
@@ -1019,12 +1020,12 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         extend: 'Um +{period} verlängern',
         recommended: 'EMPFOHLEN',
         supportText: 'Support & Rückerstattung: ',
-        successMessage: 'Pro-Mitgliedschaft aktualisiert! Ihre Pro-Vorteile und Credits wurden Ihrem Konto gutgeschrieben.',
+        successMessage: 'Pro-Mitgliedschaft aktualisiert! Ihre Pro-Vorteile und AI Credits wurden Ihrem Konto gutgeschrieben.',
         upgrade: 'Verbleibende {days} Tage upgraden',
-        upgradeConfirm: 'Ihre verbleibenden {days} Pro-Plus-Tage für {price} USD (einmalig über Stripe) auf Pro-Max upgraden? Ihr Ablaufdatum bleibt unverändert, Sie erhalten sofort +{credits} Credits, und künftige Zyklen gewähren jeweils +280 Credits.',
+        upgradeConfirm: 'Ihre verbleibenden {days} Pro-Plus-Tage für {price} USD (einmalig über Stripe) auf Pro-Max upgraden? Ihr Ablaufdatum bleibt unverändert, Sie erhalten sofort +{credits} AI Credits, und künftige Zyklen gewähren jeweils +280 AI Credits.',
         upgradeFreeFallbackNote: 'Auf Pro-Plus verbleiben weniger als 5 Tage – der Kauf einer neuen Pro-Max-Mitgliedschaft wertet Ihre verbleibenden Tage kostenlos auf und addiert die neue Laufzeit.',
-        upgradeSummaryNote: 'Anteilige Differenz für {days} verbleibende Tage (Ablaufdatum unverändert) · +{credits} Credits sofort · Künftige Zyklen gewähren +280 Credits/Zyklus.',
-        billingFootnote: 'Einmalkauf · Keine automatische Verlängerung · 31 Tage pro Monat (93 Tage / 3 Monate, 372 Tage / Jahr; Bonus-Credits werden alle 31 Tage gutgeschrieben) · Ersparnis in % und durchgestrichene Preise beziehen sich auf den Direktkauf der entsprechenden Pro-Bonus-Credits ($1.00 = 10 Credits) ·',
+        upgradeSummaryNote: 'Anteilige Differenz für {days} verbleibende Tage (Ablaufdatum unverändert) · +{credits} AI Credits sofort · Künftige Zyklen gewähren +280 AI Credits/Zyklus.',
+        billingFootnote: 'Einmalkauf · Keine automatische Verlängerung · 31 Tage pro Monat (93 Tage / 3 Monate, 372 Tage / Jahr; Bonus-AI Credits werden alle 31 Tage gutgeschrieben) · Ersparnis in % und durchgestrichene Preise beziehen sich auf den Direktkauf der entsprechenden KI-Generierungspakete ·',
         activeUntil: 'Aktiv bis {date} · Manuelle Verlängerung (keine automatische Abbuchung)',
         nextProGrantInfo: 'Nächster Zyklusbonus: {date} ({remaining} Zyklen verbleibend)',
         duration1m: '1 Monat',
@@ -1033,9 +1034,9 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         saveBadge: '{percent}% sparen',
         cannotDowngradeNote: 'Aktive Pro-Max-Mitgliedschaften können vor Ablauf nicht auf Pro-Plus herabgestuft werden.',
         paymentUnderMaintenance: 'Der Zahlungsdienst befindet sich in Wartung. Käufe von Pro-Mitgliedschaften sind vorübergehend nicht verfügbar.',
-        buyCreditsTip: 'Sie können Credits bei Bedarf auch direkt kaufen.',
-        buyCreditsBtn: 'Credits direkt kaufen',
-        monthlyCreditsFormulaTitle: 'Monatliche Credits gesamt',
+        buyCreditsTip: 'Benötigen Sie zusätzliche Generierungen? Kaufen Sie jederzeit ein einmaliges KI-Generierungspaket.',
+        buyCreditsBtn: 'KI-Generierungspakete kaufen',
+        monthlyCreditsFormulaTitle: 'Monatliche AI Credits gesamt',
         formulaPrefix: 'Formel:',
         plansData: {
             free: 'Kostenlos',
@@ -1047,10 +1048,10 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
             free: {
                 title: 'Kostenlos',
                 price: '0',
-                totalCreditsLabel: 'Monatliche Credits',
-                totalCreditsValue: '10 Credits',
-                creditFormula: '10 Anmelde-Credits alle 31 Tage',
-                quota: 'Alle 31 Tage 10 Credits bei der Anmeldung erhalten',
+                totalCreditsLabel: 'Monatliche AI Credits',
+                totalCreditsValue: '10 AI Credits',
+                creditFormula: '10 Anmelde-AI Credits alle 31 Tage',
+                quota: 'Alle 31 Tage 10 AI Credits bei der Anmeldung erhalten',
                 figureRedeem: '',
                 collections: 'Nur öffentliche Sammlungen',
                 private: 'Kein privater Speicherbereich',
@@ -1061,11 +1062,11 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
             pro_plus: {
                 title: 'Pro-Plus',
                 price: '8',
-                totalCreditsLabel: 'Monatliche Credits',
-                totalCreditsValue: '100 Credits',
-                creditFormula: '10 Anmelde-Credits + 90 Pro-Bonus-Credits = 100 Credits',
-                quota: 'Zusätzlich 90 Credits pro 31-Tage-Zyklus',
-                figureRedeem: 'Maßgefertigte 3D-Figuren für 300 Credits einlösen (zzgl. Versand)',
+                totalCreditsLabel: 'Monatliche AI Credits',
+                totalCreditsValue: '100 AI Credits',
+                creditFormula: '10 Anmelde-AI Credits + 90 Pro-Bonus-AI Credits = 100 AI Credits',
+                quota: 'Zusätzlich 90 AI Credits pro 31-Tage-Zyklus',
+                figureRedeem: '',
                 collections: 'Private Sammlungen unterstützt',
                 private: 'Limit von 1.000 privaten Skins',
                 priority: 'Warteschlange mit hoher Priorität',
@@ -1075,11 +1076,11 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
             pro_max: {
                 title: 'Pro-Max',
                 price: '20',
-                totalCreditsLabel: 'Monatliche Credits',
-                totalCreditsValue: '290 Credits',
-                creditFormula: '10 Anmelde-Credits + 280 Pro-Bonus-Credits = 290 Credits',
-                quota: 'Zusätzlich 280 Credits pro 31-Tage-Zyklus',
-                figureRedeem: 'Maßgefertigte 3D-Figuren für 300 Credits einlösen (zzgl. Versand)',
+                totalCreditsLabel: 'Monatliche AI Credits',
+                totalCreditsValue: '290 AI Credits',
+                creditFormula: '10 Anmelde-AI Credits + 280 Pro-Bonus-AI Credits = 290 AI Credits',
+                quota: 'Zusätzlich 280 AI Credits pro 31-Tage-Zyklus',
+                figureRedeem: '',
                 collections: 'Private Sammlungen unterstützt',
                 private: 'Limit von 5.000 privaten Skins',
                 priority: 'Warteschlange mit hoher Priorität',
@@ -1089,82 +1090,82 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         }
     },
     credits: {
-        pageTitle: 'Credit-Guthaben & Verlauf',
-        pageDesc: 'Sehen Sie Ihre Credit-Protokolle ein, einschließlich Gutschriften und Verbrauch durch Generierungen.',
-        balanceLabel: 'Aktuelles Guthaben',
-        topUpTitle: 'Credits kaufen',
+        pageTitle: 'AI Credits & Nutzung',
+        pageDesc: 'Sehen Sie Ihre verfügbaren AI Credits, Ihren Nutzungsverlauf und einmalige KI-Generierungspakete ein.',
+        balanceLabel: 'Verfügbare AI Credits',
+        topUpTitle: 'KI-Generierungspakete',
         supportText: 'Support & Rückerstattung: ',
-        creditsFor: '{credits} Credits',
-        stripeButton: 'Kaufen',
+        creditsFor: '{credits} AI Credits',
+        stripeButton: 'Paket kaufen',
         waitingPayment: 'Warten auf Zahlung...',
-        purchaseSuccess: 'Credits gutgeschrieben!',
-        purchaseSuccessMsg: '{credits} Credits wurden Ihrem Konto gutgeschrieben.',
-        paymentUnderMaintenance: 'Der Zahlungsdienst befindet sich in Wartung. Credit-Käufe sind vorübergehend nicht verfügbar.',
+        purchaseSuccess: 'AI Credits gutgeschrieben!',
+        purchaseSuccessMsg: '{credits} AI Credits wurden Ihrem Konto gutgeschrieben.',
+        paymentUnderMaintenance: 'Der Zahlungsdienst befindet sich in Wartung. Käufe von KI-Generierungspaketen sind vorübergehend nicht verfügbar.',
         tableTime: 'Zeitpunkt',
         tableType: 'Typ',
         tableSource: 'Quelle / Beschreibung',
-        tableAmount: 'Betrag',
-        loading: 'Transaktionen werden geladen...',
-        empty: 'Keine Credit-Einträge gefunden',
+        tableAmount: 'AI Credits',
+        loading: 'Nutzungsverlauf wird geladen...',
+        empty: 'Kein Nutzungsverlauf gefunden',
         prevPage: 'ZURÜCK',
         nextPage: 'WEITER',
         pageInfo: 'SEITE {page} VON {total}',
         actionDailyLogin: 'Tägliche Anmeldung',
         actionMonthlyLogin: 'Monatliche Anmeldung',
-        actionGeneration: 'Generierung',
+        actionGeneration: 'KI-Generierung',
         actionRefund: 'Rückerstattung',
         actionSubscriptionGrant: 'Pro-Mitgliedschaftsbonus',
-        actionPurchase: 'Kauf',
+        actionPurchase: 'KI-Paketkauf',
         actionSystemGift: 'Systemgeschenk',
         actionDisputeHold: 'Einbehalt wegen Streitfall',
         actionDisputeWon: 'Nach Streitfall wiederhergestellt',
-        actionFigureRedemption: 'Figureneinlösung',
-        actionFigureRedemptionRefund: 'Rückerstattung Figureneinlösung',
-        nextMonthlyRewardLabel: 'Nächster monatlicher Anmeldebonus (+10 Credits)',
+        actionFigureRedemption: 'Ältere Figureneinlösung',
+        actionFigureRedemptionRefund: 'Rückerstattung ältere Einlösung',
+        nextMonthlyRewardLabel: 'Nächster monatlicher Anmeldebonus (+10 AI Credits)',
         nextMonthlyRewardDays: 'In {days} Tagen',
         nextMonthlyRewardDate: 'Verfügbar ab {date}',
         nextMonthlyRewardReady: 'Jetzt bei Anmeldung verfügbar',
         nextProGrantNotice: 'Nächster Pro-Zyklusbonus: {date} ({remaining} verbleibend)',
-        purchasePolicyNotice: 'Credits sind ausschließlich für die digitale Nutzung auf der Plattform sowie für Pro-exklusive Figureneinlösungen bestimmt, haben keinen Barwert, sind weder übertragbar noch auszahlbar und außer bei Abrechnungsfehlern oder bestätigten Störungen nicht erstattungsfähig.',
-        exchangeRateHint: '$1.00 USD = 10 Credits · Min. $5 / Max. $200 USD',
-        customAmountLabel: 'Benutzerdefiniert',
-        customAmountLegend: 'Aufladebetrag wählen',
-        customAmountRangeError: 'Geben Sie einen ganzzahligen Dollarbetrag zwischen $5 und $200 USD ein.',
+        purchasePolicyNotice: 'AI Credits sind digitale Nutzungskontingente ausschließlich für die eigenen KI-Generierungsfunktionen von EntropyDrop; sie haben keinen Barwert, sind weder übertragbar noch auszahlbar oder gegen Bargeld bzw. physische Produkte einlösbar und außer bei Abrechnungsfehlern, doppelten Abbuchungen oder bestätigten Dienststörungen nicht erstattungsfähig.',
+        exchangeRateHint: 'Einmalige KI-Generierungspakete · $5, $10, $20 oder $50 USD',
+        customAmountLabel: 'Paket',
+        customAmountLegend: 'KI-Generierungspaket wählen',
+        customAmountRangeError: 'Bitte wählen Sie eines der verfügbaren KI-Generierungspakete aus.',
         proUpsell: {
-            textFree: 'Sparen Sie mit der Pro-Mitgliedschaft bis zu 42 % gegenüber dem Direktkauf von Credits – inkl. kommerzieller Rechte & Vorteile.',
-            textActive: 'Verlängern Sie Ihre Pro-Mitgliedschaft und sparen Sie bis zu 42 % gegenüber dem Direktkauf von Credits.',
+            textFree: 'Sparen Sie mit der Pro-Mitgliedschaft bis zu 42 % gegenüber dem Kauf von KI-Generierungspaketen – inkl. digitaler kommerzieller Rechte & Vorteile.',
+            textActive: 'Verlängern Sie Ihre Pro-Mitgliedschaft und sparen Sie bis zu 42 % gegenüber dem Direktkauf von KI-Generierungspaketen.',
             ctaFree: 'Pro-Mitgliedschaft ansehen',
             ctaActive: 'Pro verlängern / upgraden',
         },
-        paySummaryText: '${amount} USD zahlen und {credits} Credits erhalten',
+        paySummaryText: '${amount} USD für {credits} AI Credits zahlen',
         bestValueBadge: 'BESTES ANGEBOT',
-        tabTopUp: 'Sofort aufladen',
-        tabEarn: 'Credits verdienen',
-        tabHistory: 'Transaktionsverlauf',
-        quickTopUpBtn: 'Jetzt aufladen',
-        minAmountNotice: 'Der Mindestkaufbetrag beträgt $5.00 USD',
-        earnSubtitle: 'Entdecken Sie alle Möglichkeiten, Credits für Kreationen und digitale Funktionen zu sammeln.',
+        tabTopUp: 'KI-Pakete',
+        tabEarn: 'AI Credits erhalten',
+        tabHistory: 'Nutzungsverlauf',
+        quickTopUpBtn: 'Paket kaufen',
+        minAmountNotice: 'Pakete starten ab $5.00 USD (50 AI Credits)',
+        earnSubtitle: 'Entdecken Sie Möglichkeiten, AI Credits für die digitale KI-Skin-Generierung zu erhalten.',
         earnMonthlyTitle: 'Monatlicher Anmeldebonus',
-        earnMonthlyReward: '+10 Credits / 31 Tage',
-        earnMonthlyDesc: 'Erhalten Sie automatisch alle 31 Tage nach Ihrer vorherigen Gutschrift 10 Credits bei der Anmeldung – verfügbar für alle Nutzer.',
+        earnMonthlyReward: '+10 AI Credits / 31 Tage',
+        earnMonthlyDesc: 'Erhalten Sie automatisch alle 31 Tage nach Ihrer vorherigen Gutschrift 10 AI Credits bei der Anmeldung – verfügbar für alle Nutzer.',
         earnMonthlyBtn: 'Generierung starten',
         earnProTitle: 'Zyklus-Gutschriften der Pro-Mitgliedschaft',
-        earnProReward: '+90 ~ 280 Credits / 31 Tage',
-        earnProDesc: 'Pro-Plus-Mitgliedschaften gewähren alle 31 Tage +90 Credits; Pro-Max-Mitgliedschaften gewähren alle 31 Tage +280 Credits an Ihrem persönlichen Zyklusdatum, plus Prioritätswarteschlange und Figureneinlösung für 300 Credits.',
+        earnProReward: '+90 ~ 280 AI Credits / 31 Tage',
+        earnProDesc: 'Pro-Plus-Mitgliedschaften gewähren alle 31 Tage +90 AI Credits; Pro-Max-Mitgliedschaften gewähren alle 31 Tage +280 AI Credits an Ihrem persönlichen Zyklusdatum, plus Prioritätswarteschlange für Generierungen und digitale kommerzielle Rechte.',
         earnProBtn: 'Pro-Mitgliedschaft entdecken',
         earnBugTitle: 'Fehlerbericht',
-        earnBugReward: '+100 ~ 600 Credits',
-        earnBugDesc: 'Einen Systemfehler, Darstellungsfehler oder eine Sicherheitslücke entdeckt? Kontaktieren Sie uns per E-Mail mit Schritten zur Reproduktion. Bestätigte Meldungen werden mit 100 ~ 600 Credits belohnt.',
+        earnBugReward: '+100 ~ 600 AI Credits',
+        earnBugDesc: 'Einen Systemfehler, Darstellungsfehler oder eine Sicherheitslücke entdeckt? Kontaktieren Sie uns per E-Mail mit Schritten zur Reproduktion. Bestätigte Meldungen werden mit 100 ~ 600 AI Credits belohnt.',
         earnBugBtn: 'Per E-Mail kontaktieren',
         earnFeedbackTitle: 'Feedback & Vorschläge',
-        earnFeedbackReward: '+100 ~ 600 Credits / Umgesetzt',
-        earnFeedbackDesc: 'Teilen Sie konstruktives Feedback oder Funktionsvorschläge per E-Mail oder in unserer Discord-Community. Nach Prüfung und Übernahme durch das Team erhalten Sie 100 ~ 600 Credits.',
+        earnFeedbackReward: '+100 ~ 600 AI Credits / Umgesetzt',
+        earnFeedbackDesc: 'Teilen Sie konstruktives Feedback oder Funktionsvorschläge per E-Mail oder in unserer Discord-Community. Nach Prüfung und Übernahme durch das Team erhalten Sie 100 ~ 600 AI Credits.',
         earnFeedbackBtn: 'Feedback per E-Mail',
         earnFeedbackDiscordBtn: 'Discord-Community',
         filterAll: 'Alle',
-        filterIncome: 'Eingänge (+)',
-        filterExpense: 'Ausgänge (-)',
-        logsTitle: 'Transaktionsverlauf',
+        filterIncome: 'Hinzugefügt (+)',
+        filterExpense: 'Verbraucht (-)',
+        logsTitle: 'Nutzungsverlauf',
         totalLogs: '{total} Einträge',
     },
     modal: {
@@ -1232,25 +1233,25 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         sections: [
             {
                 title: '1. Geltungsbereich',
-                content: `Diese Richtlinie gilt für Käufe bei EntropyDrop LLC („EntropyDrop“, „wir“) über entropydrop.com und unsere zugehörigen Anwendungen: digitale Artikel (Credits, Pro-Mitgliedschaften, Pässe oder Abonnements sowie sonstige digitale Dienste) und maßgefertigte physische Produkte (wie 3D-gedruckte Sammlerfiguren, Bausätze und Merchandise). Sie ist Bestandteil der Nutzungsbedingungen. Preise werden in US-Dollar (USD) oder einer anderen beim Checkout angezeigten unterstützten Währung ausgewiesen und abgerechnet.`
+                content: `Diese Richtlinie gilt für Käufe bei EntropyDrop LLC („EntropyDrop“, „wir“) über entropydrop.com und unsere zugehörigen Anwendungen: digitale Dienste (KI-Generierungspakete / AI Credits, Pro-Mitgliedschaften, Pässe oder Abonnements sowie sonstige digitale Funktionen) und maßgefertigte physische Produkte (wie 3D-gedruckte Sammlerfiguren, Bausätze und Merchandise). Sie ist Bestandteil der Nutzungsbedingungen. Preise werden in US-Dollar (USD) oder einer anderen beim Checkout angezeigten unterstützten Währung ausgewiesen und abgerechnet.`
             },
             {
                 title: '2. Zahlungen, Währung, Steuern und Einfuhrabgaben',
                 content: `Zahlungen werden über unsere unterstützten Drittanbieter-Zahlungsdienstleister (wie Stripe) gemäß Anzeige beim Checkout abgewickelt. Wir erhalten und speichern Ihre vollständige Kredit- oder Debitkartennummer nicht.
 
-Der fällige Gesamtbetrag setzt sich aus dem Artikelpreis, den anfallenden Versandkosten sowie etwaigen beim Checkout ausgewiesenen Steuern oder Abgaben zusammen (bzw. bei berechtigten Credit-Einlösungen aus dem jeweiligen Credit-Betrag zuzüglich etwaiger Checkout-Gebühren wie Versandkosten). Bei internationalen Sendungen hängt es vom Zielland und der Versandart ab und wird beim Checkout angegeben, ob eine Bestellung auf Basis von Delivered Duty Paid (DDP – Einfuhrabgaben, Zölle und Zollabfertigung im Checkout inbegriffen) oder Delivered at Place (DAP/DDU – Empfänger trägt Einfuhrsteuern, Zölle oder Zollgebühren bei Zustellung) versendet wird.`
+Der fällige Gesamtbetrag setzt sich aus dem Artikelpreis, den anfallenden Versandkosten sowie etwaigen beim Checkout ausgewiesenen Steuern oder Abgaben zusammen. Bei internationalen Sendungen hängt es vom Zielland und der Versandart ab und wird beim Checkout angegeben, ob eine Bestellung auf Basis von Delivered Duty Paid (DDP – Einfuhrabgaben, Zölle und Zollabfertigung im Checkout inbegriffen) oder Delivered at Place (DAP/DDU – Empfänger trägt Einfuhrsteuern, Zölle oder Zollgebühren bei Zustellung) versendet wird.`
             },
             {
                 title: '3. Digitale Käufe',
-                content: `Credits: Einmal erworbene Credits sind grundsätzlich nicht erstattungsfähig, außer bei einem Abrechnungsfehler, einer doppelten Abbuchung oder einer von uns bestätigten Plattformstörung. Credits, die aufgrund einer fehlgeschlagenen Generierung zurückerstattet werden, richten sich nach Abschnitt 5 der Nutzungsbedingungen; Credits, die für maßgefertigte physische Bestellungen eingelöst wurden, richten sich nach den nachstehenden Abschnitten 4, 6 und 7.
+                content: `AI Credits (KI-Generierungspakete): Einmal erworbene AI Credits sind grundsätzlich nicht erstattungsfähig, außer bei einem Abrechnungsfehler, einer doppelten Abbuchung oder einer von uns bestätigten Plattformstörung. AI Credits, die aufgrund einer fehlgeschlagenen Generierung zurückerstattet werden, richten sich nach Abschnitt 5 der Nutzungsbedingungen. AI Credits sind ausschließlich für die eigenen digitalen KI-Generierungsfunktionen von EntropyDrop bestimmt und können nicht gegen Bargeld oder physische Produkte eingelöst werden.
 
-Pro-Mitgliedschaften und Abonnements: Kostenpflichtige Tarife (wie Pro-Mitgliedschaften, Pässe oder Abonnements) werden mit der auf der Kaufseite und beim Checkout angezeigten Stufe, Laufzeit, Abrechnungsart (einmalige Mitgliedschaft mit manueller Verlängerung oder, sofern angeboten, wiederkehrendes Abonnement), Upgrade-/Downgrade-Berechtigung sowie dem Bonus-Credit-Zeitplan angeboten. Einmalige Mitgliedschaften mit manueller Verlängerung verlängern sich niemals automatisch. Sofern ein wiederkehrendes Abonnement angeboten und ausgewählt wird, werden dessen Verlängerungsintervall und Kündigungsverfahren vor dem Kauf offengelegt. Sobald ein kostenpflichtiger Tarifzeitraum oder ein Upgrade aktiviert wurde, erfolgt grundsätzlich keine vollständige oder anteilige Erstattung für ungenutzte Zeit, außer bei einem Abrechnungsfehler, einer doppelten Abbuchung oder soweit zwingendes geltendes Recht etwas anderes vorschreibt.
+Pro-Mitgliedschaften und Abonnements: Kostenpflichtige Tarife (wie Pro-Mitgliedschaften, Pässe oder Abonnements) werden mit der auf der Kaufseite und beim Checkout angezeigten Stufe, Laufzeit, Abrechnungsart (einmalige Mitgliedschaft mit manueller Verlängerung oder, sofern angeboten, wiederkehrendes Abonnement), Upgrade-/Downgrade-Berechtigung sowie dem Bonus-AI-Credit-Zeitplan angeboten. Einmalige Mitgliedschaften mit manueller Verlängerung verlängern sich niemals automatisch. Sofern ein wiederkehrendes Abonnement angeboten und ausgewählt wird, werden dessen Verlängerungsintervall und Kündigungsverfahren vor dem Kauf offengelegt. Sobald ein kostenpflichtiger Tarifzeitraum oder ein Upgrade aktiviert wurde, erfolgt grundsätzlich keine vollständige oder anteilige Erstattung für ungenutzte Zeit, außer bei einem Abrechnungsfehler, einer doppelten Abbuchung oder soweit zwingendes geltendes Recht etwas anderes vorschreibt.
 
 Um eine Rückerstattung aufgrund einer dieser Ausnahmen zu beantragen, nutzen Sie die Erstattungs- oder Support-Option auf Ihrer Seite „Meine Bestellungen“ oder wenden Sie sich innerhalb von 14 Tagen nach der Abbuchung an support@entropydrop.com.`
             },
             {
                 title: '4. Maßgefertigte physische Produkte: Bestellungen und Stornierung',
-                content: `Bezahlte Bestellungen werden vor Produktionsbeginn von uns geprüft. Wird eine Bestellung abgelehnt, wird der bezahlte Geldbetrag vollständig über die ursprüngliche Zahlungsmethode erstattet, eingelöste Credits werden Ihrem Kontoguthaben wieder gutgeschrieben und die Begründung wird an Ihr Website-Postfach oder Ihre Konto-E-Mail-Adresse gesendet.
+                content: `Bezahlte Bestellungen werden vor Produktionsbeginn von uns geprüft. Wird eine Bestellung abgelehnt, wird der bezahlte Geldbetrag vollständig über die ursprüngliche Zahlungsmethode erstattet und die Begründung wird an Ihr Website-Postfach oder Ihre Konto-E-Mail-Adresse gesendet.
 
 Eine unbezahlte Bestellung können Sie auf Ihrer Seite „Meine Bestellungen“ stornieren. Nach erfolgter Zahlung wenden Sie sich bitte an support@entropydrop.com; wir können die Bestellung nur stornieren und erstatten, sofern die Produktion noch nicht begonnen hat. Sobald die Produktion begonnen hat, ist eine Stornierung ausgeschlossen, vorbehaltlich der Regelungen in Abschnitt 6.`
             },
@@ -1276,15 +1277,15 @@ Keine Bestimmung dieser Richtlinie schränkt Rechte ein, die Ihnen nach zwingend
             },
             {
                 title: '7. Rückerstattungen',
-                content: `Eine genehmigte Gelderstattung erfolgt über den jeweiligen Zahlungsdienstleister (wie Stripe) auf die ursprüngliche Zahlungsmethode und wird von uns innerhalb von 5 Werktagen nach Genehmigung veranlasst. Ihre Bank, Ihr Kartenaussteller oder Ihr Zahlungsanbieter bestimmt, wann der Betrag auf Ihrer Abrechnung erscheint – üblicherweise innerhalb von 5 bis 10 Werktagen. Bei berechtigten Bestellungen, die ganz oder teilweise mit Credits bezahlt wurden, wird eine genehmigte Credit-Erstattung Ihrem Kontoguthaben wieder gutgeschrieben.
+                content: `Eine genehmigte Gelderstattung erfolgt über den jeweiligen Zahlungsdienstleister (wie Stripe) auf die ursprüngliche Zahlungsmethode und wird von uns innerhalb von 5 Werktagen nach Genehmigung veranlasst. Ihre Bank, Ihr Kartenaussteller oder Ihr Zahlungsanbieter bestimmt, wann der Betrag auf Ihrer Abrechnung erscheint – üblicherweise innerhalb von 5 bis 10 Werktagen.
 
-Eine Rückerstattung umfasst den tatsächlich von Ihnen für den betroffenen Artikel bezahlten Betrag (und/oder die eingelösten Credits) sowie die Versandkosten, wenn die gesamte Bestellung erstattet wird oder der Fehler bei uns lag. Aktionsrabatte werden nicht bar ausgezahlt.`
+Eine Rückerstattung umfasst den tatsächlich von Ihnen für den betroffenen Artikel bezahlten Betrag sowie die Versandkosten, wenn die gesamte Bestellung erstattet wird oder der Fehler bei uns lag. Aktionsrabatte werden nicht bar ausgezahlt.`
             },
             {
                 title: '8. Zahlungsstreitigkeiten',
                 content: `Wenn Sie eine Abbuchung nicht zuordnen können oder ein Problem mit einer Bestellung besteht, wenden Sie sich bitte zuerst an support@entropydrop.com. Wir antworten innerhalb von 2 Werktagen.
 
-Falls Sie bei Ihrer Bank, Ihrem Kartenaussteller oder einem Zahlungsdienstleister (wie Stripe) einen Streitfall oder eine Rückbuchung einleiten, können wir zur Klärung Bestell-, Liefer- und Kommunikationsnachweise vorlegen sowie die betroffene Bestellung, Credits, Vorteile kostenpflichtiger Tarife oder das Konto für die Dauer der Prüfung vorübergehend sperren. Durch eine rückgängig gemachte Zahlung erlangte Vorteile können widerrufen werden. Wir behalten uns vor, künftige Bestellungen von Konten abzulehnen, die wiederholt unbegründete Streitfälle einleiten.`
+Falls Sie bei Ihrer Bank, Ihrem Kartenaussteller oder einem Zahlungsdienstleister (wie Stripe) einen Streitfall oder eine Rückbuchung einleiten, können wir zur Klärung Bestell-, Liefer- und Kommunikationsnachweise vorlegen sowie die betroffene Bestellung, AI Credits, Vorteile kostenpflichtiger Tarife oder das Konto für die Dauer der Prüfung vorübergehend sperren. Durch eine rückgängig gemachte Zahlung erlangte Vorteile können widerrufen werden. Wir behalten uns vor, künftige Bestellungen von Konten abzulehnen, die wiederholt unbegründete Streitfälle einleiten.`
             },
             {
                 title: '9. Werbeaktionen',
@@ -1319,7 +1320,7 @@ EntropyDrop LLC ist Verkäufer und Hersteller der über die Dienste verkauften m
 
 Indem Sie auf „Zustimmen & Fortfahren“ klicken, ein Konto registrieren, einen Dienst erwerben oder EntropyDrop weiter nutzen, bestätigen Sie, dass Sie diese Bedingungen sowie die Datenschutzerklärung gelesen, verstanden und akzeptiert haben. Wenn Sie nicht einverstanden sind, stellen Sie die Nutzung der Dienste bitte ein.
 
-Die „Dienste“ umfassen die Website entropydrop.com, ihre Subdomains und zugehörige Desktop-, Mobil- oder Client-Anwendungen sowie deren Werkzeuge für KI-Bild-, Spielfigur-Skin- und 3D-Modellgenerierung, -bearbeitung und -konvertierung; Speicherung, Anzeige, Suche, Sammlungen, Likes und Freigabe von Inhalten; Foren- und Community-Funktionen; Freundschaftsverbindungen, Space-Chat, Direktnachrichten und weitere soziale Funktionen; die Mehrspielerwelt EntropyDrop Space, Weltenbearbeitung, programmierbare Entitäten und den Ressourcen-Marktplatz; KI-Agenten, Entwickler-APIs, Credits, Pro-Mitgliedschaften und Abonnements, maßgefertigte physische Produkte (einschließlich 3D-Druck) sowie weitere damit verbundene Funktionen, die wir künftig einführen. Einzelne Funktionen können experimentell sein oder zusätzlichen Regeln unterliegen, die in der jeweiligen Benutzeroberfläche, API-Dokumentation oder Entwicklerkonsole angezeigt werden.
+Die „Dienste“ umfassen die Website entropydrop.com, ihre Subdomains und zugehörige Desktop-, Mobil- oder Client-Anwendungen sowie deren Werkzeuge für KI-Bild-, Spielfigur-Skin- und 3D-Modellgenerierung, -bearbeitung und -konvertierung; Speicherung, Anzeige, Suche, Sammlungen, Likes und Freigabe von Inhalten; Foren- und Community-Funktionen; Freundschaftsverbindungen, Space-Chat, Direktnachrichten und weitere soziale Funktionen; die Mehrspielerwelt EntropyDrop Space, Weltenbearbeitung und programmierbare Entitäten; KI-Agenten, Entwickler-APIs, AI Credits (KI-Generierungspakete), Pro-Mitgliedschaften und Abonnements, maßgefertigte physische Produkte (einschließlich 3D-Druck) sowie weitere damit verbundene Funktionen, die wir künftig einführen. Einzelne Funktionen können experimentell sein oder zusätzlichen Regeln unterliegen, die in der jeweiligen Benutzeroberfläche, API-Dokumentation oder Entwicklerkonsole angezeigt werden.
 
 EntropyDrop ist ein unabhängiger Dienst. KEIN OFFIZIELLES MINECRAFT-PRODUKT. NICHT VON MOJANG ODER MICROSOFT GENEHMIGT ODER MIT DIESEN VERBUNDEN. „Minecraft“ und „Mojang“ sind Marken ihrer jeweiligen Eigentümer.`
             },
@@ -1350,16 +1351,16 @@ Sofern wir Entwickler-APIs bereitstellen, müssen Sie die API-Dokumentation einh
 Bevor Sie generierte Inhalte, Agenten-Ergebnisse oder API-Ausgaben veröffentlichen, verkaufen, kommerziell nutzen oder sich darauf verlassen, müssen Sie deren Inhalt, technische Eignung und Rechtsstatus eigenverantwortlich prüfen. Nutzen Sie diese nicht als alleinige Grundlage für medizinische, rechtliche, finanzielle, sicherheitsrelevante oder sonstige folgenreiche Entscheidungen. Sie sind selbst dafür verantwortlich, alle erforderlichen Genehmigungen für Inhalte einzuholen, die Bildnisse von Personen, Marken, Charaktere, Gebäude, Kunstwerke oder sonstiges Material Dritter betreffen.`
             },
             {
-                title: '5. Credits, kostenpflichtige Tarife und virtuelle Gegenstände',
-                content: `Credits sind digitale Nutzungseinheiten, die ausschließlich für vorgesehene EntropyDrop-Funktionen, virtuelle Gegenstände oder Ressourcen in Space sowie berechtigte Einlösungen oder Rabatte auf maßgefertigte physische Produkte gemäß Anzeige in den Diensten verwendet werden können. Credits sind keine Währung, besitzen keinen Barwert und dürfen außerhalb der Plattform grundsätzlich weder übertragen, verkauft, gegen Bargeld eingelöst noch gehandelt werden. Sofern auf der Kaufseite nichts anderes angegeben ist, gewährt der Erwerb eines virtuellen Gegenstands lediglich ein begrenztes Nutzungsrecht innerhalb der Dienste gemäß den angezeigten Regeln; er überträgt weder Rechte des geistigen Eigentums noch Eigentum an realen Sachen. Virtuelle Gegenstände können nicht in Bargeld umgetauscht oder außerhalb der Plattform gehandelt werden.
+                title: '5. AI Credits und kostenpflichtige Tarife',
+                content: `AI Credits sind digitale Nutzungskontingente, die ausschließlich für die eigenen KI-Generierungswerkzeuge und vorgesehenen digitalen Softwarefunktionen von EntropyDrop gemäß Anzeige in den Diensten verwendet werden können. AI Credits sind weder Währung noch Wertguthaben (Stored Value) oder Geschenkkarten, besitzen keinen Barwert und dürfen weder übertragen, verkauft, gegen Bargeld eingelöst, gegen physische Produkte eingetauscht noch außerhalb der Plattform gehandelt werden.
 
-Schlägt eine Generierung aufgrund einer von uns bestätigten technischen Störung fehl oder wird ein Marktplatzkauf, für den Credits abgezogen wurden, infolge einer Plattformstörung nicht ausgeliefert, können wir die entsprechenden Credits gutschreiben. Für eine erfolgreich verarbeitete Generierung oder einen ordnungsgemäß gelieferten virtuellen Gegenstand verbrauchte Credits sind grundsätzlich nicht erstattungsfähig, sofern auf der Kaufseite nichts anderes angegeben ist, kein systemischer Plattformfehler vorliegt oder zwingende Vorschriften nichts anderes vorsehen. Credits, die für die Bestellung maßgefertigter physischer Produkte eingelöst wurden, unterliegen unserer Versand-, Rückgabe- und Rückerstattungsrichtlinie.
+Schlägt eine KI-Generierung aufgrund einer von uns bestätigten technischen Störung fehl, schreiben wir die entsprechenden AI Credits Ihrem Konto wieder gut. Für eine erfolgreich verarbeitete Generierung verbrauchte AI Credits sind nicht erstattungsfähig, sofern auf der Kaufseite nichts anderes angegeben ist, kein systemischer Plattformfehler vorliegt oder zwingendes Recht nichts anderes vorsieht.
 
-Kostenpflichtige Tarife (wie Pro-Mitgliedschaften, Pässe oder Abonnements) werden über unsere unterstützten Zahlungsdienstleister (wie Stripe) mit der auf der Kaufseite und beim Checkout angezeigten Stufe, Laufzeit, Abrechnungsart (einmalige Mitgliedschaft mit manueller Verlängerung oder, sofern angeboten, wiederkehrendes Abonnement), Upgrade-/Downgrade-Regelung und dem Bonus-Credit-Zeitplan abgewickelt. Einmalige Mitgliedschaften mit manueller Verlängerung verlängern sich niemals automatisch; wird ein wiederkehrendes Abonnement angeboten und gewählt, werden dessen Verlängerungs- und Kündigungsbedingungen vor dem Kauf offengelegt. Sofern Kaufseite, Zahlungsanbieterregeln oder zwingende Vorschriften nichts anderes bestimmen, wird ein bereits begonnener bezahlter Tarifzeitraum oder ein Upgrade grundsätzlich nicht anteilig oder vollständig für ungenutzte Zeit erstattet.
+Kostenpflichtige Tarife (wie Pro-Mitgliedschaften, Pässe oder Abonnements) werden über unsere unterstützten Zahlungsdienstleister (wie Stripe) mit der auf der Kaufseite und beim Checkout angezeigten Stufe, Laufzeit, Abrechnungsart (einmalige Mitgliedschaft mit manueller Verlängerung oder, sofern angeboten, wiederkehrendes Abonnement), Upgrade-/Downgrade-Regelung und dem Bonus-AI-Credit-Zeitplan abgewickelt. Einmalige Mitgliedschaften mit manueller Verlängerung verlängern sich niemals automatisch; wird ein wiederkehrendes Abonnement angeboten und gewählt, werden dessen Verlängerungs- und Kündigungsbedingungen vor dem Kauf offengelegt. Sofern Kaufseite, Zahlungsanbieterregeln oder zwingende Vorschriften nichts anderes bestimmen, wird ein bereits begonnener bezahlter Tarifzeitraum oder ein Upgrade grundsätzlich nicht anteilig oder vollständig für ungenutzte Zeit erstattet.
 
 KI-Agenten- oder API-Dienste können nach Anfrageanzahl, Ein- und Ausgabevolumen, Rechenzeit, Werkzeugaufrufen, Speicherplatz, Bandbreite oder einer anderen auf der Kaufseite bzw. in der Entwicklerkonsole angegebenen Kennzahl abgerechnet werden. Gebühren von Drittanbieter-Werkzeugen oder -Diensten können von diesen Anbietern gesondert in Rechnung gestellt werden. Außer bei Abrechnungsfehlern, doppelten Abbuchungen, bestätigten Dienststörungen oder sonstigen geltenden Ausnahmen ist eine tatsächlich verarbeitete Agenten- oder API-Nutzung grundsätzlich nicht erstattungsfähig.
 
-Wir können Preise, Kontingente oder Tariffunktionen ändern. Über wesentliche Änderungen von Verlängerungspreisen oder Kernleistungen informieren wir mit angemessenem Vorlauf. Wir können Credits, Vorteile kostenpflichtiger Tarife oder virtuelle Ressourcen widerrufen, die durch Betrug, Rückbuchungen, Ausnutzung einer Sicherheitslücke oder auf sonstige unzulässige Weise erlangt wurden.
+Wir können Preise, Kontingente oder Tariffunktionen ändern. Über wesentliche Änderungen von Verlängerungspreisen oder Kernleistungen informieren wir mit angemessenem Vorlauf. Wir können AI Credits oder Vorteile kostenpflichtiger Tarife widerrufen, die durch Betrug, Rückbuchungen, Ausnutzung einer Sicherheitslücke oder auf sonstige unzulässige Weise erlangt wurden.
 
 Rückerstattungen, Stornierungen, Versand und Zahlungsstreitigkeiten sind näher in unserer Versand-, Rückgabe- und Rückerstattungsrichtlinie geregelt (veröffentlicht auf unserer Website, derzeit unter entropydrop.com/skin/refund-policy).`
             },
@@ -1396,18 +1397,14 @@ Wenn Sie Öffentliche Inhalte löschen, verwenden wir diese nicht mehr für neue
 Direktnachrichten, auf bestimmte Teilnehmer beschränkte Chats sowie nicht-öffentliche Freundesdaten werden ebenfalls als Private Inhalte behandelt. Private Inhalte werden ausschließlich für Generierung, Speicherung, Bearbeitung, Download, Nachrichtenübermittlung, Sicherheit und notwendigen technischen Support verwendet. Ohne Ihre gesonderte Einwilligung zeigen wir Private Inhalte nicht öffentlich an, stellen sie keinen gewöhnlichen Nutzern außer den von Ihnen bestimmten Empfängern oder Teilnehmern bereit und nutzen sie nicht zum Feinabstimmen oder Trainieren von Modellen. Befugtes Personal und Dienstleister dürfen Private Inhalte nach dem Need-to-know-Prinzip verarbeiten, um eine Generierung abzuschließen oder eine Nachricht zuzustellen, auf eine Meldung oder einen Sicherheitsvorfall zu reagieren, ein von Ihnen gemeldetes Problem zu untersuchen oder notwendige Pflichten zu erfüllen.`
             },
             {
-                title: '8. Soziale Funktionen, Space-Mehrspielerwelt und Marktplatz',
+                title: '8. Soziale Funktionen und Space-Mehrspielerwelt',
                 content: `Zukünftig kann die Plattform Freundschaftsanfragen, Freundeslisten, Blockierfunktionen, Space-Chat, Direktnachrichten und weitere soziale Funktionen auf der Hauptseite oder in Space bereitstellen. Respektieren Sie die Entscheidungen anderer Nutzer. Sie dürfen eine Ablehnung oder Blockierung nicht durch wiederholte Anfragen oder Nachrichten oder durch Kontowechsel umgehen. Wir gewährleisten weder die Identität noch die Aussagen oder Absichten anderer Nutzer. Wenn Sie Belästigung, Betrug, Bedrohungen oder unangemessene Inhalte erleben, beenden Sie die Interaktion und nutzen Sie verfügbare Blockier-, Melde- oder Support-Kanäle.
 
 Welt-, Kanal-, Gruppen- oder Umgebungs-Chats in Space können für andere Teilnehmer innerhalb der jeweiligen Zielgruppe sichtbar sein. Direktnachrichten werden grundsätzlich nur den von Ihnen ausgewählten Empfängern angezeigt; „direkt“ oder „privat“ bedeutet jedoch keine Ende-zu-Ende-Verschlüsselung, sofern das Produkt dies nicht ausdrücklich zusichert. Ein Empfänger kann eine Nachricht speichern, als Screenshot festhalten, weiterleiten oder melden. Senden Sie keine Passwörter, API-Schlüssel, Zahlungsdaten, Ausweisdokumente, genauen Standorte oder sonstige Informationen, von denen Sie nicht möchten, dass der Empfänger sie aufbewahrt.
 
 Space ist eine gemeinsame Mehrspielerumgebung. Andere Spieler können Ihren Anzeigenamen, Ihr Charakteraussehen, Ihre Position, Ihre Aktionen, Weltenbearbeitungen und öffentlichen Ressourcen in Echtzeit sehen. Ihre Gelände- oder Bauwerksbearbeitungen können mit Bearbeitungen anderer Spieler zusammengeführt werden. Um die Weltenintegrität zu wahren, auf Missbrauch zu reagieren und die Kreationen anderer Nutzer zu schützen, können bestimmte bereits in eine geteilte Welt übernommene Bearbeitungen nach einer Kontolöschung in de-identifizierter Form erhalten bleiben.
 
-Blocksets, Entitäten, Farbsets, Skripte und sonstige Ressourcen, die Sie im Space-Marktplatz veröffentlichen, unterliegen den in der Veröffentlichungsoberfläche oder auf der Ressourcendetailseite angezeigten Lizenz- und Nutzungsregeln. Wir können die für künftige Veröffentlichungen verfügbaren Lizenzen ändern oder Marktplatzregeln aktualisieren; dies widerruft jedoch keine Lizenzen oder Nutzungsberechtigungen, die andere Nutzer bereits rechtmäßig erworben haben.
-
-Zukünftig kann der Space-Marktplatz Nutzern ermöglichen, Credits zum Erwerb virtueller Gegenstände, Ressourcen oder zugehöriger Nutzungsberechtigungen einzusetzen. Es gelten Preis, Funktionsumfang, Lizenzumfang, Verfügbarkeitsdauer, Übertragungsbeschränkungen und sonstige Bedingungen, die zum Kaufzeitpunkt auf der Ressourcendetailseite angezeigt werden. Der Kauf eines virtuellen Gegenstands überträgt keine Rechte des geistigen Eigentums des Herausgebers oder eines anderen Rechteinhabers.
-
-Sie müssen sicherstellen, dass veröffentlichte Skripte und Ressourcen keinen Schadcode, keine Hintertüren, keine unangekündigte Datenerfassung und kein Material enthalten, das Rechte Dritter verletzt.`
+Sie müssen sicherstellen, dass sämtliche Skripte und geteilten Ressourcen, die Sie in Space hochladen oder verwenden, keinen Schadcode, keine Hintertüren, keine unangekündigte Datenerfassung und kein Material enthalten, das Rechte Dritter verletzt.`
             },
             {
                 title: '9. Community-Verhaltensregeln und unzulässige Nutzungen',
@@ -1482,7 +1479,7 @@ Diese Bedingungen schließen kein Recht aus und schränken kein Recht ein, Besch
                 title: '16. Kontokündigung und Umgang mit Daten',
                 content: `Sie können die Nutzung der Dienste jederzeit beenden und die Löschung Ihres Kontos über support@entropydrop.com beantragen.
 
-Nach der Löschung haben Sie keinen Zugriff mehr auf Ihre Werke, Credits, Vorteile kostenpflichtiger Tarife, Ihren Space-Fortschritt, virtuelle Gegenstände oder sonstige Kontodaten. Aufbewahrungspflichtige Bestell-, Zahlungs-, Steuer-, Sicherheits- und Streitfallunterlagen können für die jeweils erforderliche Dauer weiter gespeichert werden.
+Nach der Löschung haben Sie keinen Zugriff mehr auf Ihre Werke, AI Credits, Vorteile kostenpflichtiger Tarife, Ihren Space-Fortschritt oder sonstige Kontodaten. Aufbewahrungspflichtige Bestell-, Zahlungs-, Steuer-, Sicherheits- und Streitfallunterlagen können für die jeweils erforderliche Dauer weiter gespeichert werden.
 
 Die Beendigung lässt vor der Beendigung entstandene Zahlungspflichten, von Dritten bereits rechtmäßig erworbene gültige Lizenzen oder Nutzungsberechtigungen, erforderliche Beweissicherungen sowie Bestimmungen, die ihrer Natur nach fortgelten sollen, unberührt.`
             },
@@ -1512,7 +1509,7 @@ E-Mail: support@entropydrop.com`
                 title: '1. Geltungsbereich und Verantwortlicher',
                 content: `EntropyDrop LLC ist Verantwortlicher für die im Zusammenhang mit EntropyDrop verarbeiteten personenbezogenen Daten. Wir verarbeiten personenbezogene Daten rechtmäßig, fair, transparent und nur in dem angemessen erforderlichen Umfang.
 
-Diese Datenschutzerklärung gilt für die Website von EntropyDrop, ihre Subdomains und zugehörige Anwendungen, KI-Generierungsdienste, KI-Agenten und Entwickler-APIs, die wir künftig anbieten, Freundes-, Chat-, Direktnachrichten- und sonstige soziale Funktionen, die Community, Space, Pro-Mitgliedschaften und Abonnements, Credits sowie Dienste für maßgefertigte Produkte.`
+Diese Datenschutzerklärung gilt für die Website von EntropyDrop, ihre Subdomains und zugehörige Anwendungen, KI-Generierungsdienste, KI-Agenten und Entwickler-APIs, die wir künftig anbieten, Freundes-, Chat-, Direktnachrichten- und sonstige soziale Funktionen, die Community, Space, Pro-Mitgliedschaften und Abonnements, AI Credits (KI-Generierungspakete) sowie Dienste für maßgefertigte Produkte.`
             },
             {
                 title: '2. Welche Daten wir erheben',
@@ -1525,8 +1522,8 @@ Diese Datenschutzerklärung gilt für die Website von EntropyDrop, ihre Subdomai
 • KI-Agenten- und API-Daten: Konversationen, Anweisungen, Kontext, von Ihnen bereitgestellte Dateien und Objekte; Werkzeugaufrufe und zurückgegebene Ergebnisse; generierter Code; Ausführungs- und Aktionsprotokolle; API-Schlüssel-Kennungen; Anfrage- und Antwort-Metadaten; Nutzung, Kontingente, Fehler und Prüfprotokolle, genutzt zum Verstehen von Anfragen, zur Aufgabenausführung, API-Bereitstellung, Nutzungsabrechnung, Fehleranalyse, Sicherheitsprüfung und Missbrauchsprävention;
 • Community-Daten: Beiträge, Kommentare, Bilder, Videolinks, Sammlungen, Likes, Meldungen und Benachrichtigungen, genutzt für Community-Interaktion, Inhaltsdarstellung und Bearbeitung von Verstößen;
 • Freundes- und Kommunikationsdaten: Freundschaftsanfragen, Freundeslisten, Blockierungen, Absender- und Empfängerkennungen, Inhalte und Anhänge von Chats und Direktnachrichten, zugehöriger Space oder Kanal, Sende-, Zustell- und Lesestatus, Zeitstempel, Meldungen und Moderationsprotokolle, genutzt zum Aufbau von Freundschaftsverbindungen, zur Zustellung und Synchronisierung von Nachrichten, für Blockier- und Meldefunktionen, zum Schutz der Sicherheit und zur Missbrauchsprävention;
-• Space-Daten: Nutzer- und Spielerkennungen, Weltenkennungen, Charakterposition und -status, Weltenbearbeitungen, öffentliche Ressourcen, Skripte, Marktplatzeinträge, Käufe, Downloads und Nachweise über virtuelle Berechtigungen, genutzt für Mehrspieler-Synchronisierung, Wiederverbindung, Weltenpersistenz, Marktplatzbetrieb, Bereitstellung virtueller Gegenstände und Missbrauchsprävention;
-• Daten zu kostenpflichtigen Tarifen, Zahlungen und Credits: Tarife, Credit-Guthaben und -Verläufe, Aufzeichnungen über für virtuelle Gegenstände oder berechtigte physische Einlösungen eingesetzte Credits, Sitzungs-, Zahlungs- und Tarifkennungen von Zahlungsdienstleistern (z. B. Stripe), Tarifstatus, Zahlungsbeträge und Zeitstempel, genutzt für Zahlungen, Bereitstellung von Leistungen, Verlängerungen, Rückerstattungen, Abgleich und Betrugsprävention (vollständige Kartennummern erhalten und speichern wir nicht; diese werden von unseren Zahlungsdienstleistern verarbeitet);
+• Space-Daten: Nutzer- und Spielerkennungen, Weltenkennungen, Charakterposition und -status, Weltenbearbeitungen, öffentliche Ressourcen und Skripte, genutzt für Mehrspieler-Synchronisierung, Wiederverbindung, Weltenpersistenz und Missbrauchsprävention;
+• Daten zu kostenpflichtigen Tarifen, Zahlungen und AI Credits: Tarife, AI-Credit-Kontingente und -Nutzungsverläufe, Sitzungs-, Zahlungs- und Tarifkennungen von Zahlungsdienstleistern (z. B. Stripe), Tarifstatus, Zahlungsbeträge und Zeitstempel, genutzt für Zahlungen, Bereitstellung von Leistungen, Verlängerungen, Rückerstattungen, Abgleich und Betrugsprävention (vollständige Kartennummern erhalten und speichern wir nicht; diese werden von unseren Zahlungsdienstleistern verarbeitet);
 • Daten zu maßgefertigten Produkten: Empfängername, Land oder Region, Telefonnummer, Postleitzahl, Bundesstaat oder Provinz, Stadt, Straßenanschrift, benutzerdefiniertes Modell sowie Bestell- und Versandstatus, genutzt für Produktion, Lieferung, Support und notwendige Aufzeichnungen;
 • Analysedaten: Seitenaufrufe, Interaktionsereignisse, Verweisquellen (Referrer), Geräte- und Browsertyp sowie ungefähre Region (wir nutzen datenschutzfreundliche, cookielose Analysedienste, die keine Tracking-Cookies setzen und keine personenbezogenen Identifikatoren erheben), genutzt zum Verständnis der Nutzung und zur Produktverbesserung; sowie
 • Support-Daten: E-Mail-Adresse, Nachrichteninhalt, Anhänge und Kommunikationszeitstempel, genutzt zur Beantwortung von Anfragen, Bearbeitung von Beschwerden und Erbringung von Kundensupport.
@@ -1550,7 +1547,7 @@ Die Ablehnung freiwilliger Angaben beeinträchtigt die Grundfunktionen nicht. Di
             },
             {
                 title: '5. Öffentliche und private Inhalte',
-                content: `Wenn Sie „Öffentlich“ wählen, können Ausgaben, Quellbilder, Zwischenergebnisse der Verarbeitung, Prompts, Titel, Modellparameter, Ableitungsbeziehungen, Lizenztyp und -status, Anzeigename, Avatar, Charakter-Skin, Kennung des generierenden Nutzers, öffentliche Sammlungen, Like-Zahlen, Foreninhalte, in Welten oder Kanälen sichtbare Space-Chats sowie Space-Marktplatzressourcen für die jeweiligen Teilnehmer oder für jedermann sichtbar sein. Andere Nutzer können Öffentliche Inhalte außerhalb der Plattform ansehen, herunterladen, aufnehmen, teilen, verlinken oder weiterverbreiten. Zuvor von Dritten gespeicherte Kopien können sich nach einer Löschung durch Sie außerhalb unserer Kontrolle befinden, und eine von einem Dritten bereits wirksam erhaltene unwiderrufliche Lizenz kann fortbestehen.
+                content: `Wenn Sie „Öffentlich“ wählen, können Ausgaben, Quellbilder, Zwischenergebnisse der Verarbeitung, Prompts, Titel, Modellparameter, Ableitungsbeziehungen, Lizenztyp und -status, Anzeigename, Avatar, Charakter-Skin, Kennung des generierenden Nutzers, öffentliche Sammlungen, Like-Zahlen, Foreninhalte, in Welten oder Kanälen sichtbare Space-Chats sowie öffentliche Space-Ressourcen für die jeweiligen Teilnehmer oder für jedermann sichtbar sein. Andere Nutzer können Öffentliche Inhalte außerhalb der Plattform ansehen, herunterladen, aufnehmen, teilen, verlinken oder weiterverbreiten. Zuvor von Dritten gespeicherte Kopien können sich nach einer Löschung durch Sie außerhalb unserer Kontrolle befinden, und eine von einem Dritten bereits wirksam erhaltene unwiderrufliche Lizenz kann fortbestehen.
 
 Im kostenlosen Tarif (Free) können generierte Inhalte grundsätzlich nur öffentlich gespeichert werden und werden jedermann unter CC BY-NC 4.0 zur nicht-kommerziellen Nutzung angeboten. Für gespeicherte und generierte Skins erfassen wir die geltenden Quell- oder Kontorechte, die öffentliche Lizenz, die Lizenzversion, den Erteilungszeitpunkt sowie das zugehörige Werk. Berechtigte Pro-Generierungen können vorbehaltlich etwaiger Quellbeschränkungen eine rein auf den Ersteller beschränkte kommerzielle Lizenz erhalten; das Hochladen eines Skins gewährt über Pro keine kommerziellen Rechte. Neue öffentliche Speicherungen und Generierungen erfordern die Bestätigung der Berechtigung zur Freigabe unter CC BY-NC 4.0. Ältere Uploads können als „Unbekannte Lizenz“ ausgewiesen sein. Prüfen Sie vor dem Absenden die Sichtbarkeits- und Lizenzhinweise und laden Sie keine persönlichen Fotos, sensiblen Informationen oder Werke hoch, zu deren Lizenzierung Sie nicht befugt sind. Nach klarem Hinweis und entsprechender Berechtigung können wir Öffentliche Inhalte, Prompts und Qualitätsfeedback für Modellevaluation, Feinabstimmung oder Training nutzen.
 
@@ -1598,7 +1595,6 @@ Wir ergreifen geeignete Schutzmaßnahmen wie Datenminimierung, vertragliche Gara
 • Chats und Direktnachrichten: für den im Produkt angezeigten Zeitraum oder bis Sie eine Nachricht löschen, die betreffende Unterhaltung endet oder das Konto gelöscht wird; zugestellte Nachrichten können im Konto eines Empfängers verbleiben, und Meldebeweise oder Sicherheitsaufzeichnungen können für den erforderlichen Zeitraum aufbewahrt werden;
 • Systemsicherungen (Backups): in der Regel fortlaufend innerhalb von 90 Tagen überschrieben;
 • Space-Spielerstatus: bis zur Kontolöschung; Bearbeitungen in geteilten Welten können in de-identifizierter Form bestehen bleiben;
-• Space-Marktplatzressourcen und Aufzeichnungen zu virtuellen Gegenständen: solange eine Ressource gelistet ist oder soweit erforderlich, um Käufern ihre Nutzungsrechte bereitzustellen und die Transaktionsintegrität zu wahren; Verknüpfungen zur Identität des Herausgebers können nach Kontolöschung entfernt werden, während notwendige Transaktions- und Berechtigungsnachweise erhalten bleiben können;
 • Technische und Sicherheitsprotokolle: in der Regel nicht länger als sechs Monate, sofern für einen laufenden Sicherheitsvorfall oder eine andere geltende Pflicht kein längerer Zeitraum erforderlich ist;
 • Lieferadressen: bis Sie die Adresse oder das Konto löschen;
 • Bestell-, Zahlungs-, Erstattungs- und Finanzunterlagen: für die erforderlichen steuerlichen, buchhalterischen und verbraucherschutzrechtlichen Aufbewahrungsfristen;

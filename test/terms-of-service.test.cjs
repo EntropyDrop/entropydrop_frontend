@@ -153,3 +153,17 @@ for (const [lang, pick] of [['en', m => m.en], ['zh', m => m.zh]]) {
         assert.equal(footerHtml.includes(operations), false);
     });
 }
+
+test('CreditsPage exposes only fixed AI Generation Packs with explicit label/id pairs and FigureCommissionDialog is USD-only', () => {
+    const creditsSrc = fs.readFileSync(path.join(root, 'src/pages/CreditsPage.tsx'), 'utf8');
+    assert.match(creditsSrc, /GENERATION_PACKS\s*=\s*\[5,\s*10,\s*20,\s*50\]/);
+    assert.equal(creditsSrc.includes('custom_amount'), false);
+    assert.equal(creditsSrc.includes('MAX_PURCHASE_AMOUNT'), false);
+    assert.match(creditsSrc, /htmlFor=\{inputId\}/);
+    assert.match(creditsSrc, /id=\{inputId\}/);
+
+    const commissionSrc = fs.readFileSync(path.join(root, 'src/pages/figure/print/FigureCommissionDialog.tsx'), 'utf8');
+    assert.equal(commissionSrc.includes('payWithCredits'), false);
+    assert.equal(commissionSrc.includes('redeemBuyNow'), false);
+    assert.equal(commissionSrc.includes("paymentMethod"), false);
+});

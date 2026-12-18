@@ -333,7 +333,7 @@ export function UserMenu({ current }: UserMenuProps) {
                                                                     ? current.user.notifications.proReward
                                                                     : current.user.notifications.systemGift.replace('{reason}', (n.postTitle || '').split('|')[1] || '')
                                                                 }
-                                                                <span className="text-[#a6df7a] font-bold"> +{n.type === 'system_gift' ? (n.postTitle || '').split('|')[0] : n.postTitle} Credits</span>
+                                                                <span className="text-[#a6df7a] font-bold"> +{n.type === 'system_gift' ? (n.postTitle || '').split('|')[0] : n.postTitle} AI Credits</span>
                                                             </span>
                                                         ) : (
                                                             <>

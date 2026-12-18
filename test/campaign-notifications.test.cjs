@@ -210,10 +210,10 @@ test('transaction history shows the campaign link beside its description and pre
         assert.deepEqual(navigations, []);
         assert.equal(requests.filter(request => request.method === 'POST').length, 0, 'opening transaction details is read-only');
 
-        await click(button('Outgoing (-)'));
+        await click(button('Used (-)'));
         assert.equal(actionLinks().length, 0);
         assert.match(document.body.textContent, /Skin generation/);
-        await click(button('Incoming (+)'));
+        await click(button('Added (+)'));
         assert.equal(actionLinks().length, 1);
         assert.match(document.body.textContent, /Legacy reward/);
         assert.equal(document.body.textContent.includes('Skin generation'), false);

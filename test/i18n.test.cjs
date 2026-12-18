@@ -202,6 +202,20 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
         assert.equal(loaded.pro.perks.pro_plus.price, '8');
         assert.equal(loaded.pro.perks.pro_max.price, '20');
         assert.equal(loaded.pro.perks.free.figureRedeem, '');
+        assert.equal(loaded.pro.perks.pro_plus.figureRedeem, '');
+        assert.equal(loaded.pro.perks.pro_max.figureRedeem, '');
+        assert.doesNotMatch(loaded.pro.billingFootnote, /\$1\.00\s*=\s*10/, `${lang}: billingFootnote must not show exchange rate`);
+        assert.doesNotMatch(loaded.credits.exchangeRateHint, /\$1\.00\s*=\s*10/, `${lang}: exchangeRateHint must not show exchange rate`);
+        const legalText = [
+            ...loaded.termsOfService.sections,
+            ...loaded.privacyPolicy.sections,
+            ...loaded.shippingRefundPolicy.sections,
+        ].map(s => `${s.title}\n${s.content}`).join('\n');
+        assert.doesNotMatch(
+            legalText,
+            /Space marketplace|virtual item|资源市场|虚拟物品|資源市場|虛擬物品|マーケットプレイス|バーチャルアイテム|마켓플레이스|가상 아이템|mercado de Space|artículos virtuales|маркетплейс|виртуальн\w+ предмет|place de marché|objets virtuels|Marktplatz|virtuelle Gegenstände/i,
+            `${lang}: legal policies must not reference unreleased Space marketplace or virtual items`,
+        );
 
         // Roadmap statuses match activeStatuses / developmentStatuses
         const activeStatuses = loaded.public_page.roadmap.activeStatuses;

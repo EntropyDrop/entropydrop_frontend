@@ -17,6 +17,7 @@ import { useOrderProductionSource } from './figure/print/useOrderProductionSourc
 import { useFigureSourceById } from './figure/print/useFigureSourceById'
 import { getFigureModelFromSearch, getOrderPrintModel, FIGURE_MODELS, type FigureModel } from './figure/print/figureModels'
 import { FigureKitPrice } from './figure/print/FigureKitPrice'
+import { FigureCommissionComingSoon } from './figure/FigureCommissionComingSoon'
 import { analyzeHeadSymmetryFromSource, type HeadSymmetryReport } from './figure/headSymmetry'
 import { HeadSymmetryWarning } from './figure/HeadSymmetryWarning'
 
@@ -26,6 +27,7 @@ const HeadSymmetryModal = lazy(() => import('./figure/HeadSymmetryModal').then(m
 interface PrintSource { textureUrl?: string; name?: string; source?: unknown }
 type DownloadTarget = { kind: 'part'; id: string } | { kind: 'sticker' | 'cutter' }
 type Failure = 'loadFailed' | 'invalidSkin' | 'buildFailed' | 'exportFailed'
+const FIGURE_COMMISSION_COMING_SOON: boolean = true
 const buttonClass = 'inline-flex items-center justify-center gap-2 border border-white/15 bg-white/5 px-3 py-2 text-xs text-white/80 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors'
 
 function loadImage(url: string): Promise<HTMLImageElement> {
@@ -78,7 +80,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
     const textureUrl = production.active ? production.data?.skin_url || '' : linkedSource.active ? linkedSource.data?.textureUrl || '' : typeof state?.textureUrl === 'string' ? state.textureUrl : ''
     const source = useMemo(() => production.active ? savedSticker ? { id: savedSticker.skin_id, name: savedSticker.skin_name, publisher: savedSticker.publisher_name, publisherId: savedSticker.publisher_id, parentId: '', publicLicense: '' } : null : linkedSource.active ? linkedSource.data?.source || null : readFigureSource(state?.source), [production.active, savedSticker, linkedSource.active, linkedSource.data, state?.source])
     const name = source?.name || (!linkedSource.active && !production.active && typeof state?.name === 'string' ? state.name : '')
-    const canCommission = !production.active && Boolean(model.orderModelType)
+    const canCommission = !FIGURE_COMMISSION_COMING_SOON && !production.active && Boolean(model.orderModelType)
     const stickerInfo = useMemo(() => savedSticker ? orderStickerInfo(savedSticker) : ({
         modelName: model.name,
         name: name || t.unnamedSkin,
@@ -343,26 +345,28 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                                         navigate({ search: `?${params.toString()}` }, { replace: true, state: location.state })
                                     }
                                 }
-                            }} className="h-9 appearance-none rounded-none border border-white/15 bg-white/5 pl-3 pr-8 py-0 text-xs text-white/80 cursor-pointer hover:bg-white/10 hover:text-white transition-colors focus:outline-none focus:border-[#84c96b]">{production.active && printModelType === 'cute7' && <option value="cute7" className="bg-[#182018]">CUTE-7cm</option>}{FIGURE_MODELS.map(item => <option key={item.id} value={item.id} className="bg-[#182018]">{item.name}</option>)}</select><Icon icon="pixelarticons:chevron-down" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" /></span></label>
+                            }} className="figure-header-select h-9 inline-flex items-center appearance-none rounded-none border border-white/15 bg-white/5 pl-3 pr-8 py-2 text-xs leading-4 text-white/80 cursor-pointer hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] focus:border-[#84c96b]">{production.active && printModelType === 'cute7' && <option value="cute7" className="bg-[#182018]">CUTE-7cm</option>}{FIGURE_MODELS.map(item => <option key={item.id} value={item.id} className="bg-[#182018]">{item.name}</option>)}</select><Icon icon="pixelarticons:chevron-down" aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" /></span></label>
                             <Link to="/figure/showcase" className={`${buttonClass} h-9 shrink-0 !py-0 no-underline`}><Icon icon="pixelarticons:image" />{current.nav.showcase}</Link>
                             {!production.active && <Link to="/skin/collection" className={`${buttonClass} h-9 shrink-0 !py-0 no-underline`}><Icon icon="pixelarticons:folder" />{t.chooseCollection}</Link>}
                         </div>
                     </div>
                 </div>
                 <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-2">
-                    {!production.active && <>
-                        <span className="text-xs leading-relaxed text-white/50">{t.commissionIntro}</span>
-                        <button
-                            type="button"
-                            disabled={!canCommission || !source || !canDownload}
-                            onClick={() => { if (canCommission && source) setCommissionSource(source) }}
-                            className={`${buttonClass} h-9 shrink-0 !py-0 ${canCommission ? '!bg-[#3c8527] hover:!bg-[#4ea632] !text-white' : 'hover:!bg-white/5 hover:!text-white/80'}`}
-                        >
-                            <Icon icon="pixelarticons:box" />
-                            {t.commission}
-                            {canCommission && model.orderModelType && <FigureKitPrice modelType={model.orderModelType} current={current} />}
-                        </button>
-                    </>}
+                    {!production.active && (
+                        canCommission ? <>
+                            <span className="text-xs leading-relaxed text-white/50">{t.commissionIntro}</span>
+                            <button
+                                type="button"
+                                disabled={!source || !canDownload}
+                                onClick={() => { if (source) setCommissionSource(source) }}
+                                className={`${buttonClass} h-9 shrink-0 !py-0 !bg-[#3c8527] hover:!bg-[#4ea632] !text-white`}
+                            >
+                                <Icon icon="pixelarticons:box" aria-hidden="true" />
+                                {t.commission}
+                                {model.orderModelType && <FigureKitPrice modelType={model.orderModelType} current={current} />}
+                            </button>
+                        </> : <FigureCommissionComingSoon current={current} />
+                    )}
                     {production.active && <Link to="/figure/manage" className={buttonClass}>{t.backToManagement}</Link>}
                 </div>
             </header>

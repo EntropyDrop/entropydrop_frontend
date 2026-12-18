@@ -13,9 +13,10 @@ import { apiFetch, apiResponseJson } from '../utils/api'
 import { SEO } from '../components/SEO'
 import { NotificationActionLink } from '../components/NotificationActionLink'
 
-const MIN_PURCHASE_AMOUNT = 5
-const MAX_PURCHASE_AMOUNT = 200
-const CREDIT_RATE = 10 // $1.00 USD = 10 Credits
+const GENERATION_PACKS = [5, 10, 20, 50] as const
+type GenerationPackDollars = (typeof GENERATION_PACKS)[number]
+const DEFAULT_PACK_AMOUNT: GenerationPackDollars = GENERATION_PACKS[0]
+const CREDIT_RATE = 10 // 10 AI Credits per $1 USD pack tier
 
 interface CreditsPageProps {
     current: LangData
@@ -49,13 +50,10 @@ export function CreditsPage({ current }: CreditsPageProps) {
     const [isLoading, setIsLoading] = useState(true)
     const [filter, setFilter] = useState<'all' | 'income' | 'expense'>('all')
 
-    const [preset, setPreset] = useState<number | null>(MIN_PURCHASE_AMOUNT)
-    const [customAmount, setCustomAmount] = useState(MIN_PURCHASE_AMOUNT)
-    const [customAmountError, setCustomAmountError] = useState('')
+    const [selectedPack, setSelectedPack] = useState<GenerationPackDollars>(DEFAULT_PACK_AMOUNT)
     const [isProcessing, setIsProcessing] = useState(false)
     const [awardedCredits, setAwardedCredits] = useState<number | null>(null)
 
-    const customInputRef = useRef<HTMLInputElement>(null)
     const handledSessionRef = useRef<string | null>(null)
     const c = current.credits
 
@@ -135,8 +133,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                     )
                     window.dispatchEvent(new Event('user-updated'))
                     setAwardedCredits(Number(result.credits_awarded) || 0)
-                    setCustomAmount(MIN_PURCHASE_AMOUNT)
-                    setPreset(MIN_PURCHASE_AMOUNT)
+                    setSelectedPack(DEFAULT_PACK_AMOUNT)
                     void fetchHistory(1)
                 } else {
                     let errMsg = 'Payment confirmation failed'
@@ -173,19 +170,8 @@ export function CreditsPage({ current }: CreditsPageProps) {
         }
     }, [authSession, fetchHistory, searchParams, setSearchParams, setUser])
 
-    const amountValid =
-        Number.isInteger(customAmount) &&
-        customAmount >= MIN_PURCHASE_AMOUNT &&
-        customAmount <= MAX_PURCHASE_AMOUNT
-
     const handlePay = async () => {
         if (isProcessing || isPaymentUnderMaintenance) return
-        if (!amountValid) {
-            setCustomAmountError(c.customAmountRangeError)
-            customInputRef.current?.focus()
-            return
-        }
-        setCustomAmountError('')
         if (!authSession) {
             alert(current.common.authRequired)
             return
@@ -197,7 +183,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
             const res = await apiFetch('/api/credits/purchase', {
                 method: 'POST',
                 body: JSON.stringify({
-                    amount: customAmount,
+                    amount: selectedPack,
                     return_url: returnUrl,
                 }),
             })
@@ -412,32 +398,33 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                 )}
                             </div>
 
-                            {/* Preset & Custom Amount Choice Cards + Pay Action */}
+                            {/* Fixed AI Generation Pack Choice Cards + Pay Action */}
                             <div className="flex flex-col lg:flex-row lg:items-start gap-3 lg:gap-6">
                                 <fieldset className="m-0 p-0 border-0 min-w-0 flex-1">
                                     <legend className="sr-only">{c.customAmountLegend}</legend>
-                                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                                        {[MIN_PURCHASE_AMOUNT, 10, 20, 50].map((d) => {
-                                            const active = preset === d
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                        {GENERATION_PACKS.map((d) => {
+                                            const active = selectedPack === d
+                                            const inputId = `ai-generation-pack-${d}`
                                             return (
                                                 <label
                                                     key={d}
-                                                    className={`relative min-w-0 flex flex-col items-center justify-center h-[54px] px-2 transition-colors cursor-pointer border whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#a6df7a] ${
+                                                    htmlFor={inputId}
+                                                    className={`relative min-w-0 flex flex-col items-center justify-center min-h-[54px] px-2 py-2 transition-colors cursor-pointer border whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#a6df7a] ${
                                                         active
                                                             ? 'border-[#a6df7a] bg-[#a6df7a]/12 text-[#a6df7a] shadow-[0_0_12px_rgba(166,223,122,0.12)]'
                                                             : 'border-white/15 bg-black/25 text-white/55 hover:border-white/30 hover:text-white/85'
                                                     }`}
                                                 >
                                                     <input
+                                                        id={inputId}
                                                         type="radio"
                                                         name="credit_package"
                                                         value={String(d)}
                                                         checked={active}
                                                         onChange={() => {
                                                             setAwardedCredits(null)
-                                                            setCustomAmountError('')
-                                                            setPreset(d)
-                                                            setCustomAmount(d)
+                                                            setSelectedPack(d)
                                                         }}
                                                         className="sr-only"
                                                     />
@@ -445,7 +432,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                                         ${d} USD
                                                     </span>
                                                     <span className="text-[10px] mt-1 opacity-75 tabular-nums">
-                                                        +{d * CREDIT_RATE} credits
+                                                        {c.creditsFor.replace('{credits}', String(d * CREDIT_RATE))}
                                                     </span>
                                                     {active && (
                                                         <Icon
@@ -457,79 +444,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                                 </label>
                                             )
                                         })}
-
-                                        <label
-                                            htmlFor="custom-credits-amount"
-                                            className={`col-span-2 sm:col-span-1 relative min-w-0 flex flex-col items-center justify-center h-[54px] px-2 transition-colors cursor-text border whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#a6df7a] ${
-                                                preset === null
-                                                    ? customAmountError
-                                                        ? 'border-red-400 bg-red-500/10 text-red-200'
-                                                        : 'border-[#a6df7a] bg-[#a6df7a]/12 text-[#a6df7a] shadow-[0_0_12px_rgba(166,223,122,0.12)]'
-                                                    : 'border-white/15 bg-black/25 text-white/55 hover:border-white/30 hover:text-white/85'
-                                            }`}
-                                        >
-                                            <div className="flex items-center justify-center gap-0.5 leading-none">
-                                                <span className="text-sm font-bold" aria-hidden="true">$</span>
-                                                <input
-                                                    id="custom-credits-amount"
-                                                    ref={customInputRef}
-                                                    name="custom_amount"
-                                                    type="text"
-                                                    inputMode="numeric"
-                                                    enterKeyHint="done"
-                                                    autoComplete="off"
-                                                    pattern="[0-9]*"
-                                                    aria-invalid={Boolean(customAmountError)}
-                                                    aria-describedby={customAmountError ? 'custom-credits-error' : undefined}
-                                                    placeholder="5-200"
-                                                    value={preset === null ? (customAmount || '') : ''}
-                                                    onChange={(e) => {
-                                                        const digits = e.target.value.replace(/\D/g, '')
-                                                        setCustomAmountError('')
-                                                        if (!digits) {
-                                                            setCustomAmount(0)
-                                                            return
-                                                        }
-                                                        const parsed = Math.min(MAX_PURCHASE_AMOUNT, parseInt(digits, 10))
-                                                        setAwardedCredits(null)
-                                                        setPreset(null)
-                                                        setCustomAmount(parsed)
-                                                    }}
-                                                    onFocus={() => {
-                                                        if (preset !== null) {
-                                                            setPreset(null)
-                                                            setCustomAmount(0)
-                                                            setCustomAmountError('')
-                                                        }
-                                                    }}
-                                                    onBlur={() => {
-                                                        if (preset === null && !amountValid) {
-                                                            setCustomAmountError(c.customAmountRangeError)
-                                                        }
-                                                    }}
-                                                    className="bg-transparent w-14 text-center outline-none text-base leading-none font-bold text-inherit placeholder:text-white/30"
-                                                />
-                                            </div>
-                                            <span className="text-[10px] mt-1 opacity-75 tabular-nums">
-                                                <span className="sr-only">{c.customAmountLabel} USD ($5–$200) </span>
-                                                {preset === null && amountValid
-                                                    ? `+${customAmount * CREDIT_RATE} credits`
-                                                    : c.customAmountLabel}
-                                            </span>
-                                            {preset === null && amountValid && (
-                                                <Icon
-                                                    icon="pixelarticons:check"
-                                                    aria-hidden="true"
-                                                    className="absolute top-1 right-1 text-[11px] text-[#a6df7a]"
-                                                />
-                                            )}
-                                        </label>
                                     </div>
-                                    {customAmountError && (
-                                        <p id="custom-credits-error" role="alert" className="m-0 mt-2 text-xs text-red-300">
-                                            {customAmountError}
-                                        </p>
-                                    )}
                                 </fieldset>
 
                                 {/* Primary Checkout Action */}
@@ -537,7 +452,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                     <button
                                         type="submit"
                                         disabled={isProcessing || isPaymentUnderMaintenance}
-                                        className={`w-full flex items-center justify-center gap-1.5 h-[54px] border px-4 font-bold text-xs tabular-nums whitespace-nowrap transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${
+                                        className={`w-full flex items-center justify-center gap-1.5 min-h-[54px] border px-4 font-bold text-xs tabular-nums whitespace-nowrap transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${
                                             isPaymentUnderMaintenance
                                                 ? 'border-white/10 bg-white/5 text-white/30 cursor-not-allowed'
                                                 : 'border-[#a6df7a]/50 bg-[#a6df7a]/15 hover:bg-[#a6df7a]/25 disabled:opacity-40 disabled:pointer-events-none text-[#a6df7a] cursor-pointer hover:shadow-[0_0_12px_rgba(166,223,122,0.15)]'
@@ -557,9 +472,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                             <>
                                                 <Icon icon="pixelarticons:check" className="text-sm" aria-hidden="true" />
                                                 <span>
-                                                    {amountValid
-                                                        ? `${c.stripeButton} · $${customAmount}.00 USD`
-                                                        : c.stripeButton}
+                                                    {`${c.stripeButton} · $${selectedPack}.00 USD`}
                                                 </span>
                                             </>
                                         )}

@@ -318,13 +318,13 @@ export function OrdersPage({ current }: OrdersPageProps) {
         const refId = order.order_type === 'credits' ? orderReference(order.id) : order.id
         const itemSummary =
             order.order_type === 'credits'
-                ? `${current.orders.creditPurchase} (${order.credits ?? 0} Credits)`
+                ? `${current.orders.creditPurchase} (${current.orders.purchasedCredits.replace('{credits}', String(order.credits ?? 0))})`
                 : order.order_type === 'subscription'
                   ? subscriptionName(current, order.items?.[0]?.model_type || 'pro-plus')
                   : (order.items?.map((i) => getFigureModelName(i.model_type)).join(', ') || current.orders.orderItems)
         const amountStr =
             order.payment_method === 'credits' && (order.credits_charged ?? 0) > 0
-                ? `${order.credits_charged} Credits${order.total_price ? ` + $${Number(order.total_price).toFixed(2)} USD` : ''}`
+                ? `${order.credits_charged} AI Credits${order.total_price ? ` + $${Number(order.total_price).toFixed(2)} USD` : ''}`
                 : order.total_price != null
                   ? `$${Number(order.total_price).toFixed(2)} USD`
                   : 'N/A'

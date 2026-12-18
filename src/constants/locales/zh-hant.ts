@@ -160,6 +160,7 @@ export default {
         "discoverSkins": "探索皮膚",
         commission: '委託製作',
         commissionIntro: '使用下方檔案自行製作，或',
+        commissionComingSoon: '即將上線',
         proSupportPrompt: '如果 3D 列印工具對你有幫助，歡迎開通 Pro 會員支持我們持續開發！',
         proSupportAction: '開通 Pro 會員',
         dismissProPrompt: '關閉提示',
@@ -584,8 +585,8 @@ export default {
         publicWarning: '公開皮膚生成的皮膚也必須公開',
         ok: '確定',
         dailyQuota: '每日額度',
-        remainingQuota: 'Credit 額度: ',
-        quotaExceeded: 'Credit 額度不足',
+        remainingQuota: 'AI Credits 額度: ',
+        quotaExceeded: 'AI Credits 額度不足',
         proTag: '加速',
         loadingModels: '載入中...',
         btnLoadingModel: '正在載入模型...',
@@ -792,7 +793,7 @@ export default {
         profile: '個人資料',
         settings: '設定',
         orders: '我的訂單',
-        credits: 'Credits 額度',
+        credits: 'AI Credits',
         logout: '登出',
         regular: '一般使用者',
         proExpires: '到期:',
@@ -900,8 +901,8 @@ export default {
         removeOne: '減少一套',
         confirmRemoveOne: '從該訂單中減少一套？',
         subscription: 'Pro 會員',
-        creditPurchase: '積分儲值',
-        purchasedCredits: '{credits} 積分',
+        creditPurchase: 'AI 生成算力包',
+        purchasedCredits: '{credits} AI Credits',
         partiallyRefunded: '已部分退款',
         receipt: {
             download: '下載 PDF 收據',
@@ -928,9 +929,9 @@ export default {
         cancelOrder: '取消訂單',
         payNow: '立即付款',
         payShipping: '支付運費',
-        creditsRedeemedBadge: 'PRO 積分兌換',
-        creditsRedeemedAmount: '{credits} Credits',
-        creditsRedeemedRefundNote: '取消訂單將自動退還 {credits} Credits 至您的帳戶。',
+        creditsRedeemedBadge: 'PRO AI CREDITS',
+        creditsRedeemedAmount: '{credits} AI Credits',
+        creditsRedeemedRefundNote: '取消訂單將自動退還 {credits} AI Credits 至您的帳戶。',
         paymentUnderMaintenance: '付款服務維護中，暫時無法支付訂單',
         openingPayment: '正在開啟 Stripe 安全結帳頁面…',
         popupBlocked: '請允許此網站開啟彈出視窗，然後重試。',
@@ -1019,12 +1020,12 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
         extend: '續期 +{period}',
         recommended: '官方推薦',
         supportText: '支援與退款：',
-        successMessage: 'Pro 會員已生效！相應會員權益與 Credits 已更新至您的帳戶。',
+        successMessage: 'Pro 會員已生效！相應會員權益與 AI Credits 已更新至您的帳戶。',
         upgrade: '補差價升級剩餘 {days} 天',
-        upgradeConfirm: '確認透過 Stripe 一次性補差價 {price} USD，將剩餘 {days} 天 Pro-Plus 升級為 Pro-Max？升級後原到期日不變，立即補發 +{credits} Credits，後續待發週期將自動按每期 +280 Credits 發放。',
+        upgradeConfirm: '確認透過 Stripe 一次性補差價 {price} USD，將剩餘 {days} 天 Pro-Plus 升級為 Pro-Max？升級後原到期日不變，立即補發 +{credits} AI Credits，後續待發週期將自動按每期 +280 AI Credits 發放。',
         upgradeFreeFallbackNote: '目前 Pro-Plus 剩餘不足 5 天，直接購買新的 Pro-Max 會員即可免費升級剩餘天數並順延效期。',
-        upgradeSummaryNote: '依剩餘 {days} 天精準補差價（原到期日不變）· 立即補發 +{credits} Credits · 後續週期自動按 +280/期 發放。',
-        billingFootnote: '一次性買斷 · 不自動續費 · 按 31 天/月計（3 個月 93 天、1 年 372 天，贈送 Credits 每 31 天發放 1 期）· 折扣比例與劃線原價均以單獨購買等量會員贈送 Credits（$1.00 = 10 Credits）為基準計算 ·',
+        upgradeSummaryNote: '依剩餘 {days} 天精準補差價（原到期日不變）· 立即補發 +{credits} AI Credits · 後續週期自動按 +280/期 發放。',
+        billingFootnote: '一次性買斷 · 不自動續費 · 按 31 天/月計（3 個月 93 天、1 年 372 天，贈送 AI Credits 每 31 天發放 1 期）· 折扣比例與劃線原價均以單獨購買等量 AI 生成算力包為基準計算 ·',
         activeUntil: '效期至 {date} · 手動續費（不自動扣款）',
         nextProGrantInfo: '下次 Pro 週期贈送：{date}（剩餘 {remaining} 期）',
         duration1m: '1 個月',
@@ -1033,9 +1034,9 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
         saveBadge: '現省 {percent}%',
         cannotDowngradeNote: 'Pro-Max 效期內不支援降級購買 Pro-Plus，到期後可自由選擇方案。',
         paymentUnderMaintenance: '付款服務維護中，暫時無法購買 Pro 會員，請稍後再試。',
-        buyCreditsTip: '可以根據需要直接購買 Credits 點數',
-        buyCreditsBtn: '直接購買 Credits',
-        monthlyCreditsFormulaTitle: '每月可獲得的 Credits 總數',
+        buyCreditsTip: '需要更多生成次數？隨時可按需購買一次性 AI 生成算力包。',
+        buyCreditsBtn: '購買 AI 生成算力包',
+        monthlyCreditsFormulaTitle: '每月可獲得的 AI Credits 總數',
         formulaPrefix: '計算公式：',
         plansData: {
             free: '免費版',
@@ -1047,10 +1048,10 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
             free: {
                 title: '免費版',
                 price: '0',
-                totalCreditsLabel: '每月可獲得 Credits',
-                totalCreditsValue: '10 Credits',
-                creditFormula: '每 31 天登入領取 10 Credits',
-                quota: '每 31 天登入領取 10 Credit 額度',
+                totalCreditsLabel: '每月可獲得 AI Credits',
+                totalCreditsValue: '10 AI Credits',
+                creditFormula: '每 31 天登入領取 10 AI Credits',
+                quota: '每 31 天登入領取 10 AI Credits 額度',
                 figureRedeem: '',
                 collections: '僅支援公開收藏夾',
                 private: '不支援私有空間',
@@ -1061,11 +1062,11 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
             pro_plus: {
                 title: 'Pro-Plus',
                 price: '8',
-                totalCreditsLabel: '每月可獲得 Credits',
-                totalCreditsValue: '100 Credits',
-                creditFormula: '登入獎勵 10 Credits + 會員贈送 90 Credits = 100 Credits',
-                quota: '每 31 天週期額外獲得 90 Credit 額度',
-                figureRedeem: '支援使用 300 Credits 兌換訂製公仔（不含運費）',
+                totalCreditsLabel: '每月可獲得 AI Credits',
+                totalCreditsValue: '100 AI Credits',
+                creditFormula: '登入獎勵 10 AI Credits + 會員贈送 90 AI Credits = 100 AI Credits',
+                quota: '每 31 天週期額外獲得 90 AI Credits 額度',
+                figureRedeem: '',
                 collections: '支援建立私有收藏夾',
                 private: '1,000 個私有皮膚上限',
                 priority: '高優先級生成佇列',
@@ -1075,11 +1076,11 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
             pro_max: {
                 title: 'Pro-Max',
                 price: '20',
-                totalCreditsLabel: '每月可獲得 Credits',
-                totalCreditsValue: '290 Credits',
-                creditFormula: '登入獎勵 10 Credits + 會員贈送 280 Credits = 290 Credits',
-                quota: '每 31 天週期額外獲得 280 Credit 額度',
-                figureRedeem: '支援使用 300 Credits 兌換訂製公仔（不含運費）',
+                totalCreditsLabel: '每月可獲得 AI Credits',
+                totalCreditsValue: '290 AI Credits',
+                creditFormula: '登入獎勵 10 AI Credits + 會員贈送 280 AI Credits = 290 AI Credits',
+                quota: '每 31 天週期額外獲得 280 AI Credits 額度',
+                figureRedeem: '',
                 collections: '支援建立私有收藏夾',
                 private: '5,000 個私有皮膚上限',
                 priority: '高優先級生成佇列',
@@ -1089,82 +1090,82 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
         }
     },
     credits: {
-        pageTitle: 'Credit 額度詳情',
-        pageDesc: '查看您的 Credit 額度增加與消費紀錄。',
-        balanceLabel: '目前餘額',
-        topUpTitle: '購買 Credits',
+        pageTitle: 'AI Credits 與用量',
+        pageDesc: '查看您可用的 AI Credits、使用紀錄與一次性 AI 生成算力包。',
+        balanceLabel: '可用 AI Credits',
+        topUpTitle: 'AI 生成算力包',
         supportText: '支援與退款：',
-        creditsFor: '{credits} Credits',
-        stripeButton: '購買',
+        creditsFor: '{credits} AI Credits',
+        stripeButton: '購買算力包',
         waitingPayment: '等待付款完成...',
-        purchaseSuccess: '儲值成功！',
-        purchaseSuccessMsg: '{credits} Credits 已加入您的帳戶。',
-        paymentUnderMaintenance: '付款服務維護中，暫時無法購買積分。',
+        purchaseSuccess: 'AI Credits 已入帳！',
+        purchaseSuccessMsg: '{credits} AI Credits 已加入您的帳戶。',
+        paymentUnderMaintenance: '付款服務維護中，暫時無法購買 AI 生成算力包。',
         tableTime: '時間',
         tableType: '類型',
         tableSource: '來源 / 詳情',
-        tableAmount: '變動額度',
-        loading: '正在讀取紀錄...',
-        empty: '暫無額度變動紀錄',
+        tableAmount: 'AI Credits',
+        loading: '正在讀取使用紀錄...',
+        empty: '暫無使用紀錄',
         prevPage: '上一頁',
         nextPage: '下一頁',
         pageInfo: '第 {page} 頁 / 共 {total} 頁',
         actionDailyLogin: '每日登入獎勵',
         actionMonthlyLogin: '每月登入獎勵',
-        actionGeneration: '皮膚生成',
-        actionRefund: '失敗退款',
+        actionGeneration: 'AI 皮膚生成',
+        actionRefund: '失敗退還',
         actionSubscriptionGrant: 'Pro 會員贈送',
-        actionPurchase: '儲值購買',
+        actionPurchase: '算力包購買',
         actionSystemGift: '系統贈送',
         actionDisputeHold: '爭議凍結',
         actionDisputeWon: '爭議勝訴返還',
-        actionFigureRedemption: '公仔積分兌換',
-        actionFigureRedemptionRefund: '公仔兌換退還',
-        nextMonthlyRewardLabel: '下次領取每月登入獎勵（+10 Credits）',
+        actionFigureRedemption: '歷史公仔兌換',
+        actionFigureRedemptionRefund: '歷史兌換退還',
+        nextMonthlyRewardLabel: '下次領取每月登入獎勵（+10 AI Credits）',
         nextMonthlyRewardDays: '還有 {days} 天',
         nextMonthlyRewardDate: '將於 {date} 可領',
         nextMonthlyRewardReady: '登入即可領取',
         nextProGrantNotice: '下次 Pro 週期贈送：{date}（剩餘 {remaining} 期）',
-        purchasePolicyNotice: 'Credits 僅限本站數位功能與 Pro 會員公仔兌換使用，不具現金價值，不可轉讓或提現，除計費錯誤或確認故障外不予退款。',
-        exchangeRateHint: '$1.00 USD = 10 Credits · 最低 $5 / 最高 $200 USD',
-        customAmountLabel: '自訂',
-        customAmountLegend: '選擇儲值金額',
-        customAmountRangeError: '請輸入 $5 至 $200 USD 之間的整數金額。',
+        purchasePolicyNotice: 'AI Credits 僅作為 EntropyDrop 自有 AI 生成功能的數位使用額度，不具現金價值，不可轉讓、提現或兌換現金及實體商品，除計費錯誤、重複扣款或經確認的服務故障外不予退款。',
+        exchangeRateHint: '一次性 AI 生成算力包 · $5、$10、$20 或 $50 USD',
+        customAmountLabel: '算力包',
+        customAmountLegend: '選擇 AI 生成算力包',
+        customAmountRangeError: '請選擇一個可用的 AI 生成算力包。',
         proUpsell: {
-            textFree: '開通 Pro 會員相比單獨購買 Credits 最高現省 42%，另享商用授權等全套權益。',
-            textActive: '續期 Pro 會員相比單獨購買 Credits 最高現省 42%。',
+            textFree: '開通 Pro 會員相比單獨購買 AI 生成算力包最高現省 42%，另享數位商用授權等全套權益。',
+            textActive: '續期 Pro 會員相比單獨購買 AI 生成算力包最高現省 42%。',
             ctaFree: '查看 Pro 會員',
             ctaActive: '續期 / 升級 Pro',
         },
-        paySummaryText: '支付 ${amount} USD 獲得 {credits} Credits',
+        paySummaryText: '支付 ${amount} USD 取得 {credits} AI Credits',
         bestValueBadge: '超值推薦',
-        tabTopUp: '快速儲值',
+        tabTopUp: 'AI 算力包',
         tabEarn: '取得途徑',
-        tabHistory: '變動明細',
-        quickTopUpBtn: '立即儲值',
-        minAmountNotice: '最低儲值金額為 $5.00 USD',
-        earnSubtitle: '掌握以下途徑，持續累積 Credits 額度，用於生成與數位權益。',
+        tabHistory: '使用紀錄',
+        quickTopUpBtn: '購買算力包',
+        minAmountNotice: '算力包起售價為 $5.00 USD（50 AI Credits）',
+        earnSubtitle: '了解如何取得用於數位 AI 皮膚生成的 AI Credits 額度。',
         earnMonthlyTitle: '每月登入獎勵',
-        earnMonthlyReward: '+10 Credits / 每 31 天',
-        earnMonthlyDesc: '自上次領取起每滿 31 天，登入網站自動領取 10 Credits 獎勵額度，所有使用者皆可享有。',
+        earnMonthlyReward: '+10 AI Credits / 每 31 天',
+        earnMonthlyDesc: '自上次領取起每滿 31 天，登入網站自動領取 10 AI Credits 獎勵額度，所有使用者皆可享有。',
         earnMonthlyBtn: '立即前往生成',
         earnProTitle: 'Pro 會員週期贈送',
-        earnProReward: '+90 ~ 280 Credits / 每 31 天',
-        earnProDesc: 'Pro-Plus 會員每 31 天依個人週期錨點額外贈送 90 Credits；Pro-Max 會員每 31 天額外贈送 280 Credits，享有高優先生成佇列與 300 Credits 兌換公仔特權。',
+        earnProReward: '+90 ~ 280 AI Credits / 每 31 天',
+        earnProDesc: 'Pro-Plus 會員每 31 天依個人週期錨點額外贈送 90 AI Credits；Pro-Max 會員每 31 天額外贈送 280 AI Credits，享有高優先生成佇列與數位商用授權。',
         earnProBtn: '查看 Pro 會員',
         earnBugTitle: 'Bug Report 漏洞回報',
-        earnBugReward: '+100 ~ 600 Credits',
-        earnBugDesc: '在探索與使用過程中若發現系統 Bug、顯示異常或安全漏洞，歡迎透過郵件聯絡我們（附重現步驟與截圖）。經核實確認後將發放 100 ~ 600 Credits。',
+        earnBugReward: '+100 ~ 600 AI Credits',
+        earnBugDesc: '在探索與使用過程中若發現系統 Bug、顯示異常或安全漏洞，歡迎透過郵件聯絡我們（附重現步驟與截圖）。經核實確認後將發放 100 ~ 600 AI Credits。',
         earnBugBtn: '郵件聯絡我們',
         earnFeedbackTitle: '意見回饋',
-        earnFeedbackReward: '+100 ~ 600 Credits / 採納',
-        earnFeedbackDesc: '為產品功能、使用者體驗或創意玩法提出寶貴建議，一經官方評估採納，即可獲得 100 ~ 600 Credits 獎勵。可透過郵件或 Discord 社群向我們提交。',
+        earnFeedbackReward: '+100 ~ 600 AI Credits / 採納',
+        earnFeedbackDesc: '為產品功能、使用者體驗或創意玩法提出寶貴建議，一經官方評估採納，即可獲得 100 ~ 600 AI Credits 獎勵。可透過郵件或 Discord 社群向我們提交。',
         earnFeedbackBtn: '郵件回饋',
         earnFeedbackDiscordBtn: 'Discord 社群',
         filterAll: '全部紀錄',
-        filterIncome: '額度增加 (+)',
-        filterExpense: '額度消費 (-)',
-        logsTitle: '額度變動明細',
+        filterIncome: '新增 (+)',
+        filterExpense: '消耗 (-)',
+        logsTitle: '使用紀錄',
         totalLogs: '共 {total} 筆紀錄',
     },
     modal: {
@@ -1232,25 +1233,25 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
         sections: [
             {
                 title: '1. 適用範圍',
-                content: `本政策適用於透過 entropydrop.com 及相關用戶端向 EntropyDrop LLC（以下稱「我們」）購買的數位商品（Credits、Pro 會員、通行證或訂閱及其他數位服務）與實體訂製商品（如 3D 列印收藏公仔、套件及周邊商品），是《服務條款》的組成部分。商品與服務價格以美元（USD）或結帳頁面支援的其他幣別報價與結算。`
+                content: `本政策適用於透過 entropydrop.com 及相關用戶端向 EntropyDrop LLC（以下稱「我們」）購買的數位服務（AI 生成算力包／AI Credits、Pro 會員、通行證或訂閱及其他數位功能）與實體訂製商品（如 3D 列印收藏公仔、套件及周邊商品），是《服務條款》的組成部分。商品與服務價格以美元（USD）或結帳頁面支援的其他幣別報價與結算。`
             },
             {
                 title: '2. 付款、幣別、稅費與進口關稅',
                 content: `付款由我們支援的第三方支付服務商（如 Stripe，具體以結帳頁面展示為準）安全處理，我們不接收也不儲存您的完整信用卡或簽帳金融卡卡號。
 
-應付金額為結帳頁面顯示的商品價格、適用運費及代收稅費或關稅（對於符合條件的 Credits 兌換訂單，則為所需 Credits 額度加結帳頁面所示運費等費用）。跨境實體訂單採用 DDP（Delivered Duty Paid，完稅後交貨，進口關稅及清關費已包含在結帳總額中）還是 DAP/DDU（目的地交貨，收件人需自行承擔目的地進口稅、關稅或清關費用），因目的地與配送方式而異，具體以結帳頁面公示為準。`
+應付金額為結帳頁面顯示的商品價格、適用運費及代收稅費或關稅。跨境實體訂單採用 DDP（Delivered Duty Paid，完稅後交貨，進口關稅及清關費已包含在結帳總額中）還是 DAP/DDU（目的地交貨，收件人需自行承擔目的地進口稅、關稅或清關費用），因目的地與配送方式而異，具體以結帳頁面公示為準。`
             },
             {
                 title: '3. 數位商品',
-                content: `Credits：Credits 購買後不予退款，計費錯誤、重複扣款或經我們確認的平台故障除外。因生成失敗退還的 Credits 依《服務條款》第 5 條處理；用於實體訂製訂單兌換的 Credits 依本政策第 4、6、7 條處理。
+                content: `AI Credits（AI 生成算力包）：AI Credits 購買後不予退款，計費錯誤、重複扣款或經我們確認的平台故障除外。因生成失敗退還的 AI Credits 依《服務條款》第 5 條處理。AI Credits 僅限 EntropyDrop 自有數位 AI 生成功能使用，不可兌換現金或實體商品。
 
-Pro 會員與訂閱：付費方案（如 Pro 會員、通行證或訂閱）的具體方案等級、效期、計費模式（一次性手動續費會員，或如後續提供自動續費訂閱）、升降級規則及贈送 Credits 發放方式，均以購買及結帳頁面公示為準。一次性手動續費會員絕不自動續費扣款；若後續提供並由您選擇自動續費訂閱，續費週期與取消方式將在購買前明確告知。付費方案週期或升級一旦生效，通常不按未使用時間折算退款，計費錯誤、重複扣款或適用法律另有要求的除外。
+Pro 會員與訂閱：付費方案（如 Pro 會員、通行證或訂閱）的具體方案等級、效期、計費模式（一次性手動續費會員，或如後續提供自動續費訂閱）、升降級規則及贈送 AI Credits 發放方式，均以購買及結帳頁面公示為準。一次性手動續費會員絕不自動續費扣款；若後續提供並由您選擇自動續費訂閱，續費週期與取消方式將在購買前明確告知。付費方案週期或升級一旦生效，通常不按未使用時間折算退款，計費錯誤、重複扣款或適用法律另有要求的除外。
 
 如需就上述例外申請退款，請透過「我的訂單」頁面的退款或支援入口提交，或在扣款後 14 天內聯絡 support@entropydrop.com。`
             },
             {
                 title: '4. 實體訂製商品：訂單與取消',
-                content: `已付款訂單在製作前由我們審核。訂單被拒絕時，已支付的資金將全額原路退回原付款方式，已折抵的 Credits 將全額退回帳戶餘額，並透過站內訊息或帳號信箱告知原因。
+                content: `已付款訂單在製作前由我們審核。訂單被拒絕時，已支付的資金將全額原路退回原付款方式，並透過站內訊息或帳號信箱告知原因。
 
 未付款訂單可在「我的訂單」頁面取消。付款後請聯絡 support@entropydrop.com；僅在尚未開始製作時，我們才能取消訂單並退款。製作開始後，除本政策第 6 條所述情形外，訂單無法取消。`
             },
@@ -1276,15 +1277,15 @@ Pro 會員與訂閱：付費方案（如 Pro 會員、通行證或訂閱）的�
             },
             {
                 title: '7. 退款',
-                content: `獲批的資金退款將透過相應支付服務商（如 Stripe）原路退回原付款方式，我們在核准後 5 個工作日內發起。入帳時間由您的銀行、發卡機構或支付機構決定，通常為 5 至 10 個工作日。對於全部或部分使用 Credits 付款的符合條件訂單，獲批退還的 Credits 將退回至您的帳戶餘額。
+                content: `獲批的資金退款將透過相應支付服務商（如 Stripe）原路退回原付款方式，我們在核准後 5 個工作日內發起。入帳時間由您的銀行、發卡機構或支付機構決定，通常為 5 至 10 個工作日。
 
-退款金額為您就相關商品實際支付的資金和／或 Credits；整筆訂單退款或問題由我們造成時，包含運費。促銷優惠不折現支付。`
+退款金額為您就相關商品實際支付的資金；整筆訂單退款或問題由我們造成時，包含運費。促銷優惠不折現支付。`
             },
             {
                 title: '8. 付款爭議',
                 content: `如果您不認識某筆扣款，或對訂單有疑問，請先聯絡 support@entropydrop.com，我們會在 2 個工作日內回覆。
 
-如果您向銀行、發卡機構或支付服務商（如 Stripe）提出爭議或拒付，我們可能提交訂單、配送與溝通紀錄進行回應，並在審核期間暫停相關訂單、Credits、付費方案權益或帳號。扣款被撤銷的，透過該筆款項獲得的權益可能被撤銷。對於反覆提出無依據爭議的帳號，我們可以拒絕其後續訂單。`
+如果您向銀行、發卡機構或支付服務商（如 Stripe）提出爭議或拒付，我們可能提交訂單、配送與溝通紀錄進行回應，並在審核期間暫停相關訂單、AI Credits、付費方案權益或帳號。扣款被撤銷的，透過該筆款項獲得的權益可能被撤銷。對於反覆提出無依據爭議的帳號，我們可以拒絕其後續訂單。`
             },
             {
                 title: '9. 促銷優惠',
@@ -1319,7 +1320,7 @@ EntropyDrop LLC 是透過本服務銷售的訂製商品的銷售方與製造方�
 
 當您點擊「同意並繼續」、註冊帳號、購買服務或繼續使用 EntropyDrop，即表示您已閱讀、理解並同意本條款及《隱私權政策》。若您不同意，請停止使用本服務。
 
-「EntropyDrop 服務」包括 entropydrop.com 網站、其子網域及相關桌面端、行動端或用戶端應用程式，以及上述服務提供的 AI 圖片、遊戲角色皮膚與 3D 模型生成、編輯與轉換，作品儲存、展示、搜尋、收藏、按讚與分享，論壇與社群，好友關係、Space 聊天、私訊及其他社交功能，EntropyDrop Space 多人世界、世界編輯、可編程實體及資源市場，AI Agent、開發者 API、Credits、Pro 會員與訂閱、實體訂製（含 3D 列印），以及今後推出的其他相關功能。部分功能可能處於測試或實驗階段，並可能適用頁面、API 文件或開發者控制台另行公布的規則。
+「EntropyDrop 服務」包括 entropydrop.com 網站、其子網域及相關桌面端、行動端或用戶端應用程式，以及上述服務提供的 AI 圖片、遊戲角色皮膚與 3D 模型生成、編輯與轉換，作品儲存、展示、搜尋、收藏、按讚與分享，論壇與社群，好友關係、Space 聊天、私訊及其他社交功能，EntropyDrop Space 多人世界、世界編輯及可編程實體，AI Agent、開發者 API、AI Credits（AI 生成算力包）、Pro 會員與訂閱、實體訂製（含 3D 列印），以及今後推出的其他相關功能。部分功能可能處於測試或實驗階段，並可能適用頁面、API 文件或開發者控制台另行公布的規則。
 
 EntropyDrop 是獨立營運的服務。非官方 Minecraft 產品，未獲 Mojang 或 Microsoft 批准，亦與其無關聯。「Minecraft」與「Mojang」是其各自權利人的商標。`
             },
@@ -1350,16 +1351,16 @@ EntropyDrop 是獨立營運的服務。非官方 Minecraft 產品，未獲 Mojan
 您應在發布、販售、商業使用或依賴生成結果、Agent 輸出或 API 輸出前，自行檢查其內容、技術可用性與權利狀態。不得將其作為醫療、法律、金融、人身安全或其他高風險決定的唯一依據。對於涉及人物肖像、品牌、角色、建築、藝術作品或其他第三方素材的內容，您應自行取得必要授權。`
             },
             {
-                title: '5. Credits、付費方案與虛擬物品',
-                content: `Credits 是僅用於 EntropyDrop 內部指定功能、Space 虛擬物品或資源，以及頁面展示的符合條件的實體訂製商品兌換或折抵的數位權益。Credits 不是貨幣，不具現金價值，原則上不得轉讓、出售、兌換現金或在平台外交易。除購買頁面另有說明外，取得虛擬物品僅代表獲得在服務內按照展示規則使用該物品的有限權益，不代表取得相關智慧財產權或現實財產所有權；虛擬物品不得兌換現金或在平台外交易。
+                title: '5. AI Credits 與付費方案',
+                content: `AI Credits 是僅限用於 EntropyDrop 自有 AI 生成工具及頁面展示的指定數位軟體功能的數位使用額度。AI Credits 不是貨幣、儲值工具或禮品卡，不具現金價值，不得轉讓、出售、兌換現金、兌換實體商品或在平台外交易。
 
-當生成任務因平台確認的技術故障而失敗，或已扣除 Credits 的市場購買因平台原因未能交付時，我們可以退還相應 Credits。已經成功處理的生成任務或已正常交付的虛擬物品，除購買頁面另有說明、平台存在系統性錯誤或適用規定另有要求外，已消耗的 Credits 通常不予退還。用於實體訂製訂單兌換的 Credits 適用我們的《配送、退換與退款政策》。
+當 AI 生成任務因平台確認的技術故障而失敗時，我們會將相應 AI Credits 退還至您的帳戶。已經成功處理的生成任務所消耗的 AI Credits，除購買頁面另有說明、平台存在系統性錯誤或適用法律另有要求外，不予退還。
 
-付費方案（如 Pro 會員、通行證或訂閱）透過我們支援的支付服務商（如 Stripe）處理，其具體方案等級、效期、計費模式（一次性手動續費會員，或如後續提供自動續費訂閱）、升降級規則及贈送 Credits 發放方式以購買及結帳頁面公示為準。一次性手動續費會員絕不自動續費；若後續提供並由您選擇自動續費訂閱，續費與取消規則將在購買前明確告知。除購買頁面、支付服務商規則或強制性規定另有要求外，已生效的付費方案週期或升級通常不按未使用時間折算退款。
+付費方案（如 Pro 會員、通行證或訂閱）透過我們支援的支付服務商（如 Stripe）處理，其具體方案等級、效期、計費模式（一次性手動續費會員，或如後續提供自動續費訂閱）、升降級規則及贈送 AI Credits 發放方式以購買及結帳頁面公示為準。一次性手動續費會員絕不自動續費；若後續提供並由您選擇自動續費訂閱，續費與取消規則將在購買前明確告知。除購買頁面、支付服務商規則或強制性規定另有要求外，已生效的付費方案週期或升級通常不按未使用時間折算退款。
 
 AI Agent 或 API 服務可以按照請求次數、輸入輸出量、計算時間、工具呼叫、儲存、頻寬或其他在購買頁面及開發者控制台展示的計量方式收費。第三方工具或服務產生的費用可能由相應第三方另行收取。除計費錯誤、重複扣款、平台確認的服務故障或另有規定外，已經實際處理的 Agent 或 API 用量通常不予退還。
 
-我們可以調整價格、額度或方案內容。涉及續費價格或核心權益的重大調整，將在生效前以合理方式通知您。透過詐欺、付款撤銷、漏洞利用或其他不正當方式獲得的 Credits、付費方案權益或虛擬資源，我們有權撤銷。
+我們可以調整價格、額度或方案內容。涉及續費價格或核心權益的重大調整，將在生效前以合理方式通知您。透過詐欺、付款撤銷、漏洞利用或其他不正當方式獲得的 AI Credits 或付費方案權益，我們有權撤銷。
 
 退款、取消、配送與付款爭議的更多規則見我們的《配送、退換與退款政策》（公布於本站，目前位於 entropydrop.com/skin/refund-policy）。`
             },
@@ -1396,18 +1397,14 @@ AI Agent 或 API 服務可以按照請求次數、輸入輸出量、計算時間
 私訊、僅限指定參與者的聊天及非公開好友資訊也按私有內容處理。私有內容僅用於向您提供生成、儲存、編輯、下載、訊息投遞、安全保護與必要技術支援。未經您的另行同意，我們不會公開展示私有內容、向您指定的接收者或參與者以外的其他一般使用者提供私有內容，或將其用於模型微調或訓練。為完成生成或訊息投遞、處理檢舉與安全事件、排查您主動提交的問題或履行必要義務，經過授權的工作人員及服務提供商可能在最小必要範圍內處理私有內容。`
             },
             {
-                title: '8. 社交功能、Space 多人世界與資源市場',
+                title: '8. 社交功能與 Space 多人世界',
                 content: `平台未來可能在主站或 Space 中提供好友申請、好友清單、封鎖、Space 聊天、私訊及其他社交功能。您應尊重其他使用者選擇，不得透過反覆申請好友、發送訊息或更換帳號規避他人的拒絕或封鎖。平台不保證其他使用者身分、陳述或意圖的真實性；如遇騷擾、詐騙、威脅或不當內容，請停止互動並使用封鎖、檢舉或客服管道。
 
 Space 中的世界、頻道、群組或附近聊天可能被相應範圍內的其他參與者看到。私訊原則上僅向您選擇的接收者顯示，但除非產品明確標註，否則「私訊」不代表端對端加密。接收者可能儲存、截圖、轉發或檢舉訊息，因此請勿透過聊天或私訊發送密碼、API 金鑰、付款憑證、身分證件、精確位置或其他不希望對方儲存的資訊。
 
 Space 屬於多人共享環境。其他玩家可能即時看到您的暱稱、角色外觀、位置、動作、世界編輯與公開資源。您對共享世界作出的地形或結構修改可能與其他玩家的修改合併。為了維持世界一致性、處理濫用事件與保護其他玩家的創作，部分已經進入共享世界的修改可能在您刪除帳號後以去識別化形式繼續保留。
 
-您發布到 Space 資源市場的方塊集、實體、顏色集、腳本或其他資源，適用發布介面或資源詳情頁顯示的授權與使用規則。我們可以為今後發布的資源調整可選授權或市場規則，但不會因此撤銷其他使用者此前已經依法取得的授權或使用權益。
-
-Space 市場未來可能允許使用者使用 Credits 取得虛擬物品、資源或相關使用權益。具體價格、功能、授權範圍、可用期限、轉讓限制及其他條件以購買時的資源詳情頁為準。購買虛擬物品不轉讓發布者或其他權利人的智慧財產權。
-
-您應確保發布的腳本與資源不包含惡意程式碼、後門、秘密收集資訊的功能或侵犯第三方權利的內容。`
+您應確保在 Space 中上傳或使用的腳本與共享資源不包含惡意程式碼、後門、秘密收集資訊的功能或侵犯第三方權利的內容。`
             },
             {
                 title: '9. 社群行為與禁止事項',
@@ -1482,7 +1479,7 @@ EntropyDrop LLC 是透過本服務銷售的訂製商品的銷售方與製造方�
                 title: '16. 帳號終止與資料處理',
                 content: `您可以停止使用服務，並透過 support@entropydrop.com 申請刪除帳號。
 
-帳號刪除後，您將無法繼續存取作品、Credits、付費方案權益、Space 狀態、虛擬物品及其他帳號資料。必須保留的訂單、付款、稅務、安全與爭議紀錄可能在必要期限內繼續保留。
+帳號刪除後，您將無法繼續存取作品、AI Credits、付費方案權益、Space 狀態及其他帳號資料。必須保留的訂單、付款、稅務、安全與爭議紀錄可能在必要期限內繼續保留。
 
 帳號終止不影響終止前已經產生的付款義務、第三方已經依法取得的有效授權或使用權益、必要證據保存及其他按性質應繼續有效的條款。`
             },
@@ -1512,7 +1509,7 @@ EntropyDrop LLC 是透過本服務銷售的訂製商品的銷售方與製造方�
                 title: '1. 適用範圍與處理者',
                 content: `EntropyDrop LLC 是 EntropyDrop 相關個人資訊的處理者。我們遵循合法、正當、必要、誠信與最小化原則處理個人資訊。
 
-本政策適用於 EntropyDrop 網站、子網域及相關應用程式、AI 生成服務、未來可能提供的 AI Agent 與開發者 API、好友、聊天、私訊及其他社交功能、社群、Space、Pro 會員與訂閱、Credits 與訂製商品服務。`
+本政策適用於 EntropyDrop 網站、子網域及相關應用程式、AI 生成服務、未來可能提供的 AI Agent 與開發者 API、好友、聊天、私訊及其他社交功能、社群、Space、Pro 會員與訂閱、AI Credits（AI 生成算力包）與訂製商品服務。`
             },
             {
                 title: '2. 我們收集的資訊',
@@ -1525,8 +1522,8 @@ EntropyDrop LLC 是透過本服務銷售的訂製商品的銷售方與製造方�
 • AI Agent 與 API：對話、指令、您選擇提供的上下文、檔案與物件、工具呼叫及回傳結果、生成程式碼、執行或操作紀錄、API 金鑰識別碼、請求與回應中繼資料、用量、配額、錯誤與稽核日誌，用於理解請求、執行任務、提供介面、計費、除錯、安全稽核與防止濫用；
 • 社群：貼文、留言、圖片、影片連結、收藏、按讚、檢舉與通知，用於提供社群互動、展示內容與處理違規；
 • 好友與通訊：好友申請、好友清單、封鎖關係、發送者與接收者識別碼、聊天及私訊內容與附件、所在 Space 或頻道、發送、投遞、閱讀狀態、時間、檢舉及審核紀錄，用於建立好友關係、投遞與同步訊息、提供封鎖與檢舉功能、維護安全與防止濫用；
-• Space：使用者及玩家識別碼、世界識別碼、角色位置與狀態、世界修改、公開資源、腳本、市場發布、購買、下載及虛擬物品權益紀錄，用於多人同步、斷線恢復、儲存世界、營運資源市場、交付虛擬物品與防止濫用；
-• 付費方案、付款與 Credits：方案等級、Credits 餘額及變動、Credits 用於虛擬物品或符合條件實體兌換的紀錄、支付服務商（如 Stripe）的工作階段、付款及方案識別碼、方案狀態、付款金額與時間，用於完成付款、交付權益、續費、退款、對帳與防詐欺（我們不接收也不儲存完整銀行卡號，卡片資訊由支付服務商處理）；
+• Space：使用者及玩家識別碼、世界識別碼、角色位置與狀態、世界修改、公開資源及腳本，用於多人同步、斷線恢復、儲存世界與防止濫用；
+• 付費方案、付款與 AI Credits：方案等級、AI Credits 額度及使用紀錄、支付服務商（如 Stripe）的工作階段、付款及方案識別碼、方案狀態、付款金額與時間，用於完成付款、交付權益、續費、退款、對帳與防詐欺（我們不接收也不儲存完整銀行卡號，卡片資訊由支付服務商處理）；
 • 訂製實體：收件人姓名、國家或地區、聯絡電話、郵遞區號、省州、市、詳細地址、訂製模型、訂單及物流狀態，用於製作、配送、售後與履行必要義務；
 • 分析資訊：頁面存取、互動事件、引薦來源、裝置與瀏覽器類型及大致地區（採用無 Cookie 的隱私友善型統計工具，不寫入追蹤 Cookie，不收集個人身分資訊），用於統計使用情況並改進產品；
 • 客服：電子信箱、諮詢內容、附件與溝通時間，用於回覆問題、處理投訴與售後。
@@ -1550,7 +1547,7 @@ EntropyDrop LLC 是透過本服務銷售的訂製商品的銷售方與製造方�
             },
             {
                 title: '5. 公開內容與私有內容',
-                content: `如果您選擇「公開」，生成結果、來源圖片及處理中間結果，提示詞、作品名稱、模型參數、派生關係、授權類型及授權狀態，暱稱、頭像、角色皮膚及生成者識別碼，以及公開收藏、按讚數量、論壇內容、面向世界或頻道的 Space 聊天與 Space 市場資源可能向相應參與者或任何人公開。公開資訊可能被其他使用者查看、下載、截圖、分享、建立連結或在平台外傳播。即使您之後刪除，第三方此前儲存的副本也可能無法由我們控制，第三方此前已經合法取得的不可撤銷授權也可能繼續有效。
+                content: `如果您選擇「公開」，生成結果、來源圖片及處理中間結果，提示詞、作品名稱、模型參數、派生關係、授權類型及授權狀態，暱稱、頭像、角色皮膚及生成者識別碼，以及公開收藏、按讚數量、論壇內容、面向世界或頻道的 Space 聊天與公開 Space 資源可能向相應參與者或任何人公開。公開資訊可能被其他使用者查看、下載、截圖、分享、建立連結或在平台外傳播。即使您之後刪除，第三方此前儲存的副本也可能無法由我們控制，第三方此前已經合法取得的不可撤銷授權也可能繼續有效。
 
 對於免費方案，生成內容通常只能以公開方式儲存，並以 CC BY-NC 4.0 供任何人非商業使用。儲存或生成皮膚時，我們會記錄適用的來源或帳戶權限、公眾授權、授權版本、授予時間及對應作品。符合條件的 Pro 生成作品可在來源權限允許的範圍內獲得生成者專屬商用授權；上傳皮膚不會因 Pro 身分獲得商用權。新增公開儲存與生成須確認有權依 CC BY-NC 4.0 分享。舊上傳作品可能顯示為「授權未知」。請在提交前檢查介面上的公開狀態與授權提示，不要上傳不希望公開的個人照片、敏感內容或您無權授權的作品。在介面明確告知並取得相應授權後，我們可能使用公開生成內容、提示詞及品質回饋進行模型評估、微調或訓練。
 
@@ -1598,7 +1595,6 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
 • 聊天與私訊：按照產品介面顯示的期限保存，或保存至您刪除訊息、相關對話終止或帳號刪除；已經送達的訊息可能仍保留在接收者帳號中，檢舉證據及安全紀錄可在必要期限內繼續保留；
 • 系統備份：原則上在 90 日內循環覆蓋；
 • Space 玩家狀態：保存至帳號刪除；共享世界修改可在去識別化後繼續保留；
-• Space 市場資源及虛擬物品紀錄：在資源上架、向購買者提供相應權益或維護交易完整性所需期間保存；刪除帳號後可移除發布者身分關聯，必要的交易與權益紀錄可繼續保留；
 • 技術與安全日誌：通常不超過 6 個月，另有必要要求或正在處理安全事件的除外；
 • 收件地址：保存至您主動刪除或帳號刪除；
 • 訂單、付款、退款與財務紀錄：按照稅務、會計、消費者保護等必要期限保存；

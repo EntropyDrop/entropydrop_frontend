@@ -1124,8 +1124,22 @@ for (const lang of ['zh', 'en']) {
             assert.equal(env.node.textContent.includes(env.current.figurePrint.commissionIntro), true, 'header shows commission intro');
             const commissionBtn = env.button(env.current.figurePrint.commission);
             assert.ok(commissionBtn, 'header shows Order a Figure Kit button');
-            assert.equal(commissionBtn.disabled, true, 'Order a Figure Kit button is disabled on origami page');
+            assert.equal(commissionBtn.getAttribute('aria-disabled'), 'true', 'Order a Figure Kit button is aria-disabled on origami page');
+            assert.equal(commissionBtn.disabled, false, 'Order a Figure Kit button stays focusable so assistive tech can read the coming-soon reason');
             assert.equal(commissionBtn.textContent, env.current.figurePrint.commission, 'disabled button omits price');
+            const reasonId = commissionBtn.getAttribute('aria-describedby');
+            assert.ok(reasonId, 'coming-soon button references a visible reason via aria-describedby');
+            const reasonEl = document.getElementById(reasonId);
+            assert.ok(reasonEl, 'aria-describedby target exists on origami page');
+            assert.equal(reasonEl.textContent, env.current.figurePrint.commissionComingSoon);
+            const clickEvent = new window.MouseEvent('click', { bubbles: true, cancelable: true });
+            await React.act(async () => { commissionBtn.dispatchEvent(clickEvent); });
+            assert.equal(clickEvent.defaultPrevented, true, 'clicking coming-soon button is prevented on origami page');
+            for (const key of ['Enter', ' ']) {
+                const keyEvent = new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+                await React.act(async () => { commissionBtn.dispatchEvent(keyEvent); });
+                assert.equal(keyEvent.defaultPrevented, true, `pressing ${JSON.stringify(key)} on coming-soon button is prevented on origami page`);
+            }
             assert.equal(env.requests.some(r => r.url.includes('/model-stock') || r.url.includes('/production-source')), false, 'no store/order API calls');
 
             const selects = Array.from(env.node.querySelectorAll('header select'));
@@ -1215,7 +1229,9 @@ for (const lang of ['zh', 'en']) {
             // Switch Model to PAPER-CUTE-10cm (while SINGLE) -> 2 base pages (Head & Torso + Limbs)
             await env.selectModel('paper-cute-10cm');
             await env.finish();
-            assert.equal(env.button(env.current.figurePrint.commission).disabled, true, 'Order a Figure Kit stays disabled even for PAPER-CUTE-10cm on origami page');
+            const cuteCommissionBtn = env.button(env.current.figurePrint.commission);
+            assert.equal(cuteCommissionBtn.getAttribute('aria-disabled'), 'true', 'Order a Figure Kit stays aria-disabled even for PAPER-CUTE-10cm on origami page');
+            assert.equal(document.getElementById(cuteCommissionBtn.getAttribute('aria-describedby')).textContent, env.current.figurePrint.commissionComingSoon);
             const cuteSingleTabs = Array.from(env.node.querySelectorAll('[role="tab"]'));
             assert.deepEqual(
                 cuteSingleTabs.map(el => el.textContent),

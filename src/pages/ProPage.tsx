@@ -474,7 +474,7 @@ export function ProPage({ current }: ProPageProps) {
                             >
                                 <div className="flex items-center justify-between gap-2">
                                     <div className={`flex items-center gap-1.5 text-white/70 text-[11px] ${current.fontClass}`}>
-                                        <Icon icon="pixelarticons:coin" className={`text-sm shrink-0 ${tier.styles.text}`} />
+                                        <Icon icon="pixelarticons:zap" className={`text-sm shrink-0 ${tier.styles.text}`} />
                                         <span>{tier.perks.totalCreditsLabel}</span>
                                     </div>
                                     <span
@@ -509,7 +509,7 @@ export function ProPage({ current }: ProPageProps) {
 
                             <div className="flex-1 flex flex-col gap-4 mb-6">
                                 <div className="flex items-start gap-3">
-                                    <Icon icon="pixelarticons:coin" className={`text-lg mt-0.5 ${tier.styles.icon}`} />
+                                    <Icon icon="pixelarticons:zap" className={`text-lg mt-0.5 ${tier.styles.icon}`} />
                                     <span className={`text-xs text-white/70 leading-relaxed ${current.fontClass}`}>
                                         {tier.perks.quota}
                                     </span>
