@@ -155,6 +155,14 @@ frontend-only release. The release requires `UMAMI_WEBSITE_ID` and
 For local Umami testing, put the local tracker settings in `.env.development.local`
 and use `npm run dev`.
 
+To preview uploads for the existing `dist/`, run
+`venv/bin/python tools/deploy_aws.py --frontend-plan` on the release machine.
+Other checkouts can use `scripts/frontend_assets.py` as described in the backend
+README. Both commands read S3 metadata without rebuilding or publishing.
+Releases skip unchanged fonts, images and bundles, including Space offline.
+HTML is refreshed after the assets are available. Keep the full TTF in
+`public/fonts/` for PDF receipts.
+
 ### PWA installation
 
 `public/manifest.webmanifest` identifies EntropyDrop as one app on the current
