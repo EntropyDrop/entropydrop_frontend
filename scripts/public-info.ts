@@ -40,7 +40,7 @@ function catalog(current: LangData, prefix = '') {
       <p>${html(perk.totalCreditsLabel)} · ${html(perk.totalCreditsValue)}. ${html(perk.creditFormula)}</p>`
   }).join('')
   return `<nav aria-label="${html(current.user.language)}">${langLinks}</nav>
-    <h1>${html(company.company)} · ${html(current.subtitle)}</h1>
+    <h1>${html(company.company)}${current.subtitle ? ` · ${html(current.subtitle)}` : ''}</h1>
     <p>${html(checkout.intro)}</p><p><strong>${html(checkout.readOnly)}</strong></p>
     <p>${html(company.supportLabel)} · <a href="mailto:${html(company.supportEmail)}">${html(company.supportEmail)}</a></p>
     <nav aria-label="${html(current.terms.title)}"><a href="${prefix}#refund">${html(shippingRefundPolicy.title)}</a>

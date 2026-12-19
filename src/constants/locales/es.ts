@@ -427,7 +427,7 @@ export default {
     },
     lang: 'es',
     title: 'EntropyDrop',
-    subtitle: 'Estudio de skins IA',
+    subtitle: 'Fabricante de Código Abierto',
     fontClass: 'font-pixel-hans',
     nav: {
         home: 'Inicio',
@@ -2258,7 +2258,7 @@ Correo electrónico: support@entropydrop.com`
             headlineMain: 'De una idea al multiverso.',
             headlineSub: 'Y luego a la realidad.',
             exploreCta: 'Explorar servicios',
-            quickStartSpace: 'Explorar Voxel Space',
+            quickStartSpace: 'Abrir Espacio Vóxel',
             quickStartSkin: 'Generar skin con IA'
         },
         skinWaterfall: {
@@ -2270,11 +2270,11 @@ Correo electrónico: support@entropydrop.com`
         loop: {
             tag: 'EL CICLO CREATIVO',
             title: 'Un recorrido creativo unificado',
-            subtitle: 'Usa una imagen de referencia para crear un aspecto, explorar el mundo y previsualizar una figura.',
+            subtitle: 'Del prompt al sandbox y a tu figura física de escritorio.',
             step1: {
                 step: '01',
                 title: 'Crea tu avatar',
-                desc: 'Convierte una imagen en un aspecto de vóxeles de dos capas.'
+                desc: 'Skin de vóxeles de doble capa con IA a partir de prompts y referencias.'
             },
             step2: {
                 step: '02',
@@ -2283,7 +2283,7 @@ Correo electrónico: support@entropydrop.com`
             },
             step3: {
                 step: '03',
-                title: 'Ver la figura',
+                title: 'Sostén tu figura',
                 desc: 'Figuras modulares articuladas con uniones móviles.'
             }
         },
@@ -2310,7 +2310,7 @@ Correo electrónico: support@entropydrop.com`
                     physics: { tag: 'FÍSICA', title: 'Dinámica rígida', badge: 'Vehículos' },
                     protocol: { tag: 'PROTOCOLO', title: 'Protocolo de agentes', badge: 'spaceAPI' }
                 },
-                ctaPrimary: 'Explorar Voxel Space',
+                ctaPrimary: 'Abrir Espacio Vóxel',
                 ctaSecondary: 'Explorar guía'
             },
             figure: {
@@ -2321,9 +2321,9 @@ Correo electrónico: support@entropydrop.com`
                     tag: 'FABRICACIÓN A MEDIDA',
                     title: 'Personalización de figuras articuladas',
                     desc: 'Piezas modulares impresas en 3D + pegatinas precortadas + montaje DIY.',
-                    cta: 'Ver kit'
+                    cta: 'Pedir'
                 },
-                ctaPrimary: 'Ver kits 3D',
+                ctaPrimary: 'Imprimir figura en 3D',
                 ctaSecondary: 'Galería de muestras'
             }
         },
@@ -2376,14 +2376,14 @@ Correo electrónico: support@entropydrop.com`
                     title: 'Megaestructura anular y espacio procedural',
                     desc: 'Avatar incorporado · Construcción con física · Sandbox multijugador',
                     imageAlt: 'Captura dentro del juego de personaje en Espacio Vóxel',
-                    ctaText: 'Explorar Voxel Space'
+                    ctaText: 'Abrir Espacio Vóxel'
                 },
                 figure: {
                     badge: 'Figura',
                     title: 'Kits DIY de figuras articuladas impresas en 3D',
                     desc: 'Piezas impresas en 3D + pegatinas adhesivas precortadas · Coleccionable DIY articulado',
                     imageAlt: 'Kits DIY de figuras vóxel articuladas impresas en 3D',
-                    ctaText: 'Ver kits 3D'
+                    ctaText: 'Imprimir figura en 3D'
                 }
             },
             skin: {
@@ -2402,7 +2402,7 @@ Correo electrónico: support@entropydrop.com`
                 }
             },
             space: {
-                defaultCta: 'Explorar Voxel Space',
+                defaultCta: 'Abrir Espacio Vóxel',
                 aether: {
                     title: 'Aether Archipelago',
                     badge: 'Archipiélago nuboso ➔ Vuelo en planeador',
@@ -2423,7 +2423,7 @@ Correo electrónico: support@entropydrop.com`
                 }
             },
             figure: {
-                defaultCta: 'Ver kits 3D',
+                defaultCta: 'Imprimir figura en 3D',
                 lineup: {
                     title: 'Escuadrón físico',
                     badge: 'Línea completa ➔ Articuladas',

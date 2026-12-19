@@ -427,7 +427,7 @@ export default {
     },
     lang: 'fr',
     title: 'EntropyDrop',
-    subtitle: 'Studio de skins IA',
+    subtitle: 'Fabricant Open-Source',
     fontClass: 'font-pixel-hans',
     nav: {
         home: 'Accueil',
@@ -2258,7 +2258,7 @@ E-mail : support@entropydrop.com`
             headlineMain: 'De l’idée au multivers.',
             headlineSub: 'Puis à la réalité.',
             exploreCta: 'Explorer les services',
-            quickStartSpace: 'Explorer Voxel Space',
+            quickStartSpace: 'Lancer Voxel Space',
             quickStartSkin: 'Générer un skin IA'
         },
         skinWaterfall: {
@@ -2270,11 +2270,11 @@ E-mail : support@entropydrop.com`
         loop: {
             tag: 'LA BOUCLE CRÉATIVE',
             title: 'Un parcours créatif unifié',
-            subtitle: 'Créez un skin à partir d’une image, explorez le bac à sable et prévisualisez la figurine.',
+            subtitle: 'Du prompt au bac à sable jusqu’à la figurine physique sur votre bureau.',
             step1: {
                 step: '01',
                 title: 'Créer un avatar',
-                desc: 'Transformez une image de référence en skin à deux couches de voxels.'
+                desc: 'Skin IA double couche guidé par prompts et références.'
             },
             step2: {
                 step: '02',
@@ -2283,7 +2283,7 @@ E-mail : support@entropydrop.com`
             },
             step3: {
                 step: '03',
-                title: 'Voir la figurine',
+                title: 'Tenir en main',
                 desc: 'Figurines modulaires articulées aux poses ajustables.'
             }
         },
@@ -2310,7 +2310,7 @@ E-mail : support@entropydrop.com`
                     physics: { tag: 'PHYSIQUE', title: 'Dynamique rigide', badge: 'Véhicules' },
                     protocol: { tag: 'PROTOCOLE', title: 'Protocole d’agent', badge: 'spaceAPI' }
                 },
-                ctaPrimary: 'Explorer Voxel Space',
+                ctaPrimary: 'Lancer Voxel Space',
                 ctaSecondary: 'Explorer le guide'
             },
             figure: {
@@ -2321,9 +2321,9 @@ E-mail : support@entropydrop.com`
                     tag: 'FABRICATION SUR MESURE',
                     title: 'Personnalisation de figurines articulées',
                     desc: 'Pièces modulaires imprimées en 3D + autocollants prédécoupés + assemblage DIY.',
-                    cta: 'Voir le kit'
+                    cta: 'Commander'
                 },
-                ctaPrimary: 'Voir les kits 3D',
+                ctaPrimary: 'Imprimer une figurine 3D',
                 ctaSecondary: 'Galerie de créations'
             }
         },
@@ -2376,14 +2376,14 @@ E-mail : support@entropydrop.com`
                     title: 'Mégastructure annulaire et espace procédural',
                     desc: 'Avatar incarné · Construction physique · Bac à sable multijoueur',
                     imageAlt: 'Capture en jeu d’un personnage dans Voxel Space',
-                    ctaText: 'Explorer Voxel Space'
+                    ctaText: 'Lancer Voxel Space'
                 },
                 figure: {
                     badge: 'Figurine',
                     title: 'Kits DIY de figurines articulées imprimées en 3D',
                     desc: 'Pièces imprimées en 3D + autocollants prédécoupés · Objet de collection DIY articulé',
                     imageAlt: 'Kits DIY de figurines voxel articulées imprimées en 3D',
-                    ctaText: 'Voir les kits 3D'
+                    ctaText: 'Imprimer une figurine 3D'
                 }
             },
             skin: {
@@ -2402,7 +2402,7 @@ E-mail : support@entropydrop.com`
                 }
             },
             space: {
-                defaultCta: 'Explorer Voxel Space',
+                defaultCta: 'Lancer Voxel Space',
                 aether: {
                     title: 'Archipel d’Éther',
                     badge: 'Archipel céleste ➔ Vol en planeur',
@@ -2423,7 +2423,7 @@ E-mail : support@entropydrop.com`
                 }
             },
             figure: {
-                defaultCta: 'Voir les kits 3D',
+                defaultCta: 'Imprimer une figurine 3D',
                 lineup: {
                     title: 'Escouade physique',
                     badge: 'Gamme complète ➔ Articulée',

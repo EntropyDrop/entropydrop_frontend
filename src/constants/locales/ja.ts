@@ -427,7 +427,7 @@ export default {
     },
     lang: 'ja',
     title: 'EntropyDrop',
-    subtitle: 'AI スキン工房',
+    subtitle: 'オープンソース・マニュファクチャラー',
     fontClass: 'font-pixel-hans',
     nav: {
         home: 'ホーム',
@@ -2258,7 +2258,7 @@ Space API キーは現在のページセッション内にのみ保持され、l
             headlineMain: 'アイデアからマルチバースへ。',
             headlineSub: 'そして現実の手元へ。',
             exploreCta: 'サービスを見る',
-            quickStartSpace: 'ボクセル空間を見る',
+            quickStartSpace: 'ボクセル空間を起動',
             quickStartSkin: 'AI スキンを生成'
         },
         skinWaterfall: {
@@ -2270,11 +2270,11 @@ Space API キーは現在のページセッション内にのみ保持され、l
         loop: {
             tag: 'クリエイティブループ',
             title: 'ひとつにつながる創作体験',
-            subtitle: '参考画像からスキンを作り、サンドボックスやフィギュアのプレビューで楽しめます。',
+            subtitle: 'プロンプトからサンドボックス空間、そしてデスクに飾れる実物フィギュアまで。',
             step1: {
                 step: '01',
                 title: 'アバターを創る',
-                desc: '参考画像から 2 層構造のボクセルスキンを生成します。'
+                desc: 'プロンプトと参考画像から二層構造の AI スキンを生成。'
             },
             step2: {
                 step: '02',
@@ -2283,7 +2283,7 @@ Space API キーは現在のページセッション内にのみ保持され、l
             },
             step3: {
                 step: '03',
-                title: 'フィギュアを見る',
+                title: '現実に手に取る',
                 desc: '関節が動くモジュラー式のカスタムフィギュア。'
             }
         },
@@ -2310,7 +2310,7 @@ Space API キーは現在のページセッション内にのみ保持され、l
                     physics: { tag: '物理演算', title: '剛体ダイナミクス', badge: 'ビークル' },
                     protocol: { tag: 'プロトコル', title: 'エージェントプロトコル', badge: 'spaceAPI' }
                 },
-                ctaPrimary: 'ボクセル空間を見る',
+                ctaPrimary: 'ボクセル空間を起動',
                 ctaSecondary: 'ガイドを見る'
             },
             figure: {
@@ -2321,9 +2321,9 @@ Space API キーは現在のページセッション内にのみ保持され、l
                     tag: 'カスタムクラフト',
                     title: '可動フィギュア・カスタマイズ',
                     desc: 'モジュラー 3Dプリントパーツ + カット済みデカール + DIY 組み立て。',
-                    cta: 'キットを見る'
+                    cta: '注文する'
                 },
-                ctaPrimary: '3D キットを見る',
+                ctaPrimary: 'フィギュアを 3Dプリント',
                 ctaSecondary: 'ショーケースギャラリー'
             }
         },
@@ -2376,14 +2376,14 @@ Space API キーは現在のページセッション内にのみ保持され、l
                     title: 'リング状巨大構造物＆プロシージャル空間',
                     desc: 'アバター憑依・物理建築・マルチプレイヤーサンドボックス',
                     imageAlt: 'ボクセル空間内のキャラクターゲームスクリーンショット',
-                    ctaText: 'ボクセル空間を見る'
+                    ctaText: 'ボクセル空間を起動'
                 },
                 figure: {
                     badge: 'フィギュア',
                     title: '可動式 3Dプリント DIY フィギュアキット',
                     desc: '3Dプリントパーツ + カット済み粘着デカール・可動 DIY コレクタブル',
                     imageAlt: '可動式 3Dプリント DIY ボクセルフィギュアキット',
-                    ctaText: '3D キットを見る'
+                    ctaText: 'フィギュアを 3Dプリント'
                 }
             },
             skin: {
@@ -2402,7 +2402,7 @@ Space API キーは現在のページセッション内にのみ保持され、l
                 }
             },
             space: {
-                defaultCta: 'ボクセル空間を見る',
+                defaultCta: 'ボクセル空間を起動',
                 aether: {
                     title: 'エーテル群島',
                     badge: '雲海の群島 ➔ グライダー飛行',
@@ -2423,7 +2423,7 @@ Space API キーは現在のページセッション内にのみ保持され、l
                 }
             },
             figure: {
-                defaultCta: '3D キットを見る',
+                defaultCta: 'フィギュアを 3Dプリント',
                 lineup: {
                     title: 'フィジカル・ラインナップ',
                     badge: 'フルラインナップ ➔ フル可動',

@@ -427,7 +427,7 @@ export default {
     },
     lang: 'de',
     title: 'EntropyDrop',
-    subtitle: 'KI-Skin-Studio',
+    subtitle: 'Open-Source-Hersteller',
     fontClass: 'font-pixel-hans',
     nav: {
         home: 'Startseite',
@@ -2258,7 +2258,7 @@ E-Mail: support@entropydrop.com`
             headlineMain: 'Von der Idee ins Multiversum.',
             headlineSub: 'Und dann in die Realität.',
             exploreCta: 'Dienste entdecken',
-            quickStartSpace: 'Voxel Space erkunden',
+            quickStartSpace: 'Voxel Space starten',
             quickStartSkin: 'KI-Skin generieren'
         },
         skinWaterfall: {
@@ -2270,11 +2270,11 @@ E-Mail: support@entropydrop.com`
         loop: {
             tag: 'DER KREATIVE KREISLAUF',
             title: 'Eine durchgängige kreative Reise',
-            subtitle: 'Vom Referenzbild zum Skin, zur Sandbox und zur Figurenvorschau.',
+            subtitle: 'Vom Prompt in die Sandbox und bis zur physischen Schreibtischfigur.',
             step1: {
                 step: '01',
                 title: 'Avatar erschaffen',
-                desc: 'Erstelle aus einem Bild einen zweilagigen Voxel-Skin.'
+                desc: 'Zweischichtige KI-Skins aus Prompts & Referenzbildern.'
             },
             step2: {
                 step: '02',
@@ -2283,7 +2283,7 @@ E-Mail: support@entropydrop.com`
             },
             step3: {
                 step: '03',
-                title: 'Figur ansehen',
+                title: 'In Händen halten',
                 desc: 'Modulare Gelenkfiguren mit beweglichen Gliedmaßen.'
             }
         },
@@ -2310,7 +2310,7 @@ E-Mail: support@entropydrop.com`
                     physics: { tag: 'PHYSIK', title: 'Starrkörperdynamik', badge: 'Fahrzeuge' },
                     protocol: { tag: 'PROTOKOLL', title: 'Agenten-Protokoll', badge: 'spaceAPI' }
                 },
-                ctaPrimary: 'Voxel Space erkunden',
+                ctaPrimary: 'Voxel Space starten',
                 ctaSecondary: 'Anleitung ansehen'
             },
             figure: {
@@ -2321,9 +2321,9 @@ E-Mail: support@entropydrop.com`
                     tag: 'MASSANFERTIGUNG',
                     title: 'Individuelle Gelenkfiguren',
                     desc: 'Modulare 3D-gedruckte Teile + vorgestanzte Sticker + DIY-Montage.',
-                    cta: 'Bausatz ansehen'
+                    cta: 'Bestellen'
                 },
-                ctaPrimary: '3D-Bausätze ansehen',
+                ctaPrimary: 'Figur 3D-drucken',
                 ctaSecondary: 'Galerie ansehen'
             }
         },
@@ -2376,14 +2376,14 @@ E-Mail: support@entropydrop.com`
                     title: 'Ring-Megastruktur & Prozeduraler Raum',
                     desc: 'Eigener Avatar · Physik-Bauen · Mehrspieler-Sandbox',
                     imageAlt: 'In-Game-Screenshot eines Charakters in Voxel Space',
-                    ctaText: 'Voxel Space erkunden'
+                    ctaText: 'Voxel Space starten'
                 },
                 figure: {
                     badge: 'Figur',
                     title: 'Bewegliche 3D-gedruckte DIY-Figurenbausätze',
                     desc: '3D-gedruckte Teile + vorgestanzte Klebesticker · Bewegliches DIY-Sammlerstück',
                     imageAlt: 'Bewegliche 3D-gedruckte DIY-Voxel-Figurenbausätze',
-                    ctaText: '3D-Bausätze ansehen'
+                    ctaText: 'Figur 3D-drucken'
                 }
             },
             skin: {
@@ -2402,7 +2402,7 @@ E-Mail: support@entropydrop.com`
                 }
             },
             space: {
-                defaultCta: 'Voxel Space erkunden',
+                defaultCta: 'Voxel Space starten',
                 aether: {
                     title: 'Aether Archipelago',
                     badge: 'Wolkenarchipel ➔ Gleitflug',
@@ -2423,7 +2423,7 @@ E-Mail: support@entropydrop.com`
                 }
             },
             figure: {
-                defaultCta: '3D-Bausätze ansehen',
+                defaultCta: 'Figur 3D-drucken',
                 lineup: {
                     title: 'Physisches Lineup',
                     badge: 'Komplettes Lineup ➔ Beweglich',

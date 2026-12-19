@@ -427,7 +427,7 @@ export default {
     },
     lang: 'zh-hant',
     title: 'EntropyDrop',
-    subtitle: 'AI 造型工作室',
+    subtitle: '',
     fontClass: 'font-pixel-hans',
     nav: {
         home: '首頁',
@@ -2258,7 +2258,7 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
             headlineMain: '從構想，到宇宙，',
             headlineSub: '再到現實。',
             exploreCta: '探索業務線',
-            quickStartSpace: '探索體素空間',
+            quickStartSpace: '進入體素宇宙',
             quickStartSkin: '生成皮膚'
         },
         skinWaterfall: {
@@ -2270,11 +2270,11 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
         loop: {
             tag: '創作循環',
             title: '三位一體創作循環',
-            subtitle: '從一張參考圖開始，製作造型、探索沙盒、預覽公仔。',
+            subtitle: '一處生成，多維貫通。',
             step1: {
                 step: '01',
                 title: '生成化身',
-                desc: '用參考圖生成雙層體素造型。'
+                desc: '自然語言與參考圖驅動，生成雙層皮膚。'
             },
             step2: {
                 step: '02',
@@ -2283,7 +2283,7 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
             },
             step3: {
                 step: '03',
-                title: '預覽公仔',
+                title: '實體定格',
                 desc: '多關節可動，模組化拼裝實體公仔。'
             }
         },
@@ -2310,7 +2310,7 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
                     physics: { tag: '物理系統', title: '剛體動力學載具', badge: '礦車 · 滑翔傘' },
                     protocol: { tag: '開放互聯', title: '智慧體開放協定', badge: 'spaceAPI' }
                 },
-                ctaPrimary: '探索體素空間',
+                ctaPrimary: '啟動體素宇宙',
                 ctaSecondary: '玩法介紹'
             },
             figure: {
@@ -2321,9 +2321,9 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
                     tag: '實體工藝',
                     title: '全套公仔訂製',
                     desc: '模組化 3D 列印分件 + 預切背膠貼紙 + DIY 可動裝配',
-                    cta: '預覽套件'
+                    cta: '立即訂製'
                 },
-                ctaPrimary: '預覽 3D 公仔',
+                ctaPrimary: '訂製公仔',
                 ctaSecondary: '公仔精選'
             }
         },
@@ -2376,14 +2376,14 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
                     title: '環形都會與程序化沙盒',
                     desc: '化身入界 · 物理建造 · 多人同遊與自由漫遊',
                     imageAlt: '角色在體素空間中的遊戲實機截圖',
-                    ctaText: '探索體素空間'
+                    ctaText: '進入體素空間'
                 },
                 figure: {
                     badge: '物理公仔',
                     title: '可動 3D 列印 DIY 公仔套件',
                     desc: '3D 列印部件 + 預切背膠貼紙 · 可動 DIY 拼裝收藏',
                     imageAlt: '可動 3D 列印 DIY 體素公仔套件',
-                    ctaText: '預覽 3D 公仔'
+                    ctaText: '訂製實體公仔'
                 }
             },
             skin: {
@@ -2402,7 +2402,7 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
                 }
             },
             space: {
-                defaultCta: '探索體素空間',
+                defaultCta: '進入體素空間',
                 aether: {
                     title: '以太浮島',
                     badge: '雲海浮島 ➔ 滑翔漫遊',
@@ -2423,7 +2423,7 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
                 }
             },
             figure: {
-                defaultCta: '預覽 3D 公仔',
+                defaultCta: '訂製實體公仔',
                 lineup: {
                     title: '實物合影',
                     badge: '全員集結 ➔ 多關節可動',

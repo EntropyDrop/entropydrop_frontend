@@ -91,8 +91,8 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
                         className={`brand-home-link relative z-[9999] text-white text-left ${current.fontClass} flex flex-col justify-center min-h-10 sm:min-h-0 pointer-events-auto cursor-pointer no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400`}
                         style={{ textShadow: '2px 2px 0px #000' }}
                     >
-                        <span className="text-xl sm:text-4xl xl:text-5xl leading-tight">{current.title}</span>
-                        <span className="text-base sm:text-xl xl:text-2xl text-gray-300 hidden sm:block">{current.subtitle}</span>
+                        <span className="text-xl sm:text-5xl leading-tight">{current.title}</span>
+                        {current.subtitle ? <span className="text-base sm:text-2xl text-gray-400 hidden sm:block">{current.subtitle}</span> : null}
                         <span className="sr-only">{current.nav.home}</span>
                     </Link>
 

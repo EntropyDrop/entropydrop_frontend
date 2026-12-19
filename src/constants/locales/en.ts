@@ -427,7 +427,7 @@ export default {
     },
     lang: 'en',
     title: 'EntropyDrop',
-    subtitle: 'AI Skin Studio',
+    subtitle: 'Open-Source Manufacturer',
     fontClass: 'font-pixel-hans',
     nav: {
         home: 'Home',
@@ -2245,7 +2245,7 @@ Email: support@entropydrop.com`
             headlineMain: 'From Idea to Multiverse.',
             headlineSub: 'Then to Reality.',
             exploreCta: 'Explore Services',
-            quickStartSpace: 'Explore Voxel Space',
+            quickStartSpace: 'Launch Voxel Space',
             quickStartSkin: 'Generate AI Skin'
         },
         skinWaterfall: {
@@ -2257,11 +2257,11 @@ Email: support@entropydrop.com`
         loop: {
             tag: 'THE CREATIVE LOOP',
             title: 'One Unified Creative Journey',
-            subtitle: 'From a reference image to a skin, a sandbox and a figure preview.',
+            subtitle: 'From prompt to sandbox and physical desktop figure.',
             step1: {
                 step: '01',
                 title: 'Create Avatar',
-                desc: 'Turn a reference image into a two-layer voxel skin.'
+                desc: 'Dual-layer AI skin driven by prompts & references.'
             },
             step2: {
                 step: '02',
@@ -2270,7 +2270,7 @@ Email: support@entropydrop.com`
             },
             step3: {
                 step: '03',
-                title: 'Preview a figure',
+                title: 'Hold Physical',
                 desc: 'Articulated modular figures with posable joints.'
             }
         },
@@ -2297,7 +2297,7 @@ Email: support@entropydrop.com`
                     physics: { tag: 'PHYSICS', title: 'Rigid Dynamics', badge: 'Vehicles' },
                     protocol: { tag: 'PROTOCOL', title: 'Agent Protocol', badge: 'spaceAPI' }
                 },
-                ctaPrimary: 'Explore Voxel Space',
+                ctaPrimary: 'Launch Voxel Space',
                 ctaSecondary: 'Explore Guide'
             },
             figure: {
@@ -2308,9 +2308,9 @@ Email: support@entropydrop.com`
                     tag: 'CUSTOM CRAFT',
                     title: 'Articulated Figure Customization',
                     desc: 'Modular 3D-printed parts + pre-cut decals + DIY assembly.',
-                    cta: 'Preview kit'
+                    cta: 'Order'
                 },
-                ctaPrimary: 'Preview 3D kits',
+                ctaPrimary: '3D Print Figure',
                 ctaSecondary: 'Showcase Gallery'
             }
         },
@@ -2363,14 +2363,14 @@ Email: support@entropydrop.com`
                     title: 'Ring Megastructure & Procedural Space',
                     desc: 'Avatar embodied · Physics building · Multiplayer sandbox',
                     imageAlt: 'Character in Voxel Space in-game screenshot',
-                    ctaText: 'Explore Voxel Space'
+                    ctaText: 'Launch Voxel Space'
                 },
                 figure: {
                     badge: 'Figure',
                     title: 'Articulated 3D-Printed DIY Figure Kits',
                     desc: '3D-printed parts + pre-cut adhesive decals · Posable DIY collectible',
                     imageAlt: 'Articulated 3D-Printed DIY Voxel Figure Kits',
-                    ctaText: 'Preview 3D kits'
+                    ctaText: '3D Print Figure'
                 }
             },
             skin: {
@@ -2389,7 +2389,7 @@ Email: support@entropydrop.com`
                 }
             },
             space: {
-                defaultCta: 'Explore Voxel Space',
+                defaultCta: 'Launch Voxel Space',
                 aether: {
                     title: 'Aether Archipelago',
                     badge: 'Cloud Archipelago ➔ Glider Flight',
@@ -2410,7 +2410,7 @@ Email: support@entropydrop.com`
                 }
             },
             figure: {
-                defaultCta: 'Preview 3D kits',
+                defaultCta: '3D Print Figure',
                 lineup: {
                     title: 'Physical Lineup',
                     badge: 'Full Lineup ➔ Articulated',

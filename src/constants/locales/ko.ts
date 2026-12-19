@@ -427,7 +427,7 @@ export default {
     },
     lang: 'ko',
     title: 'EntropyDrop',
-    subtitle: 'AI 스킨 스튜디오',
+    subtitle: '오픈소스 제조사',
     fontClass: 'font-pixel-hans',
     nav: {
         home: '홈',
@@ -2258,7 +2258,7 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
             headlineMain: '아이디어에서 멀티버스로.',
             headlineSub: '그리고 현실로.',
             exploreCta: '서비스 살펴보기',
-            quickStartSpace: '복셀 공간 둘러보기',
+            quickStartSpace: '복셀 Space 실행',
             quickStartSkin: 'AI 스킨 생성'
         },
         skinWaterfall: {
@@ -2270,11 +2270,11 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
         loop: {
             tag: '크리에이티브 루프',
             title: '하나로 이어지는 창작 여정',
-            subtitle: '참고 이미지로 스킨을 만들고 샌드박스를 탐험하며 피규어를 미리 보세요.',
+            subtitle: '프롬프트에서 샌드박스로, 그리고 책상 위 실물 피규어까지.',
             step1: {
                 step: '01',
                 title: '아바타 제작',
-                desc: '참고 이미지로 이중 레이어 복셀 스킨을 만드세요.'
+                desc: '프롬프트와 참고 이미지로 만드는 이중 레이어 AI 스킨.'
             },
             step2: {
                 step: '02',
@@ -2283,7 +2283,7 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
             },
             step3: {
                 step: '03',
-                title: '피규어 미리 보기',
+                title: '실물로 소장',
                 desc: '자유롭게 포즈를 잡는 모듈형 관절 피규어.'
             }
         },
@@ -2310,7 +2310,7 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
                     physics: { tag: '물리', title: '강체 역학', badge: '탈것' },
                     protocol: { tag: '프로토콜', title: '에이전트 프로토콜', badge: 'spaceAPI' }
                 },
-                ctaPrimary: '복셀 공간 둘러보기',
+                ctaPrimary: '복셀 Space 실행',
                 ctaSecondary: '가이드 보기'
             },
             figure: {
@@ -2321,9 +2321,9 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
                     tag: '맞춤 제작',
                     title: '관절 피규어 맞춤 제작',
                     desc: '모듈형 3D 프린팅 파츠 + 사전 재단 데칼 + DIY 조립.',
-                    cta: '키트 미리 보기'
+                    cta: '주문하기'
                 },
-                ctaPrimary: '3D 키트 미리 보기',
+                ctaPrimary: '3D 프린팅 피규어',
                 ctaSecondary: '쇼케이스 갤러리'
             }
         },
@@ -2376,14 +2376,14 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
                     title: '링 메가스트럭처 및 절차적 공간',
                     desc: '아바타 구현 · 물리 건축 · 멀티플레이어 샌드박스',
                     imageAlt: '복셀 Space 내 캐릭터 인게임 스크린샷',
-                    ctaText: '복셀 공간 둘러보기'
+                    ctaText: '복셀 Space 실행'
                 },
                 figure: {
                     badge: '피규어',
                     title: '관절 가동 3D 프린팅 DIY 피규어 키트',
                     desc: '3D 프린팅 파츠 + 사전 재단 접착 데칼 · 가동식 DIY 소장품',
                     imageAlt: '관절 가동 3D 프린팅 DIY 복셀 피규어 키트',
-                    ctaText: '3D 키트 미리 보기'
+                    ctaText: '3D 프린팅 피규어'
                 }
             },
             skin: {
@@ -2402,7 +2402,7 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
                 }
             },
             space: {
-                defaultCta: '복셀 공간 둘러보기',
+                defaultCta: '복셀 Space 실행',
                 aether: {
                     title: '에테르 군도',
                     badge: '구름 군도 ➔ 글라이더 비행',
@@ -2423,7 +2423,7 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
                 }
             },
             figure: {
-                defaultCta: '3D 키트 미리 보기',
+                defaultCta: '3D 프린팅 피규어',
                 lineup: {
                     title: '실물 라인업',
                     badge: '풀 라인업 ➔ 관절 가동',

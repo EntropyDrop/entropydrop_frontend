@@ -427,7 +427,7 @@ export default {
     },
     lang: 'zh-hans',
     title: 'EntropyDrop',
-    subtitle: 'AI 皮肤工作室',
+    subtitle: '',
     fontClass: 'font-pixel-hans',
     nav: {
         home: '首页',
@@ -2258,7 +2258,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             headlineMain: '从构想，到宇宙，',
             headlineSub: '再到现实。',
             exploreCta: '探索业务线',
-            quickStartSpace: '探索体素空间',
+            quickStartSpace: '进入体素宇宙',
             quickStartSkin: '生成皮肤'
         },
         skinWaterfall: {
@@ -2270,11 +2270,11 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
         loop: {
             tag: '创作闭环',
             title: '三位一体创作闭环',
-            subtitle: '从一张参考图开始，制作皮肤、探索沙盒、预览手办。',
+            subtitle: '一处生成，多维贯通。',
             step1: {
                 step: '01',
                 title: '生成化身',
-                desc: '用参考图生成双层体素皮肤。'
+                desc: '自然语言与参考图驱动，生成双层皮肤。'
             },
             step2: {
                 step: '02',
@@ -2283,7 +2283,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             },
             step3: {
                 step: '03',
-                title: '预览手办',
+                title: '实体定格',
                 desc: '多关节可动，模块化拼装实体手办。'
             }
         },
@@ -2310,7 +2310,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                     physics: { tag: '物理系统', title: '刚体动力学载具', badge: '矿车 · 滑翔伞' },
                     protocol: { tag: '开放互联', title: '智能体开放协议', badge: 'spaceAPI' }
                 },
-                ctaPrimary: '探索体素空间',
+                ctaPrimary: '启动体素宇宙',
                 ctaSecondary: '玩法介绍'
             },
             figure: {
@@ -2321,9 +2321,9 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                     tag: '实体工艺',
                     title: '全套手办定制',
                     desc: '模块化 3D 打印分件 + 预切背胶贴纸 + DIY 可动装配',
-                    cta: '预览套件'
+                    cta: '立即定制'
                 },
-                ctaPrimary: '预览 3D 手办',
+                ctaPrimary: '定制手办',
                 ctaSecondary: '手办精选'
             }
         },
@@ -2376,14 +2376,14 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                     title: '环形都会与程序化沙盒',
                     desc: '化身入界 · 物理建造 · 多人同屏与自由漫游',
                     imageAlt: '角色在体素空间中的游戏实机截图',
-                    ctaText: '探索体素空间'
+                    ctaText: '进入体素空间'
                 },
                 figure: {
                     badge: '物理手办',
                     title: '可动 3D 打印 DIY 手办套件',
                     desc: '3D 打印部件 + 预切背胶贴纸 · 可动 DIY 拼装收藏',
                     imageAlt: '可动 3D 打印 DIY 体素手办套件',
-                    ctaText: '预览 3D 手办'
+                    ctaText: '定制实物手办'
                 }
             },
             skin: {
@@ -2402,7 +2402,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                 }
             },
             space: {
-                defaultCta: '探索体素空间',
+                defaultCta: '进入体素空间',
                 aether: {
                     title: '以太浮岛',
                     badge: '云海浮岛 ➔ 滑翔漫游',
@@ -2423,7 +2423,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                 }
             },
             figure: {
-                defaultCta: '预览 3D 手办',
+                defaultCta: '定制实体手办',
                 lineup: {
                     title: '实物合影',
                     badge: '全员集结 ➔ 多关节可动',

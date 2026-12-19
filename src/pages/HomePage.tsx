@@ -8,8 +8,6 @@ import { HomeSkinWaterfall } from '../components/HomeSkinWaterfall'
 import { SkinShowcaseCarousel } from '../components/SkinShowcaseCarousel'
 import { SpaceShowcaseCarousel } from '../components/SpaceShowcaseCarousel'
 import { FigureShowcaseCarousel } from '../components/FigureShowcaseCarousel'
-import { GENERATION_PACKS, PASS_PRICING } from '../constants/products'
-import { usePaymentStatus } from '../hooks/usePaymentStatus'
 import { Footer } from '../components/Footer'
 import type { LangData } from '../constants/lang'
 
@@ -104,15 +102,13 @@ function ScrollReveal({
 
 export function HomePage({ current }: HomePageProps) {
     const data = current.home
-    const payment = usePaymentStatus()
-    const pricingLink = 'inline-flex flex-wrap justify-center items-center gap-x-2 gap-y-1 min-h-11 px-4 py-2 border bg-black/45 no-underline text-sm font-bold hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-offset-4 transition-colors'
     const fontClass = current.fontClass || 'font-pixel-hans'
 
     return (
         <div className={`relative w-full min-h-screen bg-transparent text-white selection:bg-emerald-500/30 selection:text-white overflow-x-hidden ${fontClass}`}>
             <SEO
-                title={current.subtitle}
-                description={current.checkout.intro}
+                title={data.seo.title}
+                description={data.seo.description}
                 canonicalUrl="https://entropydrop.com/"
             />
 
@@ -156,40 +152,10 @@ export function HomePage({ current }: HomePageProps) {
                 <section id="section-overview" className={`relative w-full flex flex-col items-center text-center gap-4 sm:gap-6 pt-2 sm:pt-4 scroll-mt-20 ${fontClass}`}>
                     {/* Apple-style Monumental Headline */}
                     <ScrollReveal delay={0} y={16}>
-                        <h1 className={`m-0 text-3xl sm:text-5xl lg:text-6xl font-bold text-white leading-tight text-balance [overflow-wrap:anywhere] max-w-4xl bg-gradient-to-b from-white via-white/95 to-white/50 bg-clip-text text-transparent ${fontClass}`}>
-                            {data.hero.headlineMain}{' '}<br />{data.hero.headlineSub}
+                        <h1 className={`m-0 text-3xl sm:text-5xl lg:text-6xl font-bold text-white leading-tight max-w-4xl bg-gradient-to-b from-white via-white/95 to-white/50 bg-clip-text text-transparent ${fontClass}`}>
+                            {data.hero.headlineMain}<br className="hidden sm:inline" />{data.hero.headlineSub}
                         </h1>
                     </ScrollReveal>
-
-                    <div className="flex w-full flex-col items-center gap-3 px-3 [overflow-wrap:anywhere]">
-                        <p className="m-0 max-w-2xl text-sm sm:text-base text-white leading-relaxed [text-shadow:0_1px_3px_black]">
-                            {current.checkout.intro}
-                        </p>
-                        <div className="grid w-full max-w-sm grid-cols-1 justify-center gap-2 sm:flex sm:max-w-none sm:flex-wrap">
-                            <Link to="/credits" className={`${pricingLink} border-emerald-300/50 text-emerald-200`}>
-                                {current.credits.topUpTitle}
-                                <span className="whitespace-nowrap text-white">${GENERATION_PACKS[0]}–${GENERATION_PACKS.at(-1)} USD</span>
-                                <Icon icon="pixelarticons:arrow-right" aria-hidden="true" />
-                            </Link>
-                            <Link to="/pro" className={`${pricingLink} border-amber-300/50 text-amber-200`}>
-                                {current.pro.title}
-                                <span className="whitespace-nowrap text-white">${PASS_PRICING.pro_plus[31]}–${PASS_PRICING.pro_max[372]} USD</span>
-                                <Icon icon="pixelarticons:arrow-right" aria-hidden="true" />
-                            </Link>
-                        </div>
-                        {!payment.isFigurePaymentEnabled && (
-                            <div role="status" className="text-xs text-white/95 bg-black/55 leading-relaxed px-3 py-1.5">
-                                {payment.status === 'checking' ? current.checkout.checking
-                                    : payment.status === 'unavailable' ? (
-                                        <>{current.checkout.unavailable}{' '}
-                                            <button className="underline cursor-pointer py-1" type="button" onClick={payment.retry}>{current.figurePrint.retry}</button>
-                                        </>
-                                    ) : (
-                                        <>{!payment.isPaymentEnabled && current.checkout.paused} {current.checkout.figuresPaused}</>
-                                    )}
-                            </div>
-                        )}
-                    </div>
 
                     {/* Hero Product Carousel */}
                     <ScrollReveal delay={120} y={12} className="w-full mt-2 sm:mt-3">
@@ -452,12 +418,11 @@ export function HomePage({ current }: HomePageProps) {
                     </ScrollReveal>
 
                     {/* Articulated Figure Customization Card */}
-                    <div className={`p-4 bg-[#0d0d0f]/80 border border-white/10 flex flex-wrap items-center justify-between gap-3 ${fontClass}`}>
+                    <div className={`p-4 bg-[#0d0d0f]/80 border border-white/10 flex items-center justify-between gap-3 ${fontClass}`}>
                         <div>
                             <span className={`text-[10px] text-amber-300 font-bold block ${fontClass}`}>{data.services.figure.customCraft.tag}</span>
                             <span className={`text-sm font-bold text-white block ${fontClass}`}>{data.services.figure.customCraft.title}</span>
                             <span className={`text-xs text-white/60 block mt-0.5 ${fontClass}`}>{data.services.figure.customCraft.desc}</span>
-                            {!payment.isFigurePaymentEnabled && <span className="text-xs text-amber-200 block mt-1">{current.checkout.figuresPaused}</span>}
                         </div>
                         <Link to="/figure/3dprint" className={`text-xs font-bold text-amber-400 hover:underline shrink-0 no-underline ${fontClass}`}>
                             <span>{data.services.figure.customCraft.cta} ›</span>

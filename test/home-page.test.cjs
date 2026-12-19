@@ -63,8 +63,6 @@ test('Standalone policy and lab pages also expose a top-left brand link back to 
 
 test('HomePage.tsx introduces the 3 business lines with direct CTA links', () => {
     const homeSource = readFileSync(join(__dirname, '../src/pages/HomePage.tsx'), 'utf8');
-    assert.match(homeSource, /<Link\s+to="\/pro"/);
-    assert.match(homeSource, /<Link\s+to="\/credits"/);
     // Skin Studio
     assert.match(homeSource, /\/skin\/generate/);
     // Space Voxel Multiverse
