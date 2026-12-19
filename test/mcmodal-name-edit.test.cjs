@@ -25,12 +25,12 @@ test('z-index hierarchy: UserMenu is above MCModal, and MCModal is above Navbar'
     const mcModalZ = parseInt(mcModalZMatch[1], 10);
 
     // Outer Top Navigation wrapper must NOT establish a stacking context with z-index
-    const topNavWrapperMatch = layoutCode.match(/\{\/\*\s*Top Navigation[\s\S]*?<div className="([^"]+)"/);
+    const topNavWrapperMatch = layoutCode.match(/\{\/\*\s*Top Navigation[\s\S]*?<header className="([^"]+)"/);
     assert.ok(topNavWrapperMatch, 'Top Navigation wrapper must exist');
     assert.doesNotMatch(topNavWrapperMatch[1], /\bz-/, 'Top Navigation wrapper must not set z-index so UserMenu can stack above MCModal independently of navbar');
 
     // Verify all navbar parts (brand logo, first-level switcher, second-level sub-nav) sit below MCModal
-    const brandLinkZMatch = layoutCode.match(/<Link\s+to="\/"\s+className=\{`[^`]*?z-\[(\d+)\]/);
+    const brandLinkZMatch = layoutCode.match(/<Link\s+to="\/"[^>]*?className=\{`[^`]*?z-\[(\d+)\]/);
     assert.ok(brandLinkZMatch, 'Navbar brand link must have a z-index class');
     const brandLinkZ = parseInt(brandLinkZMatch[1], 10);
     assert.ok(brandLinkZ < mcModalZ, `Navbar brand link z-index (${brandLinkZ}) must be lower than MCModal (${mcModalZ})`);

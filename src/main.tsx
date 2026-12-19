@@ -50,6 +50,7 @@ window.addEventListener('load', () => {
 });
 
 const renderApp = () => {
+  document.getElementById('initial-title')?.remove()
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />

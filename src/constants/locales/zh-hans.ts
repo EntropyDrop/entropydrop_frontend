@@ -228,7 +228,7 @@ export default {
             submitting: '正在加入购物车…',
             buyNow: '购买',
             buying: '等待支付…',
-            paymentUnderMaintenance: '支付服务维护中，暂不支持直接支付。',
+            paymentUnderMaintenance: '实体手办套件仅供预览，暂不接单。',
             approval: '付款后进行人工审核，审核通过才会生产。未通过的订单将全额退款，并通过站内信告知原因。',
             policyNote: '定制商品按订单制作，不支持因改变主意而退货。',
             policyLink: '配送与退款',
@@ -427,7 +427,7 @@ export default {
     },
     lang: 'zh-hans',
     title: 'EntropyDrop',
-    subtitle: '',
+    subtitle: 'AI 皮肤工作室',
     fontClass: 'font-pixel-hans',
     nav: {
         home: '首页',
@@ -872,8 +872,8 @@ export default {
         requestError: '请求错误',
         networkError: '网络错误',
         networkConnectFailed: '网络连接失败',
-        paymentUnderMaintenance: '支付服务维护中，请稍后再试',
-        paymentUnderMaintenanceBtn: '支付维护中'
+        paymentUnderMaintenance: '购买暂未开放，可查看产品和价格。',
+        paymentUnderMaintenanceBtn: '暂未开放购买'
     },
     placeholder: {
         building: '模块建设中',
@@ -932,7 +932,7 @@ export default {
         creditsRedeemedBadge: 'PRO AI CREDITS',
         creditsRedeemedAmount: '{credits} AI Credits',
         creditsRedeemedRefundNote: '取消订单将自动退还 {credits} AI Credits 至您的账户。',
-        paymentUnderMaintenance: '支付服务维护中，暂无法支付订单',
+        paymentUnderMaintenance: '购买暂未开放，可查看产品和价格。',
         openingPayment: '正在打开 Stripe 安全收银台…',
         popupBlocked: '请允许此网站打开弹窗，然后重试。',
         paymentFailed: '未能完成支付，请检查订单状态后重试。',
@@ -1011,6 +1011,40 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
             },
         ],
     },
+    checkout: {
+        profileFailed: '暂时无法核对你的会员状态，请重试后再选择方案。',
+        priceUnavailable: '暂时无法报价',
+        hold: '付款待核实，请勿重复支付',
+        verify: '核对付款状态',
+        verifying: '正在核对付款…',
+        verifyFailed: '暂时无法核对付款。请重试，或提供订单号联系客服。',
+        verifiedAt: '核对时间',
+        refundedAmount: '已退款金额',
+        pendingAmount: '待退款金额',
+        disputeLost: '争议已结案，款项被撤回',
+        readOnly: '此页仅展示价格和政策，无法在本页付款。',
+        intro: '在浏览器里创作和编辑体素角色皮肤。可按需选择一次性 AI 生成算力包或固定期限的 Pro 会员。',
+        paused: '购买暂未开放，可查看产品和价格。',
+        checking: '正在查询支付状态…',
+        unavailable: '暂时无法获取支付状态，请重试。',
+        startFailed: '未能进入结账页面。请先查看订单，再决定是否重试。',
+        loginToConfirm: '请登录下单时使用的账户以确认付款。',
+        cancelled: '你已退出结账，可在订单中查看状态。',
+        confirming: '正在确认付款…',
+        pending: '付款仍在确认中，请勿重复支付。可在订单中查看最新状态。',
+        unconfirmed: '暂时无法核实这笔付款。请先核对下单账户和订单，避免重复支付。',
+        recheck: '重新查询',
+        packConfirmed: '已确认这笔 {credits} AI Credits 的订单，额度此前已入账。',
+        figuresPaused: '实体手办套件仅供预览，暂不接单。',
+        termDays: '{days} 天',
+        multiCycleSavings: '与单独购买 {cycles} 次 31 天方案（合计 {regular} USD）相比，节省 {saving}。',
+        quoteUnavailable: '正在获取升级报价…',
+        quoteFailed: '暂时无法确认升级价格。',
+        usageExample: '以图片转皮肤模型 {model} 为例，每次消耗 {cost} AI Credits，{credits} 点可生成 {count} 次。',
+        packDelivery: '确认付款后，额度计入当前账户，未用完的额度自动保留，目前不设到期日。不同模型用量不同，生成前会显示实际消耗。经确认因技术故障导致生成失败，将退回本次消耗的额度。',
+        proDelivery: '首次开通 Pro 时，确认付款后发放首期额度。同档续期沿用原发放日期。',
+        licenseLimits: '数字商用许可仅适用于本账户在 Pro 有效期内生成的合资格作品，受素材许可和第三方权利限制，不涵盖实物商品和打印文件。单买算力包不获得商用许可。',
+    },
     pro: {
         title: 'Pro 会员',
         benefits: '解锁 Pro 专属权益',
@@ -1020,24 +1054,21 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         extend: '续期 +{period}',
         recommended: '官方推荐',
         supportText: '支持与退款：',
-        successMessage: 'Pro 会员已生效！相应会员权益与 AI Credits 已更新至您的账户。',
+        successMessage: '已确认 Pro 会员权益。',
         upgrade: '补差价升级剩余 {days} 天',
         upgradeConfirm: '确认通过 Stripe 一次性补差价 {price} USD，将剩余 {days} 天 Pro-Plus 升级为 Pro-Max？升级后原到期日不变，立即补发 +{credits} AI Credits，后续待发周期将自动按每期 +280 AI Credits 发放。',
-        upgradeFreeFallbackNote: '当前 Pro-Plus 剩余不足 5 天，直接购买新的 Pro-Max 会员即可免费升级剩余天数并顺延有效期。',
+        upgradeFreeFallbackNote: '升级差价低于最低支付金额 2 美元。购买 Pro-Max 后，剩余天数将免费升级，并叠加所选期限。',
         upgradeSummaryNote: '按剩余 {days} 天精准补差价（原到期日不变）· 立即补发 +{credits} AI Credits · 后续周期自动按 +280/期 发放。',
-        billingFootnote: '一次性买断 · 不自动续费 · 按 31 天/月计（3 个月 93 天、1 年 372 天，赠送 AI Credits 每 31 天发放 1 期）· 折扣比例与划线价均以单独购买等量 AI 生成算力包为基准计算 ·',
+        billingFootnote: '一次付清 31、93 或 372 天，仅手动续期，不自动扣费。会员额度每 31 天发放一次。',
         activeUntil: '有效期至 {date} · 手动续费（不自动扣款）',
         nextProGrantInfo: '下次 Pro 周期赠送：{date}（剩余 {remaining} 期）',
         duration1m: '1 个月',
         duration3m: '3 个月',
         duration1y: '1 年',
-        saveBadge: '立省 {percent}%',
         cannotDowngradeNote: 'Pro-Max 有效期内不支持降级购买 Pro-Plus，到期后可自由选择方案。',
-        paymentUnderMaintenance: '支付服务维护中，暂无法购买 Pro 会员，请稍后再试。',
-        buyCreditsTip: '需要更多生成次数？随时可按需购买一次性 AI 生成算力包。',
-        buyCreditsBtn: '购买 AI 生成算力包',
-        monthlyCreditsFormulaTitle: '每月可获得的 AI Credits 总数',
-        formulaPrefix: '计算公式：',
+        paymentUnderMaintenance: '购买暂未开放，可查看产品和价格。',
+        buyCreditsTip: '不更换会员方案也能单独增加生成额度。',
+        buyCreditsBtn: '查看 AI 生成算力包',
         plansData: {
             free: '免费版',
             pro_plus: 'Pro-Plus 会员',
@@ -1048,7 +1079,7 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
             free: {
                 title: '免费版',
                 price: '0',
-                totalCreditsLabel: '每月可获得 AI Credits',
+                totalCreditsLabel: '登录奖励',
                 totalCreditsValue: '10 AI Credits',
                 creditFormula: '每 31 天登录领取 10 AI Credits',
                 quota: '每 31 天登录领取 10 AI Credits 额度',
@@ -1062,30 +1093,30 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
             pro_plus: {
                 title: 'Pro-Plus',
                 price: '8',
-                totalCreditsLabel: '每月可获得 AI Credits',
-                totalCreditsValue: '100 AI Credits',
-                creditFormula: '登录奖励 10 AI Credits + 会员赠送 90 AI Credits = 100 AI Credits',
+                totalCreditsLabel: '每 31 天自动发放',
+                totalCreditsValue: '90 AI Credits',
+                creditFormula: '每 31 天登录还可另领 10 AI Credits。',
                 quota: '每 31 天周期额外获得 90 AI Credits 额度',
                 figureRedeem: '',
                 collections: '支持创建私有收藏夹',
                 private: '1,000 个私有皮肤上限',
                 priority: '高优先级生成队列',
                 experimental: '优先体验新功能',
-                commercial: '会员有效期内生成的皮肤拥有永久数字商用许可。'
+                commercial: '会员有效期内生成的合资格作品享有永久数字商用许可。'
             },
             pro_max: {
                 title: 'Pro-Max',
                 price: '20',
-                totalCreditsLabel: '每月可获得 AI Credits',
-                totalCreditsValue: '290 AI Credits',
-                creditFormula: '登录奖励 10 AI Credits + 会员赠送 280 AI Credits = 290 AI Credits',
+                totalCreditsLabel: '每 31 天自动发放',
+                totalCreditsValue: '280 AI Credits',
+                creditFormula: '每 31 天登录还可另领 10 AI Credits。',
                 quota: '每 31 天周期额外获得 280 AI Credits 额度',
                 figureRedeem: '',
                 collections: '支持创建私有收藏夹',
                 private: '5,000 个私有皮肤上限',
                 priority: '高优先级生成队列',
                 experimental: '优先体验新功能',
-                commercial: '会员有效期内生成的皮肤拥有永久数字商用许可。'
+                commercial: '会员有效期内生成的合资格作品享有永久数字商用许可。'
             }
         }
     },
@@ -1100,7 +1131,7 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         waitingPayment: '等待支付完成...',
         purchaseSuccess: 'AI Credits 已到账！',
         purchaseSuccessMsg: '{credits} AI Credits 已添加到您的账户。',
-        paymentUnderMaintenance: '支付服务维护中，暂时无法购买 AI 生成算力包。',
+        paymentUnderMaintenance: '购买暂未开放，可查看产品和价格。',
         tableTime: '时间',
         tableType: '类型',
         tableSource: '来源 / 详情',
@@ -1132,8 +1163,8 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         customAmountLegend: '选择 AI 生成算力包',
         customAmountRangeError: '请选择一个可用的 AI 生成算力包。',
         proUpsell: {
-            textFree: '开通 Pro 会员相比单独购买 AI 生成算力包最高立省 42%，另享数字商用许可等全套权益。',
-            textActive: '续期 Pro 会员相比单独购买 AI 生成算力包最高立省 42%。',
+            textFree: '比较 Pro 方案，了解每 31 天发放的额度和合资格作品的数字商用许可。',
+            textActive: '查看 Pro 手动续期的价格和额度发放安排。',
             ctaFree: '查看 Pro 会员',
             ctaActive: '续期 / 升级 Pro',
         },
@@ -1151,7 +1182,7 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         earnMonthlyBtn: '立即前往生成',
         earnProTitle: 'Pro 会员周期赠送',
         earnProReward: '+90 ~ 280 AI Credits / 每 31 天',
-        earnProDesc: 'Pro-Plus 会员每 31 天按个人周期锚点额外赠送 90 AI Credits；Pro-Max 会员每 31 天额外赠送 280 AI Credits，尊享高优生成队列与数字商用许可。',
+        earnProDesc: 'Pro-Plus 每 31 天发放 90 AI Credits，Pro-Max 发放 280 AI Credits。两档均享生成排队优先权和合资格作品的数字商用许可。',
         earnProBtn: '查看 Pro 会员',
         earnBugTitle: 'Bug Report 漏洞反馈',
         earnBugReward: '+100 ~ 600 AI Credits',
@@ -2227,7 +2258,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             headlineMain: '从构想，到宇宙，',
             headlineSub: '再到现实。',
             exploreCta: '探索业务线',
-            quickStartSpace: '进入体素宇宙',
+            quickStartSpace: '探索体素空间',
             quickStartSkin: '生成皮肤'
         },
         skinWaterfall: {
@@ -2239,11 +2270,11 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
         loop: {
             tag: '创作闭环',
             title: '三位一体创作闭环',
-            subtitle: '一处生成，多维贯通。',
+            subtitle: '从一张参考图开始，制作皮肤、探索沙盒、预览手办。',
             step1: {
                 step: '01',
                 title: '生成化身',
-                desc: '自然语言与参考图驱动，生成双层皮肤。'
+                desc: '用参考图生成双层体素皮肤。'
             },
             step2: {
                 step: '02',
@@ -2252,7 +2283,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             },
             step3: {
                 step: '03',
-                title: '实体定格',
+                title: '预览手办',
                 desc: '多关节可动，模块化拼装实体手办。'
             }
         },
@@ -2279,7 +2310,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                     physics: { tag: '物理系统', title: '刚体动力学载具', badge: '矿车 · 滑翔伞' },
                     protocol: { tag: '开放互联', title: '智能体开放协议', badge: 'spaceAPI' }
                 },
-                ctaPrimary: '启动体素宇宙',
+                ctaPrimary: '探索体素空间',
                 ctaSecondary: '玩法介绍'
             },
             figure: {
@@ -2290,9 +2321,9 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                     tag: '实体工艺',
                     title: '全套手办定制',
                     desc: '模块化 3D 打印分件 + 预切背胶贴纸 + DIY 可动装配',
-                    cta: '立即定制'
+                    cta: '预览套件'
                 },
-                ctaPrimary: '定制手办',
+                ctaPrimary: '预览 3D 手办',
                 ctaSecondary: '手办精选'
             }
         },
@@ -2345,14 +2376,14 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                     title: '环形都会与程序化沙盒',
                     desc: '化身入界 · 物理建造 · 多人同屏与自由漫游',
                     imageAlt: '角色在体素空间中的游戏实机截图',
-                    ctaText: '进入体素空间'
+                    ctaText: '探索体素空间'
                 },
                 figure: {
                     badge: '物理手办',
                     title: '可动 3D 打印 DIY 手办套件',
                     desc: '3D 打印部件 + 预切背胶贴纸 · 可动 DIY 拼装收藏',
                     imageAlt: '可动 3D 打印 DIY 体素手办套件',
-                    ctaText: '定制实物手办'
+                    ctaText: '预览 3D 手办'
                 }
             },
             skin: {
@@ -2371,7 +2402,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                 }
             },
             space: {
-                defaultCta: '进入体素空间',
+                defaultCta: '探索体素空间',
                 aether: {
                     title: '以太浮岛',
                     badge: '云海浮岛 ➔ 滑翔漫游',
@@ -2392,7 +2423,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
                 }
             },
             figure: {
-                defaultCta: '定制实体手办',
+                defaultCta: '预览 3D 手办',
                 lineup: {
                     title: '实物合影',
                     badge: '全员集结 ➔ 多关节可动',

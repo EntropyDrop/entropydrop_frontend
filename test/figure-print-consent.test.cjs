@@ -61,6 +61,7 @@ async function withPage(options, check) {
             if (name.endsWith('/utils/api')) return {
                 apiResponseJson: response => response.json(),
                 apiFetch: async (url, init = {}) => {
+                    if (url === '/api/orders/payment/status') return { ok: true, json: async () => server.payment ?? { payment_enabled: false, figure_orders_enabled: false } };
                     requests.push({ url, ...init });
                     if (url.includes('/model-stock')) return { ok: server.stockStatus === 200, json: async () => server.stock };
                     if (url.endsWith('/production-source')) return { ok: (server.productionStatus || 200) === 200, json: async () => server.production };
@@ -125,7 +126,7 @@ async function withPage(options, check) {
 }
 
 async function assertComingSoonCommission(env) {
-    assert.equal(env.node.textContent.includes(env.current.figurePrint.commissionIntro), true, 'header shows commission intro');
+    assert.equal(env.node.textContent.includes(env.current.checkout.figuresPaused), true, 'header shows commission intro');
     const commissionBtn = env.button(env.current.figurePrint.commission);
     assert.ok(commissionBtn, 'header shows commission button');
     assert.equal(commissionBtn.textContent, env.current.figurePrint.commission, 'coming-soon button omits price');
@@ -135,7 +136,7 @@ async function assertComingSoonCommission(env) {
     assert.ok(reasonId, 'coming-soon button references a visible reason via aria-describedby');
     const reasonEl = document.getElementById(reasonId);
     assert.ok(reasonEl, 'aria-describedby target exists');
-    assert.equal(reasonEl.textContent, env.current.figurePrint.commissionComingSoon);
+    assert.equal(reasonEl.textContent, env.current.common.paymentUnderMaintenanceBtn);
     const clickEvent = new window.MouseEvent('click', { bubbles: true, cancelable: true });
     await React.act(async () => { commissionBtn.dispatchEvent(clickEvent); });
     assert.equal(clickEvent.defaultPrevented, true, 'clicking coming-soon button is prevented');

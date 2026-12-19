@@ -168,7 +168,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
     const isOwner = Boolean(
         currentUser && (
             (item.creator?.id != null && String(item.creator.id) === String(currentUser.id)) ||
-            ((item as any).user_id != null && String((item as any).user_id) === String(currentUser.id))
+            (item.user_id != null && String(item.user_id) === String(currentUser.id))
         )
     );
     const isAuthor = Boolean(!item.id || isOwner);

@@ -588,7 +588,7 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
 
         // Phase: Grounded 5-Beat Articulation (F140..F336)
         const poseCfg = evaluateStd10PoseConfig(sample.frame, sample.returnToNeutralT)
-        const airZ = evaluateStd10AirZUnits(sample.frame) * modelScale * (1 - sample.returnToNeutralT)
+        const airZ = evaluateStd10AirZUnits() * modelScale * (1 - sample.returnToNeutralT)
         const fk = std10Fk.evaluate(poseCfg, airZ)
 
         for (const k of STD10_BODY_KEYS) {

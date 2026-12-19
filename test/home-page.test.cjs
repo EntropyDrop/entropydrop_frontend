@@ -33,7 +33,7 @@ test('Home page zh-hans localization avoids mixed English labels and tags', () =
 test('TOP_NAV_ITEMS contains home navigation item pointing to / and pro pointing to /pro', () => {
     const navSource = readFileSync(join(__dirname, '../src/constants/nav.ts'), 'utf8');
     assert.match(navSource, /\{ key: 'home', icon: 'pixelarticons:home', path: '\/' \}/);
-    assert.match(navSource, /\{ key: 'pro', icon: 'pixelarticons:zap', path: '\/pro' \}/);
+    assert.match(navSource, /\{ key: 'pro', icon: 'pixelarticons:crown', path: '\/pro' \}/);
 });
 
 test('App.tsx defines HomePage route on / and redirects /home to /', () => {
@@ -46,7 +46,7 @@ test('App.tsx defines HomePage route on / and redirects /home to /', () => {
 test('Layout.tsx wraps the brand logo in a link pointing to / and handles isHomeSection', () => {
     const layoutSource = readFileSync(join(__dirname, '../src/components/Layout.tsx'), 'utf8');
     assert.match(layoutSource, /const isHomeSection = location\.pathname === '\/'/);
-    assert.match(layoutSource, /<Link\s+to="\/"[^>]*>\s*<h1/);
+    assert.match(layoutSource, /<Link\s+to="\/"[^>]*>\s*<span[^>]*>\{current.title\}/);
     assert.match(layoutSource, /aria-current=\{isHomeSection \? 'page' : undefined\}/);
 });
 
@@ -63,6 +63,8 @@ test('Standalone policy and lab pages also expose a top-left brand link back to 
 
 test('HomePage.tsx introduces the 3 business lines with direct CTA links', () => {
     const homeSource = readFileSync(join(__dirname, '../src/pages/HomePage.tsx'), 'utf8');
+    assert.match(homeSource, /<Link\s+to="\/pro"/);
+    assert.match(homeSource, /<Link\s+to="\/credits"/);
     // Skin Studio
     assert.match(homeSource, /\/skin\/generate/);
     // Space Voxel Multiverse

@@ -16,6 +16,7 @@ const compiled = build({
             export { renderToStaticMarkup } from 'react-dom/server';
             export { MemoryRouter } from 'react-router-dom';
             export * from './src/constants/lang';
+            export { publicInfo } from './scripts/public-info';
             export { countries, getCountryName } from './src/constants/countries';
             export { Footer } from './src/components/Footer';
             export { default as en } from './src/constants/locales/en';
@@ -255,6 +256,67 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
         assert.ok(loaded.shippingRefundPolicy.sections[10].content.includes(regAddr));
         assert.ok(loaded.termsOfService.sections[16].content.includes(regAddr));
         assert.ok(loaded.privacyPolicy.sections[12].content.includes(regAddr));
+    }
+});
+
+test('all locales distinguish cycle grants, login bonuses and fixed terms without the old cross-product discount', async () => {
+    const m = await compiled;
+    for (const lang of EXPECTED_LANGS) {
+        const { pro, credits, checkout } = await m.loadLangData(lang);
+        assert.match(pro.billingFootnote, /31.*93.*372/s, lang);
+        for (const [tier, grant] of [['pro_plus', '90'], ['pro_max', '280']]) {
+            const perk = pro.perks[tier];
+            assert.deepEqual(perk.totalCreditsValue.match(/\d+/g), [grant], lang + ' ' + tier);
+            assert.match(perk.creditFormula, /10/, lang);
+        }
+        assert.doesNotMatch(JSON.stringify({ pro, credits, checkout }), /42\s*[%％]|336\s*(?:USD|\$)/, lang);
+        assert.match(pro.upgradeFreeFallbackNote, /2/, lang);
+        assert.ok(checkout.packDelivery && checkout.proDelivery && checkout.licenseLimits && checkout.figuresPaused, lang);
+    }
+});
+
+test('no-script catalog and all nine static pages share the live prices, policy sections and contact links', async () => {
+    const m = await compiled;
+    const plugin = m.publicInfo();
+    const html = await plugin.transformIndexHtml(fs.readFileSync(path.join(root, 'index.html'), 'utf8'));
+    const rootDoc = new JSDOM(html).window.document;
+    assert.equal(rootDoc.querySelectorAll('noscript main a[hreflang]').length, 9);
+    assert.equal(rootDoc.querySelector('noscript a[href*="#refund"]').getAttribute('href'), '/info/en.html#refund');
+    const files = new Map();
+    await plugin.generateBundle.call({ emitFile: ({ fileName, source }) => files.set(fileName, source) });
+    assert.equal(files.size, 9);
+    for (const lang of EXPECTED_LANGS) {
+        const data = await m.loadLangData(lang);
+        const doc = new JSDOM(files.get(`info/${lang}.html`)).window.document;
+        const main = doc.querySelector('main');
+        assert.equal(doc.documentElement.lang, m.getHtmlLang(lang));
+        assert.equal(doc.querySelectorAll('script,iframe,button,form').length, 0);
+        assert.equal(doc.querySelectorAll('main h1').length, 1);
+        const names = [...doc.querySelectorAll('nav')].map(el => el.getAttribute('aria-label'));
+        assert.ok(names.every(Boolean) && new Set(names).size === 2);
+        assert.equal(doc.querySelectorAll('a[hreflang]').length, 9);
+        assert.ok(doc.querySelector('a[href="mailto:support@entropydrop.com"]'));
+        for (const a of doc.querySelectorAll('a[hreflang]')) {
+            assert.ok(files.has(a.getAttribute('href').slice(1)));
+        }
+        const rows = [...main.querySelectorAll('li')].map(node => node.textContent);
+        assert.equal(rows.length, 10);
+        for (const [index, usd] of [5, 10, 20, 50, 8, 21, 76, 20, 54, 192].entries()) {
+            assert.ok(rows[index].includes(`$${usd} USD`), lang + ' ' + rows[index]);
+            const label = index < 4 ? data.credits.creditsFor.replace('{credits}', String(usd * 10))
+                : data.checkout.termDays.replace('{days}', String([31, 93, 372][(index - 4) % 3]));
+            assert.ok(rows[index].includes(label), lang + ' ' + label);
+        }
+        for (const [id, policy] of [['refund', data.shippingRefundPolicy], ['terms', data.termsOfService], ['privacy', data.privacyPolicy]]) {
+            assert.ok(doc.querySelector(`a[href="#${id}"]`));
+            const section = doc.getElementById(id);
+            assert.equal(section.querySelector('h2').textContent, policy.title);
+            assert.ok(section.textContent.includes(policy.lastUpdated));
+            for (const part of policy.sections) assert.ok(section.textContent.includes(part.content), lang + ' ' + part.title);
+        }
+        assert.ok(doc.getElementById('custom-product-files'));
+        assert.ok(main.textContent.includes(data.checkout.readOnly));
+        assert.doesNotMatch(main.textContent, /\{(?:days|price|credits)\}/);
     }
 });
 

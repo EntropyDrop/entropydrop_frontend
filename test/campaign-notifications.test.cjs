@@ -17,7 +17,7 @@ const compiled = build({
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
     external: ['react', 'react-dom', 'react/jsx-runtime', 'react-router-dom', '@react-oauth/google', '@iconify/react', 'recharts', 'framer-motion'],
     plugins: [{ name: 'campaign-boundaries', setup(build) {
-        build.onResolve({ filter: /\/utils\/(api|httpClient|authClient|creatorReferral|skinPreview)$|\/hooks\/(useCurrentUser|useAuthSession|usePaymentStatus)$|\/(GoogleSignInButton|ProfileSkinPreview)$/ }, args => ({ path: args.path, external: true }));
+        build.onResolve({ filter: /^\.\/api$|\/utils\/(api|httpClient|authClient|creatorReferral|skinPreview)$|\/hooks\/(useCurrentUser|useAuthSession|usePaymentStatus)$|\/(GoogleSignInButton|ProfileSkinPreview)$/ }, args => ({ path: args.path, external: true }));
     } }],
 }).then(result => result.outputFiles[0].text);
 
@@ -41,6 +41,7 @@ async function fixture(check, notifications = [], history = []) {
             else if (url.startsWith('/api/forum/notifications?')) data = { notifications, unread_count: notifications.filter(n => !n.isRead).length, total: notifications.length };
             else if (url.startsWith('/api/users/me/credits/history?')) data = { items: history, total: history.length };
             else if (url.endsWith('/read')) data = { status: 'success' };
+            else if (url === '/api/credits/usage-example') data = { model: 'Demo', credits: 5 };
             else if (url === '/api/monitor/stats') data = { queue_stats: {}, workers: [], summary: {}, history: [], history_24h: [] };
             else if (url === '/api/monitor/model_prices') data = {};
             else if (url === '/api/monitor/backend-instances') data = { total_instances: 0, healthy_count: 0, instances: [] };
@@ -54,7 +55,7 @@ async function fixture(check, notifications = [], history = []) {
     };
     const module = { exports: {} };
     vm.runInNewContext(await compiled, {
-        module, exports: module.exports, window, document: window.document, URL, URLSearchParams, console,
+        module, exports: module.exports, window, document: window.document, URL, URLSearchParams, AbortController, console,
         setInterval: () => 1, clearInterval: () => {}, setTimeout, clearTimeout,
         require(name) {
             if (name === 'recharts') return new Proxy({}, { get: () => () => null });
@@ -68,11 +69,11 @@ async function fixture(check, notifications = [], history = []) {
                 AnimatePresence: ({ children }) => children,
                 motion: { div: ({ children, initial, animate, exit, transition, ...props }) => React.createElement('div', props, children) },
             };
-            if (/\/utils\/(api|httpClient)$/.test(name)) return api;
+            if (name === './api' || /\/utils\/(api|httpClient)$/.test(name)) return api;
             if (/\/utils\/(authClient|creatorReferral|skinPreview)$/.test(name)) return {};
             if (name.endsWith('/hooks/useCurrentUser')) return { useCurrentUser: () => ({ user, setUser }) };
             if (name.endsWith('/hooks/useAuthSession')) return { useAuthSession: () => 'test-session' };
-            if (name.endsWith('/hooks/usePaymentStatus')) return { usePaymentStatus: () => ({ isPaymentUnderMaintenance: false }) };
+            if (name.endsWith('/hooks/usePaymentStatus')) return { usePaymentStatus: () => ({ status: 'disabled', isPaymentEnabled: false, isFigurePaymentEnabled: false }) };
             if (/\/(GoogleSignInButton|ProfileSkinPreview)$/.test(name)) return new Proxy({}, { get: () => () => null });
             return require(name);
         },
@@ -144,7 +145,10 @@ test('notification action opens a new tab and marks read without triggering the 
     await fixture(async ({ render, click, requests, navigations }) => {
         await render('UserMenu');
         await click(document.querySelector('[data-icon="pixelarticons:mail"]').closest('button'));
-        const links = document.querySelectorAll('a');
+        const trigger = document.querySelector('[data-icon="pixelarticons:mail"]').closest('button');
+        const mailbox = document.getElementById(trigger.getAttribute('aria-controls'));
+        assert.ok(mailbox);
+        const links = mailbox.querySelectorAll('a');
         assert.equal(links.length, 1, 'old notifications and unsafe links have no action button');
         const link = links[0];
         assert.equal(link.href, notifications[0].actionUrl);
@@ -153,7 +157,7 @@ test('notification action opens a new tab and marks read without triggering the 
         assert.match(link.getAttribute('aria-label'), /new tab/);
         await click(link);
         assert.deepEqual(navigations, [], 'the action must not navigate the current tab to credits');
-        assert.ok(document.querySelector('a'), 'the notification list remains open');
+        assert.ok(mailbox.isConnected && mailbox.querySelector('a'), 'the notification list remains open');
         const readRequests = () => requests.filter(request => request.url.endsWith('/campaign/read'));
         assert.equal(readRequests().length, 1);
         assert.equal(readRequests()[0].method, 'POST');

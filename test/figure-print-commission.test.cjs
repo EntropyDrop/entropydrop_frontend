@@ -3,6 +3,7 @@ const kitSpecifications = require('./fixtures/kit-specifications.json');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const vm = require('node:vm');
+const checkoutWindow = require('./fixtures/checkout-window.cjs');
 const { build } = require('esbuild');
 const { JSDOM } = require('jsdom');
 const initialDOM = new JSDOM('<div></div>');
@@ -15,7 +16,7 @@ const compiled = build({
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic', supported: { 'dynamic-import': false },
     external: ['react', 'react/jsx-runtime', 'react-dom', 'react-router-dom', '@iconify/react'],
     plugins: [{ name: 'commission-boundaries', setup(build) {
-        build.onResolve({ filter: /\/components\/GoogleSignInButton$|\/utils\/(api|authClient|authSession)$|\/hooks\/useAuthSession$/ }, args => ({ path: args.path, external: true }));
+        build.onResolve({ filter: /\/components\/GoogleSignInButton$|(?:\/utils|\.)\/(api|authClient|authSession)$|\/hooks\/useAuthSession$/ }, args => ({ path: args.path, external: true }));
     } }],
 }).then(result => result.outputFiles[0].text);
 
@@ -30,29 +31,21 @@ async function withDialog(options, check) {
     dom.window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
     dom.window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
     dom.window.HTMLElement.prototype.scrollIntoView = function () {};
-    const requests = [], navigated = [], events = [], popups = [], timers = new Map();
-    dom.window.open = () => {
-        events.push('open');
-        if (options.popupBlocked) return null;
-        const popup = { closed: false, document: { title: '', body: { textContent: '' } }, location: { href: '' }, close() { this.closed = true; } };
-        popups.push(popup);
-        return popup;
-    };
-    dom.window.setInterval = callback => { const id = timers.size + 1; timers.set(id, callback); return id; };
-    dom.window.clearInterval = id => timers.delete(id);
+    const requests = [], navigated = [], events = [], redirects = [];
     let closed = 0, session = options.guest ? null : 'account-a';
     const listeners = new Set();
     const server = { stock: [{ model_type: 'Cute DIY Kit', price: 30, shipping_fee: 10, stock: 300, available: true, kit_specifications: kitSpecifications }], addresses: [addressA], status: 200, addressStatus: 200, postStatus: 200, deleteStatus: 200, pendingPost: null, pendingLoad: null, ...options.server };
     const module = { exports: {} };
-    vm.runInNewContext(await compiled, { module, exports: module.exports, console, AbortController, URL, document, window: dom.window, localStorage: dom.window.localStorage, Event: dom.window.Event, confirm: () => options.confirmDelete !== false,
+    vm.runInNewContext(await compiled, { module, exports: module.exports, console, AbortController, URL, URLSearchParams, document, window: checkoutWindow(dom.window, redirects), localStorage: dom.window.localStorage, Event: dom.window.Event, confirm: () => options.confirmDelete !== false,
         require(name) {
             if (name.endsWith('/utils/authClient')) return { waitForAuthReady: async () => {} };
             if (name.endsWith('/utils/authSession')) return { getAuthSessionKey: () => session };
             if (name.endsWith('/hooks/useAuthSession')) return { useAuthSession: () => React.useSyncExternalStore(listener => { listeners.add(listener); return () => listeners.delete(listener); }, () => session) };
-            if (name.endsWith('/utils/api')) return { apiResponseJson: response => response.json(), apiFetch: async (url, init = {}) => {
+            if (name.endsWith('/utils/api') || name === './api') return { apiResponseJson: response => response.json(), apiFetch: async (url, init = {}) => {
                 requests.push({ url, ...init });
                 events.push(url);
-                if (url === '/api/orders/payment-status') return { ok: true, status: 200, json: async () => ({ payment_enabled: true }) };
+                if (url === '/api/orders/payment/status') return { ok: !options.statusFail, status: options.statusFail ? 503 : 200,
+                    json: async () => options.payment ?? { payment_enabled: true, figure_orders_enabled: true } };
                 if (url.endsWith('/create-checkout-session')) return { ok: !server.checkoutError, status: server.checkoutError ? 500 : 200, json: async () => server.checkoutError ? { detail: server.checkoutError } : { id: 'cs_test_direct_1', status: server.stripeStatus || 'open', checkout_url: 'https://checkout.stripe.com/c/pay/cs_test_direct_1' } };
                 if (url.endsWith('/pay')) return { ok: !server.captureError, status: server.captureError ? 400 : 200, json: async () => server.captureError ? { detail: server.captureError } : { id: 'order-a', status: 'paid' } };
                 const post = init.method === 'POST';
@@ -85,11 +78,12 @@ async function withDialog(options, check) {
     const click = element => React.act(async () => { assert.ok(element); element.click(); });
     try {
         await React.act(async () => root.render(React.createElement(FigureCommissionDialog, { current: en, source, model: FIGURE_MODELS[0], onClose: () => { closed++; } })));
-        await check({ server, requests, navigated, button, click, en, popups, timers, events, closed: () => closed,
+        await check({ server, requests, navigated, button, click, en, redirects, events, closed: () => closed,
             submit: () => button(en.figurePrint.commissionOrder.checkout),
             buyNow: () => Array.from(document.querySelectorAll('button')).find(el => el.textContent === en.figurePrint.commissionOrder.buying || el.textContent.startsWith(en.figurePrint.commissionOrder.buyNow)),
             resolve: pending => React.act(async () => pending.resolve()),
-            tick: () => React.act(async () => { for (const callback of Array.from(timers.values())) callback(); }),
+            restore: () => React.act(async () => dom.window.dispatchEvent(new dom.window.PageTransitionEvent('pageshow', { persisted: true }))),
+            unmount: () => React.act(async () => root.unmount()),
             switchAccount: account => React.act(async () => { session = account; listeners.forEach(listener => listener()); }),
         });
         assert.equal(requests.some(request => request.url.includes('figure_print_terms')), false, 'commissioning is separate from download consent');
@@ -326,71 +320,73 @@ test('address-book loading failure disables checkout and offers retry', async ()
     });
 });
 
-test('Buy Now follows Add to cart, opens Stripe Checkout in the click, and pays only its new order', async () => {
+test('Buy Now creates one direct order and redirects in the same tab for that order', async () => {
     await withDialog({}, async env => {
         assert.equal(env.submit().nextElementSibling, env.buyNow());
         const select = document.querySelector('select');
         await React.act(async () => { select.value = '3'; select.dispatchEvent(new window.Event('change', { bubbles: true })); });
         env.events.length = 0;
         await env.click(env.buyNow());
-        assert.deepEqual(env.events.slice(0, 3), ['open', '/api/orders', '/api/orders/order-a/create-checkout-session']);
+        assert.deepEqual(env.events, ['/api/orders', '/api/orders/order-a/create-checkout-session']);
         const create = env.requests.find(request => request.url === '/api/orders' && request.method === 'POST');
         assert.deepEqual(JSON.parse(create.body), { order_type: 'print', log_id: 'skin-a', model_type: 'Cute DIY Kit', shipping_source: 'address_book', address_id: addressA.id, quantity: 3, sticker_language: 'en', expected_shipping_fee: 10, checkout_mode: 'buy_now' });
-        assert.equal(env.popups[0].location.href, 'https://checkout.stripe.com/c/pay/cs_test_direct_1');
+        assert.deepEqual(env.redirects, ['https://checkout.stripe.com/c/pay/cs_test_direct_1']);
+        assert.equal(JSON.parse(env.requests.at(-1).body).return_url, 'http://localhost/skin/orders');
         assert.deepEqual(env.navigated, []);
         assert.equal(env.closed(), 0);
         assert.equal(env.submit().disabled, true);
         assert.equal(select.disabled, true);
-        env.popups[0].closed = true;
-        await env.tick(); await env.tick();
-        const captures = env.requests.filter(request => request.url.endsWith('/pay'));
-        assert.equal(captures.length, 1);
-        assert.deepEqual(JSON.parse(captures[0].body), { session_id: 'cs_test_direct_1' });
-        assert.deepEqual(env.navigated, ['/skin/orders?order=order-a']);
-        assert.equal(env.closed(), 1);
-        assert.equal(env.timers.size, 0);
+        assert.equal(env.requests.filter(r => r.url.endsWith('/pay')).length, 0, 'only the return page confirms');
     });
 });
 
-test('blocked popups do not create a direct purchase or charge the buyer', async () => {
-    await withDialog({ popupBlocked: true }, async env => {
-        await env.click(env.buyNow());
-        assert.equal(env.requests.some(request => request.url === '/api/orders' && request.method === 'POST'), false);
-        assert.equal(env.buyNow().disabled, false);
-        assert.ok(document.querySelector('[role="alert"]').textContent.includes(env.en.orders.popupBlocked));
+for (const options of [{ statusFail: true }, { payment: { payment_enabled: true } },
+    { payment: { payment_enabled: true, figure_orders_enabled: false } }, { payment: { payment_enabled: false, figure_orders_enabled: true } }]) {
+    test(`direct orders and cart additions stay disabled ${JSON.stringify(options)}`, async () => {
+        await withDialog(options, async env => {
+            const checkout = env.button(env.en.common.paymentUnderMaintenanceBtn);
+            assert.equal(checkout.disabled, true);
+            assert.equal(env.submit().disabled, true);
+            await env.click(checkout);
+            await env.click(env.submit());
+            assert.equal(env.requests.some(r => r.method === 'POST'), false);
+            assert.equal(document.body.textContent.includes('Stripe Checkout'), false);
+            assert.deepEqual(env.redirects, []);
+        });
     });
-});
+}
 
 test('double clicks and a simultaneous Add to cart cannot create duplicate direct purchases', async () => {
     await withDialog({}, async env => {
         const pending = deferred(); env.server.pendingPost = pending;
         const buy = env.buyNow(), cart = env.submit();
         await React.act(async () => { buy.click(); buy.click(); cart.click(); });
-        assert.equal(env.popups.length, 1);
+        assert.equal(env.redirects.length, 0);
         assert.equal(env.requests.filter(request => request.url === '/api/orders').length, 1);
         await env.resolve(pending);
         assert.equal(env.requests.filter(request => request.url.endsWith('/create-checkout-session')).length, 1);
     });
 });
 
-for (const captureError of ['Stripe payment is not completed', 'Payment confirmation pending; retry without creating another order']) test(`Buy Now retries the same local order after ${captureError}`, async () => {
-    await withDialog({ server: { captureError } }, async env => {
-        await env.click(env.buyNow());
-        env.popups[0].closed = true; await env.tick();
-        assert.equal(env.navigated.length, 0);
-        assert.equal(env.buyNow().disabled, false);
-        env.server.captureError = null;
-        env.server.stripeStatus = 'CAPTURE_PENDING';
-        await env.click(env.buyNow());
-        assert.equal(env.requests.filter(request => request.url === '/api/orders').length, 1);
-        assert.deepEqual(env.navigated, ['/skin/orders?order=order-a']);
+for (const stripeStatus of ['PAID', 'CAPTURE_PENDING']) {
+    test(`Buy Now resumes ${stripeStatus} on the order confirmation page without a second order`, async () => {
+        await withDialog({}, async env => {
+            await env.click(env.buyNow());
+            await env.restore();
+            assert.equal(env.buyNow().disabled, false);
+            env.server.stripeStatus = stripeStatus;
+            await env.click(env.buyNow());
+            assert.equal(env.requests.filter(r => r.url === '/api/orders').length, 1);
+            assert.equal(env.redirects.length, 1);
+            assert.deepEqual(env.navigated, ['/skin/orders?order_id=order-a&session_id=cs_test_direct_1']);
+        });
     });
-});
+}
 
-test('direct-order creation errors close the popup and leave both actions available', async () => {
+test('direct-order creation errors leave both actions available and do not redirect', async () => {
     await withDialog({ server: { postStatus: 500 } }, async env => {
         await env.click(env.buyNow());
-        assert.equal(env.popups[0].closed, true);
+        assert.deepEqual(env.redirects, []);
         assert.equal(env.requests.some(request => request.url.endsWith('/create-checkout-session')), false);
         assert.equal(env.buyNow().disabled, false);
         assert.equal(env.submit().disabled, false);
@@ -404,7 +400,7 @@ test('changing account during direct-order creation aborts checkout and ignores 
         await env.click(env.buyNow());
         await env.switchAccount('account-b');
         await env.resolve(pending);
-        assert.equal(env.popups[0].closed, true);
+        assert.deepEqual(env.redirects, []);
         assert.equal(env.requests.find(request => request.url === '/api/orders').signal.aborted, true);
         assert.equal(env.requests.some(request => request.url.endsWith('/create-checkout-session')), false);
         assert.deepEqual(env.navigated, []);
@@ -418,7 +414,7 @@ for (const options of [{ guest: true }, { server: { addresses: [] } }, { server:
             assert.equal(env.buyNow().disabled, true);
             await env.click(env.buyNow());
         }
-        assert.equal(env.popups.length, 0);
+        assert.equal(env.redirects.length, 0);
         assert.equal(env.requests.some(request => request.url === '/api/orders' && request.method === 'POST'), false);
     });
 });
@@ -426,7 +422,7 @@ for (const options of [{ guest: true }, { server: { addresses: [] } }, { server:
 test('selecting a different saved address after cancelling Buy Now creates a new order with the updated address', async () => {
     await withDialog({ server: { addresses: [addressA, addressB], captureError: 'Stripe payment is not completed' } }, async env => {
         await env.click(env.buyNow());
-        env.popups[0].closed = true; await env.tick();
+        await env.restore();
         await env.click(env.button(env.en.figurePrint.commissionOrder.change));
         await env.click(addressCard(addressB.detail_address));
         assert.ok(document.querySelector('footer').textContent.includes(addressB.detail_address));
@@ -438,28 +434,24 @@ test('selecting a different saved address after cancelling Buy Now creates a new
 test('Stripe initialization failure can retry without creating another direct order', async () => {
     await withDialog({ server: { checkoutError: 'Checkout unavailable' } }, async env => {
         await env.click(env.buyNow());
-        assert.equal(env.popups[0].closed, true);
-        assert.ok(document.querySelector('[role="alert"]').textContent.includes('Checkout unavailable'));
+        assert.deepEqual(env.redirects, []);
+        assert.ok(document.querySelector('[role="alert"]').textContent.includes(env.en.checkout.startFailed));
         env.server.checkoutError = null;
         await env.click(env.buyNow());
         assert.equal(env.requests.filter(request => request.url === '/api/orders' && request.method === 'POST').length, 1);
-        assert.ok(env.popups[1].location.href.includes('cs_test_direct_1'));
+        assert.ok(env.redirects[0].includes('cs_test_direct_1'));
     });
 });
 
-test('closing the popup during direct-order creation does not launch payment afterwards', async () => {
+test('leaving during direct-order creation aborts it and ignores a late response', async () => {
     await withDialog({}, async env => {
         const pending = deferred(); env.server.pendingPost = pending;
         await env.click(env.buyNow());
-        env.popups[0].closed = true;
+        await env.unmount();
         await env.resolve(pending);
-        assert.equal(env.requests.some(request => request.url.endsWith('/create-checkout-session')), false);
-        assert.equal(env.buyNow().disabled, false);
-        assert.equal(env.navigated.length, 0);
-        env.server.pendingPost = null;
-        await env.click(env.buyNow());
-        assert.equal(env.requests.filter(request => request.url === '/api/orders' && request.method === 'POST').length, 1);
-        assert.ok(env.popups[1].location.href.includes('cs_test_direct_1'));
+        assert.equal(env.requests.find(r => r.url === '/api/orders').signal.aborted, true);
+        assert.equal(env.requests.some(r => r.url.endsWith('/create-checkout-session')), false);
+        assert.deepEqual(env.redirects, []);
     });
 });
 

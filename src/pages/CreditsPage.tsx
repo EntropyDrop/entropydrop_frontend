@@ -1,10 +1,14 @@
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuthSession } from '../hooks/useAuthSession'
-import { isTrustedStripeUrl } from '../hooks/useOrderPayment'
+import { useCheckoutReturn, useCheckoutStart } from '../hooks/useCheckout'
+import { CheckoutNotice, PaymentNotice } from '../components/CheckoutNotice'
+import { CreditUsageExample } from '../components/CreditUsageExample'
+import { GENERATION_PACKS, CREDIT_RATE } from '../constants/products'
+import { useLatestRequest } from '../hooks/useLatestRequest'
 import { usePaymentStatus } from '../hooks/usePaymentStatus'
 import { PageContainer } from '../components/PageContainer'
 import { Footer } from '../components/Footer'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { getIntlLocale, type LangData } from '../constants/lang'
@@ -13,10 +17,8 @@ import { apiFetch, apiResponseJson } from '../utils/api'
 import { SEO } from '../components/SEO'
 import { NotificationActionLink } from '../components/NotificationActionLink'
 
-const GENERATION_PACKS = [5, 10, 20, 50] as const
 type GenerationPackDollars = (typeof GENERATION_PACKS)[number]
 const DEFAULT_PACK_AMOUNT: GenerationPackDollars = GENERATION_PACKS[0]
-const CREDIT_RATE = 10 // 10 AI Credits per $1 USD pack tier
 
 interface CreditsPageProps {
     current: LangData
@@ -36,7 +38,9 @@ type TabType = 'history' | 'earn'
 export function CreditsPage({ current }: CreditsPageProps) {
     const authSession = useAuthSession()
     const { user, setUser } = useCurrentUser()
-    const { isPaymentUnderMaintenance } = usePaymentStatus()
+    const payment = usePaymentStatus()
+    const { isPaymentUnderMaintenance } = payment
+    const historyRequests = useLatestRequest()
     const [searchParams, setSearchParams] = useSearchParams()
 
     const tabFromUrl = searchParams.get('tab')
@@ -48,13 +52,10 @@ export function CreditsPage({ current }: CreditsPageProps) {
     const [total, setTotal] = useState(0)
     const [pageSize] = useState(15)
     const [isLoading, setIsLoading] = useState(true)
+    const [historyFailed, setHistoryFailed] = useState(false)
     const [filter, setFilter] = useState<'all' | 'income' | 'expense'>('all')
 
     const [selectedPack, setSelectedPack] = useState<GenerationPackDollars>(DEFAULT_PACK_AMOUNT)
-    const [isProcessing, setIsProcessing] = useState(false)
-    const [awardedCredits, setAwardedCredits] = useState<number | null>(null)
-
-    const handledSessionRef = useRef<string | null>(null)
     const c = current.credits
 
     const handleTabChange = (tab: TabType) => {
@@ -71,139 +72,54 @@ export function CreditsPage({ current }: CreditsPageProps) {
 
     const fetchHistory = useCallback(
         async (p = page) => {
+            const request = historyRequests.begin()
             setIsLoading(true)
+            setHistoryFailed(false)
             try {
-                const res = await apiFetch(`/api/users/me/credits/history?page=${p}&page_size=${pageSize}`)
-                if (res.ok) {
-                    const data = await apiResponseJson(res)
-                    setItems(data.items || [])
-                    setTotal(data.total || 0)
-                }
-            } catch (e) {
-                console.error('Failed to fetch credit history', e)
+                const res = await apiFetch(`/api/users/me/credits/history?page=${p}&page_size=${pageSize}`, {
+                    auth: 'required', signal: request.signal, skipGlobalError: true,
+                })
+                if (!res.ok) throw new Error('No credit history')
+                const data = await apiResponseJson(res)
+                if (!request.isCurrent()) return
+                setItems(data.items || [])
+                setTotal(data.total || 0)
+            } catch {
+                if (request.isCurrent()) setHistoryFailed(true)
             } finally {
-                setIsLoading(false)
+                if (request.isCurrent()) setIsLoading(false)
             }
         },
-        [page, pageSize],
+        [page, pageSize, historyRequests],
     )
 
     useEffect(() => {
         setItems([])
-    }, [authSession])
+        setTotal(0)
+        setPage(1)
+        return () => historyRequests.cancel()
+    }, [authSession, historyRequests])
 
     useEffect(() => {
         if (!authSession) return
         void fetchHistory(page)
     }, [authSession, page, fetchHistory])
 
-    useEffect(() => {
-        if (!authSession) return
-        const returningSessionId = searchParams.get('session_id')
-        const checkoutCancelled = searchParams.get('checkout_cancelled')
-        if (checkoutCancelled === '1') {
-            setSearchParams(
-                (prev) => {
-                    const next = new URLSearchParams(prev)
-                    next.delete('checkout_cancelled')
-                    next.delete('session_id')
-                    next.delete('payment_redirect')
-                    return next
-                },
-                { replace: true },
-            )
-            return
-        }
-        if (!returningSessionId || handledSessionRef.current === returningSessionId) return
-        handledSessionRef.current = returningSessionId
-
-        let active = true
-        setIsProcessing(true)
-        void (async () => {
-            try {
-                const captureRes = await apiFetch('/api/credits/capture', {
-                    method: 'POST',
-                    body: JSON.stringify({ session_id: returningSessionId }),
-                })
-                if (!active) return
-                if (captureRes.ok) {
-                    const result = await apiResponseJson(captureRes)
-                    setUser((previous) =>
-                        previous ? { ...previous, credits: result.new_balance } : previous,
-                    )
-                    window.dispatchEvent(new Event('user-updated'))
-                    setAwardedCredits(Number(result.credits_awarded) || 0)
-                    setSelectedPack(DEFAULT_PACK_AMOUNT)
-                    void fetchHistory(1)
-                } else {
-                    let errMsg = 'Payment confirmation failed'
-                    try {
-                        const err = await apiResponseJson(captureRes)
-                        errMsg = err.detail || errMsg
-                    } catch {
-                        // ignore JSON parse error
-                    }
-                    if (errMsg !== 'Payment not completed') {
-                        alert(errMsg)
-                    }
-                }
-            } catch (e) {
-                console.error('Credit capture after Stripe redirect failed', e)
-            } finally {
-                if (active) {
-                    setIsProcessing(false)
-                    setSearchParams(
-                        (prev) => {
-                            const next = new URLSearchParams(prev)
-                            next.delete('session_id')
-                            next.delete('checkout_cancelled')
-                            next.delete('payment_redirect')
-                            return next
-                        },
-                        { replace: true },
-                    )
-                }
-            }
-        })()
-        return () => {
-            active = false
-        }
-    }, [authSession, fetchHistory, searchParams, setSearchParams, setUser])
-
-    const handlePay = async () => {
+    const checkout = useCheckoutReturn('credits', authSession, result => {
+        setUser(previous => previous ? { ...previous, credits: result.new_balance } : previous)
+        setSelectedPack(DEFAULT_PACK_AMOUNT)
+        if (page === 1) void fetchHistory(1)
+        else setPage(1)
+    })
+    const start = useCheckoutStart('credits', authSession, payment.isPaymentEnabled && !checkout.blocked)
+    const isProcessing = start.busy || checkout.blocked
+    const handlePay = () => {
         if (isProcessing || isPaymentUnderMaintenance) return
-        if (!authSession) {
-            alert(current.common.authRequired)
-            return
-        }
-
-        setIsProcessing(true)
-        try {
-            const returnUrl = `${window.location.origin}/credits`
-            const res = await apiFetch('/api/credits/purchase', {
-                method: 'POST',
-                body: JSON.stringify({
-                    amount: selectedPack,
-                    return_url: returnUrl,
-                }),
-            })
-            if (!res.ok) {
-                const err = await apiResponseJson(res)
-                throw new Error(err.detail || 'Failed to create payment session')
-            }
-            const data = await apiResponseJson(res)
-            const checkoutUrl = isTrustedStripeUrl(data.checkout_url)
-            if (!data.session_id || !checkoutUrl) {
-                throw new Error('Invalid Stripe checkout session')
-            }
-            window.location.assign(checkoutUrl)
-        } catch (e) {
-            alert(e instanceof Error ? e.message : 'Failed to create payment session')
-            setIsProcessing(false)
-        }
+        checkout.dismiss()
+        return start.begin({ amount: selectedPack })
     }
 
-    const currentBalance = user?.credits ?? 0
+    const currentBalance = user?.credits ?? '—'
 
     const getActionStyles = (amount: number) => {
         if (amount > 0) {
@@ -310,10 +226,12 @@ export function CreditsPage({ current }: CreditsPageProps) {
                 </div>
             </div>
 
+            <CheckoutNotice current={current} checkout={checkout} error={start.error} product="credits" />
             {/* Tabs Navigation */}
             <div className="flex flex-wrap items-center gap-2 mt-1 pb-1.5 border-b border-white/10">
                 <button
                     type="button"
+                    aria-pressed={activeTab === 'history'}
                     onClick={() => handleTabChange('history')}
                     className={`px-3.5 py-1.5 text-xs sm:text-sm font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
                         activeTab === 'history'
@@ -323,11 +241,12 @@ export function CreditsPage({ current }: CreditsPageProps) {
                 >
                     <Icon icon="pixelarticons:bulletlist" className="text-base" />
                     <span>{c.tabHistory}</span>
-                    {total > 0 && <span className="text-[10px] text-white/40">({total})</span>}
+                    {authSession && total > 0 && <span className="text-[10px] text-white/40">({total})</span>}
                 </button>
 
                 <button
                     type="button"
+                    aria-pressed={activeTab === 'earn'}
                     onClick={() => handleTabChange('earn')}
                     className={`px-3.5 py-1.5 text-xs sm:text-sm font-bold border transition-colors cursor-pointer flex items-center gap-1.5 ${
                         activeTab === 'earn'
@@ -361,7 +280,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                         >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex items-center gap-2">
-                                    <Icon icon="pixelarticons:cart-plus" className="text-base text-[#a6df7a]" aria-hidden="true" />
+                                    <Icon icon="pixelarticons:shopping-cart" className="text-base text-[#a6df7a]" aria-hidden="true" />
                                     <h2 id="buy-credits-heading" className="m-0 text-sm font-bold text-white">
                                         {c.topUpTitle}
                                     </h2>
@@ -378,29 +297,12 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                 </div>
                             </div>
 
-                            <div role="status" aria-live="polite" className="empty:hidden space-y-2">
-                                {isPaymentUnderMaintenance && (
-                                    <div className="flex items-center gap-2 border border-amber-500/30 bg-amber-500/10 p-2 text-amber-300 text-xs">
-                                        <Icon icon="pixelarticons:alert" className="text-base shrink-0 text-amber-400" aria-hidden="true" />
-                                        <span>{c.paymentUnderMaintenance}</span>
-                                    </div>
-                                )}
-
-                                {awardedCredits !== null && (
-                                    <motion.div
-                                        initial={{ opacity: 0, y: -6 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        className="flex items-center gap-2 border border-[#a6df7a]/30 bg-[#a6df7a]/10 p-2 text-[#a6df7a] text-xs"
-                                    >
-                                        <Icon icon="pixelarticons:check" className="text-base shrink-0" aria-hidden="true" />
-                                        <span>{c.purchaseSuccessMsg.replace('{credits}', String(awardedCredits))}</span>
-                                    </motion.div>
-                                )}
-                            </div>
+                            <PaymentNotice current={current} payment={payment} message={c.paymentUnderMaintenance} />
+                            <CreditUsageExample current={current} credits={selectedPack * CREDIT_RATE} />
 
                             {/* Fixed AI Generation Pack Choice Cards + Pay Action */}
                             <div className="flex flex-col lg:flex-row lg:items-start gap-3 lg:gap-6">
-                                <fieldset className="m-0 p-0 border-0 min-w-0 flex-1">
+                                <fieldset disabled={isProcessing} className="m-0 p-0 border-0 min-w-0 flex-1">
                                     <legend className="sr-only">{c.customAmountLegend}</legend>
                                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                         {GENERATION_PACKS.map((d) => {
@@ -410,7 +312,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                                 <label
                                                     key={d}
                                                     htmlFor={inputId}
-                                                    className={`relative min-w-0 flex flex-col items-center justify-center min-h-[54px] px-2 py-2 transition-colors cursor-pointer border whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#a6df7a] ${
+                                                    className={`relative min-w-0 flex flex-col items-center justify-center min-h-[54px] px-2 py-2 transition-colors cursor-pointer border [overflow-wrap:anywhere] text-center has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#a6df7a] ${
                                                         active
                                                             ? 'border-[#a6df7a] bg-[#a6df7a]/12 text-[#a6df7a] shadow-[0_0_12px_rgba(166,223,122,0.12)]'
                                                             : 'border-white/15 bg-black/25 text-white/55 hover:border-white/30 hover:text-white/85'
@@ -423,7 +325,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                                         value={String(d)}
                                                         checked={active}
                                                         onChange={() => {
-                                                            setAwardedCredits(null)
+                                                            checkout.dismiss()
                                                             setSelectedPack(d)
                                                         }}
                                                         className="sr-only"
@@ -452,13 +354,15 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                     <button
                                         type="submit"
                                         disabled={isProcessing || isPaymentUnderMaintenance}
-                                        className={`w-full flex items-center justify-center gap-1.5 min-h-[54px] border px-4 font-bold text-xs tabular-nums whitespace-nowrap transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${
+                                        className={`w-full flex items-center justify-center gap-1.5 min-h-[54px] border px-4 font-bold text-xs tabular-nums [overflow-wrap:anywhere] transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${
                                             isPaymentUnderMaintenance
                                                 ? 'border-white/10 bg-white/5 text-white/30 cursor-not-allowed'
                                                 : 'border-[#a6df7a]/50 bg-[#a6df7a]/15 hover:bg-[#a6df7a]/25 disabled:opacity-40 disabled:pointer-events-none text-[#a6df7a] cursor-pointer hover:shadow-[0_0_12px_rgba(166,223,122,0.15)]'
                                         }`}
                                     >
-                                        {isProcessing ? (
+                                        {checkout.blocked && checkout.state.phase !== 'confirming' ? (
+                                            <span>{checkout.state.phase === 'login' ? current.common.authRequired : current.checkout.hold}</span>
+                                        ) : isProcessing ? (
                                             <>
                                                 <Icon icon="pixelarticons:reload" className="animate-spin text-sm" aria-hidden="true" />
                                                 <span>{c.waitingPayment}</span>
@@ -466,7 +370,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                         ) : isPaymentUnderMaintenance ? (
                                             <>
                                                 <Icon icon="pixelarticons:lock" className="text-sm" aria-hidden="true" />
-                                                <span>{current.common.paymentUnderMaintenanceBtn}</span>
+                                                <span>{payment.status === 'checking' ? current.checkout.checking : current.common.paymentUnderMaintenanceBtn}</span>
                                             </>
                                         ) : (
                                             <>
@@ -477,15 +381,8 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                             </>
                                         )}
                                     </button>
-                                    {!isProcessing && (
-                                        <div className="flex items-center justify-end gap-1.5 px-1 opacity-75 text-[10px] select-none">
-                                            <span>via</span>
-                                            <Icon
-                                                icon="fa6-brands:stripe"
-                                                aria-label="Stripe"
-                                                className="text-[#635BFF] text-2xl shrink-0"
-                                            />
-                                        </div>
+                                    {payment.isPaymentEnabled && !isProcessing && (
+                                        <span className="self-end text-xs text-white/70">Stripe Checkout</span>
                                     )}
                                 </div>
                             </div>
@@ -500,13 +397,13 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                     to="/pro"
                                     className="shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 bg-[#a6df7a] hover:bg-[#b8eb91] text-black font-bold text-xs no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                                 >
-                                    <span>{user?.is_pro ? c.proUpsell.ctaActive : c.proUpsell.ctaFree}</span>
+                                    <span>{user?.is_pro && payment.isPaymentEnabled ? c.proUpsell.ctaActive : c.proUpsell.ctaFree}</span>
                                     <Icon icon="pixelarticons:arrow-right" className="text-sm shrink-0" aria-hidden="true" />
                                 </Link>
                             </div>
 
-                            <p className="m-0 pt-2.5 border-t border-white/10 text-[11px] leading-relaxed text-white/45">
-                                {c.purchasePolicyNotice}{' '}
+                            <p className="m-0 pt-2.5 border-t border-white/10 text-xs leading-relaxed text-white/80">
+                                {c.purchasePolicyNotice} {current.checkout.licenseLimits}{' '}
                                 <Link to="/skin/tos" className="underline hover:text-white">
                                     {current.terms.tos}
                                 </Link>{' '}
@@ -518,125 +415,137 @@ export function CreditsPage({ current }: CreditsPageProps) {
                         </form>
 
                         {/* History Table */}
-                        <div className="flex-1 overflow-hidden border border-white/10 bg-white/5 flex flex-col min-h-[450px]">
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 border-b border-white/10 bg-white/5">
-                                <div className="flex items-center gap-2">
-                                    <Icon icon="pixelarticons:bulletlist" className="text-base text-white/60" />
-                                    <span className="text-xs font-bold text-white/80">{c.logsTitle}</span>
-                                    <span className="text-[10px] text-white/40">({total})</span>
-                                </div>
+                        {!authSession ? (
+                            <p role="status" className="border border-white/10 bg-white/5 p-4 text-sm text-white/80">
+                                {c.logsTitle} · {current.common.authRequired}
+                            </p>
+                        ) : (
+                            <div className="flex-1 overflow-hidden border border-white/10 bg-white/5 flex flex-col min-h-[450px]">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 border-b border-white/10 bg-white/5">
+                                    <div className="flex items-center gap-2">
+                                        <Icon icon="pixelarticons:bulletlist" className="text-base text-white/60" />
+                                        <span className="text-xs font-bold text-white/80">{c.logsTitle}</span>
+                                        <span className="text-[10px] text-white/40">({total})</span>
+                                    </div>
 
-                                <div className="flex items-center gap-1">
-                                    {(['all', 'income', 'expense'] as const).map((f) => (
-                                        <button
-                                            key={f}
-                                            type="button"
-                                            onClick={() => setFilter(f)}
-                                            className={`px-2.5 py-1 text-[10px] font-bold border transition-colors cursor-pointer ${
-                                                filter === f
-                                                    ? 'border-[#a6df7a] bg-[#a6df7a]/15 text-[#a6df7a]'
-                                                    : 'border-white/10 bg-transparent text-white/40 hover:text-white/70'
-                                            }`}
-                                        >
-                                            {f === 'all' ? c.filterAll : f === 'income' ? c.filterIncome : c.filterExpense}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-12 gap-3 p-3 border-b border-white/10 bg-white/5 text-[10px] text-white/40 uppercase tracking-widest">
-                                <span className="col-span-3">{c.tableTime}</span>
-                                <span className="col-span-3">{c.tableType}</span>
-                                <span className="col-span-4">{c.tableSource}</span>
-                                <span className="col-span-2 text-right">{c.tableAmount}</span>
-                            </div>
-
-                            {isLoading ? (
-                                <div className="flex-1 flex flex-col justify-center items-center gap-3 min-h-[300px]">
-                                    <Icon icon="pixelarticons:reload" className="text-4xl text-[#a6df7a] animate-spin" />
-                                    <span className="text-xs tracking-widest text-[#a6df7a]/80 animate-pulse uppercase">
-                                        {c.loading}
-                                    </span>
-                                </div>
-                            ) : filteredItems.length === 0 ? (
-                                <div className="flex-1 flex flex-col justify-center items-center gap-3 min-h-[300px] text-white/35">
-                                    <Icon icon="pixelarticons:info-box" className="text-3xl" />
-                                    <span className="text-xs tracking-widest uppercase">{c.empty}</span>
-                                </div>
-                            ) : (
-                                <div className="flex-1 overflow-y-auto custom-scrollbar">
-                                    {filteredItems.map((log, i) => {
-                                        const styles = getActionStyles(log.amount)
-                                        const localDateStr = new Date(log.timestamp).toLocaleString(getIntlLocale(current.lang))
-                                        return (
-                                            <motion.div
-                                                key={log.id}
-                                                initial={{ opacity: 0, y: 8 }}
-                                                animate={{ opacity: 1, y: 0 }}
-                                                transition={{ delay: i * 0.015 }}
-                                                className="grid grid-cols-12 gap-3 p-3.5 border-b border-white/5 hover:bg-white/5 transition-colors items-center group"
+                                    <div className="flex items-center gap-1">
+                                        {(['all', 'income', 'expense'] as const).map((f) => (
+                                            <button
+                                                key={f}
+                                                type="button"
+                                                aria-pressed={filter === f}
+                                                onClick={() => setFilter(f)}
+                                                className={`px-2.5 py-1 text-[10px] font-bold border transition-colors cursor-pointer ${
+                                                    filter === f
+                                                        ? 'border-[#a6df7a] bg-[#a6df7a]/15 text-[#a6df7a]'
+                                                        : 'border-white/10 bg-transparent text-white/40 hover:text-white/70'
+                                                }`}
                                             >
-                                                <div className="col-span-3 flex flex-col min-w-0">
-                                                    <span className="text-[11px] text-white/60 tabular-nums truncate">
-                                                        {localDateStr}
-                                                    </span>
-                                                    <span className="text-[9px] text-white/20 uppercase tabular-nums truncate">
-                                                        {log.id}
-                                                    </span>
-                                                </div>
-                                                <div className="col-span-3 flex items-center gap-2 min-w-0">
-                                                    <div className={`p-1 border ${styles.bg} ${styles.color} ${styles.border}`}>
-                                                        <Icon icon={styles.icon} className="text-xs" />
-                                                    </div>
-                                                    <span className={`text-[10px] uppercase truncate ${styles.color}`}>
-                                                        {formatActionName(log.action)}
-                                                    </span>
-                                                </div>
-                                                <div className="col-span-4 flex flex-col min-w-0">
-                                                    <span className="text-xs text-white/80 group-hover:text-white transition-colors truncate">
-                                                        {log.source || '-'}
-                                                    </span>
-                                                    {log.action === 'system_gift' && (
-                                                        <NotificationActionLink url={log.actionUrl} current={current} />
-                                                    )}
-                                                </div>
-                                                <span
-                                                    className={`col-span-2 text-xs text-right font-bold tabular-nums truncate ${styles.color}`}
-                                                >
-                                                    {log.amount > 0 ? `+${log.amount}` : log.amount}
-                                                </span>
-                                            </motion.div>
-                                        )
-                                    })}
+                                                {f === 'all' ? c.filterAll : f === 'income' ? c.filterIncome : c.filterExpense}
+                                            </button>
+                                        ))}
+                                    </div>
                                 </div>
-                            )}
 
-                            {totalPages > 1 && (
-                                <div className="p-2 flex justify-between items-center text-[10px] text-white/60 border-t border-white/10">
-                                    <button
-                                        type="button"
-                                        disabled={page === 1}
-                                        onClick={() => setPage((p) => Math.max(1, p - 1))}
-                                        className="px-3 py-1 bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none border border-white/10 cursor-pointer text-white hover:text-white transition-colors flex items-center gap-1.5"
-                                    >
-                                        <Icon icon="pixelarticons:chevron-left" />
-                                        <span>{c.prevPage}</span>
-                                    </button>
-                                    <span className="select-none">
-                                        {c.pageInfo.replace('{page}', String(page)).replace('{total}', String(totalPages))}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        disabled={page >= totalPages}
-                                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                                        className="px-3 py-1 bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none border border-white/10 cursor-pointer text-white hover:text-white transition-colors flex items-center gap-1.5"
-                                    >
-                                        <span>{c.nextPage}</span>
-                                        <Icon icon="pixelarticons:chevron-right" />
-                                    </button>
+                                <div className="grid grid-cols-12 gap-3 p-3 border-b border-white/10 bg-white/5 text-[10px] text-white/40 uppercase tracking-widest">
+                                    <span className="col-span-3">{c.tableTime}</span>
+                                    <span className="col-span-3">{c.tableType}</span>
+                                    <span className="col-span-4">{c.tableSource}</span>
+                                    <span className="col-span-2 text-right">{c.tableAmount}</span>
                                 </div>
-                            )}
-                        </div>
+
+                                {isLoading ? (
+                                    <div className="flex-1 flex flex-col justify-center items-center gap-3 min-h-[300px]">
+                                        <Icon icon="pixelarticons:reload" className="text-4xl text-[#a6df7a] animate-spin" />
+                                        <span className="text-xs tracking-widest text-[#a6df7a]/80 animate-pulse uppercase">
+                                            {c.loading}
+                                        </span>
+                                    </div>
+                                ) : historyFailed ? (
+                                    <div role="alert" className="flex items-center justify-center gap-3 py-10 text-amber-200 text-sm">
+                                        {current.common.requestFailed}
+                                        <button type="button" className="underline cursor-pointer" onClick={() => void fetchHistory()}>{current.figurePrint.retry}</button>
+                                    </div>
+                                ) : filteredItems.length === 0 ? (
+                                    <div className="flex-1 flex flex-col justify-center items-center gap-3 min-h-[300px] text-white/35">
+                                        <Icon icon="pixelarticons:info-box" className="text-3xl" />
+                                        <span className="text-xs tracking-widest uppercase">{c.empty}</span>
+                                    </div>
+                                ) : (
+                                    <div className="flex-1 overflow-y-auto custom-scrollbar">
+                                        {filteredItems.map((log, i) => {
+                                            const styles = getActionStyles(log.amount)
+                                            const localDateStr = new Date(log.timestamp).toLocaleString(getIntlLocale(current.lang))
+                                            return (
+                                                <motion.div
+                                                    key={log.id}
+                                                    initial={{ opacity: 0, y: 8 }}
+                                                    animate={{ opacity: 1, y: 0 }}
+                                                    transition={{ delay: i * 0.015 }}
+                                                    className="grid grid-cols-12 gap-3 p-3.5 border-b border-white/5 hover:bg-white/5 transition-colors items-center group"
+                                                >
+                                                    <div className="col-span-3 flex flex-col min-w-0">
+                                                        <span className="text-[11px] text-white/60 tabular-nums truncate">
+                                                            {localDateStr}
+                                                        </span>
+                                                        <span className="text-[9px] text-white/20 uppercase tabular-nums truncate">
+                                                            {log.id}
+                                                        </span>
+                                                    </div>
+                                                    <div className="col-span-3 flex items-center gap-2 min-w-0">
+                                                        <div className={`p-1 border ${styles.bg} ${styles.color} ${styles.border}`}>
+                                                            <Icon icon={styles.icon} className="text-xs" />
+                                                        </div>
+                                                        <span className={`text-[10px] uppercase truncate ${styles.color}`}>
+                                                            {formatActionName(log.action)}
+                                                        </span>
+                                                    </div>
+                                                    <div className="col-span-4 flex flex-col min-w-0">
+                                                        <span className="text-xs text-white/80 group-hover:text-white transition-colors truncate">
+                                                            {log.source || '-'}
+                                                        </span>
+                                                        {log.action === 'system_gift' && (
+                                                            <NotificationActionLink url={log.actionUrl} current={current} />
+                                                        )}
+                                                    </div>
+                                                    <span
+                                                        className={`col-span-2 text-xs text-right font-bold tabular-nums truncate ${styles.color}`}
+                                                    >
+                                                        {log.amount > 0 ? `+${log.amount}` : log.amount}
+                                                    </span>
+                                                </motion.div>
+                                            )
+                                        })}
+                                    </div>
+                                )}
+
+                                {totalPages > 1 && (
+                                    <div className="p-2 flex justify-between items-center text-[10px] text-white/60 border-t border-white/10">
+                                        <button
+                                            type="button"
+                                            disabled={page === 1}
+                                            onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                            className="px-3 py-1 bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none border border-white/10 cursor-pointer text-white hover:text-white transition-colors flex items-center gap-1.5"
+                                        >
+                                            <Icon icon="pixelarticons:chevron-left" />
+                                            <span>{c.prevPage}</span>
+                                        </button>
+                                        <span className="select-none">
+                                            {c.pageInfo.replace('{page}', String(page)).replace('{total}', String(totalPages))}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            disabled={page >= totalPages}
+                                            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                                            className="px-3 py-1 bg-white/5 hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none border border-white/10 cursor-pointer text-white hover:text-white transition-colors flex items-center gap-1.5"
+                                        >
+                                            <span>{c.nextPage}</span>
+                                            <Icon icon="pixelarticons:chevron-right" />
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </motion.div>
                 )}
 
@@ -651,7 +560,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                     >
                         <div className="flex items-center gap-2 border-b border-white/10 pb-3">
                             <Icon icon="pixelarticons:lightbulb" className="text-lg text-[#a6df7a]" />
-                            <span className="text-sm font-bold text-white/80">{c.tabEarn}</span>
+                            <h2 className="m-0 text-sm font-bold text-white/80">{c.tabEarn}</h2>
                             <span className="text-xs text-white/40 hidden sm:inline">— {c.earnSubtitle}</span>
                         </div>
 
@@ -659,7 +568,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                             {/* Method 1: Monthly Login */}
                             <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
                                 <div className="space-y-2">
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex flex-wrap gap-2 items-center justify-between">
                                         <div className="flex items-center gap-2 text-[#a6df7a]">
                                             <Icon icon="pixelarticons:calendar-month" className="text-xl" />
                                             <h3 className="text-base font-bold text-white">{c.earnMonthlyTitle}</h3>
@@ -675,7 +584,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                             {/* Method 3: Pro Subscription */}
                             <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
                                 <div className="space-y-2">
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex flex-wrap gap-2 items-center justify-between">
                                         <div className="flex items-center gap-2 text-[#a6df7a]">
                                             <Icon icon="pixelarticons:crown" className="text-xl" />
                                             <h3 className="text-base font-bold text-white">{c.earnProTitle}</h3>
@@ -700,7 +609,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                             {/* Method 4: Bug Report */}
                             <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
                                 <div className="space-y-2">
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex flex-wrap gap-2 items-center justify-between">
                                         <div className="flex items-center gap-2 text-[#a6df7a]">
                                             <Icon icon="pixelarticons:bug" className="text-xl" />
                                             <h3 className="text-base font-bold text-white">{c.earnBugTitle}</h3>
@@ -725,7 +634,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                             {/* Method 5: Feedback & Suggestions */}
                             <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
                                 <div className="space-y-2">
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex flex-wrap gap-2 items-center justify-between">
                                         <div className="flex items-center gap-2 text-[#a6df7a]">
                                             <Icon icon="pixelarticons:message-text" className="text-xl" />
                                             <h3 className="text-base font-bold text-white">{c.earnFeedbackTitle}</h3>

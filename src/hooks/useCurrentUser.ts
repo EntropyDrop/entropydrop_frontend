@@ -53,7 +53,8 @@ export function useCurrentUser() {
             const user = await apiJson<CurrentUser>('/api/users/me', { signal: ticket.signal, auth: 'required', skipGlobalError: true })
             if (ticket.isCurrent() && expected === getAuthSessionKey()) {
                 setSnapshot({ session: expected, user })
-                if (typeof user?.payment_enabled === 'boolean') {
+                // A cached profile may close checkout, never open it.
+                if (user?.payment_enabled === false) {
                     window.dispatchEvent(new CustomEvent('payment-status-updated', { detail: user.payment_enabled }))
                 }
             }

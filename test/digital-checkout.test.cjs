@@ -1,0 +1,267 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const path = require('node:path');
+const { build } = require('esbuild');
+const { JSDOM } = require('jsdom');
+const React = require('react');
+const { MemoryRouter, useLocation, useNavigate } = require('react-router-dom');
+const checkoutWindow = require('./fixtures/checkout-window.cjs');
+
+const compiled = build({
+    stdin: {
+        contents: `export * from './src/hooks/useCheckout';
+                   export * from './src/hooks/usePaymentStatus';
+                   export * from './src/components/CheckoutNotice';
+                   export * from './src/components/CreditUsageExample';
+                   export { default as en } from './src/constants/locales/en';`,
+        resolveDir: path.resolve(__dirname, '..'), loader: 'tsx',
+    },
+    bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
+    external: ['react', 'react/jsx-runtime', 'react-router-dom'],
+    plugins: [{ name: 'fake-payment-transport', setup(builder) {
+        builder.onResolve({ filter: /\/api$/ }, () => ({ path: 'fixture-api', external: true }));
+    } }],
+}).then(result => result.outputFiles[0].text);
+
+function deferred() {
+    let resolve;
+    const promise = new Promise(done => { resolve = done; });
+    return { promise, resolve };
+}
+const ok = data => Response.json(data);
+const pro = { status: 'success', session_id: 'cs_1', credits_awarded: 0,
+    pro_expires_at: '2027-04-01T12:00:00Z', pro_credit_next_grant_at: '2027-01-12T12:00:00Z',
+    pro_credit_grants_remaining: 3 };
+
+async function fixture(options, check) {
+    const dom = new JSDOM('<div id="root"></div>', { url: 'https://shop.test/' });
+    const before = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
+    global.window = dom.window; global.document = dom.window.document; global.IS_REACT_ACT_ENVIRONMENT = true;
+    const root = require('react-dom/client').createRoot(document.querySelector('#root'));
+    const redirects = [], calls = [], successes = [];
+    let auth = options.guest ? null : 'buyer', latest, updates = 0;
+    window.addEventListener('user-updated', () => { updates++; });
+    const api = {
+        apiResponseJson: r => r.json(),
+        async apiFetch(path, init) {
+            calls.push({ path, ...init });
+            if (path === '/api/orders/payment/status') {
+                return options.status ? options.status() : ok({ payment_enabled: true });
+            }
+            if (path === '/api/credits/usage-example') return ok(options.example);
+            return options.reply(path, init);
+        },
+    };
+    const module = { exports: {} };
+    vm.runInNewContext(await compiled, {
+        module, exports: module.exports, console, AbortController, URL, URLSearchParams, Event: window.Event,
+        setTimeout, clearTimeout, window: checkoutWindow(window, redirects),
+        require: name => name === 'fixture-api' ? api : require(name),
+    });
+    const { useCheckoutReturn, useCheckoutStart, usePaymentStatus, PaymentNotice, CheckoutNotice, CreditUsageExample, en } = module.exports;
+    const product = options.product ?? 'credits';
+    function Screen() {
+        const payment = usePaymentStatus();
+        const checkout = useCheckoutReturn(product, auth, data => successes.push(data));
+        const start = useCheckoutStart(product, auth, payment.isPaymentEnabled && !checkout.blocked);
+        latest = { payment, checkout, start, location: useLocation(), navigate: useNavigate() };
+        return React.createElement(React.Fragment, null,
+            React.createElement(PaymentNotice, { payment, message: en.checkout.paused, current: en }),
+            React.createElement(CheckoutNotice, { current: en, checkout, error: start.error, product }),
+            options.example && React.createElement(CreditUsageExample, { current: en, credits: options.credits ?? 50 }));
+    }
+    const render = () => root.render(React.createElement(React.StrictMode, null,
+        React.createElement(MemoryRouter, { initialEntries: ['/' + product + (options.query ?? '?session_id=cs_1')] },
+            React.createElement(Screen))));
+    const posts = () => calls.filter(r => r.method === 'POST');
+    try {
+        await React.act(async () => render());
+        await check({
+            en, redirects, posts, calls, successes, current: () => latest, updates: () => updates,
+            text: () => document.body.textContent, render: () => React.act(async () => render()),
+            session: next => React.act(async () => { auth = next; render(); }),
+        });
+        for (const r of posts()) {
+            assert.equal(r.auth, 'required');
+            assert.equal(r.skipGlobalError, true, 'one local error only');
+        }
+    } finally {
+        await React.act(async () => root.unmount());
+        dom.window.close();
+        global.window = before.window; global.document = before.document;
+        global.IS_REACT_ACT_ENVIRONMENT = before.act;
+    }
+}
+
+for (const product of ['credits', 'pro']) {
+    test(`${product} waits for the original account and confirms once after a delayed login`, async () => {
+        await fixture({ product, guest: true, reply: () => ok(product === 'pro' ? pro : { credits_awarded: 50, new_balance: 72 }) }, async e => {
+            assert.equal(e.posts().length, 0);
+            assert.equal(e.current().checkout.state.phase, 'login');
+            assert.equal(e.current().checkout.blocked, true);
+            await e.session('buyer');
+            assert.equal(e.current().location.search, '');
+            assert.equal(e.current().checkout.state.phase, 'success');
+            assert.equal(e.successes.length, 1);
+            assert.equal(e.updates(), 1);
+            assert.equal(e.posts().length, 1);
+            assert.equal(e.posts()[0].path, product === 'pro' ? '/api/orders/subscription/activate' : '/api/credits/capture');
+            assert.deepEqual(JSON.parse(e.posts()[0].body), { session_id: 'cs_1' });
+            if (product === 'pro') {
+                assert.ok(e.text().includes('4/1/2027') && e.text().includes('1/12/2027'));
+                assert.ok(!e.text().includes('added to your account'), 'extending a membership is not an immediate grant');
+            }
+        });
+    });
+    test(`${product} cancellation keeps unrelated parameters and never initiates a payment`, async () => {
+        await fixture({ product, query: '?checkout_cancelled=1&tab=earn' }, async e => {
+            assert.equal(e.current().checkout.state.phase, 'cancelled');
+            assert.equal(e.current().location.search, '?tab=earn');
+            assert.equal(e.posts().length, 0);
+        });
+    });
+    test(`${product} keeps the original return after a network error and rechecks without a new charge`, async () => {
+        const opts = { product, reply: () => { throw new Error('offline'); } };
+        await fixture(opts, async e => {
+            assert.equal(e.current().checkout.state.phase, 'pending');
+            assert.equal(e.current().location.search, '?session_id=cs_1');
+            assert.equal(document.querySelectorAll('[role=alert]').length, 1);
+            assert.ok(document.querySelector('a[href="/skin/orders"]'));
+            assert.ok(document.querySelector('a[href^="mailto:"]'));
+            await React.act(async () => e.current().start.begin({ amount: 5 }));
+            assert.equal(e.posts().length, 1);
+            opts.reply = () => ok(product === 'pro' ? { ...pro, duplicate: true } : { duplicate: true, credits_awarded: 50, new_balance: 82 });
+            await React.act(async () => e.current().checkout.recheck());
+            assert.equal(e.posts().length, 2);
+            assert.ok(e.posts().every(p => JSON.parse(p.body).session_id === 'cs_1'));
+            assert.equal(e.current().checkout.state.phase, 'success');
+            assert.ok(!e.text().includes('have been added'));
+            assert.equal(document.querySelectorAll('[role=alert]').length, 0);
+            assert.equal(e.current().location.search, '');
+        });
+    });
+    test(`${product} begins at most one Checkout and supplies its own same-tab return URL`, async () => {
+        const pending = deferred();
+        const url = 'https://checkout.stripe.com/c/pay/cs_new';
+        await fixture({ product, query: '', reply: () => pending.promise }, async e => {
+            const values = product === 'pro' ? { tier: 'pro_plus', duration_days: 93, action: 'purchase' } : { amount: 20 };
+            await React.act(async () => {
+                void e.current().start.begin(values);
+                void e.current().start.begin(values);
+            });
+            assert.equal(e.posts().length, 1);
+            assert.equal(e.current().start.busy, true);
+            assert.deepEqual(JSON.parse(e.posts()[0].body), { ...values, return_url: 'https://shop.test/' + product });
+            await React.act(async () => pending.resolve(ok({ session_id: 'cs_new', checkout_url: url })));
+            assert.deepEqual(e.redirects, [url]);
+        });
+    });
+}
+
+test('Pro retry after 409 produces one success and no global or inline failure', async () => {
+    let count = 0;
+    await fixture({ product: 'pro', reply: () => ++count === 1
+        ? Response.json({ detail: 'processing' }, { status: 409 })
+        : ok({ ...pro, credits_awarded: 90 }) }, async e => {
+        assert.equal(e.current().checkout.state.phase, 'confirming');
+        await React.act(async () => new Promise(resolve => setTimeout(resolve, 600)));
+        assert.equal(e.current().checkout.state.phase, 'success');
+        assert.ok(e.text().includes('90 AI Credits'));
+        assert.equal(document.querySelectorAll('[role=alert]').length, 0);
+        assert.equal(e.posts().length, 2);
+        assert.equal(e.updates(), 1);
+    });
+});
+
+test('tab changes preserve an in-flight credit confirmation and balance update', async () => {
+    const pending = deferred();
+    await fixture({ reply: () => pending.promise }, async e => {
+        for (const tab of ['earn', 'history']) {
+            await React.act(async () => e.current().navigate('/credits?session_id=cs_1&tab=' + tab));
+        }
+        assert.equal(e.posts().length, 1);
+        assert.equal(e.posts()[0].signal.aborted, false);
+        await React.act(async () => pending.resolve(ok({ credits_awarded: 50, new_balance: 182 })));
+        assert.equal(e.successes[0].new_balance, 182);
+        assert.equal(e.current().location.search, '?tab=history');
+    });
+});
+
+test('a stale account response cannot display the previous buyer’s data', async () => {
+    const pending = deferred();
+    await fixture({ reply: () => pending.promise }, async e => {
+        await e.session(null);
+        assert.equal(e.posts()[0].signal.aborted, true);
+        await React.act(async () => pending.resolve(ok({ credits_awarded: 50, new_balance: 226 })));
+        assert.equal(e.successes.length, 0);
+        assert.equal(e.current().checkout.state.phase, 'login');
+    });
+});
+
+test('an incomplete receipt or wrong session cannot show a successful Pro confirmation', async () => {
+    await fixture({ product: 'pro', reply: () => ok({ ...pro, session_id: 'cs_other' }) }, async e => {
+        assert.equal(e.successes.length, 0);
+        assert.equal(e.current().checkout.state.phase, 'pending');
+        assert.equal(e.current().checkout.blocked, true);
+    });
+});
+
+test('checking, malformed, unavailable, paused and separate physical payment states fail closed', async () => {
+    const deferredStatus = deferred();
+    const opt = { query: '', status: () => deferredStatus.promise };
+    await fixture(opt, async e => {
+        assert.equal(e.current().payment.status, 'checking');
+        await React.act(async () => e.current().start.begin({ amount: 5 }));
+        await React.act(async () => deferredStatus.resolve(Response.json({}, { status: 503 })));
+        assert.equal(e.current().payment.status, 'unavailable');
+        for (const [body, state] of [[{ payment_enabled: '1' }, 'unavailable'],
+            [{ payment_enabled: false, figure_orders_enabled: true }, 'maintenance'], [{ payment_enabled: true }, 'available']]) {
+            opt.status = () => ok(body);
+            await React.act(async () => e.current().payment.retry());
+            assert.equal(e.current().payment.status, state);
+            assert.equal(e.current().payment.isFigurePaymentEnabled, false);
+            if (state !== 'available') await React.act(async () => e.current().start.begin({ amount: 5 }));
+        }
+        assert.equal(e.posts().length, 0);
+        assert.ok(e.calls.every(r => r.auth === 'none' && r.cache === 'no-store' && r.skipGlobalError === true));
+    });
+});
+
+test('a failed session creation is not automatically retried and has a single local error', async () => {
+    await fixture({ query: '', reply: () => Response.json({ detail: 'offline' }, { status: 503 }) }, async e => {
+        await React.act(async () => e.current().start.begin({ amount: 5 }));
+        assert.equal(e.posts().length, 1);
+        assert.equal(e.current().start.busy, false);
+        assert.equal(document.querySelectorAll('[role=alert]').length, 1);
+        assert.ok(e.text().includes(e.en.checkout.startFailed));
+        assert.equal(e.redirects.length, 0);
+    });
+});
+
+test('the public example uses integer generations at the returned rate and updates on pack change', async () => {
+    const opts = { query: '', example: { model: 'Test', credits: 3 } };
+    await fixture(opts, async e => {
+        assert.ok(e.text().includes('16 times'));
+        opts.credits = 500;
+        await e.render();
+        assert.ok(e.text().includes('166 times'));
+    });
+});
+
+for (const product of ['credits', 'pro']) {
+    test(`${product} ignores checkout URLs arriving after a payment pause`, async () => {
+        const pending = deferred();
+        await fixture({ product, query: '', reply: () => pending.promise }, async e => {
+            await React.act(async () => { void e.current().start.begin({ amount: 5 }); });
+            assert.equal(e.current().start.busy, true);
+            await React.act(async () => window.dispatchEvent(new window.CustomEvent('payment-status-updated', { detail: false })));
+            assert.ok(e.posts()[0].signal.aborted);
+            assert.equal(e.current().start.busy, false);
+            assert.equal(e.current().payment.isPaymentEnabled, false);
+            await React.act(async () => pending.resolve(ok({ session_id: 'cs_paused', checkout_url: 'https://checkout.stripe.com/c/pay/cs_paused' })));
+            assert.deepEqual(e.redirects, []);
+            assert.equal(e.posts().length, 1);
+        });
+    });
+}

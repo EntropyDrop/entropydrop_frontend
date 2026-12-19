@@ -3,7 +3,7 @@ import { NotificationActionLink } from './NotificationActionLink'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useSkinAvatar } from '../hooks/useSkinAvatar'
 import { Icon } from '@iconify/react'
-import { useState, useRef, useEffect, lazy, Suspense, useCallback, useTransition } from 'react'
+import { useState, useRef, useId, useEffect, lazy, Suspense, useCallback, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { getGoogleSignInLocale, getIntlLocale, type LangData, type LangKey } from '../constants/lang'
@@ -75,6 +75,10 @@ export function UserMenu({ current }: UserMenuProps) {
     const isMenuLoading = isUserLoading || avatar.isLoading || isRetryingProfile
     const isOpen = menuOpen && !isMenuLoading && !profileUnavailable
     const menuRef = useRef<HTMLDivElement>(null)
+    const trigger = useRef<HTMLButtonElement>(null)
+    const menuId = useId()
+    const notifTrigger = useRef<HTMLButtonElement>(null)
+    const notifId = useId()
     const navigate = useNavigate()
 
     const [isNotifOpen, setIsNotifOpen] = useState(false)
@@ -224,6 +228,23 @@ export function UserMenu({ current }: UserMenuProps) {
     }
 
     useEffect(() => {
+        if (!isOpen && !isNotifOpen) return
+        const closeOnEscape = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape' || event.defaultPrevented) return
+            event.preventDefault()
+            if (isNotifOpen) {
+                setIsNotifOpen(false)
+                notifTrigger.current?.focus()
+            } else {
+                setIsOpen(false)
+                trigger.current?.focus()
+            }
+        }
+        document.addEventListener('keydown', closeOnEscape)
+        return () => document.removeEventListener('keydown', closeOnEscape)
+    }, [isOpen, isNotifOpen])
+
+    useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
             if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
                 setIsOpen(false)
@@ -243,22 +264,25 @@ export function UserMenu({ current }: UserMenuProps) {
             ) : profileUnavailable ? (
                 <button
                     type="button"
-                    onClick={() => startProfileRetry(async () => { await refresh() })}
+                    onClick={() => startProfileRetry(async () => { await refresh(true) })}
                     className={`h-10 shrink-0 px-3 border border-white/10 bg-black/40 hover:bg-white/10 text-white/80 text-xs cursor-pointer ${current.fontClass}`}
                 >
                     {current.user.retryProfile}
                 </button>
             ) : user ? (
                 <div className="flex items-center h-10 bg-black/40 border border-white/10 shrink-0">
-                    <button
-                        onClick={() => navigate('/credits')}
+                    <Link to="/credits" aria-label={`${current.user.credits} ${user.credits ?? 0}`}
                         className={`flex items-center gap-1 px-2.5 border-r border-white/10 h-full text-[10px] sm:text-xs text-[#a6df7a] hover:bg-white/5 transition-colors ${current.fontClass} select-none cursor-pointer border-none bg-transparent`}
                     >
                         <Icon icon="pixelarticons:zap" className="text-[#a6df7a] text-sm sm:text-base shrink-0" />
                         <span>{user.credits ?? 0}</span>
-                    </button>
+                    </Link>
                     <div className="relative shrink-0" ref={notifRef}>
                         <button
+                            ref={notifTrigger}
+                            aria-label={current.user.notifications.title}
+                            aria-expanded={isNotifOpen}
+                            aria-controls={isNotifOpen ? notifId : undefined}
                             onClick={handleToggleNotif}
                             className="relative flex items-center justify-center hover:bg-black/30 w-10 h-10 transition-colors cursor-pointer text-white/70 hover:text-white"
                         >
@@ -268,7 +292,7 @@ export function UserMenu({ current }: UserMenuProps) {
                             )}
                         </button>
                         {isNotifOpen && (
-                            <div className="absolute top-full right-0 mt-2 w-72 max-h-[350px] overflow-y-auto custom-scrollbar bg-zinc-950/95 backdrop-blur-md border border-white/10 shadow-2xl z-[100001] animate-in fade-in slide-in-from-top-2 duration-200">
+                            <div id={notifId} className="absolute top-full right-0 mt-2 w-72 max-w-[calc(100vw-6rem)] max-h-[350px] overflow-y-auto custom-scrollbar bg-zinc-950/95 backdrop-blur-md border border-white/10 shadow-2xl z-[100001] animate-in fade-in slide-in-from-top-2 duration-200">
                                 <div className="p-3 border-b border-black/20 bg-black/20 flex justify-between items-center">
                                     <span className={`text-white text-xs font-bold ${current.fontClass}`}>
                                         {current.user.notifications.title}
@@ -394,6 +418,8 @@ export function UserMenu({ current }: UserMenuProps) {
                     <div className="h-6 w-px bg-white/10 shrink-0" />
 
                     <button
+                        ref={trigger}
+                        aria-controls={isOpen ? menuId : undefined}
                         aria-label={user.username || current.user.accountStatus}
                         aria-expanded={isOpen}
                         onClick={() => {
@@ -425,7 +451,8 @@ export function UserMenu({ current }: UserMenuProps) {
             ) : (
                 <Suspense fallback={<UserMenuPlaceholder current={current} />}>
                     {/* Mobile Nav Toggle when not logged in */}
-                    <button aria-label={current.nav.menu} aria-expanded={isOpen}
+                    <button ref={trigger} aria-label={current.nav.menu} aria-expanded={isOpen}
+                        aria-controls={isOpen ? menuId : undefined}
                         onClick={() => setIsOpen(!isOpen)}
                         className="lg:hidden flex items-center justify-center bg-black/40 border border-white/10 w-10 h-10 transition-all cursor-pointer"
                     >
@@ -442,64 +469,51 @@ export function UserMenu({ current }: UserMenuProps) {
             )}
 
             {isOpen && (
-                <div className="absolute top-full right-0 mt-2 w-64 sm:w-52 max-h-[50vh] sm:max-h-[85vh] overflow-y-auto custom-scrollbar bg-zinc-950/95 backdrop-blur-md border border-white/10 shadow-2xl z-[100001] animate-in fade-in slide-in-from-top-2 duration-200">
-                    {/* Mobile/Tablet Navigation Links */}
-                    <div className="lg:hidden border-b border-black/10 pb-1 pt-1 bg-black/10 flex flex-col gap-1">
-                        {/* Global Platform Links: Home & Public */}
-                        <button
-                            onClick={() => { setIsOpen(false); navigate('/'); }}
-                            className={`w-full px-4 py-2 text-left text-white/80 hover:bg-white/10 hover:text-white transition-colors text-xs border-none cursor-pointer flex items-center gap-3 ${current.fontClass}`}
-                        >
-                            <Icon icon="pixelarticons:home" className="text-sm shrink-0" /> {current.nav.home}
-                        </button>
-
-                        <button
-                            onClick={() => { setIsOpen(false); navigate('/public/about'); }}
-                            className={`w-full px-4 py-2 text-left text-white/80 hover:bg-white/10 hover:text-white transition-colors text-xs border-none cursor-pointer flex items-center gap-3 ${current.fontClass}`}
-                        >
-                            <Icon icon="pixelarticons:binary" className="text-sm shrink-0" /> {current.nav.public}
-                        </button>
-
-                        <div className="h-px bg-white/5 my-1 mx-4" />
-
-                        {/* Space Sub-Navigation */}
-                        <span className={`text-white/40 text-[9px] uppercase px-4 pt-1 block ${current.fontClass}`}>{current.nav.space}</span>
-                        {SPACE_NAV_ITEMS.map((item) => (
-                            <button key={item.key} onClick={() => { setIsOpen(false); navigate(item.path); }}
-                                className={`w-full px-4 py-2 text-left text-white/80 hover:bg-white/10 hover:text-white transition-colors text-xs border-none cursor-pointer flex items-center gap-3 pl-6 ${current.fontClass}`}>
-                                <Icon icon={item.icon} className="text-sm shrink-0" /> {current.nav[item.key]}
-                            </button>
-                        ))}
-                        <div className="h-px bg-white/5 my-1 mx-4" />
-
-                        {/* Skins Sub-Navigation */}
-                        <span className={`text-white/40 text-[9px] uppercase px-4 pt-1 block ${current.fontClass}`}>{current.nav.skin}</span>
-                        {SKIN_NAV_ITEMS.map((item) => (
-                            <button
-                                key={item.key}
-                                onClick={() => { setIsOpen(false); navigate(item.path); }}
-                                className={`w-full px-4 py-2 text-left text-white/80 hover:bg-white/10 hover:text-white transition-colors text-xs border-none cursor-pointer flex items-center gap-3 pl-6 ${current.fontClass}`}
-                            >
-                                <Icon icon={item.icon} className="text-sm shrink-0" /> {current.nav[item.key as keyof typeof current.nav]}
-                            </button>
-                        ))}
-
-                        <div className="h-px bg-white/5 my-1 mx-4" />
-
-                        {/* Figures Sub-Navigation */}
-                        <span className={`text-white/40 text-[9px] uppercase px-4 pt-1 block ${current.fontClass}`}>{current.nav.figure}</span>
-                        {FIGURE_NAV_ITEMS.map((item) => (
-                            <button
-                                key={item.key}
-                                onClick={() => { setIsOpen(false); navigate(item.path); }}
-                                className={`w-full px-4 py-2 text-left text-white/80 hover:bg-white/10 hover:text-white transition-colors text-xs border-none cursor-pointer flex items-center gap-3 pl-6 ${current.fontClass}`}
-                            >
-                                <Icon icon={item.icon} className="text-sm shrink-0" /> {current.nav[item.key as keyof typeof current.nav]}
-                            </button>
-                        ))}
+                <div id={menuId} className="absolute top-full right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] [overflow-wrap:anywhere] sm:w-52 max-h-[50vh] sm:max-h-[85vh] overflow-y-auto custom-scrollbar bg-zinc-950/95 backdrop-blur-md border border-white/10 shadow-2xl z-[100001] animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="border-b border-white/10 p-1">
+                        <Link to="/credits" onClick={() => setIsOpen(false)}
+                            className="flex items-center gap-2 px-3 py-2.5 text-xs text-emerald-200 hover:bg-white/10 no-underline">
+                            <Icon icon="pixelarticons:zap" className="text-sm shrink-0" />
+                            <span className="flex-1">{current.credits.topUpTitle}</span>
+                            {user && <span className="text-white/75">{user.credits ?? 0}</span>}
+                        </Link>
+                        <Link to="/pro" onClick={() => setIsOpen(false)}
+                            className="flex items-center gap-2 px-3 py-2.5 text-xs text-amber-200 hover:bg-white/10 no-underline">
+                            <Icon icon="pixelarticons:crown" className="text-sm shrink-0" />
+                            <span className="flex-1">{current.pro.title}</span>
+                            {user?.is_pro && <span className="font-sans text-[9px] bg-yellow-400 text-black px-1">{user.pro_level || 'PRO'}</span>}
+                        </Link>
+                        {user?.is_pro && user.pro_expires_at && (
+                            <div className="mx-3 mb-2 text-white/75 text-xs">
+                                {current.user.proExpires} {new Date(user.pro_expires_at).toLocaleDateString(getIntlLocale(current.lang))}
+                            </div>
+                        )}
                     </div>
+                    <nav aria-label={current.nav.menu} className="lg:hidden border-b border-white/10 py-1 flex flex-col gap-1">
+                        <Link to="/" onClick={() => setIsOpen(false)} className="px-4 py-2 text-white/90 text-xs no-underline hover:bg-white/10 flex items-center gap-3">
+                            <Icon icon="pixelarticons:home" className="text-sm shrink-0" /> {current.nav.home}
+                        </Link>
+                        <Link to="/public/about" onClick={() => setIsOpen(false)} className="px-4 py-2 text-white/90 text-xs no-underline hover:bg-white/10 flex items-center gap-3">
+                            <Icon icon="pixelarticons:binary" className="text-sm shrink-0" /> {current.nav.public}
+                        </Link>
+                        {([
+                            [current.nav.skin, SKIN_NAV_ITEMS],
+                            [current.nav.space, SPACE_NAV_ITEMS],
+                            [current.nav.figure, FIGURE_NAV_ITEMS],
+                        ] as const).map(([label, items]) => (
+                            <div key={label} className="border-t border-white/10">
+                                <span className="text-white/70 text-[10px] uppercase px-4 py-1 block">{label}</span>
+                                {items.map(item => (
+                                    <Link key={item.key} to={item.path} onClick={() => setIsOpen(false)}
+                                        className="py-2 pl-6 pr-4 text-white/90 hover:bg-white/10 no-underline text-xs flex items-center gap-3">
+                                        <Icon icon={item.icon} className="text-sm shrink-0" /> {current.nav[item.key]}
+                                    </Link>
+                                ))}
+                            </div>
+                        ))}
+                    </nav>
 
-                    {user ? (
+                    {user && (
                         <>
                             <div className="p-2.5 border-b border-black/20 bg-black/20">
                                 <Link
@@ -512,68 +526,10 @@ export function UserMenu({ current }: UserMenuProps) {
                                 </Link>
                             </div>
 
-                            <button
-                                onClick={() => { setIsOpen(false); navigate('/pro'); }}
-                                className={`w-full px-4 py-2.5 text-left text-white/80 hover:bg-white/10 hover:text-white transition-colors text-xs border-none cursor-pointer flex items-center gap-3 ${current.fontClass}`}
-                            >
-                                <Icon icon="pixelarticons:crown" className="text-sm shrink-0" />
-                                <span className="flex-1">{current.nav.pro}</span>
-                                {user.is_pro && (
-                                    <span className="font-sans text-[9px] bg-yellow-400 text-black px-1 border border-black shadow">{user.pro_level || 'PRO'}</span>
-                                )}
-                            </button>
-
-                            {user.is_pro && user.pro_expires_at && (
-                                <div
-                                    className={`mx-3 mb-2 bg-black/40 p-2 border border-white/5 flex flex-col gap-1 text-[10px] sm:text-xs select-none ${current.fontClass}`}
-                                >
-                                    <div className="flex flex-col gap-1 text-white/60">
-                                        <div className="flex items-center gap-1 text-[10px] sm:text-xs uppercase">
-                                            <span>{current.user.proExpires}</span>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-white flex-1 text-[10px]">{new Date(user.pro_expires_at).toLocaleDateString(getIntlLocale(current.lang))}</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
-
-                            <button
-                                onClick={() => { setIsOpen(false); navigate('/credits'); }}
-                                className={`w-full px-4 py-2.5 text-left text-white/80 hover:bg-white/10 hover:text-white transition-colors text-xs border-none cursor-pointer flex items-center gap-3 ${current.fontClass}`}
-                            >
-                                <Icon icon="pixelarticons:zap" className="text-sm shrink-0" />
-                                <span className="flex-1">{current.user.credits}</span>
-                                <span className="text-[10px] text-white/60">{user.credits ?? 0}</span>
-                            </button>
-                            <button
-                                onClick={() => { setIsOpen(false); navigate('/skin/orders'); }}
-                                className={`w-full px-4 py-2.5 text-left text-white/80 hover:bg-white/10 hover:text-white transition-colors text-xs border-none cursor-pointer flex items-center gap-3 ${current.fontClass}`}
-                            >
+                            <Link to="/skin/orders" onClick={() => setIsOpen(false)}
+                                className="px-4 py-2.5 text-white/90 hover:bg-white/10 no-underline text-xs flex items-center gap-3">
                                 <Icon icon="pixelarticons:book-open" /> {current.user.orders}
-                            </button>
-                        </>
-                    ) : (
-                        <>
-                            <button
-                                onClick={() => { setIsOpen(false); navigate('/pro'); }}
-                                className={`w-full px-4 py-2.5 text-left text-white/80 hover:bg-white/10 hover:text-white transition-colors text-xs border-none cursor-pointer flex items-center gap-3 ${current.fontClass}`}
-                            >
-                                <Icon icon="pixelarticons:crown" className="text-sm shrink-0" />
-                                <span className="flex-1">{current.nav.pro}</span>
-                            </button>
-                            <button
-                                onClick={() => { setIsOpen(false); navigate('/credits'); }}
-                                className={`w-full px-4 py-2.5 text-left text-white/80 hover:bg-white/10 hover:text-white transition-colors text-xs border-none cursor-pointer flex items-center gap-3 ${current.fontClass}`}
-                            >
-                                <Icon icon="pixelarticons:zap" className="text-sm shrink-0" />
-                                <span className="flex-1">{current.user.credits}</span>
-                            </button>
-                        </>
-                    )}
-
-                    {user && (
-                        <>
+                            </Link>
                             <div className="h-0.5 bg-black/20" />
                             {user.is_admin && (
                                 <>

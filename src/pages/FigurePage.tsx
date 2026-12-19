@@ -95,6 +95,7 @@ export function FigurePage({ current }: FigurePageProps) {
 
     return (
         <PageContainer className="relative">
+            <title>{`${activeCategory === 'showcase' ? current.nav.showcase : activeCategory === 'videos' ? current.nav.videos : current.nav.discussions} | ${current.title}`}</title>
             {/* Toast Notification */}
             {toastMessage && (
                 <div className={`fixed top-24 left-1/2 transform -translate-x-1/2 bg-[#3c8527] border border-white/20 px-4 py-2 text-xs shadow-2xl z-[100] animate-in fade-in slide-in-from-top-4 duration-300 ${current.fontClass}`}>

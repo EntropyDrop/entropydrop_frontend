@@ -180,7 +180,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
   const [imageToSkinSettingLoading, setImageToSkinSettingLoading] = useState(false)
   const [isImageEditToSkinEnabled, setIsImageEditToSkinEnabled] = useState(true)
   const [imageEditToSkinSettingLoading, setImageEditToSkinSettingLoading] = useState(false)
-  const [isPaymentEnabled, setIsPaymentEnabled] = useState(true)
+  const [isPaymentEnabled, setIsPaymentEnabled] = useState<boolean | null>(null)
   const [paymentSettingLoading, setPaymentSettingLoading] = useState(false)
   const [modelPrices, setModelPrices] = useState<Record<string, { credits: number; free_credits: number; is_pro: boolean; under_maintenance: boolean; display_priority: number }>>({})
   const [modelPricesLoading, setModelPricesLoading] = useState(false)
@@ -1392,13 +1392,14 @@ export function MonitorPage({ current }: MonitorPageProps) {
 
             <div className="flex items-center gap-3 self-end md:self-auto shrink-0">
               <span className={`text-[10px] sm:text-xs font-mono font-bold tracking-wider uppercase ${!isPaymentEnabled ? 'text-red-400' : 'text-green-400'}`}>
-                {!isPaymentEnabled ? current.monitor.underMaintenance : current.monitor.operational}
+                {isPaymentEnabled === null ? current.checkout.checking : isPaymentEnabled ? current.monitor.operational : current.monitor.underMaintenance}
               </span>
               <label className="relative inline-flex items-center cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={!isPaymentEnabled}
-                  disabled={paymentSettingLoading}
+                  aria-label={current.monitor.paymentToggleTitle}
+                  disabled={paymentSettingLoading || isPaymentEnabled === null}
                   onChange={(e) => toggleModeStatus('payment', !e.target.checked)}
                   className="sr-only peer"
                 />

@@ -6,6 +6,7 @@ import { Footer } from '../components/Footer'
 import { SEO } from '../components/SEO'
 import type { LangData } from '../constants/lang'
 import { request } from '../utils/httpClient'
+import { usePaymentStatus } from '../hooks/usePaymentStatus'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { disposeFigure, exportPartStl, generateFigure, generateFullFigureAssets, type FigureOutput, type PrintPartId } from './figure/print/figureEngine'
 import { FigurePreview } from './figure/print/FigurePreview'
@@ -27,7 +28,6 @@ const HeadSymmetryModal = lazy(() => import('./figure/HeadSymmetryModal').then(m
 interface PrintSource { textureUrl?: string; name?: string; source?: unknown }
 type DownloadTarget = { kind: 'part'; id: string } | { kind: 'sticker' | 'cutter' }
 type Failure = 'loadFailed' | 'invalidSkin' | 'buildFailed' | 'exportFailed'
-const FIGURE_COMMISSION_COMING_SOON: boolean = true
 const buttonClass = 'inline-flex items-center justify-center gap-2 border border-white/15 bg-white/5 px-3 py-2 text-xs text-white/80 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors'
 
 function loadImage(url: string): Promise<HTMLImageElement> {
@@ -41,6 +41,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 
 export function FigurePrintPage({ current }: { current: LangData }) {
     const t = current.figurePrint
+    const payment = usePaymentStatus()
     const { user: currentUser } = useCurrentUser()
     const isPro = currentUser?.is_pro === true
     const [hasDownloaded, setHasDownloaded] = useState(false)
@@ -80,7 +81,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
     const textureUrl = production.active ? production.data?.skin_url || '' : linkedSource.active ? linkedSource.data?.textureUrl || '' : typeof state?.textureUrl === 'string' ? state.textureUrl : ''
     const source = useMemo(() => production.active ? savedSticker ? { id: savedSticker.skin_id, name: savedSticker.skin_name, publisher: savedSticker.publisher_name, publisherId: savedSticker.publisher_id, parentId: '', publicLicense: '' } : null : linkedSource.active ? linkedSource.data?.source || null : readFigureSource(state?.source), [production.active, savedSticker, linkedSource.active, linkedSource.data, state?.source])
     const name = source?.name || (!linkedSource.active && !production.active && typeof state?.name === 'string' ? state.name : '')
-    const canCommission = !FIGURE_COMMISSION_COMING_SOON && !production.active && Boolean(model.orderModelType)
+    const canCommission = payment.isFigurePaymentEnabled && !production.active && Boolean(model.orderModelType)
     const stickerInfo = useMemo(() => savedSticker ? orderStickerInfo(savedSticker) : ({
         modelName: model.name,
         name: name || t.unnamedSkin,
@@ -278,9 +279,9 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                 <div className="pb-6 sm:pb-8 lg:pb-10 px-4 w-full">
                     <div className="flex flex-col items-center text-center gap-3.5 max-w-2xl mx-auto w-full p-4 sm:p-5 bg-black/30 backdrop-blur-md border border-white/20 shadow-2xl">
                         <div className="flex flex-wrap items-center justify-center gap-2">
-                            <span className={`px-2.5 py-0.5 text-[10px] sm:text-xs ${current.fontClass || 'font-pixel-hans'} uppercase tracking-wider border border-amber-500/40 bg-amber-500/20 text-amber-300 backdrop-blur-md`}>
-                                3D PRINT FIGURE
-                            </span>
+                            <h1 className="m-0 px-2.5 py-0.5 text-xs sm:text-sm uppercase tracking-wider border border-amber-500/40 bg-black/40 text-amber-200">
+                                {t.title}
+                            </h1>
                             <span className="px-2.5 py-0.5 text-[10px] sm:text-xs border border-white/20 bg-black/40 text-white/90">
                                 {t.commissionOrder.collectibleBadge}
                             </span>
@@ -288,6 +289,16 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                         <p className="text-xs sm:text-sm text-white/85 m-0 leading-relaxed max-w-md">
                             {t.empty}
                         </p>
+                        {!payment.isFigurePaymentEnabled && (
+                            <p role="status" className="m-0 text-xs sm:text-sm leading-relaxed bg-black/55 px-3 py-2 text-amber-200">
+                                {payment.status === 'checking' ? current.checkout.checking
+                                    : payment.status === 'unavailable' ? (
+                                        <>{current.checkout.unavailable}{' '}
+                                            <button type="button" className="underline cursor-pointer" onClick={payment.retry}>{t.retry}</button>
+                                        </>
+                                    ) : current.checkout.figuresPaused}
+                            </p>
+                        )}
                         <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 w-full sm:w-auto">
                             <Link
                                 to="/skin/collection"
@@ -331,7 +342,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
             <header className="flex flex-wrap items-center justify-between gap-3 shrink-0 border-b border-white/10 pb-4">
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                        <div className="flex items-center gap-3"><Icon icon="pixelarticons:box" className="text-[#71bc56] text-2xl" /><h2 className="text-xl sm:text-2xl m-0">{t.title}</h2></div>
+                        <div className="flex items-center gap-3"><Icon icon="pixelarticons:box" className="text-[#71bc56] text-2xl" /><h1 className="text-xl sm:text-2xl m-0">{t.title}</h1></div>
                         <div className="flex flex-wrap items-center gap-3">
                             <label className="flex items-center gap-2 text-xs text-white/60">{t.modelType}<span className="relative inline-flex"><select aria-label={t.modelType} value={printModelType} disabled={production.active} onChange={event => {
                                 const selected = FIGURE_MODELS.find(item => item.id === event.target.value)

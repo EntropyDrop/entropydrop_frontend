@@ -228,7 +228,7 @@ export default {
             submitting: 'Ajout au panier…',
             buyNow: 'Acheter',
             buying: 'En attente de paiement…',
-            paymentUnderMaintenance: 'Le service de paiement est en maintenance. L’achat direct est temporairement indisponible.',
+            paymentUnderMaintenance: 'Les kits de figurines sont en démonstration uniquement. Les commandes physiques sont suspendues.',
             approval: 'Les commandes payées sont vérifiées avant la production. Les commandes refusées sont intégralement remboursées et un motif est envoyé dans votre messagerie.',
             policyNote: 'Les produits personnalisés sont fabriqués sur commande et ne peuvent pas être retournés pour simple changement d’avis.',
             policyLink: 'Livraison et remboursements',
@@ -427,7 +427,7 @@ export default {
     },
     lang: 'fr',
     title: 'EntropyDrop',
-    subtitle: 'Fabricant Open-Source',
+    subtitle: 'Studio de skins IA',
     fontClass: 'font-pixel-hans',
     nav: {
         home: 'Accueil',
@@ -872,8 +872,8 @@ export default {
         requestError: 'Erreur de requête',
         networkError: 'Erreur réseau',
         networkConnectFailed: 'Échec de la connexion réseau',
-        paymentUnderMaintenance: 'Le service de paiement est actuellement en maintenance. Veuillez réessayer plus tard.',
-        paymentUnderMaintenanceBtn: 'En maintenance'
+        paymentUnderMaintenance: 'Les achats sont suspendus. Les produits et les tarifs restent consultables.',
+        paymentUnderMaintenanceBtn: 'Achats suspendus'
     },
     placeholder: {
         building: 'Module en construction',
@@ -932,7 +932,7 @@ export default {
         creditsRedeemedBadge: 'AI CREDITS PRO',
         creditsRedeemedAmount: '{credits} AI Credits',
         creditsRedeemedRefundNote: 'L’annulation restitue {credits} AI Credits sur votre compte.',
-        paymentUnderMaintenance: 'Le service de paiement est en maintenance. Les commandes ne peuvent pas être payées pour le moment.',
+        paymentUnderMaintenance: 'Les achats sont suspendus. Les produits et les tarifs restent consultables.',
         openingPayment: 'Ouverture de Stripe Checkout…',
         popupBlocked: 'Veuillez autoriser les fenêtres contextuelles pour ce site, puis réessayez.',
         paymentFailed: 'Impossible de finaliser le paiement. Veuillez vérifier le statut de votre commande et réessayer.',
@@ -1011,6 +1011,40 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
             },
         ],
     },
+    checkout: {
+        profileFailed: 'Impossible de vérifier votre adhésion. Réessayez avant de choisir une formule.',
+        priceUnavailable: 'Tarif indisponible',
+        hold: 'Paiement non confirmé',
+        verify: 'Vérifier le paiement',
+        verifying: 'Vérification du paiement…',
+        verifyFailed: 'Impossible de vérifier le paiement. Réessayez ou contactez l’assistance avec le numéro de commande.',
+        verifiedAt: 'Vérifié le',
+        refundedAmount: 'Montant remboursé',
+        pendingAmount: 'Remboursement en attente',
+        disputeLost: 'Paiement annulé après litige',
+        readOnly: 'Cette page présente les tarifs et les conditions. Le paiement n’y est pas disponible.',
+        intro: 'Créez et modifiez des skins de personnages en voxels dans votre navigateur. Comparez les packs de génération IA à l’unité et les offres Pro à durée fixe.',
+        paused: 'Les achats sont suspendus. Les produits et les tarifs restent consultables.',
+        checking: 'Vérification de la disponibilité des paiements…',
+        unavailable: 'Impossible de vérifier si les paiements sont disponibles. Veuillez réessayer.',
+        startFailed: 'Impossible de démarrer le paiement. Consultez vos commandes avant de réessayer.',
+        loginToConfirm: 'Connectez-vous au compte utilisé pour la commande afin de confirmer le paiement.',
+        cancelled: 'Vous avez quitté la page de paiement. Consultez l’état de votre commande.',
+        confirming: 'Confirmation du paiement en cours…',
+        pending: 'La confirmation du paiement est en cours. Ne payez pas une seconde fois. Consultez vos commandes pour suivre son état.',
+        unconfirmed: 'Impossible de vérifier ce paiement. Vérifiez votre compte et vos commandes avant de payer à nouveau.',
+        recheck: 'Vérifier à nouveau',
+        packConfirmed: 'Paiement confirmé pour {credits} AI Credits. Ces crédits ont déjà été ajoutés.',
+        figuresPaused: 'Les kits de figurines sont en démonstration uniquement. Les commandes physiques sont suspendues.',
+        termDays: '{days} jours',
+        multiCycleSavings: 'Économisez {saving} par rapport à {cycles} achats de 31 jours ({regular} USD au total).',
+        quoteUnavailable: 'Vérification du prix du changement d’offre…',
+        quoteFailed: 'Impossible de vérifier le prix du changement d’offre.',
+        usageExample: 'Avec {model}, créer un skin à partir d’une image coûte {cost} AI Credits. Avec {credits} crédits, vous pouvez le faire {count} fois.',
+        packDelivery: 'Les crédits sont ajoutés à ce compte dès la confirmation du paiement. Le solde inutilisé est conservé sans date d’expiration prévue. Le coût de chaque modèle est indiqué avant la génération. En cas d’échec technique confirmé, les crédits utilisés sont restitués.',
+        proDelivery: 'Pour une nouvelle offre Pro, le premier versement de crédits a lieu à la confirmation du paiement. Prolonger la même offre ne change pas le calendrier des versements.',
+        licenseLimits: 'L’usage commercial numérique est réservé aux créations admissibles de votre compte Pro actif, sous réserve des licences des sources et des droits de tiers. Les objets physiques et les fichiers d’impression sont exclus. L’achat de crédits seul ne confère aucun droit commercial.',
+    },
     pro: {
         title: 'Adhésion Pro',
         benefits: 'Débloquez les avantages Pro',
@@ -1020,24 +1054,21 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
         extend: 'Prolonger +{period}',
         recommended: 'RECOMMANDÉ',
         supportText: 'Assistance et remboursements : ',
-        successMessage: 'Adhésion Pro mise à jour ! Vos avantages Pro et vos AI Credits ont été ajoutés à votre compte.',
+        successMessage: 'Offre Pro confirmée.',
         upgrade: 'Mettre à niveau les {days} jours restants',
         upgradeConfirm: 'Mettre à niveau vos {days} jours Pro-Plus restants vers Pro-Max pour {price} USD (paiement unique via Stripe) ? Votre date d’expiration reste inchangée, vous recevez immédiatement +{credits} AI Credits et les cycles suivants octroient +280 AI Credits chacun.',
-        upgradeFreeFallbackNote: 'Il reste moins de 5 jours sur Pro-Plus — l’achat d’une nouvelle Adhésion Pro-Max met gratuitement à niveau vos jours restants et cumule la nouvelle durée.',
+        upgradeFreeFallbackNote: 'La différence est inférieure au minimum de 2 USD. L’achat de Pro-Max couvre gratuitement les jours restants et ajoute la durée choisie.',
         upgradeSummaryNote: 'Différence au prorata pour {days} jours restants (expiration inchangée) · +{credits} AI Credits immédiatement · Cycles suivants : +280 AI Credits/cycle.',
-        billingFootnote: 'Achat unique · Sans renouvellement automatique · 31 jours par mois (93 jours / 3 mois, 372 jours / an ; AI Credits bonus attribués tous les 31 jours) · Le % d’économie et les prix barrés sont calculés par rapport à l’achat direct des Packs de Génération IA équivalents ·',
+        billingFootnote: 'Paiement unique pour 31, 93 ou 372 jours. Renouvellement manuel sans prélèvement automatique. Crédits Pro versés tous les 31 jours.',
         activeUntil: 'Actif jusqu’au {date} · Renouvellement manuel (aucun prélèvement automatique)',
         nextProGrantInfo: 'Prochain bonus de cycle : {date} ({remaining} cycles restants)',
         duration1m: '1 mois',
         duration3m: '3 mois',
         duration1y: '1 an',
-        saveBadge: 'Économisez {percent} %',
         cannotDowngradeNote: 'Une Adhésion Pro-Max active ne peut pas être rétrogradée vers Pro-Plus avant son expiration.',
-        paymentUnderMaintenance: 'Le service de paiement est en maintenance. Les achats d’Adhésion Pro sont temporairement indisponibles.',
-        buyCreditsTip: 'Besoin de générations supplémentaires ? Achetez un Pack de Génération IA à paiement unique à tout moment.',
-        buyCreditsBtn: 'Acheter des Packs de Génération IA',
-        monthlyCreditsFormulaTitle: 'Total d’AI Credits mensuels',
-        formulaPrefix: 'Formule :',
+        paymentUnderMaintenance: 'Les achats sont suspendus. Les produits et les tarifs restent consultables.',
+        buyCreditsTip: 'Ajoutez des générations sans changer d’offre.',
+        buyCreditsBtn: 'Voir les packs de génération IA',
         plansData: {
             free: 'Gratuit',
             pro_plus: 'Adhésion Pro-Plus',
@@ -1048,7 +1079,7 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
             free: {
                 title: 'Gratuit',
                 price: '0',
-                totalCreditsLabel: 'AI Credits mensuels',
+                totalCreditsLabel: 'Bonus de connexion',
                 totalCreditsValue: '10 AI Credits',
                 creditFormula: '10 AI Credits de connexion tous les 31 jours',
                 quota: 'Réclamez 10 AI Credits tous les 31 jours lors de la connexion',
@@ -1062,30 +1093,30 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
             pro_plus: {
                 title: 'Pro-Plus',
                 price: '8',
-                totalCreditsLabel: 'AI Credits mensuels',
-                totalCreditsValue: '100 AI Credits',
-                creditFormula: '10 AI Credits de connexion + 90 AI Credits bonus Pro = 100 AI Credits',
+                totalCreditsLabel: 'Bonus Pro tous les 31 jours',
+                totalCreditsValue: '90 AI Credits',
+                creditFormula: 'Connectez-vous tous les 31 jours pour recevoir 10 AI Credits supplémentaires.',
                 quota: 'Recevez 90 AI Credits supplémentaires par cycle de 31 jours',
                 figureRedeem: '',
                 collections: 'Prise en charge des collections privées',
                 private: 'Limite de 1 000 skins privés',
                 priority: 'File d’attente haute priorité',
                 experimental: 'Accès anticipé aux nouvelles fonctionnalités',
-                commercial: 'Les skins générés pendant la validité de l’adhésion bénéficient d’une licence commerciale numérique permanente.'
+                commercial: 'Licence commerciale numérique perpétuelle pour les créations admissibles générées pendant la période Pro.'
             },
             pro_max: {
                 title: 'Pro-Max',
                 price: '20',
-                totalCreditsLabel: 'AI Credits mensuels',
-                totalCreditsValue: '290 AI Credits',
-                creditFormula: '10 AI Credits de connexion + 280 AI Credits bonus Pro = 290 AI Credits',
+                totalCreditsLabel: 'Bonus Pro tous les 31 jours',
+                totalCreditsValue: '280 AI Credits',
+                creditFormula: 'Connectez-vous tous les 31 jours pour recevoir 10 AI Credits supplémentaires.',
                 quota: 'Recevez 280 AI Credits supplémentaires par cycle de 31 jours',
                 figureRedeem: '',
                 collections: 'Prise en charge des collections privées',
                 private: 'Limite de 5 000 skins privés',
                 priority: 'File d’attente haute priorité',
                 experimental: 'Accès anticipé aux nouvelles fonctionnalités',
-                commercial: 'Les skins générés pendant la validité de l’adhésion bénéficient d’une licence commerciale numérique permanente.'
+                commercial: 'Licence commerciale numérique perpétuelle pour les créations admissibles générées pendant la période Pro.'
             }
         }
     },
@@ -1100,7 +1131,7 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
         waitingPayment: 'En attente de paiement...',
         purchaseSuccess: 'AI Credits ajoutés !',
         purchaseSuccessMsg: '{credits} AI Credits ont été ajoutés à votre compte.',
-        paymentUnderMaintenance: 'Le service de paiement est en maintenance. Les achats de Packs de Génération IA sont temporairement indisponibles.',
+        paymentUnderMaintenance: 'Les achats sont suspendus. Les produits et les tarifs restent consultables.',
         tableTime: 'Date',
         tableType: 'Type',
         tableSource: 'Source / Description',
@@ -1132,8 +1163,8 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
         customAmountLegend: 'Choisir un Pack de Génération IA',
         customAmountRangeError: 'Veuillez sélectionner l’un des Packs de Génération IA disponibles.',
         proUpsell: {
-            textFree: 'Économisez jusqu’à 42 % par rapport à l’achat de Packs de Génération IA avec l’Adhésion Pro — plus les droits commerciaux numériques et avantages.',
-            textActive: 'Prolongez votre Adhésion Pro pour économiser jusqu’à 42 % par rapport à l’achat direct de Packs de Génération IA.',
+            textFree: 'Comparez les offres Pro avec crédits tous les 31 jours et droits commerciaux numériques sur les créations admissibles.',
+            textActive: 'Consultez les tarifs du renouvellement manuel de Pro et le calendrier des versements.',
             ctaFree: 'Voir l’Adhésion Pro',
             ctaActive: 'Prolonger / Passer au niveau supérieur',
         },
@@ -1151,7 +1182,7 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
         earnMonthlyBtn: 'Commencer à générer',
         earnProTitle: 'AI Credits de cycle d’Adhésion Pro',
         earnProReward: '+90 ~ 280 AI Credits / 31 jours',
-        earnProDesc: 'L’Adhésion Pro-Plus attribue +90 AI Credits tous les 31 jours ; Pro-Max attribue +280 AI Credits tous les 31 jours à votre date de cycle personnelle, avec files de génération prioritaires et droits commerciaux numériques.',
+        earnProDesc: 'Tous les 31 jours, Pro-Plus donne droit à 90 AI Credits et Pro-Max à 280. Les deux offrent une génération prioritaire et des droits commerciaux numériques sur les créations admissibles.',
         earnProBtn: 'Découvrir l’Adhésion Pro',
         earnBugTitle: 'Signalement de bug',
         earnBugReward: '+100 ~ 600 AI Credits',
@@ -2227,7 +2258,7 @@ E-mail : support@entropydrop.com`
             headlineMain: 'De l’idée au multivers.',
             headlineSub: 'Puis à la réalité.',
             exploreCta: 'Explorer les services',
-            quickStartSpace: 'Lancer Voxel Space',
+            quickStartSpace: 'Explorer Voxel Space',
             quickStartSkin: 'Générer un skin IA'
         },
         skinWaterfall: {
@@ -2239,11 +2270,11 @@ E-mail : support@entropydrop.com`
         loop: {
             tag: 'LA BOUCLE CRÉATIVE',
             title: 'Un parcours créatif unifié',
-            subtitle: 'Du prompt au bac à sable jusqu’à la figurine physique sur votre bureau.',
+            subtitle: 'Créez un skin à partir d’une image, explorez le bac à sable et prévisualisez la figurine.',
             step1: {
                 step: '01',
                 title: 'Créer un avatar',
-                desc: 'Skin IA double couche guidé par prompts et références.'
+                desc: 'Transformez une image de référence en skin à deux couches de voxels.'
             },
             step2: {
                 step: '02',
@@ -2252,7 +2283,7 @@ E-mail : support@entropydrop.com`
             },
             step3: {
                 step: '03',
-                title: 'Tenir en main',
+                title: 'Voir la figurine',
                 desc: 'Figurines modulaires articulées aux poses ajustables.'
             }
         },
@@ -2279,7 +2310,7 @@ E-mail : support@entropydrop.com`
                     physics: { tag: 'PHYSIQUE', title: 'Dynamique rigide', badge: 'Véhicules' },
                     protocol: { tag: 'PROTOCOLE', title: 'Protocole d’agent', badge: 'spaceAPI' }
                 },
-                ctaPrimary: 'Lancer Voxel Space',
+                ctaPrimary: 'Explorer Voxel Space',
                 ctaSecondary: 'Explorer le guide'
             },
             figure: {
@@ -2290,9 +2321,9 @@ E-mail : support@entropydrop.com`
                     tag: 'FABRICATION SUR MESURE',
                     title: 'Personnalisation de figurines articulées',
                     desc: 'Pièces modulaires imprimées en 3D + autocollants prédécoupés + assemblage DIY.',
-                    cta: 'Commander'
+                    cta: 'Voir le kit'
                 },
-                ctaPrimary: 'Imprimer une figurine 3D',
+                ctaPrimary: 'Voir les kits 3D',
                 ctaSecondary: 'Galerie de créations'
             }
         },
@@ -2345,14 +2376,14 @@ E-mail : support@entropydrop.com`
                     title: 'Mégastructure annulaire et espace procédural',
                     desc: 'Avatar incarné · Construction physique · Bac à sable multijoueur',
                     imageAlt: 'Capture en jeu d’un personnage dans Voxel Space',
-                    ctaText: 'Lancer Voxel Space'
+                    ctaText: 'Explorer Voxel Space'
                 },
                 figure: {
                     badge: 'Figurine',
                     title: 'Kits DIY de figurines articulées imprimées en 3D',
                     desc: 'Pièces imprimées en 3D + autocollants prédécoupés · Objet de collection DIY articulé',
                     imageAlt: 'Kits DIY de figurines voxel articulées imprimées en 3D',
-                    ctaText: 'Imprimer une figurine 3D'
+                    ctaText: 'Voir les kits 3D'
                 }
             },
             skin: {
@@ -2371,7 +2402,7 @@ E-mail : support@entropydrop.com`
                 }
             },
             space: {
-                defaultCta: 'Lancer Voxel Space',
+                defaultCta: 'Explorer Voxel Space',
                 aether: {
                     title: 'Archipel d’Éther',
                     badge: 'Archipel céleste ➔ Vol en planeur',
@@ -2392,7 +2423,7 @@ E-mail : support@entropydrop.com`
                 }
             },
             figure: {
-                defaultCta: 'Imprimer une figurine 3D',
+                defaultCta: 'Voir les kits 3D',
                 lineup: {
                     title: 'Escouade physique',
                     badge: 'Gamme complète ➔ Articulée',

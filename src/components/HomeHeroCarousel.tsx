@@ -72,6 +72,12 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
     const touchStartX = useRef<number | null>(null)
     const carouselRef = useRef<HTMLDivElement>(null)
     const trackRef = useRef<HTMLDivElement>(null)
+    const restoreIndicatorFocus = useRef(false)
+    useEffect(() => {
+        if (!restoreIndicatorFocus.current) return
+        restoreIndicatorFocus.current = false
+        carouselRef.current?.querySelector<HTMLButtonElement>('[data-slide-current]')?.focus({ preventScroll: true })
+    }, [currentIndex])
     const animationTimeoutRef = useRef<number | null>(null)
 
     const SLIDE_DURATION = 5000 // 5 seconds per slide
@@ -341,27 +347,32 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
                                 }}
                             >
                                 <div className="flex min-w-0 flex-col gap-1 md:gap-1.5 max-w-xl text-left w-full md:w-auto">
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex flex-wrap items-center gap-x-2">
                                         <span className={`inline-block px-1.5 md:px-2 py-0.5 text-[10px] md:text-xs font-mono uppercase tracking-wider border backdrop-blur-md ${slideAccent.badge}`}>
                                             {slide.badge}
                                         </span>
                                         {/* Slide Indicators */}
-                                        <div className="flex items-center gap-1.5 ml-2">
-                                            {slides.map((_, idx) => (
+                                        <div className="flex items-center">
+                                            {slides.map((item, idx) => (
                                                 <button
                                                     key={idx}
                                                     type="button"
                                                     onClick={(e) => {
                                                         e.stopPropagation()
+                                                        if (!e.detail && !isAnimating && enableTransition && idx !== activeModIndex) {
+                                                            restoreIndicatorFocus.current = true
+                                                        }
                                                         goToSlide(idx)
                                                     }}
-                                                    className={`h-1.5 transition-all cursor-pointer border-none p-0 ${
-                                                        idx === activeModIndex
-                                                            ? 'w-5 bg-white'
-                                                            : 'w-2 bg-white/30 hover:bg-white/60'
-                                                    }`}
-                                                    aria-label={`Slide ${idx + 1}`}
-                                                />
+                                                    className="group inline-grid size-7 place-items-center cursor-pointer border-none bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-white"
+                                                    aria-label={`${idx + 1} / ${slides.length} · ${item.title}`}
+                                                    aria-pressed={idx === activeModIndex}
+                                                    data-slide-current={index === currentIndex && idx === activeModIndex ? '' : undefined}
+                                                >
+                                                    <span className={`h-1.5 transition-all ${idx === activeModIndex
+                                                        ? 'w-5 bg-white'
+                                                        : 'w-2 bg-white/40 group-hover:bg-white/70'}`} />
+                                                </button>
                                             ))}
                                         </div>
                                     </div>

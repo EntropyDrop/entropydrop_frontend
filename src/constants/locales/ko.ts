@@ -228,7 +228,7 @@ export default {
             submitting: '장바구니에 담는 중…',
             buyNow: '바로 구매',
             buying: '결제 대기 중…',
-            paymentUnderMaintenance: '결제 서비스 점검 중입니다. 바로 구매가 일시적으로 제한됩니다.',
+            paymentUnderMaintenance: '피규어 키트는 미리 보기만 가능합니다. 실물 주문은 중단되었습니다.',
             approval: '결제 완료된 주문은 제작 전 검토를 거칩니다. 거절된 주문은 전액 환불되며 사유가 알림함으로 전송됩니다.',
             policyNote: '맞춤 제작 상품은 주문 제작 방식으로 단순 변심에 의한 반품이 불가합니다.',
             policyLink: '배송 및 환불 정책',
@@ -427,7 +427,7 @@ export default {
     },
     lang: 'ko',
     title: 'EntropyDrop',
-    subtitle: '오픈소스 제조사',
+    subtitle: 'AI 스킨 스튜디오',
     fontClass: 'font-pixel-hans',
     nav: {
         home: '홈',
@@ -872,8 +872,8 @@ export default {
         requestError: '요청 오류',
         networkError: '네트워크 오류',
         networkConnectFailed: '네트워크 연결에 실패했습니다',
-        paymentUnderMaintenance: '결제 서비스가 현재 점검 중입니다. 잠시 후 다시 시도해 주세요.',
-        paymentUnderMaintenanceBtn: '점검 중'
+        paymentUnderMaintenance: '현재 구매가 중단되었습니다. 상품과 가격은 계속 확인할 수 있습니다.',
+        paymentUnderMaintenanceBtn: '구매 중단'
     },
     placeholder: {
         building: '모듈 개발 중',
@@ -932,7 +932,7 @@ export default {
         creditsRedeemedBadge: 'PRO AI 크레딧',
         creditsRedeemedAmount: '{credits} AI 크레딧',
         creditsRedeemedRefundNote: '취소 시 {credits} AI 크레딧이 계정으로 반환됩니다.',
-        paymentUnderMaintenance: '결제 서비스 점검 중입니다. 현재 주문을 결제할 수 없습니다.',
+        paymentUnderMaintenance: '현재 구매가 중단되었습니다. 상품과 가격은 계속 확인할 수 있습니다.',
         openingPayment: 'Stripe 결제 페이지를 여는 중…',
         popupBlocked: '이 웹사이트의 팝업을 허용한 뒤 다시 시도해 주세요.',
         paymentFailed: '결제를 완료할 수 없습니다. 주문 상태를 확인하고 다시 시도해 주세요.',
@@ -1011,6 +1011,40 @@ Pro 상업적 라이선스는 제6조에 따른 디지털 상업적 라이선스
             },
         ],
     },
+    checkout: {
+        profileFailed: '멤버십 상태를 확인하지 못했습니다. 다시 시도한 후 요금제를 선택하세요.',
+        priceUnavailable: '가격 확인 불가',
+        hold: '결제 확인 대기 중',
+        verify: '결제 상태 조회',
+        verifying: '결제 상태 확인 중…',
+        verifyFailed: '결제를 확인할 수 없습니다. 다시 시도하거나 주문 번호와 함께 고객 지원에 문의하세요.',
+        verifiedAt: '확인 일시',
+        refundedAmount: '환불된 금액',
+        pendingAmount: '환불 대기 금액',
+        disputeLost: '분쟁 결과 결제 취소',
+        readOnly: '이 페이지에서는 가격과 정책만 확인할 수 있으며 결제는 불가능합니다.',
+        intro: '브라우저에서 복셀 캐릭터 스킨을 만들고 편집하세요. 일회성 AI 생성 팩과 기간제 Pro 멤버십을 비교할 수 있습니다.',
+        paused: '현재 구매가 중단되었습니다. 상품과 가격은 계속 확인할 수 있습니다.',
+        checking: '결제 가능 여부 확인 중…',
+        unavailable: '결제 가능 여부를 확인할 수 없습니다. 다시 시도해 주세요.',
+        startFailed: '결제를 시작할 수 없습니다. 다시 시도하기 전에 주문 내역을 확인해 주세요.',
+        loginToConfirm: '결제를 확인하려면 주문에 사용한 계정으로 로그인해 주세요.',
+        cancelled: '결제 화면을 닫았습니다. 주문 내역에서 상태를 확인하세요.',
+        confirming: '결제 확인 중…',
+        pending: '결제를 확인하고 있습니다. 다시 결제하지 마시고 주문 내역에서 최신 상태를 확인해 주세요.',
+        unconfirmed: '결제 내역을 확인할 수 없습니다. 다시 결제하기 전에 계정과 주문 내역을 확인해 주세요.',
+        recheck: '다시 확인',
+        packConfirmed: 'AI 크레딧 {credits}개 결제가 확인되었습니다. 이미 지급된 주문입니다.',
+        figuresPaused: '피규어 키트는 미리 보기만 가능합니다. 실물 주문은 중단되었습니다.',
+        termDays: '{days}일',
+        multiCycleSavings: '31일 이용권을 {cycles}회 따로 구매할 때(총 {regular} USD)보다 {saving} 절약됩니다.',
+        quoteUnavailable: '업그레이드 가격 확인 중…',
+        quoteFailed: '업그레이드 가격을 확인할 수 없습니다.',
+        usageExample: '이미지를 스킨으로 변환하는 {model} 모델은 한 번에 AI 크레딧 {cost}개를 사용합니다. 크레딧 {credits}개로 {count}회 생성할 수 있습니다.',
+        packDelivery: '결제가 확인되면 이 계정에 크레딧이 지급됩니다. 미사용분은 이월되며 현재 만료일이 없습니다. 모델별 사용량은 생성 전에 표시됩니다. 기술적 오류로 생성에 실패한 것이 확인되면 사용한 크레딧을 돌려드립니다.',
+        proDelivery: 'Pro 신규 가입 시 결제 확인 후 첫 크레딧이 지급됩니다. 같은 등급을 연장하면 기존 지급 일정이 유지됩니다.',
+        licenseLimits: '디지털 상업적 이용은 이 계정의 Pro 유효 기간에 생성한 적격 작품으로 제한되며 원본 라이선스와 제3자의 권리를 따라야 합니다. 실물 상품과 출력 파일은 제외됩니다. 크레딧만 구매하면 상업적 이용 권한이 부여되지 않습니다.',
+    },
     pro: {
         title: 'Pro 멤버십',
         benefits: 'Pro 혜택 잠금 해제',
@@ -1020,24 +1054,21 @@ Pro 상업적 라이선스는 제6조에 따른 디지털 상업적 라이선스
         extend: '+{period} 연장',
         recommended: '추천',
         supportText: '지원 및 환불: ',
-        successMessage: 'Pro 멤버십이 업데이트되었습니다! Pro 혜택과 AI 크레딧이 계정에 적용되었습니다.',
+        successMessage: 'Pro 멤버십이 확인되었습니다.',
         upgrade: '남은 {days}일 업그레이드',
         upgradeConfirm: '남은 Pro-Plus {days}일을 {price} USD(Stripe 일회성 결제)로 Pro-Max로 업그레이드하시겠습니까? 만료일은 유지되며 +{credits} AI 크레딧이 즉시 지급되고, 이후 주기마다 +280 AI 크레딧이 지급됩니다.',
-        upgradeFreeFallbackNote: '남은 Pro-Plus 기간이 5일 미만입니다. 새 Pro-Max 멤버십을 구매하면 남은 기간이 무료로 업그레이드되고 새 기간이 합산됩니다.',
+        upgradeFreeFallbackNote: '업그레이드 차액이 최소 결제 금액인 미화 2달러 미만입니다. Pro-Max를 구매하면 남은 기간이 무료로 업그레이드되고 선택한 기간이 추가됩니다.',
         upgradeSummaryNote: '남은 {days}일에 대한 일할 차액 (만료일 유지) · +{credits} AI 크레딧 즉시 지급 · 이후 주기당 +280 AI 크레딧 지급.',
-        billingFootnote: '일회성 결제 · 자동 갱신 없음 · 1개월 31일 기준 (3개월 93일, 1년 372일; 31일마다 보너스 AI 크레딧 지급) · 할인율 및 취소선 가격은 동일한 AI 생성 팩을 직접 구매할 때를 기준으로 산출됩니다 ·',
+        billingFootnote: '31일, 93일 또는 372일을 한 번에 결제합니다. 수동으로 갱신하며 자동 결제되지 않습니다. Pro 크레딧은 31일마다 지급됩니다.',
         activeUntil: '{date}까지 유효 · 수동 갱신 (자동 결제 없음)',
         nextProGrantInfo: '다음 주기 보너스: {date} ({remaining}회 남음)',
         duration1m: '1개월',
         duration3m: '3개월',
         duration1y: '1년',
-        saveBadge: '{percent}% 절약',
         cannotDowngradeNote: '활성화된 Pro-Max 멤버십은 만료 전까지 Pro-Plus로 다운그레이드할 수 없습니다.',
-        paymentUnderMaintenance: '결제 서비스 점검 중입니다. Pro 멤버십 구매가 일시적으로 제한됩니다.',
-        buyCreditsTip: '추가 생성이 필요하신가요? 일회성 AI 생성 팩을 언제든 구매할 수 있습니다.',
-        buyCreditsBtn: 'AI 생성 팩 구매',
-        monthlyCreditsFormulaTitle: '월간 총 AI 크레딧',
-        formulaPrefix: '계산식:',
+        paymentUnderMaintenance: '현재 구매가 중단되었습니다. 상품과 가격은 계속 확인할 수 있습니다.',
+        buyCreditsTip: '요금제를 바꾸지 않고 생성 횟수를 늘릴 수 있습니다.',
+        buyCreditsBtn: 'AI 생성 팩 보기',
         plansData: {
             free: '무료',
             pro_plus: 'Pro-Plus 멤버십',
@@ -1048,7 +1079,7 @@ Pro 상업적 라이선스는 제6조에 따른 디지털 상업적 라이선스
             free: {
                 title: '무료',
                 price: '0',
-                totalCreditsLabel: '월간 AI 크레딧',
+                totalCreditsLabel: '로그인 보상',
                 totalCreditsValue: '10 AI 크레딧',
                 creditFormula: '31일마다 로그인 AI 크레딧 10개',
                 quota: '31일마다 로그인 시 AI 크레딧 10개 수령',
@@ -1062,30 +1093,30 @@ Pro 상업적 라이선스는 제6조에 따른 디지털 상업적 라이선스
             pro_plus: {
                 title: 'Pro-Plus',
                 price: '8',
-                totalCreditsLabel: '월간 AI 크레딧',
-                totalCreditsValue: '100 AI 크레딧',
-                creditFormula: '로그인 10 AI 크레딧 + Pro 보너스 90 AI 크레딧 = 100 AI 크레딧',
+                totalCreditsLabel: '31일마다 지급되는 Pro 혜택',
+                totalCreditsValue: '90 AI 크레딧',
+                creditFormula: '31일마다 로그인하면 AI 크레딧 10개를 별도로 받을 수 있습니다.',
                 quota: '31일 주기마다 추가 90 AI 크레딧 지급',
                 figureRedeem: '',
                 collections: '비공개 컬렉션 지원',
                 private: '비공개 스킨 최대 1,000개',
                 priority: '우선 대기열 적용',
                 experimental: '신규 기능 얼리 액세스',
-                commercial: '멤버십 유효 기간 중 생성된 스킨에 영구 디지털 상업적 라이선스 부여'
+                commercial: 'Pro 유효 기간에 생성한 적격 작품에 영구 디지털 상업적 이용 라이선스가 제공됩니다.'
             },
             pro_max: {
                 title: 'Pro-Max',
                 price: '20',
-                totalCreditsLabel: '월간 AI 크레딧',
-                totalCreditsValue: '290 AI 크레딧',
-                creditFormula: '로그인 10 AI 크레딧 + Pro 보너스 280 AI 크레딧 = 290 AI 크레딧',
+                totalCreditsLabel: '31일마다 지급되는 Pro 혜택',
+                totalCreditsValue: '280 AI 크레딧',
+                creditFormula: '31일마다 로그인하면 AI 크레딧 10개를 별도로 받을 수 있습니다.',
                 quota: '31일 주기마다 추가 280 AI 크레딧 지급',
                 figureRedeem: '',
                 collections: '비공개 컬렉션 지원',
                 private: '비공개 스킨 최대 5,000개',
                 priority: '우선 대기열 적용',
                 experimental: '신규 기능 얼리 액세스',
-                commercial: '멤버십 유효 기간 중 생성된 스킨에 영구 디지털 상업적 라이선스 부여'
+                commercial: 'Pro 유효 기간에 생성한 적격 작품에 영구 디지털 상업적 이용 라이선스가 제공됩니다.'
             }
         }
     },
@@ -1100,7 +1131,7 @@ Pro 상업적 라이선스는 제6조에 따른 디지털 상업적 라이선스
         waitingPayment: '결제 대기 중...',
         purchaseSuccess: 'AI 크레딧이 추가되었습니다!',
         purchaseSuccessMsg: '{credits} AI 크레딧이 계정에 추가되었습니다.',
-        paymentUnderMaintenance: '결제 서비스 점검 중입니다. AI 생성 팩 구매가 일시적으로 제한됩니다.',
+        paymentUnderMaintenance: '현재 구매가 중단되었습니다. 상품과 가격은 계속 확인할 수 있습니다.',
         tableTime: '시간',
         tableType: '유형',
         tableSource: '출처 / 설명',
@@ -1132,8 +1163,8 @@ Pro 상업적 라이선스는 제6조에 따른 디지털 상업적 라이선스
         customAmountLegend: 'AI 생성 팩 선택',
         customAmountRangeError: '이용 가능한 AI 생성 팩을 선택해 주세요.',
         proUpsell: {
-            textFree: 'Pro 멤버십으로 AI 생성 팩을 개별 구매할 때보다 최대 42% 절약하고 디지털 상업적 권리와 추가 혜택도 받으세요.',
-            textActive: 'Pro 멤버십을 연장하여 AI 생성 팩 개별 구매 대비 최대 42% 절약하세요.',
+            textFree: '31일마다 크레딧을 지급하고 적격 작품의 디지털 상업적 이용을 허용하는 Pro 요금제를 비교하세요.',
+            textActive: 'Pro 수동 연장 가격과 크레딧 지급 일정을 확인하세요.',
             ctaFree: 'Pro 멤버십 보기',
             ctaActive: 'Pro 연장 / 업그레이드',
         },
@@ -1151,7 +1182,7 @@ Pro 상업적 라이선스는 제6조에 따른 디지털 상업적 라이선스
         earnMonthlyBtn: '생성 시작하기',
         earnProTitle: 'Pro 멤버십 주기 지급',
         earnProReward: '+90 ~ 280 AI 크레딧 / 31일',
-        earnProDesc: '개인 주기일에 맞춰 31일마다 Pro-Plus는 +90 AI 크레딧, Pro-Max는 +280 AI 크레딧이 지급되며, 우선 생성 대기열과 디지털 상업적 권리도 제공됩니다.',
+        earnProDesc: '31일마다 Pro-Plus는 AI 크레딧 90개, Pro-Max는 280개를 지급합니다. 두 등급 모두 우선 생성과 적격 작품의 디지털 상업적 이용 권한이 포함됩니다.',
         earnProBtn: 'Pro 멤버십 살펴보기',
         earnBugTitle: '버그 제보',
         earnBugReward: '+100 ~ 600 AI 크레딧',
@@ -2227,7 +2258,7 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
             headlineMain: '아이디어에서 멀티버스로.',
             headlineSub: '그리고 현실로.',
             exploreCta: '서비스 살펴보기',
-            quickStartSpace: '복셀 Space 실행',
+            quickStartSpace: '복셀 공간 둘러보기',
             quickStartSkin: 'AI 스킨 생성'
         },
         skinWaterfall: {
@@ -2239,11 +2270,11 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
         loop: {
             tag: '크리에이티브 루프',
             title: '하나로 이어지는 창작 여정',
-            subtitle: '프롬프트에서 샌드박스로, 그리고 책상 위 실물 피규어까지.',
+            subtitle: '참고 이미지로 스킨을 만들고 샌드박스를 탐험하며 피규어를 미리 보세요.',
             step1: {
                 step: '01',
                 title: '아바타 제작',
-                desc: '프롬프트와 참고 이미지로 만드는 이중 레이어 AI 스킨.'
+                desc: '참고 이미지로 이중 레이어 복셀 스킨을 만드세요.'
             },
             step2: {
                 step: '02',
@@ -2252,7 +2283,7 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
             },
             step3: {
                 step: '03',
-                title: '실물로 소장',
+                title: '피규어 미리 보기',
                 desc: '자유롭게 포즈를 잡는 모듈형 관절 피규어.'
             }
         },
@@ -2279,7 +2310,7 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
                     physics: { tag: '물리', title: '강체 역학', badge: '탈것' },
                     protocol: { tag: '프로토콜', title: '에이전트 프로토콜', badge: 'spaceAPI' }
                 },
-                ctaPrimary: '복셀 Space 실행',
+                ctaPrimary: '복셀 공간 둘러보기',
                 ctaSecondary: '가이드 보기'
             },
             figure: {
@@ -2290,9 +2321,9 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
                     tag: '맞춤 제작',
                     title: '관절 피규어 맞춤 제작',
                     desc: '모듈형 3D 프린팅 파츠 + 사전 재단 데칼 + DIY 조립.',
-                    cta: '주문하기'
+                    cta: '키트 미리 보기'
                 },
-                ctaPrimary: '3D 프린팅 피규어',
+                ctaPrimary: '3D 키트 미리 보기',
                 ctaSecondary: '쇼케이스 갤러리'
             }
         },
@@ -2345,14 +2376,14 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
                     title: '링 메가스트럭처 및 절차적 공간',
                     desc: '아바타 구현 · 물리 건축 · 멀티플레이어 샌드박스',
                     imageAlt: '복셀 Space 내 캐릭터 인게임 스크린샷',
-                    ctaText: '복셀 Space 실행'
+                    ctaText: '복셀 공간 둘러보기'
                 },
                 figure: {
                     badge: '피규어',
                     title: '관절 가동 3D 프린팅 DIY 피규어 키트',
                     desc: '3D 프린팅 파츠 + 사전 재단 접착 데칼 · 가동식 DIY 소장품',
                     imageAlt: '관절 가동 3D 프린팅 DIY 복셀 피규어 키트',
-                    ctaText: '3D 프린팅 피규어'
+                    ctaText: '3D 키트 미리 보기'
                 }
             },
             skin: {
@@ -2371,7 +2402,7 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
                 }
             },
             space: {
-                defaultCta: '복셀 Space 실행',
+                defaultCta: '복셀 공간 둘러보기',
                 aether: {
                     title: '에테르 군도',
                     badge: '구름 군도 ➔ 글라이더 비행',
@@ -2392,7 +2423,7 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
                 }
             },
             figure: {
-                defaultCta: '3D 프린팅 피규어',
+                defaultCta: '3D 키트 미리 보기',
                 lineup: {
                     title: '실물 라인업',
                     badge: '풀 라인업 ➔ 관절 가동',

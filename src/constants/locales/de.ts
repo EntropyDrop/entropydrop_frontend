@@ -228,7 +228,7 @@ export default {
             submitting: 'Wird hinzugefügt…',
             buyNow: 'Kaufen',
             buying: 'Warten auf Zahlung…',
-            paymentUnderMaintenance: 'Der Zahlungsdienst befindet sich in Wartung. Der Direktkauf ist vorübergehend nicht verfügbar.',
+            paymentUnderMaintenance: 'Figurenbausätze sind nur als Vorschau verfügbar. Bestellungen physischer Produkte sind ausgesetzt.',
             approval: 'Bezahlte Bestellungen werden vor der Produktion geprüft. Abgelehnte Bestellungen erhalten eine vollständige Rückerstattung samt Begründung in Ihrem Postfach.',
             policyNote: 'Individuell gefertigte Produkte werden auf Bestellung hergestellt und sind bei bloßem Sinneswandel von der Rückgabe ausgeschlossen.',
             policyLink: 'Versand & Rückerstattung',
@@ -427,7 +427,7 @@ export default {
     },
     lang: 'de',
     title: 'EntropyDrop',
-    subtitle: 'Open-Source-Hersteller',
+    subtitle: 'KI-Skin-Studio',
     fontClass: 'font-pixel-hans',
     nav: {
         home: 'Startseite',
@@ -872,8 +872,8 @@ export default {
         requestError: 'Anfragefehler',
         networkError: 'Netzwerkfehler',
         networkConnectFailed: 'Netzwerkverbindung fehlgeschlagen',
-        paymentUnderMaintenance: 'Der Zahlungsdienst befindet sich derzeit in Wartung. Bitte versuchen Sie es später erneut.',
-        paymentUnderMaintenanceBtn: 'In Wartung'
+        paymentUnderMaintenance: 'Käufe sind derzeit ausgesetzt. Produkte und Preise bleiben einsehbar.',
+        paymentUnderMaintenanceBtn: 'Käufe pausiert'
     },
     placeholder: {
         building: 'Modul im Aufbau',
@@ -932,7 +932,7 @@ export default {
         creditsRedeemedBadge: 'PRO AI CREDITS',
         creditsRedeemedAmount: '{credits} AI Credits',
         creditsRedeemedRefundNote: 'Bei einer Stornierung werden {credits} AI Credits Ihrem Konto wieder gutgeschrieben.',
-        paymentUnderMaintenance: 'Der Zahlungsdienst befindet sich in Wartung. Bestellungen können derzeit nicht bezahlt werden.',
+        paymentUnderMaintenance: 'Käufe sind derzeit ausgesetzt. Produkte und Preise bleiben einsehbar.',
         openingPayment: 'Stripe Checkout wird geöffnet…',
         popupBlocked: 'Bitte erlauben Sie Pop-ups für diese Website und versuchen Sie es erneut.',
         paymentFailed: 'Zahlung konnte nicht abgeschlossen werden. Bitte prüfen Sie Ihren Bestellstatus und versuchen Sie es erneut.',
@@ -1011,6 +1011,40 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
             },
         ],
     },
+    checkout: {
+        profileFailed: 'Dein Mitgliedsstatus konnte nicht geprüft werden. Versuche es erneut, bevor du einen Tarif wählst.',
+        priceUnavailable: 'Preis nicht verfügbar',
+        hold: 'Zahlung noch unbestätigt',
+        verify: 'Zahlungsstatus prüfen',
+        verifying: 'Zahlung wird geprüft…',
+        verifyFailed: 'Zahlung konnte nicht geprüft werden. Versuche es erneut oder kontaktiere den Support mit der Bestellnummer.',
+        verifiedAt: 'Geprüft am',
+        refundedAmount: 'Erstattet',
+        pendingAmount: 'Erstattung ausstehend',
+        disputeLost: 'Rückbuchung nach Streitfall',
+        readOnly: 'Auf dieser Seite findest du Preise und Richtlinien. Hier sind keine Zahlungen möglich.',
+        intro: 'Erstelle und bearbeite Skins für Voxel-Figuren im Browser. Vergleiche einmalige KI-Generierungspakete und Pro-Mitgliedschaften mit fester Laufzeit.',
+        paused: 'Käufe sind derzeit ausgesetzt. Produkte und Preise bleiben einsehbar.',
+        checking: 'Zahlungsmöglichkeit wird geprüft…',
+        unavailable: 'Die Verfügbarkeit der Zahlung konnte nicht geprüft werden. Bitte versuche es erneut.',
+        startFailed: 'Der Bezahlvorgang konnte nicht gestartet werden. Prüfe vorher deine Bestellungen.',
+        loginToConfirm: 'Melde dich mit dem Konto der Bestellung an, um die Zahlung zu bestätigen.',
+        cancelled: 'Du hast die Kasse verlassen. Den Status findest du in deinen Bestellungen.',
+        confirming: 'Zahlung wird bestätigt…',
+        pending: 'Die Zahlung wird noch geprüft. Bitte zahle nicht erneut. Den aktuellen Stand findest du in deinen Bestellungen.',
+        unconfirmed: 'Wir konnten diese Zahlung nicht bestätigen. Prüfe Konto und Bestellungen, bevor du erneut zahlst.',
+        recheck: 'Erneut prüfen',
+        packConfirmed: 'Zahlung für {credits} AI Credits bestätigt. Die Gutschrift ist bereits erfolgt.',
+        figuresPaused: 'Figurenbausätze sind nur als Vorschau verfügbar. Bestellungen physischer Produkte sind ausgesetzt.',
+        termDays: '{days} Tage',
+        multiCycleSavings: 'Du sparst {saving} gegenüber {cycles} einzelnen Laufzeiten von 31 Tagen (insgesamt {regular} USD).',
+        quoteUnavailable: 'Upgrade-Preis wird geprüft…',
+        quoteFailed: 'Der Upgrade-Preis konnte nicht bestätigt werden.',
+        usageExample: 'Mit {model} kostet die Umwandlung eines Bildes in einen Skin {cost} AI Credits. Mit {credits} Credits kannst du den Vorgang {count}-mal ausführen.',
+        packDelivery: 'Nach Zahlungsbestätigung werden die Credits diesem Konto gutgeschrieben. Ungenutzte Credits bleiben derzeit ohne Ablaufdatum erhalten. Die Modellkosten siehst du vor der Generierung. Bei einem bestätigten technischen Fehler werden die verbrauchten Credits zurückgebucht.',
+        proDelivery: 'Bei einer neuen Pro-Mitgliedschaft erhältst du die erste Gutschrift nach Zahlungsbestätigung. Verlängerst du denselben Tarif, bleiben die Gutschrifttermine bestehen.',
+        licenseLimits: 'Die digitale kommerzielle Nutzung gilt nur für berechtigte Werke deines aktiven Pro-Kontos und unterliegt den Lizenzen der Quellen und den Rechten Dritter. Physische Waren und Druckdateien sind ausgeschlossen. Der Kauf von Credits allein gewährt keine kommerziellen Rechte.',
+    },
     pro: {
         title: 'Pro-Mitgliedschaft',
         benefits: 'Pro-Vorteile freischalten',
@@ -1020,24 +1054,21 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         extend: 'Um +{period} verlängern',
         recommended: 'EMPFOHLEN',
         supportText: 'Support & Rückerstattung: ',
-        successMessage: 'Pro-Mitgliedschaft aktualisiert! Ihre Pro-Vorteile und AI Credits wurden Ihrem Konto gutgeschrieben.',
+        successMessage: 'Pro-Mitgliedschaft bestätigt.',
         upgrade: 'Verbleibende {days} Tage upgraden',
         upgradeConfirm: 'Ihre verbleibenden {days} Pro-Plus-Tage für {price} USD (einmalig über Stripe) auf Pro-Max upgraden? Ihr Ablaufdatum bleibt unverändert, Sie erhalten sofort +{credits} AI Credits, und künftige Zyklen gewähren jeweils +280 AI Credits.',
-        upgradeFreeFallbackNote: 'Auf Pro-Plus verbleiben weniger als 5 Tage – der Kauf einer neuen Pro-Max-Mitgliedschaft wertet Ihre verbleibenden Tage kostenlos auf und addiert die neue Laufzeit.',
+        upgradeFreeFallbackNote: 'Die Differenz liegt unter dem Mindestbetrag von 2 USD. Beim Kauf von Pro-Max erhältst du für die Restlaufzeit ein kostenloses Upgrade. Die gewählte Laufzeit kommt hinzu.',
         upgradeSummaryNote: 'Anteilige Differenz für {days} verbleibende Tage (Ablaufdatum unverändert) · +{credits} AI Credits sofort · Künftige Zyklen gewähren +280 AI Credits/Zyklus.',
-        billingFootnote: 'Einmalkauf · Keine automatische Verlängerung · 31 Tage pro Monat (93 Tage / 3 Monate, 372 Tage / Jahr; Bonus-AI Credits werden alle 31 Tage gutgeschrieben) · Ersparnis in % und durchgestrichene Preise beziehen sich auf den Direktkauf der entsprechenden KI-Generierungspakete ·',
+        billingFootnote: 'Einmalzahlung für 31, 93 oder 372 Tage. Manuelle Verlängerung ohne automatische Abbuchung. Pro-Credits werden alle 31 Tage gutgeschrieben.',
         activeUntil: 'Aktiv bis {date} · Manuelle Verlängerung (keine automatische Abbuchung)',
         nextProGrantInfo: 'Nächster Zyklusbonus: {date} ({remaining} Zyklen verbleibend)',
         duration1m: '1 Monat',
         duration3m: '3 Monate',
         duration1y: '1 Jahr',
-        saveBadge: '{percent}% sparen',
         cannotDowngradeNote: 'Aktive Pro-Max-Mitgliedschaften können vor Ablauf nicht auf Pro-Plus herabgestuft werden.',
-        paymentUnderMaintenance: 'Der Zahlungsdienst befindet sich in Wartung. Käufe von Pro-Mitgliedschaften sind vorübergehend nicht verfügbar.',
-        buyCreditsTip: 'Benötigen Sie zusätzliche Generierungen? Kaufen Sie jederzeit ein einmaliges KI-Generierungspaket.',
-        buyCreditsBtn: 'KI-Generierungspakete kaufen',
-        monthlyCreditsFormulaTitle: 'Monatliche AI Credits gesamt',
-        formulaPrefix: 'Formel:',
+        paymentUnderMaintenance: 'Käufe sind derzeit ausgesetzt. Produkte und Preise bleiben einsehbar.',
+        buyCreditsTip: 'Mehr Generierungen ohne Tarifwechsel.',
+        buyCreditsBtn: 'KI-Generierungspakete ansehen',
         plansData: {
             free: 'Kostenlos',
             pro_plus: 'Pro-Plus-Mitgliedschaft',
@@ -1048,7 +1079,7 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
             free: {
                 title: 'Kostenlos',
                 price: '0',
-                totalCreditsLabel: 'Monatliche AI Credits',
+                totalCreditsLabel: 'Anmeldebonus',
                 totalCreditsValue: '10 AI Credits',
                 creditFormula: '10 Anmelde-AI Credits alle 31 Tage',
                 quota: 'Alle 31 Tage 10 AI Credits bei der Anmeldung erhalten',
@@ -1062,30 +1093,30 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
             pro_plus: {
                 title: 'Pro-Plus',
                 price: '8',
-                totalCreditsLabel: 'Monatliche AI Credits',
-                totalCreditsValue: '100 AI Credits',
-                creditFormula: '10 Anmelde-AI Credits + 90 Pro-Bonus-AI Credits = 100 AI Credits',
+                totalCreditsLabel: 'Pro-Bonus alle 31 Tage',
+                totalCreditsValue: '90 AI Credits',
+                creditFormula: 'Melde dich alle 31 Tage an, um zusätzlich 10 AI Credits zu erhalten.',
                 quota: 'Zusätzlich 90 AI Credits pro 31-Tage-Zyklus',
                 figureRedeem: '',
                 collections: 'Private Sammlungen unterstützt',
                 private: 'Limit von 1.000 privaten Skins',
                 priority: 'Warteschlange mit hoher Priorität',
                 experimental: 'Vorabzugang zu neuen Funktionen',
-                commercial: 'Während der Mitgliedschaftsdauer generierte Skins erhalten eine dauerhafte digitale kommerzielle Lizenz.'
+                commercial: 'Unbefristete digitale kommerzielle Lizenz für berechtigte Werke, die während der Pro-Mitgliedschaft erstellt wurden.'
             },
             pro_max: {
                 title: 'Pro-Max',
                 price: '20',
-                totalCreditsLabel: 'Monatliche AI Credits',
-                totalCreditsValue: '290 AI Credits',
-                creditFormula: '10 Anmelde-AI Credits + 280 Pro-Bonus-AI Credits = 290 AI Credits',
+                totalCreditsLabel: 'Pro-Bonus alle 31 Tage',
+                totalCreditsValue: '280 AI Credits',
+                creditFormula: 'Melde dich alle 31 Tage an, um zusätzlich 10 AI Credits zu erhalten.',
                 quota: 'Zusätzlich 280 AI Credits pro 31-Tage-Zyklus',
                 figureRedeem: '',
                 collections: 'Private Sammlungen unterstützt',
                 private: 'Limit von 5.000 privaten Skins',
                 priority: 'Warteschlange mit hoher Priorität',
                 experimental: 'Vorabzugang zu neuen Funktionen',
-                commercial: 'Während der Mitgliedschaftsdauer generierte Skins erhalten eine dauerhafte digitale kommerzielle Lizenz.'
+                commercial: 'Unbefristete digitale kommerzielle Lizenz für berechtigte Werke, die während der Pro-Mitgliedschaft erstellt wurden.'
             }
         }
     },
@@ -1100,7 +1131,7 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         waitingPayment: 'Warten auf Zahlung...',
         purchaseSuccess: 'AI Credits gutgeschrieben!',
         purchaseSuccessMsg: '{credits} AI Credits wurden Ihrem Konto gutgeschrieben.',
-        paymentUnderMaintenance: 'Der Zahlungsdienst befindet sich in Wartung. Käufe von KI-Generierungspaketen sind vorübergehend nicht verfügbar.',
+        paymentUnderMaintenance: 'Käufe sind derzeit ausgesetzt. Produkte und Preise bleiben einsehbar.',
         tableTime: 'Zeitpunkt',
         tableType: 'Typ',
         tableSource: 'Quelle / Beschreibung',
@@ -1132,8 +1163,8 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         customAmountLegend: 'KI-Generierungspaket wählen',
         customAmountRangeError: 'Bitte wählen Sie eines der verfügbaren KI-Generierungspakete aus.',
         proUpsell: {
-            textFree: 'Sparen Sie mit der Pro-Mitgliedschaft bis zu 42 % gegenüber dem Kauf von KI-Generierungspaketen – inkl. digitaler kommerzieller Rechte & Vorteile.',
-            textActive: 'Verlängern Sie Ihre Pro-Mitgliedschaft und sparen Sie bis zu 42 % gegenüber dem Direktkauf von KI-Generierungspaketen.',
+            textFree: 'Vergleiche Pro-Tarife mit Gutschrift alle 31 Tage und digitalen kommerziellen Rechten für berechtigte Werke.',
+            textActive: 'Sieh dir Preise und Gutschrifttermine für die manuelle Pro-Verlängerung an.',
             ctaFree: 'Pro-Mitgliedschaft ansehen',
             ctaActive: 'Pro verlängern / upgraden',
         },
@@ -1151,7 +1182,7 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         earnMonthlyBtn: 'Generierung starten',
         earnProTitle: 'Zyklus-Gutschriften der Pro-Mitgliedschaft',
         earnProReward: '+90 ~ 280 AI Credits / 31 Tage',
-        earnProDesc: 'Pro-Plus-Mitgliedschaften gewähren alle 31 Tage +90 AI Credits; Pro-Max-Mitgliedschaften gewähren alle 31 Tage +280 AI Credits an Ihrem persönlichen Zyklusdatum, plus Prioritätswarteschlange für Generierungen und digitale kommerzielle Rechte.',
+        earnProDesc: 'Alle 31 Tage gibt es bei Pro-Plus 90 AI Credits und bei Pro-Max 280. Beide bieten bevorzugte Generierung und digitale kommerzielle Rechte für berechtigte Werke.',
         earnProBtn: 'Pro-Mitgliedschaft entdecken',
         earnBugTitle: 'Fehlerbericht',
         earnBugReward: '+100 ~ 600 AI Credits',
@@ -2227,7 +2258,7 @@ E-Mail: support@entropydrop.com`
             headlineMain: 'Von der Idee ins Multiversum.',
             headlineSub: 'Und dann in die Realität.',
             exploreCta: 'Dienste entdecken',
-            quickStartSpace: 'Voxel Space starten',
+            quickStartSpace: 'Voxel Space erkunden',
             quickStartSkin: 'KI-Skin generieren'
         },
         skinWaterfall: {
@@ -2239,11 +2270,11 @@ E-Mail: support@entropydrop.com`
         loop: {
             tag: 'DER KREATIVE KREISLAUF',
             title: 'Eine durchgängige kreative Reise',
-            subtitle: 'Vom Prompt in die Sandbox und bis zur physischen Schreibtischfigur.',
+            subtitle: 'Vom Referenzbild zum Skin, zur Sandbox und zur Figurenvorschau.',
             step1: {
                 step: '01',
                 title: 'Avatar erschaffen',
-                desc: 'Zweischichtige KI-Skins aus Prompts & Referenzbildern.'
+                desc: 'Erstelle aus einem Bild einen zweilagigen Voxel-Skin.'
             },
             step2: {
                 step: '02',
@@ -2252,7 +2283,7 @@ E-Mail: support@entropydrop.com`
             },
             step3: {
                 step: '03',
-                title: 'In Händen halten',
+                title: 'Figur ansehen',
                 desc: 'Modulare Gelenkfiguren mit beweglichen Gliedmaßen.'
             }
         },
@@ -2279,7 +2310,7 @@ E-Mail: support@entropydrop.com`
                     physics: { tag: 'PHYSIK', title: 'Starrkörperdynamik', badge: 'Fahrzeuge' },
                     protocol: { tag: 'PROTOKOLL', title: 'Agenten-Protokoll', badge: 'spaceAPI' }
                 },
-                ctaPrimary: 'Voxel Space starten',
+                ctaPrimary: 'Voxel Space erkunden',
                 ctaSecondary: 'Anleitung ansehen'
             },
             figure: {
@@ -2290,9 +2321,9 @@ E-Mail: support@entropydrop.com`
                     tag: 'MASSANFERTIGUNG',
                     title: 'Individuelle Gelenkfiguren',
                     desc: 'Modulare 3D-gedruckte Teile + vorgestanzte Sticker + DIY-Montage.',
-                    cta: 'Bestellen'
+                    cta: 'Bausatz ansehen'
                 },
-                ctaPrimary: 'Figur 3D-drucken',
+                ctaPrimary: '3D-Bausätze ansehen',
                 ctaSecondary: 'Galerie ansehen'
             }
         },
@@ -2345,14 +2376,14 @@ E-Mail: support@entropydrop.com`
                     title: 'Ring-Megastruktur & Prozeduraler Raum',
                     desc: 'Eigener Avatar · Physik-Bauen · Mehrspieler-Sandbox',
                     imageAlt: 'In-Game-Screenshot eines Charakters in Voxel Space',
-                    ctaText: 'Voxel Space starten'
+                    ctaText: 'Voxel Space erkunden'
                 },
                 figure: {
                     badge: 'Figur',
                     title: 'Bewegliche 3D-gedruckte DIY-Figurenbausätze',
                     desc: '3D-gedruckte Teile + vorgestanzte Klebesticker · Bewegliches DIY-Sammlerstück',
                     imageAlt: 'Bewegliche 3D-gedruckte DIY-Voxel-Figurenbausätze',
-                    ctaText: 'Figur 3D-drucken'
+                    ctaText: '3D-Bausätze ansehen'
                 }
             },
             skin: {
@@ -2371,7 +2402,7 @@ E-Mail: support@entropydrop.com`
                 }
             },
             space: {
-                defaultCta: 'Voxel Space starten',
+                defaultCta: 'Voxel Space erkunden',
                 aether: {
                     title: 'Aether Archipelago',
                     badge: 'Wolkenarchipel ➔ Gleitflug',
@@ -2392,7 +2423,7 @@ E-Mail: support@entropydrop.com`
                 }
             },
             figure: {
-                defaultCta: 'Figur 3D-drucken',
+                defaultCta: '3D-Bausätze ansehen',
                 lineup: {
                     title: 'Physisches Lineup',
                     badge: 'Komplettes Lineup ➔ Beweglich',

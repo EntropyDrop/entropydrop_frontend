@@ -2,7 +2,7 @@ import { PageContainer } from '../components/PageContainer';
 import { Footer } from '../components/Footer';
 import { Icon } from '@iconify/react'
 import { type LangData } from '../constants/lang'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { SEO } from '../components/SEO';
 
 interface PublicPageProps {
@@ -35,7 +35,6 @@ export function PublicPage({ current }: PublicPageProps) {
     const { section } = useParams<{ section?: string }>();
     const activeSection = section || 'about';
     const data = current.public_page;
-    const navigate = useNavigate();
     const roadmapModules: readonly RoadmapModule[] = data.roadmap.modules;
     const articles: readonly ArticleItem[] = data.articles.list;
     const activeStatuses = data.roadmap?.activeStatuses || [];
@@ -98,9 +97,9 @@ export function PublicPage({ current }: PublicPageProps) {
                                 className="bg-white/5 border border-white/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-white/10 transition-all cursor-pointer group hover:border-green-500/20"
                             >
                                 <div className="flex flex-col gap-1">
-                                    <h4 className={`text-base font-bold text-white group-hover:text-green-400 transition-colors ${current.fontClass}`}>
+                                    <h2 className={`text-base font-bold text-white group-hover:text-green-400 transition-colors ${current.fontClass}`}>
                                         {article.title}
-                                    </h4>
+                                    </h2>
                                     <p className={`text-white/50 text-sm leading-relaxed ${current.fontClass}`}>
                                         {article.summary}
                                     </p>
@@ -127,16 +126,16 @@ export function PublicPage({ current }: PublicPageProps) {
                     <div className="flex flex-col gap-6 shrink-0">
                         {/* Introduction (Company) */}
                         <div className="bg-white/5 border border-white/10 p-6 flex flex-col gap-4 hover:bg-white/10 transition-all group relative overflow-hidden">
-                            <div className="absolute top-0 right-0 w-32 h-32 bg-green-500/5 blur-3xl -mr-16 -mt-16 group-hover:bg-green-500/10 transition-colors" />
+                            <div aria-hidden="true" className="pointer-events-none absolute top-0 right-0 w-32 h-32 bg-green-500/5 blur-3xl group-hover:bg-green-500/10 transition-colors" />
                             <div className="flex items-center gap-3 text-green-500 border-b border-white/5 pb-3">
                                 <Icon icon="pixelarticons:buildings" className="text-2xl" />
-                                <h3 className={`text-base font-bold m-0 ${current.fontClass}`}>{data.introduction.title}</h3>
+                                <h2 className={`text-base font-bold m-0 ${current.fontClass}`}>{data.introduction.title}</h2>
                             </div>
                             <div className="flex flex-col gap-4 flex-1">
                                 <div className="flex flex-col gap-1">
-                                    <h4 className={`text-xl font-bold text-white m-0 ${current.fontClass}`}>
+                                    <h3 className={`text-xl font-bold text-white m-0 ${current.fontClass}`}>
                                         {data.introduction.company}
-                                    </h4>
+                                    </h3>
                                     <p className={`text-xs text-white/45 m-0 ${current.fontClass}`}>
                                         {data.introduction.jurisdiction}
                                     </p>
@@ -219,10 +218,10 @@ export function PublicPage({ current }: PublicPageProps) {
 
                     {/* Roadmap Section */}
                     <div className="border-t border-white/10 pt-6 flex flex-col gap-4 shrink-0">
-                        <h3 className={`text-white/80 text-base m-0 flex items-center gap-2 font-bold ${current.fontClass}`}>
+                        <h2 className={`text-white/80 text-base m-0 flex items-center gap-2 font-bold ${current.fontClass}`}>
                             <Icon icon="pixelarticons:chart-add" className="text-lg text-green-500" />
                             {data.roadmap.title}
-                        </h3>
+                        </h2>
 
                         <div className="flex flex-col gap-8">
                             {roadmapModules.map((module, mIndex) => (
@@ -235,35 +234,24 @@ export function PublicPage({ current }: PublicPageProps) {
                                                     className={`${module.iconColor || 'text-green-500/60'} text-sm ${module.icon === 'pixelarticons:heart' ? 'animate-pulse' : ''}`}
                                                 />
                                             )}
-                                            <h4 className={`text-sm font-bold ${module.iconColor ? `${module.iconColor}/80` : 'text-green-500/60'} uppercase tracking-widest ${current.fontClass}`}>
+                                            <h3 className={`text-sm font-bold ${module.iconColor ? `${module.iconColor}/80` : 'text-green-500/60'} uppercase tracking-widest ${current.fontClass}`}>
                                                 {module.title}
-                                            </h4>
+                                            </h3>
                                         </div>
                                         <div className="flex-1 h-px bg-white/5" />
                                     </div>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                                         {module.items.map((item, iIndex) => {
                                             const link = item.link;
                                             const isClickable = !!link;
                                             const isExternalLink = typeof link === 'string' && /^https?:\/\//.test(link);
                                             const statusStyle = getStatusStyle(item.status);
-                                            const handleItemClick = () => {
-                                                if (!link) return;
-                                                if (isExternalLink) {
-                                                    window.open(link, '_blank', 'noopener,noreferrer');
-                                                    return;
-                                                }
-                                                navigate(link);
-                                            };
-
-                                            return (
+                                            const card = (
                                                 <div
-                                                    key={iIndex}
-                                                    onClick={handleItemClick}
                                                     className={`bg-white/5 border border-white/10 p-4 flex flex-col gap-2 transition-all group h-full ${isClickable ? 'cursor-pointer hover:bg-white/10 hover:border-green-500/40' : 'cursor-default hover:bg-white/10 hover:border-green-500/20'}`}
                                                 >
-                                                    <div className="flex justify-between items-center border-b border-white/5 pb-1.5">
-                                                        <span className={`text-sm text-white/30 uppercase ${current.fontClass}`}>
+                                                    <div className="flex flex-wrap gap-1 justify-between items-center border-b border-white/5 pb-1.5 [overflow-wrap:anywhere]">
+                                                        <span className={`text-sm text-white/70 uppercase ${current.fontClass}`}>
                                                             {module.title.split(' ')[0]}
                                                         </span>
                                                         <div className="flex items-center gap-1.5">
@@ -283,7 +271,11 @@ export function PublicPage({ current }: PublicPageProps) {
                                                         {item.desc}
                                                     </p>
                                                 </div>
-                                            );
+                                            )
+                                            if (!link) return <div key={iIndex}>{card}</div>
+                                            return isExternalLink
+                                                ? <a key={iIndex} href={link} target="_blank" rel="noopener noreferrer" className="no-underline">{card}</a>
+                                                : <Link key={iIndex} to={link} className="no-underline">{card}</Link>
                                         })}
                                     </div>
                                 </div>

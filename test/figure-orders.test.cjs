@@ -3,6 +3,8 @@ const kitSpecifications = require('./fixtures/kit-specifications.json');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const vm = require('node:vm');
+const { MemoryRouter, useLocation } = require('react-router-dom');
+const checkoutWindow = require('./fixtures/checkout-window.cjs');
 const { build } = require('esbuild');
 const { JSDOM } = require('jsdom');
 const initialDOM = new JSDOM('<div></div>');
@@ -15,7 +17,7 @@ const compiled = build({
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic', supported: { 'dynamic-import': false },
     external: ['react', 'react/jsx-runtime', 'react-dom', 'react-router-dom', '@iconify/react'],
     plugins: [{ name: 'order-boundaries', setup(build) {
-        build.onResolve({ filter: /\/components\/(Skin2DImg|Skin3DModal|Footer)$|\/utils\/api$|\/hooks\/useAuthSession$|\/print\/FigureOrderPreviewModal$/ }, args => ({ path: args.path, external: true }));
+        build.onResolve({ filter: /\/components\/(Skin2DImg|Skin3DModal|Footer)$|(?:\/utils|\.)\/api$|\/utils\/orderReceipt$|\/hooks\/useAuthSession$|\/print\/FigureOrderPreviewModal$/ }, args => ({ path: args.path, external: true }));
     } }],
 }).then(result => result.outputFiles[0].text);
 
@@ -24,31 +26,32 @@ async function fixture(check, options = {}) {
     const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
     global.window = dom.window; global.document = dom.window.document; global.IS_REACT_ACT_ENVIRONMENT = true;
     const requests = [];
-    const events = [], timers = new Map();
+    const redirects = [], receipts = [];
     let session = 'account-a';
-    const popup = { closed: false, document: { title: '', body: { textContent: '' } }, location: { href: '' }, close() { this.closed = true; } };
-    dom.window.open = (...args) => { events.push({ type: 'open', args }); return options.popupBlocked ? null : popup; };
-    dom.window.setInterval = callback => { const id = timers.size + 1; timers.set(id, callback); return id; };
-    dom.window.clearInterval = id => timers.delete(id);
-    const navigate = () => {};
+    let location;
     const items = Array.from({ length: 3 }, (_, i) => ({ id: `kit-${i}`, refer_log_id: 'skin-a', skin_url: `/snapshot-${i}.png`, model_type: 'Cute DIY Kit', price: 40, kit_specifications_snapshot: kitSpecifications }));
     const legacy = { id: 'legacy', refer_log_id: 'skin-b', skin_url: '/legacy.png', model_type: 'Figure10cm', price: 60 };
     const order = { id: 'order-quantity', order_type: 'print', status: 'pending_payment', price: 180, total_price: 180, shipping_fee: 10, created_at: '2026-10-09T00:00:00Z', items: [...items, legacy], address: options.address, shipping_source: 'address_book', ...options.order };
     const module = { exports: {} };
-    vm.runInNewContext(await compiled, { module, exports: module.exports, console, AbortController, URL, Event: dom.window.Event, document, window: dom.window,
+    vm.runInNewContext(await compiled, { module, exports: module.exports, console, AbortController, URL, URLSearchParams, setTimeout, clearTimeout, Event: dom.window.Event,
+        document, window: checkoutWindow(dom.window, redirects),
         require(name) {
             if (name === '@iconify/react') return { Icon: () => null };
+            if (name.endsWith('/utils/orderReceipt')) return {
+                createOrderReceipt: async data => ({ save: filename => receipts.push({ data, filename }) }),
+            };
             if (name.endsWith('/components/Footer')) return { Footer: () => null };
             if (name.endsWith('/hooks/useAuthSession')) return { useAuthSession: () => session };
-            if (name.endsWith('/utils/api')) return { apiResponseJson: response => response.json(), apiFetch: async (url, init = {}) => {
+            if (name.endsWith('/utils/api') || name === './api') return { apiResponseJson: response => response.json(), apiFetch: async (url, init = {}) => {
                 requests.push({ url, ...init });
-                events.push({ type: 'request', url });
-                if (url === '/api/orders/payment-status') {
-                    return { ok: true, status: 200, json: async () => ({ payment_enabled: true }) };
+                if (url === '/api/orders/payment/status') {
+                    return { ok: !options.statusFail, status: options.statusFail ? 503 : 200,
+                        json: async () => options.payment ?? { payment_enabled: true, figure_orders_enabled: true } };
                 }
+                if (url.endsWith('/payment-status')) return { ok: !options.verifyError, json: async () => options.verified };
                 if (url.endsWith('/create-checkout-session')) {
                     if (options.createDeferred) return options.createDeferred;
-                    return { ok: !options.createError, status: options.createError ? 500 : 200, json: async () => options.createError ? { detail: 'Checkout unavailable' } : { id: 'cs_test_order_1', status: options.stripeStatus || 'open', checkout_url: 'https://checkout.stripe.com/c/pay/cs_test_order_1' } };
+                    return { ok: !options.createError, status: options.createError ? 500 : 200, json: async () => options.createError ? { detail: 'Checkout unavailable' } : { id: 'cs_test_order_1', status: options.stripeStatus || 'open', checkout_url: options.url ?? 'https://checkout.stripe.com/c/pay/cs_test_order_1' } };
                 }
                 if (url.endsWith('/pay')) {
                     if (options.captureError && !init.skipGlobalError) {
@@ -65,19 +68,23 @@ async function fixture(check, options = {}) {
             if (name.endsWith('/components/Skin2DImg')) return { Skin2DImg: ({ src, cuteMode = false }) => React.createElement('img', { src, 'data-cute': String(cuteMode) }) };
             if (name.endsWith('/components/Skin3DModal')) return { Skin3DModal: ({ isOpen, textureUrl }) => isOpen ? React.createElement('div', { 'data-preview': 'legacy' }, textureUrl) : null };
             if (name.endsWith('/print/FigureOrderPreviewModal')) return { FigureOrderPreviewModal: ({ textureUrl, modelType, onClose }) => React.createElement('div', { 'data-preview': 'figure', 'data-model': modelType }, textureUrl, React.createElement('button', { onClick: onClose }, 'Close preview')) };
-            if (name === 'react-router-dom') return { useNavigate: () => navigate, useSearchParams: () => [new URLSearchParams()], Link: ({ to, children, ...props }) => React.createElement('a', { href: to, ...props }, children) };
             return require(name);
         },
     });
     const root = createRoot(document.getElementById('root'));
     const { OrdersPage, groupOrderItems, en } = module.exports;
+    function Screen() {
+        location = useLocation();
+        return React.createElement(OrdersPage, { current: en });
+    }
+    const render = () => root.render(React.createElement(MemoryRouter,
+        { initialEntries: ['/skin/orders' + (options.query || '')] }, React.createElement(Screen)));
     const button = label => Array.from(document.querySelectorAll('button')).find(el => el.textContent === label || el.textContent.startsWith(`${label} · `) || el.getAttribute('aria-label') === label);
     const click = el => React.act(async () => { assert.ok(el); el.click(); });
     try {
-        await React.act(async () => root.render(React.createElement(OrdersPage, { current: en })));
-        await check({ requests, items, en, button, click, groupOrderItems, popup, events, timers,
-            tick: () => React.act(async () => { for (const callback of Array.from(timers.values())) callback(); }),
-            changeSession: next => React.act(async () => { session = next; root.render(React.createElement(OrdersPage, { current: en })); }),
+        await React.act(async () => render());
+        await check({ requests, items, en, button, click, groupOrderItems, redirects, receipts, search: () => location.search,
+            changeSession: next => React.act(async () => { session = next; render(); }),
             unmount: () => React.act(async () => root.unmount()),
             renderDetails: item => React.act(async () => root.render(React.createElement(module.exports.OrderKitDetails, { item, current: en }))) });
     } finally {
@@ -105,116 +112,108 @@ test('orders show the complete saved shipping address including country and post
     }
 }, { address: { recipient_name: 'Alex Example', country: 'US', state: 'CA', city: 'San Jose', detail_address: 'Example street', zip_code: '95131', phone: '+1 4085550123' } }));
 
-test('Pay Now opens Stripe Checkout immediately, then confirms payment once and refreshes the order', async () => fixture(async e => {
-    e.events.length = 0;
-    await e.click(e.button(e.en.orders.payNow));
-    assert.equal(e.events[0].type, 'open', 'popup must open within the click, before the API request');
-    assert.equal(e.events[1].url, '/api/orders/order-quantity/create-checkout-session');
-    const creation = e.requests.find(request => request.url.endsWith('/create-checkout-session'));
-    assert.equal(JSON.parse(creation.body).return_url, 'http://localhost/credits?payment_redirect=1');
-    assert.equal(e.popup.location.href, 'https://checkout.stripe.com/c/pay/cs_test_order_1');
-    assert.equal(e.button(e.en.credits.waitingPayment).disabled, true);
-    assert.equal(e.button(e.en.orders.removeOne).disabled, true);
-    assert.equal(e.button(e.en.orders.cancelOrder).disabled, true);
-    assert.equal(e.button(e.en.figurePrint.commissionOrder.title).disabled, true);
-    assert.equal(e.requests.some(request => request.url.endsWith('/stripe/config') || request.url.endsWith('/pay')), false);
-    e.popup.closed = true;
-    await e.tick(); await e.tick();
-    const captures = e.requests.filter(request => request.url.endsWith('/pay'));
-    assert.equal(captures.length, 1);
-    assert.equal(JSON.parse(captures[0].body).session_id, 'cs_test_order_1');
-    assert.ok(document.body.textContent.includes(e.en.modal.paySuccess));
-    assert.equal(e.requests.filter(request => request.url.startsWith('/api/orders?')).length, 2);
-    assert.equal(e.button(e.en.orders.payNow), undefined);
-    assert.equal(e.button(e.en.figurePrint.commissionOrder.title), undefined);
-    assert.equal(e.timers.size, 0);
+test('Pay Now redirects in the same tab once and waits for the return before confirming', async () => fixture(async e => {
+    const button = e.button(e.en.orders.payNow);
+    await React.act(async () => { button.click(); button.click(); });
+    const requests = e.requests.filter(r => r.method === 'POST');
+    assert.deepEqual(requests.map(r => r.url), ['/api/orders/order-quantity/create-checkout-session']);
+    assert.equal(JSON.parse(requests[0].body).return_url, 'http://localhost/skin/orders');
+    assert.deepEqual(e.redirects, ['https://checkout.stripe.com/c/pay/cs_test_order_1']);
+    for (const label of [e.en.credits.waitingPayment, e.en.orders.removeOne, e.en.orders.cancelOrder, e.en.figurePrint.commissionOrder.title]) {
+        assert.equal(e.button(label).disabled, true, label);
+    }
 }));
 
-test('a blocked popup creates no Stripe checkout session and leaves Pay Now enabled', async () => fixture(async e => {
-    await e.click(e.button(e.en.orders.payNow));
-    assert.ok(document.body.textContent.includes(e.en.orders.popupBlocked));
-    assert.equal(e.requests.some(request => request.method === 'POST'), false);
-    assert.equal(e.button(e.en.orders.payNow).disabled, false);
-}, { popupBlocked: true }));
+for (const options of [{ statusFail: true }, { payment: {} }, { payment: { payment_enabled: true } },
+    { payment: { payment_enabled: false, figure_orders_enabled: true } },
+    { payment: { payment_enabled: true, figure_orders_enabled: false } }]) {
+    test(`closed or incomplete status protects historical carts ${JSON.stringify(options)}`, async () => fixture(async e => {
+        assert.equal(e.button(e.en.orders.payNow), undefined);
+        const disabled = e.button(e.en.common.paymentUnderMaintenanceBtn);
+        assert.equal(disabled.disabled, true);
+        await e.click(disabled);
+        assert.equal(e.button(e.en.figurePrint.commissionOrder.title).disabled, true);
+        assert.equal(e.button(e.en.orders.cancelOrder).disabled, false);
+        assert.equal(e.requests.some(r => r.method === 'POST'), false);
+        assert.deepEqual(e.redirects, []);
+    }, options));
+}
 
-test('cancelling checkout keeps the order unpaid without displaying a false success or error', async () => fixture(async e => {
-    const errors = [];
-    window.addEventListener('global-error', event => errors.push(event.detail));
-    await e.click(e.button(e.en.orders.payNow));
-    e.popup.closed = true; await e.tick();
-    assert.equal(e.button(e.en.orders.payNow).disabled, false);
-    assert.equal(document.body.textContent.includes(e.en.modal.paySuccess), false);
-    assert.equal(document.body.textContent.includes(e.en.orders.paymentFailed), false);
-    assert.deepEqual(errors, [], 'cancellation must not trigger the shared API error dialog');
-}, { captureError: 'Stripe payment is not completed' }));
-
-test('checkout creation failure closes the empty popup and permits retry', async () => fixture(async e => {
-    await e.click(e.button(e.en.orders.payNow));
-    assert.equal(e.popup.closed, true);
-    assert.equal(e.timers.size, 0);
-    assert.ok(document.body.textContent.includes('Checkout unavailable'));
-    assert.equal(e.button(e.en.orders.payNow).disabled, false);
-}, { createError: true }));
-
-test('confirmation failures are shown without marking the order paid', async () => fixture(async e => {
-    await e.click(e.button(e.en.orders.payNow));
-    e.popup.closed = true; await e.tick();
-    assert.ok(document.body.textContent.includes('Stripe amount mismatch'));
-    assert.equal(document.body.textContent.includes(e.en.modal.paySuccess), false);
-    assert.equal(e.button(e.en.orders.payNow).disabled, false);
-}, { captureError: 'Stripe amount mismatch' }));
-
-test('an already paid Stripe session is confirmed directly without opening Checkout again', async () => fixture(async e => {
-    await e.click(e.button(e.en.orders.payNow));
-    assert.equal(e.popup.location.href, '');
-    assert.equal(e.popup.closed, true);
-    assert.equal(e.requests.filter(request => request.url.endsWith('/pay')).length, 1);
+const query = '?keep=1&order_id=order-quantity&session_id=cs_test_order_1';
+test('a paid return can finish when new sales are paused, then removes only checkout fields', async () => fixture(async e => {
+    const confirm = e.requests.filter(r => r.method === 'POST');
+    assert.deepEqual(confirm.map(r => r.url), ['/api/orders/order-quantity/pay']);
+    assert.equal(JSON.parse(confirm[0].body).session_id, 'cs_test_order_1');
+    assert.equal(e.search(), '?keep=1');
     assert.ok(document.body.textContent.includes(e.en.modal.paySuccess));
-}, { stripeStatus: 'PAID' }));
+    assert.equal(e.requests.filter(r => r.url.startsWith('/api/orders?')).length, 2);
+    assert.equal(e.button(e.en.orders.payNow), undefined);
+    assert.equal(e.button(e.en.figurePrint.commissionOrder.title), undefined);
+}, { query, payment: { payment_enabled: false } }));
 
-test('a confirmation retry resumes the pending Stripe session without creating another session', async () => {
-    const options = { captureError: 'Payment confirmation pending; retry without creating another order' };
+test('cancelled Checkout returns to an unpaid order without capturing or showing an error', async () => fixture(async e => {
+    assert.equal(e.search(), '');
+    assert.equal(e.button(e.en.orders.payNow).disabled, false);
+    assert.ok(document.body.textContent.includes(e.en.checkout.cancelled));
+    assert.equal(document.body.textContent.includes(e.en.modal.paySuccess), false);
+    assert.equal(e.requests.some(r => r.method === 'POST'), false);
+    assert.equal(document.querySelector('[role=alert]'), null);
+}, { query: '?checkout_cancelled=1&order_id=order-quantity' }));
+
+for (const options of [{ createError: true }, { url: 'https://shop.test/example' }]) {
+    test(`checkout creation fails without a redirect and permits retry ${JSON.stringify(options)}`, async () => fixture(async e => {
+        await e.click(e.button(e.en.orders.payNow));
+        assert.deepEqual(e.redirects, []);
+        assert.ok(document.body.textContent.includes(e.en.checkout.startFailed));
+        assert.equal(e.button(e.en.orders.payNow).disabled, false);
+        assert.equal(e.requests.filter(r => r.method === 'POST').length, 1);
+    }, options));
+}
+
+test('unconfirmed payment preserves the session, prevents duplicate checkout and retries the same payment', async () => {
+    const options = { query, captureError: 'Stripe amount mismatch' };
     await fixture(async e => {
-        await e.click(e.button(e.en.orders.payNow));
-        e.popup.closed = true; await e.tick();
-        assert.ok(document.body.textContent.includes(options.captureError));
-        await e.click(e.button(e.en.modal.confirm));
+        assert.ok(document.body.textContent.includes(e.en.checkout.unconfirmed));
+        assert.equal(document.body.textContent.includes(e.en.modal.paySuccess), false);
+        assert.equal(e.search(), query);
+        assert.equal(e.button(e.en.checkout.hold).disabled, true);
         options.captureError = null;
-        options.stripeStatus = 'CAPTURE_PENDING';
-        e.popup.closed = false;
-        e.popup.location.href = '';
-        await e.click(e.button(e.en.orders.payNow));
-        assert.equal(e.popup.location.href, '');
-        assert.equal(e.popup.closed, true);
-        const captures = e.requests.filter(request => request.url.endsWith('/pay'));
+        await e.click(e.button(e.en.checkout.recheck));
+        const captures = e.requests.filter(r => r.method === 'POST');
         assert.equal(captures.length, 2);
-        assert.ok(captures.every(request => JSON.parse(request.body).session_id === 'cs_test_order_1'));
+        assert.ok(captures.every(r => r.url.endsWith('/pay') && r.skipGlobalError && JSON.parse(r.body).session_id === 'cs_test_order_1'));
         assert.ok(document.body.textContent.includes(e.en.modal.paySuccess));
+        assert.deepEqual(e.redirects, []);
     }, options);
 });
 
-test('switching accounts closes checkout and stops confirmation polling', async () => fixture(async e => {
-    await e.click(e.button(e.en.orders.payNow));
-    await e.changeSession('account-b'); await e.tick();
-    assert.equal(e.popup.closed, true);
-    assert.equal(e.timers.size, 0);
-    assert.equal(e.requests.some(request => request.url.endsWith('/pay')), false);
-    assert.equal(e.button(e.en.orders.payNow).disabled, false);
-}));
-
-test('leaving the page during initialization aborts the request and ignores its late response', async () => {
-    let resolve;
-    const createDeferred = new Promise(done => { resolve = done; });
-    await fixture(async e => {
+for (const stripeStatus of ['PAID', 'CAPTURE_PENDING']) {
+    test(`${stripeStatus} reuses the existing session without opening another checkout`, async () => fixture(async e => {
         await e.click(e.button(e.en.orders.payNow));
-        await e.unmount();
-        assert.equal(e.popup.closed, true);
-        assert.equal(e.requests.find(request => request.url.endsWith('/create-checkout-session')).signal.aborted, true);
-        await React.act(async () => resolve({ ok: true, json: async () => ({ id: 'cs_late', checkout_url: 'https://checkout.stripe.com/c/pay/cs_late' }) }));
-        assert.equal(e.popup.location.href, '');
-        assert.equal(e.timers.size, 0);
-    }, { createDeferred });
-});
+        assert.deepEqual(e.redirects, []);
+        assert.equal(e.requests.filter(r => r.url.endsWith('/pay')).length, 1);
+        assert.ok(document.body.textContent.includes(e.en.modal.paySuccess));
+    }, { stripeStatus }));
+}
+
+for (const leave of ['account change', 'unmount', 'payment pause']) {
+    test(`${leave} aborts order initialization and ignores its late response`, async () => {
+        let resolve;
+        const createDeferred = new Promise(done => { resolve = done; });
+        await fixture(async e => {
+            await e.click(e.button(e.en.orders.payNow));
+            if (leave === 'unmount') await e.unmount();
+            else if (leave === 'payment pause') {
+                await React.act(async () => window.dispatchEvent(new window.CustomEvent('payment-status-updated', { detail: false })));
+                assert.equal(e.button(e.en.common.paymentUnderMaintenanceBtn).disabled, true);
+            } else await e.changeSession('account-b');
+            assert.equal(e.requests.find(r => r.url.endsWith('/create-checkout-session')).signal.aborted, true);
+            await React.act(async () => resolve({ ok: true, json: async () => ({ id: 'cs_late', checkout_url: 'https://checkout.stripe.com/c/pay/cs_late' }) }));
+            assert.deepEqual(e.redirects, []);
+            assert.equal(e.requests.some(r => r.url.endsWith('/pay')), false);
+        }, { createDeferred });
+    });
+}
 
 test('different source skins, models and historical prices never share a quantity', async () => fixture(async e => {
     const groups = e.groupOrderItems([...e.items, { ...e.items[0], id: 'old-price', price: 30 }, { ...e.items[0], id: 'other-skin', refer_log_id: 'skin-b' }, { ...e.items[0], id: 'other-model', model_type: 'Figure10cm' }, { ...e.items[0], id: 'unknown-a', refer_log_id: null }, { ...e.items[0], id: 'unknown-b', refer_log_id: null }]);
@@ -315,3 +314,76 @@ for (const [name, item, model] of [
     assert.ok(preview.textContent.includes('/saved-order-skin.png'));
     if (model) assert.equal(preview.dataset.model, model);
 }, { order: { items: [{ id: 'preview-kit', model_type: 'Cute DIY Kit', price: 30, skin_url: '/saved-order-skin.png', ...item }] } }));
+
+const creditOrder = {
+    id: 'credit:charge1', order_type: 'credits', credits: 50, status: 'paid', total_price: 5,
+    stripe_checkout_session_id: 'cs_1', stripe_payment_intent_id: 'pi_1', items: [],
+};
+const checked = {
+    order_id: creditOrder.id, status: 'partially_refunded', dispute: null, checked_at: '2026-12-18T10:00:00Z',
+    total_cents: 500, refunded_cents: 150, pending_cents: 0, stripe_payment_intent_id: 'pi_1',
+};
+function receiptButton(label) {
+    return [...document.querySelectorAll('button')].find(b => b.textContent.startsWith(label));
+}
+
+test('credit receipt and order history show the same verified partial refund and original amount', async () => fixture(async e => {
+    await e.click(receiptButton(e.en.checkout.verify));
+    assert.ok(document.body.textContent.includes(e.en.orders.partiallyRefunded));
+    assert.ok(document.body.textContent.includes('$1.50 USD'));
+    await e.click(receiptButton(e.en.orders.receipt.download));
+    assert.equal(e.receipts.length, 1);
+    assert.equal(e.receipts[0].data.refunded, 1.5);
+    assert.equal(e.receipts[0].data.total, 5);
+    assert.equal(e.receipts[0].data.checkedAt, checked.checked_at);
+    assert.equal(e.receipts[0].data.status, e.en.orders.partiallyRefunded);
+    assert.ok(e.requests.filter(r => r.url.endsWith('/payment-status')).every(r =>
+        r.url === '/api/orders/credit%3Acharge1/payment-status' && r.auth === 'required' && r.cache === 'no-store'));
+    assert.equal(e.requests.some(r => r.method === 'POST'), false);
+}, { order: creditOrder, verified: checked, payment: { payment_enabled: false } }));
+
+for (const dispute of ['open', 'lost']) {
+    test(`a ${dispute} dispute replaces the paid badge and labels the original receipt amount`, async () => fixture(async e => {
+        await e.click(receiptButton(e.en.checkout.verify));
+        const message = dispute === 'open' ? e.en.orders.statuses.disputed : e.en.checkout.disputeLost;
+        assert.ok(document.body.textContent.includes(message));
+        assert.equal([...document.querySelectorAll('span')].some(el => el.textContent === e.en.orders.statuses.paid), false);
+        assert.equal(document.querySelector('a[href^="mailto:support@entropydrop.com?"]'), null);
+        await e.click(receiptButton(e.en.orders.receipt.download));
+        assert.equal(e.receipts[0].data.status, message);
+        assert.equal(e.receipts[0].data.showOriginalAmount, true);
+        assert.equal(e.receipts[0].data.refunded, 0);
+    }, { order: creditOrder, verified: { ...checked, status: 'paid', refunded_cents: 0, dispute } }));
+}
+
+for (const [label, fields] of [
+    ['full', { status: 'refunded', refunded_cents: 500 }],
+    ['pending', { status: 'refund_pending', pending_cents: 350 }],
+    ['disputed', { dispute: 'open' }],
+    ['reversed', { dispute: 'lost' }],
+]) {
+    test(`${label} payment is accurately labeled on the Pro receipt and has no duplicate refund link`, async () => fixture(async e => {
+        await e.click(receiptButton(e.en.orders.receipt.download));
+        assert.equal(e.receipts.length, 1);
+        const receipt = e.receipts[0].data;
+        assert.equal(receipt.total, 5);
+        assert.equal(receipt.refunded, (fields.refunded_cents ?? 150) / 100);
+        assert.equal(receipt.pending, (fields.pending_cents ?? 0) / 100);
+        if (fields.dispute) assert.equal(receipt.status, fields.dispute === 'open' ? e.en.orders.statuses.disputed : e.en.checkout.disputeLost);
+        assert.equal(document.querySelector('a[href^="mailto:support@entropydrop.com?"]'), null);
+    }, { order: { ...creditOrder, id: 'membership', order_type: 'subscription', items: [{ id: 'pro', price: 5, model_type: 'pro-plus' }] },
+        verified: { ...checked, ...fields, order_id: 'membership' } }));
+}
+
+for (const [label, fields] of [
+    ['wrong order', { order_id: 'another' }], ['different total', { total_cents: 1000 }],
+    ['wrong payment', { stripe_payment_intent_id: 'pi_other' }], ['inconsistent refund', { refunded_cents: 501 }],
+    ['incomplete status', { status: 'paid' }],
+]) {
+    test(`${label} cannot replace an existing order or produce a receipt`, async () => fixture(async e => {
+        await e.click(receiptButton(e.en.orders.receipt.download));
+        assert.equal(e.receipts.length, 0);
+        assert.ok(document.body.textContent.includes(e.en.checkout.verifyFailed));
+        assert.equal(document.body.textContent.includes(e.en.orders.partiallyRefunded), false);
+    }, { order: creditOrder, verified: { ...checked, ...fields } }));
+}

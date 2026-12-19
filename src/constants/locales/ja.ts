@@ -228,7 +228,7 @@ export default {
             submitting: 'カートに追加中…',
             buyNow: '購入する',
             buying: '決済完了を待っています…',
-            paymentUnderMaintenance: '決済サービスはメンテナンス中のため、即時購入を一時的にご利用いただけません。',
+            paymentUnderMaintenance: 'フィギュアキットはプレビューのみです。実物の注文受付は休止中です。',
             approval: 'お支払い済みの注文は製作前に審査されます。却下された場合は全額返金され、理由がサイト内受信箱に届きます。',
             policyNote: 'カスタム製品は受注生産のため、お客様都合による返品はお受けできません。',
             policyLink: '配送・返金ポリシー',
@@ -427,7 +427,7 @@ export default {
     },
     lang: 'ja',
     title: 'EntropyDrop',
-    subtitle: 'オープンソース・マニュファクチャラー',
+    subtitle: 'AI スキン工房',
     fontClass: 'font-pixel-hans',
     nav: {
         home: 'ホーム',
@@ -872,8 +872,8 @@ export default {
         requestError: 'リクエストエラー',
         networkError: 'ネットワークエラー',
         networkConnectFailed: 'ネットワーク接続に失敗しました',
-        paymentUnderMaintenance: '決済サービスは現在メンテナンス中です。しばらくしてからもう一度お試しください。',
-        paymentUnderMaintenanceBtn: 'メンテナンス中'
+        paymentUnderMaintenance: '現在、購入は休止中です。商品と価格はご覧いただけます。',
+        paymentUnderMaintenanceBtn: '購入休止中'
     },
     placeholder: {
         building: 'このモジュールは開発中です',
@@ -932,7 +932,7 @@ export default {
         creditsRedeemedBadge: 'PRO AI クレジット',
         creditsRedeemedAmount: '{credits} AI クレジット',
         creditsRedeemedRefundNote: 'キャンセルすると {credits} AI クレジットがアカウントに返還されます。',
-        paymentUnderMaintenance: '決済サービスはメンテナンス中のため、現在注文のお支払いはできません。',
+        paymentUnderMaintenance: '現在、購入は休止中です。商品と価格はご覧いただけます。',
         openingPayment: 'Stripe Checkout を開いています…',
         popupBlocked: 'このサイトのポップアップを許可してからもう一度お試しください。',
         paymentFailed: '決済を完了できませんでした。注文ステータスをご確認のうえ、もう一度お試しください。',
@@ -1011,6 +1011,40 @@ Pro 商用ライセンスは第 6 条に定めるデジタル商用ライセン�
             },
         ],
     },
+    checkout: {
+        profileFailed: '会員情報を確認できませんでした。もう一度試してからプランを選択してください。',
+        priceUnavailable: '料金を確認できません',
+        hold: 'お支払いは未確認です',
+        verify: '決済状況を確認',
+        verifying: '決済状況を確認中…',
+        verifyFailed: '決済を確認できませんでした。再試行するか、注文番号を添えてお問い合わせください。',
+        verifiedAt: '確認日時',
+        refundedAmount: '返金済み額',
+        pendingAmount: '返金処理中の額',
+        disputeLost: '異議申し立てにより決済取消',
+        readOnly: 'このページは料金とポリシーの閲覧専用です。決済はできません。',
+        intro: 'ブラウザでボクセルキャラクターのスキンを作成・編集できます。買い切りの AI 生成パックと期間制の Pro メンバーシップを比較できます。',
+        paused: '現在、購入は休止中です。商品と価格はご覧いただけます。',
+        checking: '決済の利用状況を確認中…',
+        unavailable: '決済の利用状況を確認できませんでした。もう一度お試しください。',
+        startFailed: '決済を開始できませんでした。再試行の前に注文履歴をご確認ください。',
+        loginToConfirm: 'お支払いを確認するには、注文時のアカウントでログインしてください。',
+        cancelled: '決済画面を閉じました。注文履歴で状況をご確認ください。',
+        confirming: 'お支払いを確認中…',
+        pending: 'お支払いを確認しています。再度支払わず、注文履歴で最新の状況をご確認ください。',
+        unconfirmed: 'お支払いを確認できませんでした。再度支払う前に、アカウントと注文履歴をご確認ください。',
+        recheck: 'もう一度確認',
+        packConfirmed: '{credits} AI クレジットのお支払いを確認しました。すでに付与済みです。',
+        figuresPaused: 'フィギュアキットはプレビューのみです。実物の注文受付は休止中です。',
+        termDays: '{days} 日間',
+        multiCycleSavings: '31 日間のプランを {cycles} 回購入する場合（合計 {regular} USD）より {saving} お得です。',
+        quoteUnavailable: 'アップグレード料金を確認中…',
+        quoteFailed: 'アップグレード料金を確認できませんでした。',
+        usageExample: '画像からスキンを生成するモデル {model} では、1 回につき {cost} AI クレジットを使用します。{credits} クレジットで {count} 回生成できます。',
+        packDelivery: 'お支払いの確認後、このアカウントに付与されます。未使用分は繰り越され、現在は有効期限がありません。使用量はモデルごとに異なり、生成前に表示されます。技術的な障害による生成失敗が確認された場合は使用分をお戻しします。',
+        proDelivery: 'Pro の新規購入時は、お支払いの確認後に初回分を付与します。同じプランの延長では付与日が変わりません。',
+        licenseLimits: 'デジタル商用利用は、このアカウントの Pro 有効期間中に生成した対象作品に限られ、素材のライセンスと第三者の権利に従います。実物商品と印刷用ファイルは対象外です。クレジットの購入だけでは商用利用権は付与されません。',
+    },
     pro: {
         title: 'Pro メンバーシップ',
         benefits: 'Pro 特典をアンロック',
@@ -1020,24 +1054,21 @@ Pro 商用ライセンスは第 6 条に定めるデジタル商用ライセン�
         extend: '+{period}延長',
         recommended: 'おすすめ',
         supportText: 'サポート＆返金：',
-        successMessage: 'Pro メンバーシップが更新されました！Pro 特典と AI クレジットがアカウントに適用されました。',
+        successMessage: 'Pro メンバーシップを確認しました。',
         upgrade: '残り {days} 日分をアップグレード',
         upgradeConfirm: '残りの Pro-Plus {days} 日分を {price} USD（Stripe による 1 回払い）で Pro-Max にアップグレードしますか？有効期限は変わらず、即座に +{credits} AI クレジットが付与され、今後の各周期では毎回 +280 AI クレジットが付与されます。',
-        upgradeFreeFallbackNote: 'Pro-Plus の残日数が 5 日未満です。新しく Pro-Max メンバーシップを購入すると、残日数が無料でアップグレードされ、新しい期間が加算されます。',
+        upgradeFreeFallbackNote: '差額が最低決済額の 2 米ドル未満です。Pro-Max を購入すると、残りの日数が無料でアップグレードされ、選択した期間が加算されます。',
         upgradeSummaryNote: '残り {days} 日分の日割り差額（有効期限変更なし）・即時 +{credits} AI クレジット付与・次回以降の周期は毎回 +280 AI クレジット付与。',
-        billingFootnote: '買い切り購入・自動更新なし・1 か月あたり 31 日間（3 か月 93 日間、1 年 372 日間、ボーナス AI クレジットは 31 日ごとに付与）・割引率および打ち消し線価格は同等の AI 生成パックを直接購入した場合との比較に基づきます・',
+        billingFootnote: '31 日、93 日、372 日分のいずれかを一括でお支払いください。手動更新のみで、自動課金はありません。Pro 特典は 31 日ごとに付与されます。',
         activeUntil: '{date} まで有効・手動更新（自動課金なし）',
         nextProGrantInfo: '次回の周期ボーナス：{date}（残り {remaining} 周期）',
         duration1m: '1 か月',
         duration3m: '3 か月',
         duration1y: '1 年',
-        saveBadge: '{percent}% お得',
         cannotDowngradeNote: '有効な Pro-Max メンバーシップは、有効期限が切れるまで Pro-Plus にダウングレードできません。',
-        paymentUnderMaintenance: '決済サービスはメンテナンス中のため、Pro メンバーシップの購入を一時的にご利用いただけません。',
-        buyCreditsTip: '追加の生成が必要ですか？買い切りの AI 生成パックをいつでも購入できます。',
-        buyCreditsBtn: 'AI 生成パックを購入',
-        monthlyCreditsFormulaTitle: '月間合計 AI クレジット',
-        formulaPrefix: '内訳：',
+        paymentUnderMaintenance: '現在、購入は休止中です。商品と価格はご覧いただけます。',
+        buyCreditsTip: 'プランを変更せずに生成回数を追加できます。',
+        buyCreditsBtn: 'AI 生成パックを見る',
         plansData: {
             free: '無料プラン',
             pro_plus: 'Pro-Plus メンバーシップ',
@@ -1048,7 +1079,7 @@ Pro 商用ライセンスは第 6 条に定めるデジタル商用ライセン�
             free: {
                 title: '無料プラン',
                 price: '0',
-                totalCreditsLabel: '月間 AI クレジット',
+                totalCreditsLabel: 'ログイン特典',
                 totalCreditsValue: '10 AI クレジット',
                 creditFormula: '31 日ごとのログインで 10 AI クレジット',
                 quota: '31 日ごとのログイン時に 10 AI クレジット獲得',
@@ -1062,30 +1093,30 @@ Pro 商用ライセンスは第 6 条に定めるデジタル商用ライセン�
             pro_plus: {
                 title: 'Pro-Plus',
                 price: '8',
-                totalCreditsLabel: '月間 AI クレジット',
-                totalCreditsValue: '100 AI クレジット',
-                creditFormula: 'ログイン 10 AI クレジット + Pro ボーナス 90 AI クレジット = 100 AI クレジット',
+                totalCreditsLabel: '31 日ごとの Pro 特典',
+                totalCreditsValue: '90 AI クレジット',
+                creditFormula: '31 日ごとのログインで別途 10 AI クレジットを受け取れます。',
                 quota: '31 日周期ごとに追加 90 AI クレジットを獲得',
                 figureRedeem: '',
                 collections: '非公開コレクション対応',
                 private: '非公開スキン最大 1,000 件',
                 priority: '高優先度キュー',
                 experimental: '新機能への早期アクセス',
-                commercial: 'メンバーシップ有効期間中に生成されたスキンは永続的なデジタル商用ライセンスを付与。'
+                commercial: 'Pro 有効期間中に生成した対象作品には無期限のデジタル商用ライセンスが付与されます。'
             },
             pro_max: {
                 title: 'Pro-Max',
                 price: '20',
-                totalCreditsLabel: '月間 AI クレジット',
-                totalCreditsValue: '290 AI クレジット',
-                creditFormula: 'ログイン 10 AI クレジット + Pro ボーナス 280 AI クレジット = 290 AI クレジット',
+                totalCreditsLabel: '31 日ごとの Pro 特典',
+                totalCreditsValue: '280 AI クレジット',
+                creditFormula: '31 日ごとのログインで別途 10 AI クレジットを受け取れます。',
                 quota: '31 日周期ごとに追加 280 AI クレジットを獲得',
                 figureRedeem: '',
                 collections: '非公開コレクション対応',
                 private: '非公開スキン最大 5,000 件',
                 priority: '高優先度キュー',
                 experimental: '新機能への早期アクセス',
-                commercial: 'メンバーシップ有効期間中に生成されたスキンは永続的なデジタル商用ライセンスを付与。'
+                commercial: 'Pro 有効期間中に生成した対象作品には無期限のデジタル商用ライセンスが付与されます。'
             }
         }
     },
@@ -1100,7 +1131,7 @@ Pro 商用ライセンスは第 6 条に定めるデジタル商用ライセン�
         waitingPayment: '決済完了を待っています…',
         purchaseSuccess: 'AI クレジットを追加しました！',
         purchaseSuccessMsg: 'アカウントに {credits} AI クレジットが追加されました。',
-        paymentUnderMaintenance: '決済サービスはメンテナンス中のため、AI 生成パックの購入を一時的にご利用いただけません。',
+        paymentUnderMaintenance: '現在、購入は休止中です。商品と価格はご覧いただけます。',
         tableTime: '日時',
         tableType: '種別',
         tableSource: '出典／内容',
@@ -1132,8 +1163,8 @@ Pro 商用ライセンスは第 6 条に定めるデジタル商用ライセン�
         customAmountLegend: 'AI 生成パックを選択',
         customAmountRangeError: '利用可能な AI 生成パックを選択してください。',
         proUpsell: {
-            textFree: 'Pro メンバーシップなら AI 生成パックを個別購入するより最大 42% お得。さらにデジタル商用権と特典付き。',
-            textActive: 'Pro メンバーシップを延長すると、AI 生成パックの個別購入より最大 42% お得になります。',
+            textFree: '31 日ごとのクレジット付与と対象作品のデジタル商用利用権を含む Pro プランを比較できます。',
+            textActive: 'Pro の手動延長の価格とクレジット付与日をご確認ください。',
             ctaFree: 'Pro メンバーシップを見る',
             ctaActive: 'Pro を延長／アップグレード',
         },
@@ -1151,7 +1182,7 @@ Pro 商用ライセンスは第 6 条に定めるデジタル商用ライセン�
         earnMonthlyBtn: '生成を始める',
         earnProTitle: 'Pro メンバーシップ周期付与',
         earnProReward: '+90 〜 280 AI クレジット / 31 日',
-        earnProDesc: '個人の周期日に合わせて 31 日ごとに、Pro-Plus では +90 AI クレジット、Pro-Max では +280 AI クレジットが付与されます。さらに優先生成キューとデジタル商用権も利用できます。',
+        earnProDesc: '31 日ごとに Pro-Plus は 90、Pro-Max は 280 AI クレジットを付与します。どちらも優先生成と対象作品のデジタル商用利用権が含まれます。',
         earnProBtn: 'Pro メンバーシップを見る',
         earnBugTitle: 'バグ報告',
         earnBugReward: '+100 〜 600 AI クレジット',
@@ -2227,7 +2258,7 @@ Space API キーは現在のページセッション内にのみ保持され、l
             headlineMain: 'アイデアからマルチバースへ。',
             headlineSub: 'そして現実の手元へ。',
             exploreCta: 'サービスを見る',
-            quickStartSpace: 'ボクセル空間を起動',
+            quickStartSpace: 'ボクセル空間を見る',
             quickStartSkin: 'AI スキンを生成'
         },
         skinWaterfall: {
@@ -2239,11 +2270,11 @@ Space API キーは現在のページセッション内にのみ保持され、l
         loop: {
             tag: 'クリエイティブループ',
             title: 'ひとつにつながる創作体験',
-            subtitle: 'プロンプトからサンドボックス空間、そしてデスクに飾れる実物フィギュアまで。',
+            subtitle: '参考画像からスキンを作り、サンドボックスやフィギュアのプレビューで楽しめます。',
             step1: {
                 step: '01',
                 title: 'アバターを創る',
-                desc: 'プロンプトと参考画像から二層構造の AI スキンを生成。'
+                desc: '参考画像から 2 層構造のボクセルスキンを生成します。'
             },
             step2: {
                 step: '02',
@@ -2252,7 +2283,7 @@ Space API キーは現在のページセッション内にのみ保持され、l
             },
             step3: {
                 step: '03',
-                title: '現実に手に取る',
+                title: 'フィギュアを見る',
                 desc: '関節が動くモジュラー式のカスタムフィギュア。'
             }
         },
@@ -2279,7 +2310,7 @@ Space API キーは現在のページセッション内にのみ保持され、l
                     physics: { tag: '物理演算', title: '剛体ダイナミクス', badge: 'ビークル' },
                     protocol: { tag: 'プロトコル', title: 'エージェントプロトコル', badge: 'spaceAPI' }
                 },
-                ctaPrimary: 'ボクセル空間を起動',
+                ctaPrimary: 'ボクセル空間を見る',
                 ctaSecondary: 'ガイドを見る'
             },
             figure: {
@@ -2290,9 +2321,9 @@ Space API キーは現在のページセッション内にのみ保持され、l
                     tag: 'カスタムクラフト',
                     title: '可動フィギュア・カスタマイズ',
                     desc: 'モジュラー 3Dプリントパーツ + カット済みデカール + DIY 組み立て。',
-                    cta: '注文する'
+                    cta: 'キットを見る'
                 },
-                ctaPrimary: 'フィギュアを 3Dプリント',
+                ctaPrimary: '3D キットを見る',
                 ctaSecondary: 'ショーケースギャラリー'
             }
         },
@@ -2345,14 +2376,14 @@ Space API キーは現在のページセッション内にのみ保持され、l
                     title: 'リング状巨大構造物＆プロシージャル空間',
                     desc: 'アバター憑依・物理建築・マルチプレイヤーサンドボックス',
                     imageAlt: 'ボクセル空間内のキャラクターゲームスクリーンショット',
-                    ctaText: 'ボクセル空間を起動'
+                    ctaText: 'ボクセル空間を見る'
                 },
                 figure: {
                     badge: 'フィギュア',
                     title: '可動式 3Dプリント DIY フィギュアキット',
                     desc: '3Dプリントパーツ + カット済み粘着デカール・可動 DIY コレクタブル',
                     imageAlt: '可動式 3Dプリント DIY ボクセルフィギュアキット',
-                    ctaText: 'フィギュアを 3Dプリント'
+                    ctaText: '3D キットを見る'
                 }
             },
             skin: {
@@ -2371,7 +2402,7 @@ Space API キーは現在のページセッション内にのみ保持され、l
                 }
             },
             space: {
-                defaultCta: 'ボクセル空間を起動',
+                defaultCta: 'ボクセル空間を見る',
                 aether: {
                     title: 'エーテル群島',
                     badge: '雲海の群島 ➔ グライダー飛行',
@@ -2392,7 +2423,7 @@ Space API キーは現在のページセッション内にのみ保持され、l
                 }
             },
             figure: {
-                defaultCta: 'フィギュアを 3Dプリント',
+                defaultCta: '3D キットを見る',
                 lineup: {
                     title: 'フィジカル・ラインナップ',
                     badge: 'フルラインナップ ➔ フル可動',

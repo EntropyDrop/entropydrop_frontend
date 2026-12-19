@@ -22,7 +22,7 @@ test('Monitor looks up the recipient and submits a future Pro Plus expiry in UTC
     });
     const { window } = new JSDOM('<div id="root"></div>');
     const requests = [];
-    const target = { email: 'target@example.com', username: 'Target Player' };
+    const target = { email: 'target@example.com', username: 'Target Player', pro_level: 'free', is_pro: false, pro_expires_at: null, pro_credit_grants_remaining: 0 };
     const api = {
         apiResponseJson: response => response.json(),
         async apiFetch(url, { method, body }) {
@@ -31,8 +31,8 @@ test('Monitor looks up the recipient and submits a future Pro Plus expiry in UTC
             if (url === '/api/monitor/users/lookup' && payload.email.toLowerCase() === target.email) {
                 return Response.json(target);
             }
-            if (url === '/api/monitor/users/gift-pro-plus' && payload.email === target.email) {
-                return Response.json({ email: target.email, expires_at: payload.expires_at });
+            if (url === '/api/monitor/users/membership' && payload.email === target.email) {
+                return Response.json({ ...target, is_pro: true, pro_level: payload.pro_level, pro_expires_at: payload.expires_at });
             }
             return Response.json({ detail: 'User not found' }, { status: 404 });
         },
@@ -51,10 +51,10 @@ test('Monitor looks up the recipient and submits a future Pro Plus expiry in UTC
     const root = require('react-dom/client').createRoot(node);
     const input = name => node.querySelector(`input[name="${name}"]`);
     const enter = (field, value) => React.act(() => {
-        input(field).value = value;
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input(field), value);
         input(field).dispatchEvent(new window.Event('input', { bubbles: true }));
     });
-    const submit = field => React.act(() => input(field).form.querySelector('button').click());
+    const submit = field => React.act(() => input(field).form.querySelector('button[type="submit"]').click());
     let statsRefreshes = 0;
 
     try {
@@ -81,11 +81,11 @@ test('Monitor looks up the recipient and submits a future Pro Plus expiry in UTC
         await enter('expires_at', `${year}-06-15T16:30`);
         await submit('expires_at');
         assert.deepEqual(requests.at(-1), {
-            url: '/api/monitor/users/gift-pro-plus',
+            url: '/api/monitor/users/membership',
             method: 'POST',
-            payload: { email: target.email, expires_at: new Date(year, 5, 15, 16, 30).toISOString() },
+            payload: { email: target.email, pro_level: 'pro-plus', clear_pending_grants: false, expires_at: new Date(year, 5, 15, 16, 30).toISOString() },
         });
-        assert.match(node.textContent, /已向 target@example\.com 赠送 Pro Plus/);
+        assert.match(node.textContent, /已将 target@example\.com 的会员设置为 Pro-Plus/);
         assert.equal(statsRefreshes, 1);
 
         await enter('email', 'changed@example.com');

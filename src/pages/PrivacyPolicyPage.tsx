@@ -10,9 +10,10 @@ export function PrivacyPolicyPage({ current }: PrivacyPolicyPageProps) {
 
     return (
         <div className="fixed inset-0 overflow-y-auto bg-white">
+            <title>{data.title}</title>
             <PolicyBrandHeader current={current} />
-            <div className="text-black p-6 sm:p-16 max-w-4xl mx-auto font-sans leading-relaxed pb-32">
-                <h1 className="text-4xl font-black mb-12 tracking-tight">
+            <main className="text-black [overflow-wrap:anywhere] p-6 sm:p-16 max-w-4xl mx-auto font-sans leading-relaxed pb-32">
+                <h1 className="text-[clamp(1.375rem,6.5vw,2.25rem)] sm:text-4xl hyphens-auto text-balance font-black mb-12 tracking-tight">
                     {data.title}
                 </h1>
 
@@ -31,7 +32,7 @@ export function PrivacyPolicyPage({ current }: PrivacyPolicyPageProps) {
                     <p>© {new Date().getFullYear()} EntropyDrop LLC • All Rights Reserved</p>
                     <p className="mt-2 italic">{data.lastUpdatedLabel}: {data.lastUpdated}</p>
                 </footer>
-            </div>
+            </main>
         </div>
     );
 }

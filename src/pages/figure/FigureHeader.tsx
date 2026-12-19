@@ -41,9 +41,9 @@ export function FigureHeader({
                     <span className={`bg-[#3c8527] text-white text-[9px] px-2 py-0.5 font-bold uppercase tracking-wider ${current.fontClass}`}>3D Print</span>
                     <span className={`text-white/40 text-[10px] ${current.fontClass}`}>v1.2.0-beta</span>
                 </div>
-                <h2 className={`text-lg sm:text-2xl font-extrabold text-white leading-tight ${current.fontClass}`} style={{ textShadow: '1px 1px 0px #000' }}>
+                <h1 className={`text-lg sm:text-2xl font-extrabold text-white leading-tight ${current.fontClass}`} style={{ textShadow: '1px 1px 0px #000' }}>
                     {current.figureForum.title}
-                </h2>
+                </h1>
                 <p className={`text-xs text-white/50 mt-1 max-w-2xl ${current.fontClass}`}>
                     {current.figureForum.subtitle}
                 </p>

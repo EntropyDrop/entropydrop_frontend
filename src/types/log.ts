@@ -14,6 +14,7 @@ export interface SkinLicense {
     commercial_licensee_user_id: string | null
 }
 export interface GenerationLogItem extends GenerationLogItemBrief {
+    user_id?: number | string | null
     result_render_2d?: string
     name: string
     mode: 'aigc_text_to_skin' | 'aigc_image_to_skin' | 'aigc_image_edit_to_skin' | 'human_edit' | 'human_upload'

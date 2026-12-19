@@ -298,7 +298,7 @@ function blenderShiftBuToWorld(shift: Vec3Tuple, out: THREE.Vector3): THREE.Vect
 }
 
 /** 100% grounded on the 3D print build plate (zero unnatural mid-air levitation). */
-export function evaluateStd10AirZUnits(_frame: number): number {
+export function evaluateStd10AirZUnits(): number {
     return 0
 }
 

@@ -5,7 +5,10 @@ export interface OrderReceipt {
     orderId: string
     paidAt?: string | null
     status: string
-    refund: boolean
+    showOriginalAmount: boolean
+    checkedAt?: string
+    refunded?: number
+    pending?: number
     isPhysical?: boolean
     stripeSessionId?: string | null
     stripePaymentIntentId?: string | null
@@ -87,6 +90,10 @@ export async function createOrderReceipt(receipt: OrderReceipt, current: LangDat
 
     pageHeader()
     detailsRow(labels.paymentStatus, receipt.status)
+    const checked = receipt.checkedAt && paymentTime(receipt.checkedAt)
+    if (checked) detailsRow(current.checkout.verifiedAt, checked)
+    if (receipt.refunded) detailsRow(current.checkout.refundedAmount, money(receipt.refunded))
+    if (receipt.pending) detailsRow(current.checkout.pendingAmount, money(receipt.pending))
     const paidAt = receipt.paidAt && paymentTime(receipt.paidAt)
     if (paidAt) detailsRow(current.orders.payTime, paidAt)
     detailsRow(labels.paymentMethod, 'Stripe')
@@ -128,7 +135,7 @@ export async function createOrderReceipt(receipt: OrderReceipt, current: LangDat
     if (receipt.discount) totalRow(labels.discount, `-${money(receipt.discount)}`)
     y += 4
     pdf.setFontSize(13).setTextColor('#18241b')
-    totalRow(receipt.refund ? labels.originalPayment : labels.totalPaid, money(receipt.total))
+    totalRow(receipt.showOriginalAmount ? labels.originalPayment : labels.totalPaid, money(receipt.total))
 
     const pages = pdf.getNumberOfPages()
     for (let page = 1; page <= pages; page++) {

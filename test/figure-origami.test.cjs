@@ -1121,17 +1121,17 @@ for (const lang of ['zh', 'en']) {
         const source = { id: 'skin123', name: 'Paper Knight', publisher: 'CraftMaker', publisherId: 'm1', parentId: '', publicLicense: 'CC BY-NC 4.0', isPublic: true };
         await withOrigamiPage({ lang, source }, async env => {
             assert.equal(env.node.querySelector('input[type="file"]'), null);
-            assert.equal(env.node.textContent.includes(env.current.figurePrint.commissionIntro), true, 'header shows commission intro');
+            assert.equal(env.node.textContent.includes(env.current.checkout.figuresPaused), true, 'header describes preview-only figure kits');
             const commissionBtn = env.button(env.current.figurePrint.commission);
             assert.ok(commissionBtn, 'header shows Order a Figure Kit button');
             assert.equal(commissionBtn.getAttribute('aria-disabled'), 'true', 'Order a Figure Kit button is aria-disabled on origami page');
-            assert.equal(commissionBtn.disabled, false, 'Order a Figure Kit button stays focusable so assistive tech can read the coming-soon reason');
+            assert.equal(commissionBtn.disabled, false, 'Order a Figure Kit button stays focusable so assistive tech can read the pause reason');
             assert.equal(commissionBtn.textContent, env.current.figurePrint.commission, 'disabled button omits price');
             const reasonId = commissionBtn.getAttribute('aria-describedby');
             assert.ok(reasonId, 'coming-soon button references a visible reason via aria-describedby');
             const reasonEl = document.getElementById(reasonId);
             assert.ok(reasonEl, 'aria-describedby target exists on origami page');
-            assert.equal(reasonEl.textContent, env.current.figurePrint.commissionComingSoon);
+            assert.equal(reasonEl.textContent, env.current.common.paymentUnderMaintenanceBtn);
             const clickEvent = new window.MouseEvent('click', { bubbles: true, cancelable: true });
             await React.act(async () => { commissionBtn.dispatchEvent(clickEvent); });
             assert.equal(clickEvent.defaultPrevented, true, 'clicking coming-soon button is prevented on origami page');
@@ -1231,7 +1231,7 @@ for (const lang of ['zh', 'en']) {
             await env.finish();
             const cuteCommissionBtn = env.button(env.current.figurePrint.commission);
             assert.equal(cuteCommissionBtn.getAttribute('aria-disabled'), 'true', 'Order a Figure Kit stays aria-disabled even for PAPER-CUTE-10cm on origami page');
-            assert.equal(document.getElementById(cuteCommissionBtn.getAttribute('aria-describedby')).textContent, env.current.figurePrint.commissionComingSoon);
+            assert.equal(document.getElementById(cuteCommissionBtn.getAttribute('aria-describedby')).textContent, env.current.common.paymentUnderMaintenanceBtn);
             const cuteSingleTabs = Array.from(env.node.querySelectorAll('[role="tab"]'));
             assert.deepEqual(
                 cuteSingleTabs.map(el => el.textContent),

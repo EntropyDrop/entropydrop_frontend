@@ -228,7 +228,7 @@ export default {
             submitting: '正在加入購物車…',
             buyNow: '購買',
             buying: '等待付款…',
-            paymentUnderMaintenance: '付款服務維護中，暫不支援直接付款。',
+            paymentUnderMaintenance: '實體公仔套件僅供預覽，暫不接單。',
             approval: '付款後進行人工審核，審核通過才會生產。未通過的訂單將全額退款，並透過站內訊息告知原因。',
             policyNote: '訂製商品依訂單製作，不支援因改變主意而退貨。',
             policyLink: '配送與退款',
@@ -427,7 +427,7 @@ export default {
     },
     lang: 'zh-hant',
     title: 'EntropyDrop',
-    subtitle: '',
+    subtitle: 'AI 造型工作室',
     fontClass: 'font-pixel-hans',
     nav: {
         home: '首頁',
@@ -872,8 +872,8 @@ export default {
         requestError: '請求錯誤',
         networkError: '網路錯誤',
         networkConnectFailed: '網路連線失敗',
-        paymentUnderMaintenance: '付款服務維護中，請稍後再試',
-        paymentUnderMaintenanceBtn: '付款維護中'
+        paymentUnderMaintenance: '暫未開放購買，仍可查看產品與價格。',
+        paymentUnderMaintenanceBtn: '暫未開放購買'
     },
     placeholder: {
         building: '模組建設中',
@@ -932,7 +932,7 @@ export default {
         creditsRedeemedBadge: 'PRO AI CREDITS',
         creditsRedeemedAmount: '{credits} AI Credits',
         creditsRedeemedRefundNote: '取消訂單將自動退還 {credits} AI Credits 至您的帳戶。',
-        paymentUnderMaintenance: '付款服務維護中，暫時無法支付訂單',
+        paymentUnderMaintenance: '暫未開放購買，仍可查看產品與價格。',
         openingPayment: '正在開啟 Stripe 安全結帳頁面…',
         popupBlocked: '請允許此網站開啟彈出視窗，然後重試。',
         paymentFailed: '未能完成付款，請檢查訂單狀態後重試。',
@@ -1011,6 +1011,40 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
             },
         ],
     },
+    checkout: {
+        profileFailed: '暫時無法確認你的會員狀態，請重試後再選擇方案。',
+        priceUnavailable: '暫時無法報價',
+        hold: '付款待核對，請勿重複付款',
+        verify: '核對付款狀態',
+        verifying: '正在核對付款…',
+        verifyFailed: '暫時無法核對付款。請重試，或提供訂單編號聯絡客服。',
+        verifiedAt: '核對時間',
+        refundedAmount: '已退款金額',
+        pendingAmount: '待退款金額',
+        disputeLost: '爭議已結案，款項被撤回',
+        readOnly: '此頁僅供查看價格與政策，無法在本頁付款。',
+        intro: '在瀏覽器中創作與編輯體素角色造型。可依需求選擇一次性 AI 生成算力包或固定期限的 Pro 會員。',
+        paused: '暫未開放購買，仍可查看產品與價格。',
+        checking: '正在查詢付款狀態…',
+        unavailable: '暫時無法取得付款狀態，請重試。',
+        startFailed: '無法進入結帳頁面。請先查看訂單，再決定是否重試。',
+        loginToConfirm: '請登入下單時使用的帳戶以確認付款。',
+        cancelled: '你已離開結帳頁面，可在訂單中查看狀態。',
+        confirming: '正在確認付款…',
+        pending: '付款仍在確認中，請勿重複付款。可在訂單中查看最新狀態。',
+        unconfirmed: '暫時無法核實這筆付款。請先核對下單帳戶與訂單，避免重複付款。',
+        recheck: '重新查詢',
+        packConfirmed: '已確認這筆 {credits} AI Credits 的訂單，額度先前已入帳。',
+        figuresPaused: '實體公仔套件僅供預覽，暫不接單。',
+        termDays: '{days} 天',
+        multiCycleSavings: '與分別購買 {cycles} 次 31 天方案（合計 {regular} USD）相比，可省下 {saving}。',
+        quoteUnavailable: '正在取得升級報價…',
+        quoteFailed: '暫時無法確認升級價格。',
+        usageExample: '以圖片轉造型模型 {model} 為例，每次使用 {cost} AI Credits，{credits} 點可生成 {count} 次。',
+        packDelivery: '確認付款後，額度會存入目前的帳戶。未用完的額度會自動保留，目前沒有到期日。各模型用量不同，生成前會顯示實際用量。若確認因技術故障導致生成失敗，將退還本次使用的額度。',
+        proDelivery: '首次開通 Pro 時，確認付款後發放首期額度。同級續期沿用原發放日期。',
+        licenseLimits: '數位商用授權僅適用於此帳戶在 Pro 有效期內生成的合資格作品，受素材授權與第三方權利限制，不涵蓋實體商品與列印檔案。單買算力包不會取得商用授權。',
+    },
     pro: {
         title: 'Pro 會員',
         benefits: '解鎖 Pro 專屬權益',
@@ -1020,24 +1054,21 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
         extend: '續期 +{period}',
         recommended: '官方推薦',
         supportText: '支援與退款：',
-        successMessage: 'Pro 會員已生效！相應會員權益與 AI Credits 已更新至您的帳戶。',
+        successMessage: '已確認 Pro 會員權益。',
         upgrade: '補差價升級剩餘 {days} 天',
         upgradeConfirm: '確認透過 Stripe 一次性補差價 {price} USD，將剩餘 {days} 天 Pro-Plus 升級為 Pro-Max？升級後原到期日不變，立即補發 +{credits} AI Credits，後續待發週期將自動按每期 +280 AI Credits 發放。',
-        upgradeFreeFallbackNote: '目前 Pro-Plus 剩餘不足 5 天，直接購買新的 Pro-Max 會員即可免費升級剩餘天數並順延效期。',
+        upgradeFreeFallbackNote: '升級差額低於最低付款金額 2 美元。購買 Pro-Max 後，剩餘天數將免費升級，並加上所選期限。',
         upgradeSummaryNote: '依剩餘 {days} 天精準補差價（原到期日不變）· 立即補發 +{credits} AI Credits · 後續週期自動按 +280/期 發放。',
-        billingFootnote: '一次性買斷 · 不自動續費 · 按 31 天/月計（3 個月 93 天、1 年 372 天，贈送 AI Credits 每 31 天發放 1 期）· 折扣比例與劃線原價均以單獨購買等量 AI 生成算力包為基準計算 ·',
+        billingFootnote: '一次付清 31、93 或 372 天，僅手動續期，不自動扣款。會員額度每 31 天發放一次。',
         activeUntil: '效期至 {date} · 手動續費（不自動扣款）',
         nextProGrantInfo: '下次 Pro 週期贈送：{date}（剩餘 {remaining} 期）',
         duration1m: '1 個月',
         duration3m: '3 個月',
         duration1y: '1 年',
-        saveBadge: '現省 {percent}%',
         cannotDowngradeNote: 'Pro-Max 效期內不支援降級購買 Pro-Plus，到期後可自由選擇方案。',
-        paymentUnderMaintenance: '付款服務維護中，暫時無法購買 Pro 會員，請稍後再試。',
-        buyCreditsTip: '需要更多生成次數？隨時可按需購買一次性 AI 生成算力包。',
-        buyCreditsBtn: '購買 AI 生成算力包',
-        monthlyCreditsFormulaTitle: '每月可獲得的 AI Credits 總數',
-        formulaPrefix: '計算公式：',
+        paymentUnderMaintenance: '暫未開放購買，仍可查看產品與價格。',
+        buyCreditsTip: '不用更換會員方案也能單獨增加生成額度。',
+        buyCreditsBtn: '查看 AI 生成算力包',
         plansData: {
             free: '免費版',
             pro_plus: 'Pro-Plus 會員',
@@ -1048,7 +1079,7 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
             free: {
                 title: '免費版',
                 price: '0',
-                totalCreditsLabel: '每月可獲得 AI Credits',
+                totalCreditsLabel: '登入獎勵',
                 totalCreditsValue: '10 AI Credits',
                 creditFormula: '每 31 天登入領取 10 AI Credits',
                 quota: '每 31 天登入領取 10 AI Credits 額度',
@@ -1062,30 +1093,30 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
             pro_plus: {
                 title: 'Pro-Plus',
                 price: '8',
-                totalCreditsLabel: '每月可獲得 AI Credits',
-                totalCreditsValue: '100 AI Credits',
-                creditFormula: '登入獎勵 10 AI Credits + 會員贈送 90 AI Credits = 100 AI Credits',
+                totalCreditsLabel: '每 31 天自動發放',
+                totalCreditsValue: '90 AI Credits',
+                creditFormula: '每 31 天登入還可另領 10 AI Credits。',
                 quota: '每 31 天週期額外獲得 90 AI Credits 額度',
                 figureRedeem: '',
                 collections: '支援建立私有收藏夾',
                 private: '1,000 個私有皮膚上限',
                 priority: '高優先級生成佇列',
                 experimental: '優先體驗新功能',
-                commercial: '會員效期內生成的皮膚擁有永久數位商用授權。'
+                commercial: '會員有效期內生成的合資格作品享有永久數位商用授權。'
             },
             pro_max: {
                 title: 'Pro-Max',
                 price: '20',
-                totalCreditsLabel: '每月可獲得 AI Credits',
-                totalCreditsValue: '290 AI Credits',
-                creditFormula: '登入獎勵 10 AI Credits + 會員贈送 280 AI Credits = 290 AI Credits',
+                totalCreditsLabel: '每 31 天自動發放',
+                totalCreditsValue: '280 AI Credits',
+                creditFormula: '每 31 天登入還可另領 10 AI Credits。',
                 quota: '每 31 天週期額外獲得 280 AI Credits 額度',
                 figureRedeem: '',
                 collections: '支援建立私有收藏夾',
                 private: '5,000 個私有皮膚上限',
                 priority: '高優先級生成佇列',
                 experimental: '優先體驗新功能',
-                commercial: '會員效期內生成的皮膚擁有永久數位商用授權。'
+                commercial: '會員有效期內生成的合資格作品享有永久數位商用授權。'
             }
         }
     },
@@ -1100,7 +1131,7 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
         waitingPayment: '等待付款完成...',
         purchaseSuccess: 'AI Credits 已入帳！',
         purchaseSuccessMsg: '{credits} AI Credits 已加入您的帳戶。',
-        paymentUnderMaintenance: '付款服務維護中，暫時無法購買 AI 生成算力包。',
+        paymentUnderMaintenance: '暫未開放購買，仍可查看產品與價格。',
         tableTime: '時間',
         tableType: '類型',
         tableSource: '來源 / 詳情',
@@ -1132,8 +1163,8 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
         customAmountLegend: '選擇 AI 生成算力包',
         customAmountRangeError: '請選擇一個可用的 AI 生成算力包。',
         proUpsell: {
-            textFree: '開通 Pro 會員相比單獨購買 AI 生成算力包最高現省 42%，另享數位商用授權等全套權益。',
-            textActive: '續期 Pro 會員相比單獨購買 AI 生成算力包最高現省 42%。',
+            textFree: '比較 Pro 方案，了解每 31 天發放的額度與合資格作品的數位商用授權。',
+            textActive: '查看 Pro 手動續期的價格與額度發放安排。',
             ctaFree: '查看 Pro 會員',
             ctaActive: '續期 / 升級 Pro',
         },
@@ -1151,7 +1182,7 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
         earnMonthlyBtn: '立即前往生成',
         earnProTitle: 'Pro 會員週期贈送',
         earnProReward: '+90 ~ 280 AI Credits / 每 31 天',
-        earnProDesc: 'Pro-Plus 會員每 31 天依個人週期錨點額外贈送 90 AI Credits；Pro-Max 會員每 31 天額外贈送 280 AI Credits，享有高優先生成佇列與數位商用授權。',
+        earnProDesc: 'Pro-Plus 每 31 天發放 90 AI Credits，Pro-Max 發放 280 AI Credits。兩個方案均享有優先生成與合資格作品的數位商用授權。',
         earnProBtn: '查看 Pro 會員',
         earnBugTitle: 'Bug Report 漏洞回報',
         earnBugReward: '+100 ~ 600 AI Credits',
@@ -2227,7 +2258,7 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
             headlineMain: '從構想，到宇宙，',
             headlineSub: '再到現實。',
             exploreCta: '探索業務線',
-            quickStartSpace: '進入體素宇宙',
+            quickStartSpace: '探索體素空間',
             quickStartSkin: '生成皮膚'
         },
         skinWaterfall: {
@@ -2239,11 +2270,11 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
         loop: {
             tag: '創作循環',
             title: '三位一體創作循環',
-            subtitle: '一處生成，多維貫通。',
+            subtitle: '從一張參考圖開始，製作造型、探索沙盒、預覽公仔。',
             step1: {
                 step: '01',
                 title: '生成化身',
-                desc: '自然語言與參考圖驅動，生成雙層皮膚。'
+                desc: '用參考圖生成雙層體素造型。'
             },
             step2: {
                 step: '02',
@@ -2252,7 +2283,7 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
             },
             step3: {
                 step: '03',
-                title: '實體定格',
+                title: '預覽公仔',
                 desc: '多關節可動，模組化拼裝實體公仔。'
             }
         },
@@ -2279,7 +2310,7 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
                     physics: { tag: '物理系統', title: '剛體動力學載具', badge: '礦車 · 滑翔傘' },
                     protocol: { tag: '開放互聯', title: '智慧體開放協定', badge: 'spaceAPI' }
                 },
-                ctaPrimary: '啟動體素宇宙',
+                ctaPrimary: '探索體素空間',
                 ctaSecondary: '玩法介紹'
             },
             figure: {
@@ -2290,9 +2321,9 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
                     tag: '實體工藝',
                     title: '全套公仔訂製',
                     desc: '模組化 3D 列印分件 + 預切背膠貼紙 + DIY 可動裝配',
-                    cta: '立即訂製'
+                    cta: '預覽套件'
                 },
-                ctaPrimary: '訂製公仔',
+                ctaPrimary: '預覽 3D 公仔',
                 ctaSecondary: '公仔精選'
             }
         },
@@ -2345,14 +2376,14 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
                     title: '環形都會與程序化沙盒',
                     desc: '化身入界 · 物理建造 · 多人同遊與自由漫遊',
                     imageAlt: '角色在體素空間中的遊戲實機截圖',
-                    ctaText: '進入體素空間'
+                    ctaText: '探索體素空間'
                 },
                 figure: {
                     badge: '物理公仔',
                     title: '可動 3D 列印 DIY 公仔套件',
                     desc: '3D 列印部件 + 預切背膠貼紙 · 可動 DIY 拼裝收藏',
                     imageAlt: '可動 3D 列印 DIY 體素公仔套件',
-                    ctaText: '訂製實體公仔'
+                    ctaText: '預覽 3D 公仔'
                 }
             },
             skin: {
@@ -2371,7 +2402,7 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
                 }
             },
             space: {
-                defaultCta: '進入體素空間',
+                defaultCta: '探索體素空間',
                 aether: {
                     title: '以太浮島',
                     badge: '雲海浮島 ➔ 滑翔漫遊',
@@ -2392,7 +2423,7 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
                 }
             },
             figure: {
-                defaultCta: '訂製實體公仔',
+                defaultCta: '預覽 3D 公仔',
                 lineup: {
                     title: '實物合影',
                     badge: '全員集結 ➔ 多關節可動',

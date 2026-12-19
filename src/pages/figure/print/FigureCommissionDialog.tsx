@@ -37,7 +37,8 @@ export function FigureCommissionDialog(props: Props) {
 
 function CommissionSession({ current, source, model, onClose, session }: Props & { session: string | null }) {
     const t = current.figurePrint.commissionOrder
-    const { isPaymentUnderMaintenance } = usePaymentStatus()
+    const payment = usePaymentStatus()
+    const isPaymentUnderMaintenance = !payment.isFigurePaymentEnabled
     const navigate = useNavigate()
     const dialog = useRef<HTMLDialogElement>(null)
     const pending = useRef<AbortController | null>(null)
@@ -69,11 +70,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
     const addressValid = !!address && Object.keys(addressErrors).length === 0
     const shippingReady = !addressLoading && addressValid
     const { pay, isProcessing } = useOrderPayment({
-        authSession: session, current,
-        onSuccess: orderId => {
-            onClose()
-            navigate(`/skin/orders?order=${encodeURIComponent(orderId)}`)
-        },
+        authSession: session, current, payment,
         onError: setError,
     })
     const busy = saving || isProcessing
@@ -116,7 +113,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
     }
 
     function buyNow() {
-        if (submitting.current || busy || !session || session !== getAuthSessionKey() || !shippingReady || !available || loading) return
+        if (isPaymentUnderMaintenance || submitting.current || busy || !session || session !== getAuthSessionKey() || !shippingReady || !available || loading) return
         submitting.current = true
         setError('')
         const selection = JSON.stringify({ ...orderFields, address, unitPrice: stock?.price, shippingFee: stock?.shipping_fee })
@@ -219,7 +216,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
     }
 
     async function order() {
-        if (submitting.current || busy || !session || session !== getAuthSessionKey() || !shippingReady || !available || loading) return
+        if (isPaymentUnderMaintenance || submitting.current || busy || !session || session !== getAuthSessionKey() || !shippingReady || !available || loading) return
         submitting.current = true
         setSaving(true)
         setError('')
@@ -298,11 +295,13 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
                     {isPaymentUnderMaintenance && (
                         <div className="flex items-center gap-2 border border-amber-500/30 bg-amber-500/10 p-3 text-amber-300 text-xs">
                             <Icon icon="pixelarticons:alert" className="text-base shrink-0 text-amber-400" />
-                            <span>{t.paymentUnderMaintenance}</span>
+                            <span>{payment.status === 'checking' ? current.checkout.checking
+                                : payment.status === 'unavailable' ? current.checkout.unavailable : current.checkout.figuresPaused}</span>
+                            {payment.status === 'unavailable' && <button type="button" className="cursor-pointer underline" onClick={payment.retry}>{current.figurePrint.retry}</button>}
                         </div>
                     )}
                     <div className="grid grid-cols-2 gap-3">
-                        <button type="button" disabled={loading || busy || !available || !shippingReady} onClick={order} className={checkoutButtonClass}>{saving ? t.submitting : t.checkout}</button>
+                        <button type="button" disabled={loading || busy || !available || !shippingReady || isPaymentUnderMaintenance} onClick={order} className={checkoutButtonClass}>{saving ? t.submitting : t.checkout}</button>
                         <button type="button" disabled={loading || busy || !available || !shippingReady || isPaymentUnderMaintenance} onClick={buyNow} className={`${checkoutButtonClass} ${isPaymentUnderMaintenance ? 'bg-white/10 text-white/30 cursor-not-allowed border-white/10' : 'bg-[#3c8527] hover:bg-[#4ea632]'}`}>
                             {isProcessing
                                 ? t.buying
@@ -313,10 +312,9 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
                                         : t.buyNow}
                         </button>
                     </div>
-                    <div className="flex items-center justify-end gap-1.5 opacity-75 text-[10px] select-none font-mono">
-                        <span>via</span>
-                        <Icon icon="fa6-brands:stripe" aria-label="Stripe" className="text-[#635BFF] text-2xl shrink-0" />
-                    </div>
+                    {payment.isFigurePaymentEnabled && (
+                        <span className="self-end text-xs text-white/70">Stripe Checkout</span>
+                    )}
                 </>}
                 {error && <div role="alert" className="space-y-3 text-xs text-red-200"><p>{error}</p><button type="button" disabled={busy} onClick={() => { setError(''); setRetry(value => value + 1) }} className={buttonClass}>{current.figurePrint.retry}</button></div>}
             </footer>

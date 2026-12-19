@@ -7,7 +7,7 @@ import { ErrorModal } from './ErrorModal'
 import { ProfileSetup } from './ProfileSetup'
 
 import { type LangKey, type LangData, getHtmlLang } from '../constants/lang'
-import { LanguageProvider } from '../context/LanguageContext'
+import { LanguageContext } from '../context/LanguageContext'
 
 import { SPACE_NAV_ITEMS, SKIN_NAV_ITEMS, FIGURE_NAV_ITEMS, TOP_NAV_ITEMS, PUBLIC_NAV_ITEMS } from '../constants/nav'
 
@@ -81,19 +81,19 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
     return (
         <div className="relative w-screen h-screen bg-[#111] overflow-x-hidden overflow-y-auto overscroll-y-none">
             {/* Top Navigation: intentionally no z-index here so UserMenu can stack above MCModal while navbar elements stay below it */}
-            <div className="absolute top-0 left-0 right-0 py-3 sm:py-5 pointer-events-none">
+            <header className="absolute top-0 left-0 right-0 py-3 sm:py-5 pointer-events-none">
                 <div className="max-w-7xl mx-auto px-4 sm:px-8 flex flex-row justify-between items-center gap-4">
                     <Link
                         to="/"
                         onClick={handleBrandClick}
-                        aria-label={`${current.title} - ${current.nav.home}`}
                         aria-current={isHomeSection ? 'page' : undefined}
                         title={current.nav.home}
                         className={`brand-home-link relative z-[9999] text-white text-left ${current.fontClass} flex flex-col justify-center min-h-10 sm:min-h-0 pointer-events-auto cursor-pointer no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400`}
                         style={{ textShadow: '2px 2px 0px #000' }}
                     >
-                        <h1 className="m-0 text-xl sm:text-5xl leading-tight">{current.title}</h1>
-                        <h2 className="m-0 text-base sm:text-2xl text-gray-400 hidden sm:block">{current.subtitle}</h2>
+                        <span className="text-xl sm:text-4xl xl:text-5xl leading-tight">{current.title}</span>
+                        <span className="text-base sm:text-xl xl:text-2xl text-gray-300 hidden sm:block">{current.subtitle}</span>
+                        <span className="sr-only">{current.nav.home}</span>
                     </Link>
 
                     <div className="flex items-center gap-4 sm:gap-6 min-w-0">
@@ -171,13 +171,13 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
                         </div>
                     </div>
                 </div>
-            </div>
+            </header>
 
             <div className="absolute inset-0 z-0"><LightweightBackground /></div>
-            <LanguageProvider value={{ lang, setLang, isAuto, setIsAuto, current }}>
-                {children}
+            <LanguageContext value={{ lang, setLang, isAuto, setIsAuto, current }}>
+                <main className="min-h-full">{children}</main>
                 <ProfileSetup current={current} />
-            </LanguageProvider>
+            </LanguageContext>
 
             <ErrorModal
                 isOpen={errorModal.isOpen}

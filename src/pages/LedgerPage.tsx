@@ -116,6 +116,7 @@ export function LedgerPage({ current }: LedgerPageProps) {
             animate="animate-in fade-in slide-in-from-bottom-4 duration-500"
             className={current.fontClass}
         >
+            <title>{`${pageData.title} | ${current.title}`}</title>
             <button
                 type="button"
                 onClick={() => navigate('/public/about')}

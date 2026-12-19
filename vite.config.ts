@@ -3,6 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { publicInfo } from './scripts/public-info'
 import tailwindcss from '@tailwindcss/vite'
 import { devTutorialLevel } from '../entropydrop_space/client/tools/dev-tutorial-level.mjs'
 
@@ -144,6 +145,7 @@ function spaceDevMount(): Plugin {
 export default defineConfig({
   plugins: [
     validateAnalyticsBuild(),
+    publicInfo(),
     spaceDevMount(),
     devTutorialLevel({ root: spaceClientRoot }),
     react(),
