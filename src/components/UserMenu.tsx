@@ -257,6 +257,8 @@ export function UserMenu({ current }: UserMenuProps) {
         return () => document.removeEventListener('mousedown', handleClickOutside)
     }, [])
 
+    const accountLinkClass = `flex items-center gap-2 px-3 py-2.5 text-xs text-white hover:bg-white/10 no-underline ${current.fontClass}`
+
     return (
         <div className="relative z-[100000] pointer-events-auto flex items-center gap-2" ref={menuRef}>
             {isMenuLoading ? (
@@ -469,16 +471,14 @@ export function UserMenu({ current }: UserMenuProps) {
             )}
 
             {isOpen && (
-                <div id={menuId} className="absolute top-full right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] [overflow-wrap:anywhere] sm:w-52 max-h-[50vh] sm:max-h-[85vh] overflow-y-auto custom-scrollbar bg-zinc-950/95 backdrop-blur-md border border-white/10 shadow-2xl z-[100001] animate-in fade-in slide-in-from-top-2 duration-200">
+                <div id={menuId} className="absolute top-full right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] [overflow-wrap:anywhere] sm:w-max sm:min-w-52 sm:max-w-64 max-h-[50vh] sm:max-h-[85vh] overflow-y-auto custom-scrollbar bg-zinc-950/95 backdrop-blur-md border border-white/10 shadow-2xl z-[100001] animate-in fade-in slide-in-from-top-2 duration-200">
                     <div className="border-b border-white/10 p-1">
-                        <Link to="/credits" onClick={() => setIsOpen(false)}
-                            className="flex items-center gap-2 px-3 py-2.5 text-xs text-emerald-200 hover:bg-white/10 no-underline">
+                        <Link to="/credits" onClick={() => setIsOpen(false)} className={accountLinkClass}>
                             <Icon icon="pixelarticons:zap" className="text-sm shrink-0" />
-                            <span className="flex-1">{current.credits.topUpTitle}</span>
+                            <span className="flex-1">{current.user.credits}</span>
                             {user && <span className="text-white/75">{user.credits ?? 0}</span>}
                         </Link>
-                        <Link to="/pro" onClick={() => setIsOpen(false)}
-                            className="flex items-center gap-2 px-3 py-2.5 text-xs text-amber-200 hover:bg-white/10 no-underline">
+                        <Link to="/pro" onClick={() => setIsOpen(false)} className={accountLinkClass}>
                             <Icon icon="pixelarticons:crown" className="text-sm shrink-0" />
                             <span className="flex-1">{current.pro.title}</span>
                             {user?.is_pro && <span className="font-sans text-[9px] bg-yellow-400 text-black px-1">{user.pro_level || 'PRO'}</span>}

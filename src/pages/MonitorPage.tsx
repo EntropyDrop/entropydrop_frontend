@@ -252,9 +252,11 @@ export function MonitorPage({ current }: MonitorPageProps) {
     price: number;
     paid_at: string | null;
     created_at: string | null;
-    expected_credits: number;
+    expected_credits: number | null;
+    can_compensate: boolean;
+    grant_snapshot: { kind: 'initial' | 'upgrade' | 'extension' } | null;
     granted_credits: number;
-    grant_status: 'success' | 'missing' | 'mismatch';
+    grant_status: 'success' | 'missing' | 'mismatch' | 'manual_review';
     status_message: string;
     credit_log: {
       id: string;
@@ -2537,7 +2539,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
 
             <div className="bg-green-500/[0.03] border border-green-500/20 p-4 flex flex-col gap-1.5 hover:bg-green-500/10 transition-all">
               <span className="text-green-400/60 text-[10px] uppercase font-mono tracking-wider">
-                {isZh ? '积分充值正常笔数' : 'Successful Grants'}
+                {isZh ? '核对通过笔数' : 'Reconciled Orders'}
               </span>
               <span className="text-green-400 text-2xl font-bold font-mono">
                 {subAuditData ? subAuditData.summary.success_count : '-'}
@@ -2605,7 +2607,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
                     : 'bg-white/5 border-white/10 text-white/60 hover:text-white hover:bg-white/10'
                 }`}
               >
-                {isZh ? '充值成功' : 'Success Only'} ({subAuditData ? subAuditData.summary.success_count : 0})
+                {isZh ? '核对通过' : 'Reconciled'} ({subAuditData ? subAuditData.summary.success_count : 0})
               </button>
             </div>
 
@@ -2624,7 +2626,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
                   <th className="py-2.5 px-3">{isZh ? '用户账号' : 'User'}</th>
                   <th className="py-2.5 px-3">{isZh ? '订阅方案 / 金额' : 'Plan / Price'}</th>
                   <th className="py-2.5 px-3">{isZh ? '扣款单号 / 时间' : 'Payment / Time'}</th>
-                  <th className="py-2.5 px-3">{isZh ? '应充 / 实充' : 'Expected / Granted'}</th>
+                  <th className="py-2.5 px-3">{isZh ? '当期实发 / 应发' : 'Granted / Due Now'}</th>
                   <th className="py-2.5 px-3">{isZh ? '充值状态' : 'Status'}</th>
                   <th className="py-2.5 px-3">{isZh ? '账本流水详情' : 'Credit Log Details'}</th>
                   <th className="py-2.5 px-3 text-right">{isZh ? '操作' : 'Action'}</th>
@@ -2647,6 +2649,8 @@ export function MonitorPage({ current }: MonitorPageProps) {
                 ) : (
                   subAuditData.items.map((item) => {
                     const isAnomaly = item.grant_status !== 'success'
+                    const shortfall = (item.expected_credits ?? 0) - item.granted_credits
+                    const scheduled = item.grant_snapshot?.kind === 'extension'
                     return (
                       <tr
                         key={item.order_id}
@@ -2701,7 +2705,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
                               {item.granted_credits}
                             </span>
                             <span className="text-white/40 text-xs">/</span>
-                            <span className="text-white/60 text-xs">{item.expected_credits}</span>
+                            <span className="text-white/60 text-xs">{item.expected_credits ?? '—'}</span>
                           </div>
                         </td>
 
@@ -2710,7 +2714,11 @@ export function MonitorPage({ current }: MonitorPageProps) {
                           {item.grant_status === 'success' ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-green-500/10 border border-green-500/30 text-green-400 text-[11px] rounded">
                               <Icon icon="pixelarticons:check" />
-                              {isZh ? '充值成功' : 'Granted'}
+                              {scheduled ? (isZh ? '已排期' : 'Scheduled') : (isZh ? '已发放' : 'Granted')}
+                            </span>
+                          ) : item.grant_status === 'manual_review' ? (
+                            <span className="text-yellow-400 text-[11px] font-bold">
+                              {isZh ? '需人工复核' : 'Manual review'}
                             </span>
                           ) : item.grant_status === 'missing' ? (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-red-500/20 border border-red-500 text-red-400 text-[11px] font-bold rounded animate-pulse">
@@ -2745,12 +2753,12 @@ export function MonitorPage({ current }: MonitorPageProps) {
 
                         {/* Actions */}
                         <td className="py-3 px-3 text-right">
-                          {isAnomaly ? (
+                          {item.can_compensate && shortfall > 0 ? (
                             <button
                               onClick={() => handleCompensateCredit(
                                 item.order_id,
                                 item.user_email,
-                                item.expected_credits - item.granted_credits
+                                shortfall
                               )}
                               disabled={compensatingOrderId === item.order_id}
                               className="px-2.5 py-1 bg-yellow-500/10 border border-yellow-500/40 text-yellow-400 hover:bg-yellow-500/20 hover:text-white text-xs font-mono font-bold uppercase transition-all active:scale-95 disabled:opacity-50 cursor-pointer inline-flex items-center gap-1"
@@ -2763,6 +2771,8 @@ export function MonitorPage({ current }: MonitorPageProps) {
                               )}
                               {isZh ? '补发积分' : 'Compensate'}
                             </button>
+                          ) : isAnomaly ? (
+                            <span className="text-white/40">—</span>
                           ) : (
                             <span className="text-green-500/40 text-[11px] font-mono">
                               ✓ {isZh ? '正常' : 'OK'}

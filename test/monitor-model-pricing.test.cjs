@@ -6,7 +6,7 @@ const { build } = require('esbuild');
 const { JSDOM } = require('jsdom');
 const React = require('react');
 
-test('Monitor saves prices, switches and display priorities for every model and restores them on reload', async () => {
+async function withMonitor(audits, check) {
     const compiled = await build({
         stdin: {
             contents: `export { MonitorPage } from './src/pages/MonitorPage';
@@ -45,7 +45,11 @@ test('Monitor saves prices, switches and display priorities for every model and 
             data = { series: [] };
         } else if (url === '/api/monitor/mode_status') {
             data = { text_to_skin_enabled: true, image_to_skin_enabled: true, image_edit_to_skin_enabled: true };
-        } else if (url.startsWith('/api/monitor/unfinished?') || url.startsWith('/api/monitor/subscription-credit-audits?')) {
+        } else if (url.startsWith('/api/monitor/subscription-credit-audits?')) {
+            data = { items: audits, total_count: audits.length, total_pages: 1, summary: {
+                total_orders: audits.length, success_count: 0, anomaly_count: 0, total_credits_granted: 0, total_revenue: 0,
+            } };
+        } else if (url.startsWith('/api/monitor/unfinished?')) {
             data = { items: [], total_count: 0, total_pages: 0, summary: {
                 total_orders: 0, success_count: 0, anomaly_count: 0, total_credits_granted: 0, total_revenue: 0,
             } };
@@ -69,6 +73,18 @@ test('Monitor saves prices, switches and display priorities for every model and 
     const root = require('react-dom/client').createRoot(node);
     try {
         await React.act(() => root.render(React.createElement(MonitorPage, { current })));
+        await check({ node, root, window, prices, writes, MonitorPage, current });
+    } finally {
+        await React.act(() => root.unmount());
+        global.window = previous.window;
+        global.document = previous.document;
+        global.IS_REACT_ACT_ENVIRONMENT = previous.act;
+        window.close();
+    }
+}
+
+test('Monitor saves prices, switches and display priorities for every model and restores them on reload', async () => {
+    await withMonitor([], async ({ node, root, window, prices, writes, MonitorPage, current }) => {
         for (const model of Object.keys(prices)) {
             const input = name => node.querySelector(`input[aria-label="${model} ${name} credits"]`);
             const priority = () => node.querySelector(`input[aria-label="${model} Display priority"]`);
@@ -115,11 +131,22 @@ test('Monitor saves prices, switches and display priorities for every model and 
             assert.equal(node.querySelector(`input[aria-label="${model} Display priority"]`).value,
                 String(prices[model].display_priority), 'saved priorities survive page reload');
         }
-    } finally {
-        await React.act(() => root.unmount());
-        global.window = previous.window;
-        global.document = previous.document;
-        global.IS_REACT_ACT_ENVIRONMENT = previous.act;
-        window.close();
-    }
+    });
+});
+
+test('Monitor only offers compensation for a confirmed shortfall', async () => {
+    const base = { user_id: 'buyer', price: 8, granted_credits: 0, expected_credits: 0, can_compensate: false };
+    const audits = [
+        { ...base, order_id: 'renewal', grant_status: 'success', grant_snapshot: { kind: 'extension' } },
+        { ...base, order_id: 'legacy', grant_status: 'manual_review', expected_credits: null },
+        { ...base, order_id: 'excess', grant_status: 'mismatch', granted_credits: 90 },
+        { ...base, order_id: 'short', grant_status: 'mismatch', expected_credits: 280, granted_credits: 90, can_compensate: true },
+    ];
+    await withMonitor(audits, async ({ node }) => {
+        assert.match(node.textContent, /Scheduled/);
+        assert.match(node.textContent, /Manual review/);
+        const actions = [...node.querySelectorAll('button')].filter(button => button.textContent.includes('Compensate'));
+        assert.equal(actions.length, 1);
+        assert.match(actions[0].closest('tr').textContent, /short/);
+    });
 });
