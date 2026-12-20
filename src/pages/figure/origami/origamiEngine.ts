@@ -803,105 +803,120 @@ export async function generateOrigami(
     const layout = buildOrigamiLayout(skin.isSlim, modelId)
     const faceCanvases = extractPartFaceCanvases(skinData, layout, includeOverlay)
     const overlayFaceCanvases = isDual ? extractOverlayFaceCanvases(skinData, layout) : undefined
-    const dualPlan = isDual ? buildDualLayerPlan(layout, skinData) : undefined
-    signal.throwIfAborted()
-
-    const layerTag = layerMode.toUpperCase()
-    const modelLabel = `${layout.modelName} · ${layerTag}`
-    const resolvedInfo = info ? { ...info, modelName: info.modelName || modelLabel } : undefined
-    await loadStickerFont(resolvedInfo)
-    signal.throwIfAborted()
-
-    const totalPages = layout.basePages.length + (isDual && dualPlan ? dualPlan.overlayPages.length : 0)
-    const sheets: OrigamiSheetOutput[] = []
-
-    report(50)
-    for (const basePage of layout.basePages) {
-        const pageCanvas = renderOrigamiBasePage(basePage, layout, faceCanvases, PREVIEW_PX_PER_MM, resolvedInfo, sheetLabels, {
-            pageSuffix: totalPages > 1 ? `P${basePage.pageNumber}/${totalPages}` : undefined,
-            supportAnchors: dualPlan?.supports,
-            showGuideLines,
-        })
-        const previewUrl = await canvasToBlobUrl(pageCanvas)
-        pageCanvas.width = pageCanvas.height = 1
+    // Until the output is returned, no caller can dispose a partially rendered sheet.
+    const urls: string[] = []
+    try {
+        const dualPlan = isDual ? buildDualLayerPlan(layout, skinData) : undefined
         signal.throwIfAborted()
 
-        const svgUrl = URL.createObjectURL(
-            new Blob([generateOrigamiBasePageSvg(basePage)], { type: 'image/svg+xml;charset=utf-8' }),
-        )
-        const roleTag = basePage.role === 'headTorso'
-            ? 'head_torso'
-            : basePage.role === 'head'
-                ? 'head'
-                : basePage.role === 'torso'
-                    ? 'torso'
-                    : basePage.role === 'limbs'
-                        ? 'limbs'
-                        : 'base'
-        const suffix = totalPages > 1 ? `${layerTag}_P${basePage.pageNumber}_${roleTag}` : `${layerTag}_origami`
-        sheets.push({
-            pageNumber: basePage.pageNumber,
-            kind: 'base',
-            baseRole: basePage.role,
-            filenameSuffix: suffix,
-            previewSheetUrl: previewUrl,
-            sheetUrl: previewUrl,
-            svgUrl,
-            isPreviewSheet: true,
-        })
-    }
+        const layerTag = layerMode.toUpperCase()
+        const modelLabel = `${layout.modelName} · ${layerTag}`
+        const resolvedInfo = info ? { ...info, modelName: info.modelName || modelLabel } : undefined
+        await loadStickerFont(resolvedInfo)
+        signal.throwIfAborted()
 
-    if (isDual && dualPlan) {
-        report(78)
-        for (const overlayPage of dualPlan.overlayPages) {
-            const ovCanvas = renderDualLayerOverlaySheet(
-                overlayPage,
-                totalPages,
-                layout,
-                skinData,
-                PREVIEW_PX_PER_MM,
-                resolvedInfo,
-                sheetLabels,
-                { showGuideLines },
-            )
-            const ovPreviewUrl = await canvasToBlobUrl(ovCanvas)
-            ovCanvas.width = ovCanvas.height = 1
+        const totalPages = layout.basePages.length + (isDual && dualPlan ? dualPlan.overlayPages.length : 0)
+        const sheets: OrigamiSheetOutput[] = []
+
+        report(50)
+        signal.throwIfAborted()
+        for (const basePage of layout.basePages) {
+            const pageCanvas = renderOrigamiBasePage(basePage, layout, faceCanvases, PREVIEW_PX_PER_MM, resolvedInfo, sheetLabels, {
+                pageSuffix: totalPages > 1 ? `P${basePage.pageNumber}/${totalPages}` : undefined,
+                supportAnchors: dualPlan?.supports,
+                showGuideLines,
+            })
+            const previewUrl = await canvasToBlobUrl(pageCanvas)
+            urls.push(previewUrl)
+            pageCanvas.width = pageCanvas.height = 1
             signal.throwIfAborted()
 
-            const ovSvgUrl = URL.createObjectURL(
-                new Blob([generateOverlayPageSvg(overlayPage)], { type: 'image/svg+xml;charset=utf-8' }),
+            const svgUrl = URL.createObjectURL(
+                new Blob([generateOrigamiBasePageSvg(basePage)], { type: 'image/svg+xml;charset=utf-8' }),
             )
+            urls.push(svgUrl)
+            const roleTag = basePage.role === 'headTorso'
+                ? 'head_torso'
+                : basePage.role === 'head'
+                    ? 'head'
+                    : basePage.role === 'torso'
+                        ? 'torso'
+                        : basePage.role === 'limbs'
+                            ? 'limbs'
+                            : 'base'
+            const suffix = totalPages > 1 ? `${layerTag}_P${basePage.pageNumber}_${roleTag}` : `${layerTag}_origami`
             sheets.push({
-                pageNumber: overlayPage.pageNumber,
-                kind: 'overlay',
-                filenameSuffix: `${layerTag}_P${overlayPage.pageNumber}_overlay_supports`,
-                previewSheetUrl: ovPreviewUrl,
-                sheetUrl: ovPreviewUrl,
-                svgUrl: ovSvgUrl,
+                pageNumber: basePage.pageNumber,
+                kind: 'base',
+                baseRole: basePage.role,
+                filenameSuffix: suffix,
+                previewSheetUrl: previewUrl,
+                sheetUrl: previewUrl,
+                svgUrl,
                 isPreviewSheet: true,
             })
         }
-    }
 
-    report(100)
-    return {
-        modelId,
-        layerMode,
-        isSlim: layout.isSlim,
-        includeOverlay,
-        showGuideLines,
-        layout,
-        faceCanvases,
-        overlayFaceCanvases,
-        dualPlan,
-        sheets,
-        skinData: isDual ? skinData : undefined,
-        previewSheetUrl: sheets[0].previewSheetUrl,
-        sheetUrl: sheets[0].sheetUrl,
-        svgUrl: sheets[0].svgUrl,
-        isPreviewSheet: true,
-        info: resolvedInfo,
-        sheetLabels,
+        if (isDual && dualPlan) {
+            report(78)
+            signal.throwIfAborted()
+            for (const overlayPage of dualPlan.overlayPages) {
+                const ovCanvas = renderDualLayerOverlaySheet(
+                    overlayPage,
+                    totalPages,
+                    layout,
+                    skinData,
+                    PREVIEW_PX_PER_MM,
+                    resolvedInfo,
+                    sheetLabels,
+                    { showGuideLines },
+                )
+                const ovPreviewUrl = await canvasToBlobUrl(ovCanvas)
+                urls.push(ovPreviewUrl)
+                ovCanvas.width = ovCanvas.height = 1
+                signal.throwIfAborted()
+
+                const ovSvgUrl = URL.createObjectURL(
+                    new Blob([generateOverlayPageSvg(overlayPage)], { type: 'image/svg+xml;charset=utf-8' }),
+                )
+                urls.push(ovSvgUrl)
+                sheets.push({
+                    pageNumber: overlayPage.pageNumber,
+                    kind: 'overlay',
+                    filenameSuffix: `${layerTag}_P${overlayPage.pageNumber}_overlay_supports`,
+                    previewSheetUrl: ovPreviewUrl,
+                    sheetUrl: ovPreviewUrl,
+                    svgUrl: ovSvgUrl,
+                    isPreviewSheet: true,
+                })
+            }
+        }
+
+        report(100)
+        signal.throwIfAborted()
+        return {
+            modelId,
+            layerMode,
+            isSlim: layout.isSlim,
+            includeOverlay,
+            showGuideLines,
+            layout,
+            faceCanvases,
+            overlayFaceCanvases,
+            dualPlan,
+            sheets,
+            skinData: isDual ? skinData : undefined,
+            previewSheetUrl: sheets[0].previewSheetUrl,
+            sheetUrl: sheets[0].sheetUrl,
+            svgUrl: sheets[0].svgUrl,
+            isPreviewSheet: true,
+            info: resolvedInfo,
+            sheetLabels,
+        }
+    } catch (error) {
+        urls.forEach(url => URL.revokeObjectURL(url))
+        disposeFaces(faceCanvases, overlayFaceCanvases)
+        throw error
     }
 }
 
@@ -978,7 +993,11 @@ export function disposeOrigami(output: OrigamiOutput) {
         }
     }
     for (const url of urls) URL.revokeObjectURL(url)
-    for (const map of [output.faceCanvases, output.overlayFaceCanvases]) {
+    disposeFaces(output.faceCanvases, output.overlayFaceCanvases)
+}
+
+function disposeFaces(...maps: (PartFaceCanvasMap | undefined)[]) {
+    for (const map of maps) {
         if (!map) continue
         for (const faces of Object.values(map)) {
             for (const canvas of Object.values(faces)) {

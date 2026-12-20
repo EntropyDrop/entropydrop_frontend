@@ -39,7 +39,13 @@ async function fixture(check, notifications = [], history = []) {
             let data;
             if (url === '/api/monitor/gift_active_users') data = { gifted_users: 1 };
             else if (url.startsWith('/api/forum/notifications?')) data = { notifications, unread_count: notifications.filter(n => !n.isRead).length, total: notifications.length };
-            else if (url.startsWith('/api/users/me/credits/history?')) data = { items: history, total: history.length };
+            else if (url.startsWith('/api/users/me/credits/history?')) {
+                const params = new URL(url, window.location.href).searchParams;
+                const direction = params.get('direction');
+                const items = history.filter(log => direction === 'income' ? log.amount > 0 : direction === 'expense' ? log.amount < 0 : true);
+                const offset = (Number(params.get('page')) - 1) * 15;
+                data = { items: items.slice(offset, offset + 15), total: items.length };
+            }
             else if (url.endsWith('/read')) data = { status: 'success' };
             else if (url === '/api/credits/usage-example') data = { model: 'Demo', credits: 5 };
             else if (url === '/api/monitor/stats') data = { queue_stats: {}, workers: [], summary: {}, history: [], history_24h: [] };
@@ -221,5 +227,20 @@ test('transaction history shows the campaign link beside its description and pre
         assert.equal(actionLinks().length, 1);
         assert.match(document.body.textContent, /Legacy reward/);
         assert.equal(document.body.textContent.includes('Skin generation'), false);
+    }, [], history);
+});
+
+test('credit direction filters before pagination and resets the page', async () => {
+    const history = Array.from({ length: 16 }, (_, i) => ({
+        id: String(i), action: 'generation', amount: -1, timestamp: '2026-11-02T00:00:00Z', source: 'Debit',
+    }));
+    history.push({ id: 'gift', action: 'system_gift', amount: 5, timestamp: '2026-11-01T00:00:00Z', source: 'Older credit' });
+    await fixture(async ({ render, click, button, requests }) => {
+        await render('CreditsPage');
+        assert.ok(!document.body.textContent.includes('Older credit'));
+        await click(button('Added (+)'));
+        assert.ok(document.body.textContent.includes('Older credit'));
+        const latest = requests.filter(r => r.url.startsWith('/api/users/me/credits/history?')).at(-1);
+        assert.match(latest.url, /page=1&.*direction=income/);
     }, [], history);
 });

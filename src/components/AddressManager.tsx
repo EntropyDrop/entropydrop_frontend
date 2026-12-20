@@ -1,3 +1,4 @@
+import { useModalDialog } from '../hooks/useModalDialog'
 import { Icon } from '@iconify/react'
 import { useState, useEffect } from 'react';
 import { type LangData } from '../constants/lang';
@@ -202,11 +203,14 @@ export function AddressManager({ isOpen, onClose, current, onSelect, onDelete, o
         }
     };
 
+    const dialog = useModalDialog(isOpen)
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 pointer-events-auto">
-            <div role="dialog" aria-modal="true" aria-labelledby="address-manager-title" className="w-full max-w-lg bg-[#1a1a1a] border-2 border-white/10 p-6 flex flex-col gap-4 shadow-2xl max-h-[85dvh] overflow-y-auto custom-scrollbar">
+        <dialog ref={dialog} role="dialog" aria-modal="true" aria-labelledby="address-manager-title"
+            onCancel={event => { event.preventDefault(); onClose() }}
+            className="m-auto p-0 w-[calc(100%-2rem)] max-w-lg bg-transparent backdrop:bg-black/60 backdrop:backdrop-blur-sm">
+            <div className="w-full max-w-lg bg-[#1a1a1a] border-2 border-white/10 p-6 flex flex-col gap-4 shadow-2xl max-h-[85dvh] overflow-y-auto custom-scrollbar">
                 <div className="flex justify-between items-center border-b border-white/10 pb-2">
                     <h3 id="address-manager-title" className={`text-white text-lg m-0 ${current.fontClass}`}>
                         {current.address.managerTitle}
@@ -366,6 +370,6 @@ export function AddressManager({ isOpen, onClose, current, onSelect, onDelete, o
                     </div>
                 )}
             </div>
-        </div>
+        </dialog>
     );
 }

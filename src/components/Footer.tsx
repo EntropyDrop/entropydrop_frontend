@@ -1,3 +1,4 @@
+import { readLocal, savePreference } from '../utils/browserStorage'
 import { Link } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import {
@@ -32,9 +33,9 @@ export function Footer({
     const currentYear = new Date().getFullYear()
 
     const langCtx = useLanguage()
-    const storedLang = typeof localStorage !== 'undefined' ? localStorage.getItem('lang') : null
+    const storedLang = readLocal('lang')
     const lang: LangKey = propLang ?? langCtx?.lang ?? (isLangKey(storedLang) ? storedLang : getPreferredLang())
-    const storedIsAuto = typeof localStorage !== 'undefined' ? localStorage.getItem('isAuto') === 'true' : false
+    const storedIsAuto = readLocal('isAuto') !== 'false'
     const isAuto: boolean = propIsAuto ?? langCtx?.isAuto ?? storedIsAuto
     const setLang = propSetLang ?? langCtx?.setLang
     const setIsAuto = propSetIsAuto ?? langCtx?.setIsAuto
@@ -44,19 +45,19 @@ export function Footer({
             if (setIsAuto) {
                 setIsAuto(true)
             } else {
-                if (typeof localStorage !== 'undefined') localStorage.setItem('isAuto', 'true')
+                savePreference('isAuto', 'true')
                 if (setLang) setLang(getSystemLang())
             }
         } else {
             if (setIsAuto) {
                 setIsAuto(false)
             } else {
-                if (typeof localStorage !== 'undefined') localStorage.setItem('isAuto', 'false')
+                savePreference('isAuto', 'false')
             }
             if (setLang) {
                 setLang(val as LangKey)
             } else {
-                if (typeof localStorage !== 'undefined') localStorage.setItem('lang', val)
+                savePreference('lang', val)
             }
         }
     }

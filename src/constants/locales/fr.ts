@@ -637,6 +637,7 @@ export default {
         labelPublic: 'Collections personnalisées (Publiques)',
         labelPrivate: 'Collections personnalisées (Privées)',
         labelCustom: 'Collections personnalisées',
+        linkUploadFailed: 'Création enregistrée, mais impossible de l’ajouter à « {name} ». Réessayer sans la renvoyer ?',
         uploadFailed: 'Échec de l’import',
         fileTooLarge: 'Fichier skin trop volumineux (512 Ko max).',
         moveFailed: 'Échec du déplacement',
@@ -2153,6 +2154,8 @@ E-mail : support@entropydrop.com`
         }
     },
     discovery: {
+        openSkin: 'Ouvrir le skin',
+        likeSkin: 'J’aime',
         searchPlaceholder: 'Rechercher...',
         searchResult: 'Résultats de recherche',
         searching: 'Recherche en cours...',

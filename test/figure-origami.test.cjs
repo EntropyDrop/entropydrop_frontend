@@ -2006,3 +2006,18 @@ test('origami page reads ?model= query parameter on load, persists across remoun
         assert.equal(env.generatedCalls.at(-1).opts.modelId, 'paper-std-10cm');
     });
 });
+
+test('review | cancelling between the base and overlay sheets releases all partial Blob URLs', async () => {
+    const controller = new AbortController();
+    const before = new Set(engineBlobs.keys());
+    try {
+        await assert.rejects(engine.generateOrigami(
+            makeSkinCanvas({ fillAllOverlay: true }), controller.signal,
+            progress => { if (progress === 78) controller.abort(); },
+            undefined, { modelId: 'paper-std-10cm', layerMode: 'dual' },
+        ), { name: 'AbortError' });
+        assert.deepEqual([...engineBlobs.keys()].filter(key => !before.has(key)), []);
+    } finally {
+        for (const url of engineBlobs.keys()) if (!before.has(url)) engineContext.URL.revokeObjectURL(url);
+    }
+});

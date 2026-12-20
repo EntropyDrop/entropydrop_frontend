@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffectEvent, useLayoutEffect, useState } from 'react'
 import { apiFetch, apiJson, apiResponseJson } from '../../utils/api'
 import { useLatestRequest } from '../../hooks/useLatestRequest'
 import { useAuthSession } from '../../hooks/useAuthSession'
@@ -11,6 +11,7 @@ export function useSkinDetails(initialItem: GenerationLogItem, initialTextureUrl
     const [isLoadingDetails, setIsLoadingDetails] = useState(true)
     const [parentItem, setParentItem] = useState<GenerationLogItem | null>(null)
     const [isParentDeleted, setIsParentDeleted] = useState(false)
+    const [failedId, setFailedId] = useState<string | null>(null)
     const [isNotFound, setIsNotFound] = useState(false)
     const [derivedCount, setDerivedCount] = useState<number | null>(null)
     const [relatedCollectionsCount, setRelatedCollectionsCount] = useState<number | null>(null)
@@ -20,6 +21,7 @@ export function useSkinDetails(initialItem: GenerationLogItem, initialTextureUrl
         const ticket = requests.begin()
         setIsLoadingDetails(Boolean(id))
         setIsNotFound(false)
+        setFailedId(null)
         setParentItem(null)
         setIsParentDeleted(false)
         setDerivedCount(null)
@@ -30,11 +32,11 @@ export function useSkinDetails(initialItem: GenerationLogItem, initialTextureUrl
             const response = await apiFetch(`/api/logs/${id}`, options)
             const data: GenerationLogItem | null = response.ok ? await apiResponseJson(response) : null
             if (!ticket.isCurrent()) return
-            if (!data?.result) {
-                if (response.status === 403 || response.status === 404 || response.ok) {
+            if (!data?.result || data.id !== id) {
+                setTextureUrl('')
+                if (response.status === 403 || response.status === 404 || (response.ok && !data?.result)) {
                     setIsNotFound(true)
-                    setTextureUrl('')
-                }
+                } else setFailedId(id)
                 return
             }
             setItem(data)
@@ -55,13 +57,24 @@ export function useSkinDetails(initialItem: GenerationLogItem, initialTextureUrl
                 }))
             }
             await Promise.allSettled(tasks)
-        } catch (error) { if (ticket.isCurrent()) console.error('Failed to load skin details', error) }
+        } catch {
+            if (ticket.isCurrent()) {
+                setTextureUrl('')
+                setFailedId(id)
+            }
+        }
         finally { if (ticket.isCurrent()) setIsLoadingDetails(false) }
     }, [requests, session])
-    useEffect(() => {
+    // Reset the preview before paint when the parent selects another skin.
+    const resetPreview = useEffectEvent(() => {
+        setItem(initialItem)
+        setTextureUrl(initialTextureUrl)
+    })
+    useLayoutEffect(() => {
+        resetPreview()
         const scope = requests
         void loadDetails(initialItem.id)
         return () => scope.cancel()
     }, [initialItem.id, loadDetails, requests])
-    return { item, setItem, textureUrl, setTextureUrl, isLoadingDetails, parentItem, isParentDeleted, isNotFound, derivedCount, relatedCollectionsCount, setRelatedCollectionsCount, loadDetails }
+    return { failedId, item, setItem, textureUrl, setTextureUrl, isLoadingDetails, parentItem, isParentDeleted, isNotFound, derivedCount, relatedCollectionsCount, setRelatedCollectionsCount, loadDetails }
 }

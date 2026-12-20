@@ -1,5 +1,8 @@
+import { useLatestRequest } from '../hooks/useLatestRequest'
+import { useVisiblePolling } from '../hooks/useVisiblePolling'
 import { request } from '../utils/httpClient'
 import { PageContainer } from '../components/PageContainer';
+import { MonitorDigitalCheckouts } from '../components/MonitorDigitalCheckouts'
 import { MonitorAccountTools } from '../components/MonitorAccountTools'
 import { MonitorAccountPurgeTools } from '../components/MonitorAccountPurgeTools'
 import { useState, useEffect, useCallback } from 'react'
@@ -296,11 +299,21 @@ export function MonitorPage({ current }: MonitorPageProps) {
 
   const isZh = current.lang === 'zh-hans'
 
+  const statsRequests = useLatestRequest()
+  const instanceRequests = useLatestRequest()
+  const historyRequests = useLatestRequest()
+  const unfinishedRequests = useLatestRequest()
+  const skingRequests = useLatestRequest()
+  const auditRequests = useLatestRequest()
+
   const fetchStats = useCallback(async () => {
+    const ticket = statsRequests.begin()
     try {
-      const response = await apiFetch('/api/monitor/stats')
+      const response = await apiFetch('/api/monitor/stats', { signal: ticket.signal })
+      if (!ticket.isCurrent()) return
       if (response.ok) {
         const data = await response.json()
+        if (!ticket.isCurrent()) return
         setStats(data)
         setError(null)
       } else if (response.status === 403) {
@@ -309,39 +322,47 @@ export function MonitorPage({ current }: MonitorPageProps) {
         setError(current.monitor.failedFetchStats)
       }
     } catch {
-      setError(current.monitor.connectionError)
+      if (ticket.isCurrent()) setError(current.monitor.connectionError)
     } finally {
-      setLoading(false)
+      if (ticket.isCurrent()) setLoading(false)
     }
-  }, [current.monitor.adminAccessRequired, current.monitor.failedFetchStats, current.monitor.connectionError])
+  }, [statsRequests, current.monitor.adminAccessRequired, current.monitor.failedFetchStats, current.monitor.connectionError])
 
   const fetchBackendInstances = async () => {
+    const ticket = instanceRequests.begin()
     setBackendInstancesLoading(true)
     try {
-      const response = await apiFetch('/api/monitor/backend-instances')
+      const response = await apiFetch('/api/monitor/backend-instances', { signal: ticket.signal })
       if (!response.ok) throw new Error(`Backend monitor returned ${response.status}`)
-      setBackendInstances(await response.json())
+      const data = await response.json()
+      if (!ticket.isCurrent()) return
+      setBackendInstances(data)
       setBackendInstancesError(false)
     } catch (e) {
+      if (!ticket.isCurrent()) return
       console.error('Failed to fetch backend instances', e)
       setBackendInstancesError(true)
     } finally {
-      setBackendInstancesLoading(false)
+      if (ticket.isCurrent()) setBackendInstancesLoading(false)
     }
   }
 
   const fetchBackendHistory = async () => {
+    const ticket = historyRequests.begin()
     setBackendHistoryLoading(true)
     try {
-      const response = await apiFetch('/api/monitor/backend-instances/history')
+      const response = await apiFetch('/api/monitor/backend-instances/history', { signal: ticket.signal })
       if (!response.ok) throw new Error(`Backend history returned ${response.status}`)
-      setBackendHistory(await response.json())
+      const data = await response.json()
+      if (!ticket.isCurrent()) return
+      setBackendHistory(data)
       setBackendHistoryError(false)
     } catch (e) {
+      if (!ticket.isCurrent()) return
       console.error('Failed to fetch backend instance history', e)
       setBackendHistoryError(true)
     } finally {
-      setBackendHistoryLoading(false)
+      if (ticket.isCurrent()) setBackendHistoryLoading(false)
     }
   }
 
@@ -660,67 +681,52 @@ export function MonitorPage({ current }: MonitorPageProps) {
   }
 
   useEffect(() => {
-    fetchStats()
     fetchModesStatus()
     fetchModelPrices()
-    const timer = setInterval(fetchStats, 3000)
-    return () => clearInterval(timer)
-  }, [fetchStats])
-
-  useEffect(() => {
-    fetchBackendInstances()
-    const timer = setInterval(fetchBackendInstances, 15000)
-    return () => clearInterval(timer)
   }, [])
 
-  useEffect(() => {
-    fetchBackendHistory()
-    const timer = setInterval(fetchBackendHistory, 60000)
-    return () => clearInterval(timer)
-  }, [])
+  useVisiblePolling(fetchStats, 3_000, current.lang)
+  useVisiblePolling(fetchBackendInstances, 15_000, 'instances')
+  useVisiblePolling(fetchBackendHistory, 60_000, 'history')
 
   const fetchUnfinished = async (p: number) => {
+    const ticket = unfinishedRequests.begin()
     try {
-      const response = await apiFetch(`/api/monitor/unfinished?page=${p}&page_size=10`)
+      const response = await apiFetch(`/api/monitor/unfinished?page=${p}&page_size=10`, { signal: ticket.signal })
       if (response.ok) {
         const data = await response.json()
-        setUnfinishedData(data)
+        if (ticket.isCurrent()) setUnfinishedData(data)
       }
     } catch (e) {
-      console.error('Failed to fetch unfinished logs', e)
+      if (ticket.isCurrent()) console.error('Failed to fetch unfinished logs', e)
     } finally {
-      setLoadingUnfinished(false)
+      if (ticket.isCurrent()) setLoadingUnfinished(false)
     }
   }
 
-  useEffect(() => {
-    fetchUnfinished(page)
-    const timer = setInterval(() => {
-      fetchUnfinished(page)
-    }, 60000) // Poll every 60 seconds
-    return () => clearInterval(timer)
-  }, [page])
+  useVisiblePolling(() => fetchUnfinished(page), 60_000, page)
 
-  const fetchSkingDdj = async (p: number) => {
+  const fetchSkingDdj = useCallback(async (p: number) => {
+    const ticket = skingRequests.begin()
     setLoadingSkingDdj(true)
     try {
-      const response = await apiFetch(`/api/monitor/sking_ddj_generations?page=${p}&page_size=5`)
+      const response = await apiFetch(`/api/monitor/sking_ddj_generations?page=${p}&page_size=5`, { signal: ticket.signal })
       if (response.ok) {
         const data = await response.json()
-        setSkingDdjData(data)
+        if (ticket.isCurrent()) setSkingDdjData(data)
       }
     } catch (e) {
-      console.error('Failed to fetch SKING_DDJ generations', e)
+      if (ticket.isCurrent()) console.error('Failed to fetch SKING_DDJ generations', e)
     } finally {
-      setLoadingSkingDdj(false)
+      if (ticket.isCurrent()) setLoadingSkingDdj(false)
     }
-  }
+  }, [skingRequests])
 
   useEffect(() => {
-    if (showSkingDdjModal) {
-      fetchSkingDdj(skingDdjPage)
-    }
-  }, [skingDdjPage, showSkingDdjModal])
+    if (!showSkingDdjModal) return
+    void fetchSkingDdj(skingDdjPage)
+    return () => skingRequests.cancel()
+  }, [skingDdjPage, showSkingDdjModal, fetchSkingDdj, skingRequests])
 
   const handleOpenSkingDdjModal = () => {
     setSkingDdjPage(1)
@@ -728,25 +734,26 @@ export function MonitorPage({ current }: MonitorPageProps) {
   }
 
   const fetchSubAudits = useCallback(async (p = subAuditPage, filter = subAuditStatusFilter, query = subAuditSearch) => {
+    const ticket = auditRequests.begin()
     setLoadingSubAudit(true)
     try {
       let url = `/api/monitor/subscription-credit-audits?page=${p}&page_size=15&status_filter=${filter}`
       if (query.trim()) {
         url += `&search=${encodeURIComponent(query.trim())}`
       }
-      const resp = await apiFetch(url)
+      const resp = await apiFetch(url, { signal: ticket.signal })
       if (resp.ok) {
         const data = await resp.json()
-        setSubAuditData(data)
+        if (ticket.isCurrent()) setSubAuditData(data)
       } else {
         console.error('Failed to fetch subscription credit audits', resp.status)
       }
     } catch (e) {
-      console.error('Network error fetching subscription credit audits', e)
+      if (ticket.isCurrent()) console.error('Network error fetching subscription credit audits', e)
     } finally {
-      setLoadingSubAudit(false)
+      if (ticket.isCurrent()) setLoadingSubAudit(false)
     }
-  }, [subAuditPage, subAuditStatusFilter, subAuditSearch])
+  }, [auditRequests, subAuditPage, subAuditStatusFilter, subAuditSearch])
 
   useEffect(() => {
     fetchSubAudits(subAuditPage, subAuditStatusFilter, subAuditSearch)
@@ -2435,6 +2442,8 @@ export function MonitorPage({ current }: MonitorPageProps) {
             </div>
           )}
         </div>
+
+        <MonitorDigitalCheckouts isZh={isZh} onResolved={() => void fetchSubAudits()} />
 
         {/* Subscription Payment & Credit Recharge Audit Section */}
         <div className="bg-white/5 border border-white/10 p-4 sm:p-6 flex flex-col gap-5 shrink-0">

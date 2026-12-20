@@ -637,6 +637,7 @@ export default {
         labelPublic: '自訂收藏夾（公開）',
         labelPrivate: '自訂收藏夾（私有）',
         labelCustom: '自訂收藏',
+        linkUploadFailed: '作品已儲存至個人創作，但未能加入「{name}」。要重試加入嗎？無需重新上傳。',
         uploadFailed: '上傳失敗',
         fileTooLarge: '皮膚檔案太大，最大支援 512KB。',
         moveFailed: '移動失敗',
@@ -2153,6 +2154,8 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
         }
     },
     discovery: {
+        openSkin: '檢視外觀',
+        likeSkin: '按讚',
         searchPlaceholder: '搜尋皮膚名稱...',
         searchResult: '搜尋結果',
         searching: '搜尋中...',

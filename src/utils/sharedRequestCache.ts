@@ -10,6 +10,7 @@ type Entry<T> = {
 /** A caller can cancel its lease without cancelling another caller's request. */
 export class SharedRequestCache<T> {
     private readonly entries = new Map<string, Entry<T>>()
+    private readonly pending = new Set<AbortController>()
     private bytes = 0
     private readonly sizeOf: (value: T) => number
     constructor(sizeOf: (value: T) => number) { this.sizeOf = sizeOf }
@@ -23,6 +24,7 @@ export class SharedRequestCache<T> {
         }
         if (!entry) {
             const controller = new AbortController()
+            this.pending.add(controller)
             const created: Entry<T> = { controller, consumers: 0, settled: false, expires: 0, bytes: 0,
                 promise: Promise.resolve().then(() => load(controller.signal)).then(value => {
                     controller.signal.throwIfAborted()
@@ -34,7 +36,8 @@ export class SharedRequestCache<T> {
                         this.trim()
                     }
                     return value
-                }).catch(error => { this.remove(key, created); throw error }),
+                }).catch(error => { this.remove(key, created); throw error })
+                    .finally(() => this.pending.delete(controller)),
             }
             entry = created
             this.entries.set(key, created)
@@ -66,10 +69,16 @@ export class SharedRequestCache<T> {
         })
     }
 
-    clear() {
-        for (const entry of this.entries.values()) if (!entry.settled) entry.controller.abort()
+    // A mutation invalidates future lookups, but existing readers still own their leases.
+    invalidate() {
         this.entries.clear()
         this.bytes = 0
+    }
+
+    clear() {
+        for (const controller of this.pending) controller.abort()
+        this.pending.clear()
+        this.invalidate()
     }
     private remove(key: string, entry: Entry<T>) {
         if (this.entries.get(key) !== entry) return

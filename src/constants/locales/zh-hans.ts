@@ -637,6 +637,7 @@ export default {
         labelPublic: '自定义收藏夹（公开）',
         labelPrivate: '自定义收藏夹（私有）',
         labelCustom: '自定义收藏',
+        linkUploadFailed: '作品已保存到个人创作，但未能加入“{name}”。要重试添加吗？无需重复上传。',
         uploadFailed: '上传失败',
         fileTooLarge: '皮肤文件太大，最大支持 512KB。',
         moveFailed: '移动失败',
@@ -2153,6 +2154,8 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
         }
     },
     discovery: {
+        openSkin: '查看皮肤',
+        likeSkin: '点赞',
         searchPlaceholder: '搜索皮肤名称...',
         searchResult: '搜索结果',
         searching: '搜索中...',

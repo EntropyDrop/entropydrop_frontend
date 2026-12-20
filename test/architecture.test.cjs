@@ -15,9 +15,11 @@ const compiled = build({
         export { request } from './src/utils/httpClient';
         export { bootstrapAuthSession } from './src/utils/authClient';
         export { SharedRequestCache } from './src/utils/sharedRequestCache';
+        export { useVisiblePolling } from './src/hooks/useVisiblePolling';
         export { useCurrentUser } from './src/hooks/useCurrentUser';
         export { useDiscoverySearch } from './src/pages/discovery/useDiscoverySearch';
         export { useSkinDetails } from './src/components/mcmodal/useSkinDetails';
+        export { useForumActions } from './src/pages/figure/useForumActions';
         export { useForumData } from './src/pages/figure/useForumData';
         export { useSkinLicensePolicy } from './src/hooks/useSkinLicensePolicy';
         export { DiscoveryPage } from './src/pages/DiscoveryPage';
@@ -375,5 +377,183 @@ test('logout closes Discover search and cancels its pending request', async () =
         work.resolve(json({ items: [skin('old')], total: 1 }));
         await React.act(async () => { await new Promise(resolve => setImmediate(resolve)); });
         assert.equal(state.items.length, 0); assert.equal(env.events.length, 0);
+    } finally { await env.close(); }
+});
+
+test('review | a temporary failure for B must not display A as the selected skin', async () => {
+    let attempts = 0;
+    const env = await setup(async url => {
+        if (url.endsWith('/api/logs/B')) return attempts++ === 0 ? json({}, 503) : json(skin('B'));
+        if (url.endsWith('/api/logs/A')) return json(skin('A'));
+        return json({ items: [], total: 0 });
+    });
+    let state;
+    function View({ id }) { state = env.useSkinDetails(skin(id), id + '.png'); return null; }
+    try {
+        await env.render(React.createElement(View, { id: 'A' }));
+        await env.render(React.createElement(View, { id: 'B' }));
+        assert.equal(state.isLoadingDetails, false);
+        assert.notEqual(state.item?.id, 'A');
+        assert.notEqual(state.textureUrl, 'A.png');
+        assert.equal(state.failedId, 'B');
+        await React.act(async () => state.loadDetails(state.failedId));
+        assert.equal(state.failedId, null);
+        assert.equal(state.item.id, 'B');
+        assert.equal(state.textureUrl, 'B.png');
+    } finally { await env.close(); }
+});
+
+test('review | marking notifications read keeps a pending Discover search usable', async () => {
+    const search = deferred();
+    const env = await setup(async url => url.includes('/api/discovery/search') ? search.promise : json({}));
+    let state;
+    function View() { state = env.useDiscoverySearch('list', env.current); return null; }
+    try {
+        await env.render(React.createElement(View));
+        await React.act(async () => {
+            await env.apiFetch('/api/forum/notifications/read-all', { method: 'POST' });
+            search.resolve(json({ items: [skin('result')], total: 1 }));
+        });
+        assert.equal(state.isLoading, false);
+        assert.equal(state.items[0]?.id, 'result');
+    } finally { await env.close(); }
+});
+
+test('review | a late like response for A leaves the detail of B unchanged', async () => {
+    const like = deferred();
+    const env = await setup(async url => {
+        if (url.endsWith('/like')) return like.promise;
+        if (url.includes('comments')) return json({ comments: [], total: 0 });
+        return json({ ...post(url.split('/').at(-1)), likes: 0, isLiked: false });
+    });
+    let data, actions;
+    function View({ id }) {
+        data = env.useForumData('discussions', '', 'latest', id);
+        actions = env.useForumActions({ data, current: env.current, currentUser: { id: 'user' },
+            activeCategory: 'discussions', navigate: () => {} });
+        return null;
+    }
+    try {
+        await env.render(React.createElement(View, { id: 'A' }));
+        const pending = actions.handleLikePost('A', { stopPropagation() {} });
+        await env.render(React.createElement(View, { id: 'B' }));
+        await React.act(async () => { like.resolve(json({ likes: 777, isLiked: true })); await pending; });
+        assert.equal(data.selectedPost.id, 'B');
+        assert.equal(data.selectedPost.likes, 0);
+        assert.equal(data.selectedPost.isLiked, false);
+    } finally { await env.close(); }
+});
+
+test('review | persistent lazy failures reload at most once before interaction and never after it', async () => {
+    const entry = await build({
+        entryPoints: [path.join(projectRoot, 'src/main.tsx')],
+        bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
+        define: { 'import.meta.env': '{}' },
+        plugins: [{ name: 'bootstrap-stubs', setup(builder) {
+            builder.onResolve({ filter: /.*/ }, args => {
+                if (args.kind !== 'entry-point') return { path: args.path, external: true };
+            });
+        } }],
+    });
+    const storage = new Map();
+    const sessionStorage = {
+        getItem: key => storage.get(key) ?? null,
+        setItem: (key, value) => storage.set(key, value),
+        removeItem: key => storage.delete(key),
+    };
+    let reloads = 0;
+    function boot(firstEvent) {
+        const events = new EventTarget();
+        const window = {
+            addEventListener: events.addEventListener.bind(events), sessionStorage,
+            location: { pathname: '/skin/generate', reload: () => reloads++ },
+        };
+        vm.runInNewContext(entry.outputFiles[0].text, {
+            window, sessionStorage, document: { getElementById: () => null },
+            require: name => {
+                if (name === 'react-dom/client') return { createRoot: () => ({ render() {} }) };
+                if (name === 'react/jsx-runtime') return { jsx: () => null };
+                if (name === '@iconify/react') return { addCollection() {} };
+                if (name.endsWith('authClient')) return { bootstrapAuthSession: async () => {} };
+                return {};
+            },
+        });
+        if (firstEvent) events.dispatchEvent(new Event(firstEvent));
+        events.dispatchEvent(new Event('vite:preloadError', { cancelable: true }));
+    }
+    boot('load');
+    boot('input');
+    assert.equal(reloads, 0);
+    boot();
+    boot();
+    assert.equal(reloads, 1);
+    sessionStorage.getItem = () => { throw new Error('Storage unavailable'); };
+    boot();
+    assert.equal(reloads, 1);
+});
+
+test('public requests work when the browser denies reads and writes to local storage', async () => {
+    const env = await setup(async () => json({ items: [skin('public')] }), null);
+    try {
+        const denied = () => { throw new env.window.DOMException('Denied', 'SecurityError'); };
+        for (const name of ['getItem', 'setItem', 'removeItem']) env.window.Storage.prototype[name] = denied;
+        await env.bootstrapAuthSession();
+        const data = await env.apiJson('/api/discovery/search', { auth: 'none' });
+        assert.equal(data.items[0].id, 'public');
+    } finally { await env.close(); }
+});
+
+test('account changes still abort a lease invalidated by an earlier mutation', async () => {
+    const work = deferred();
+    let signal;
+    const env = await setup((url, options) => {
+        if (url.endsWith('/api/users/me')) { signal = options.signal; return work.promise; }
+        return Promise.resolve(json({}));
+    });
+    try {
+        const pending = env.apiFetch('/api/users/me');
+        await new Promise(resolve => setImmediate(resolve));
+        await env.apiFetch('/api/forum/notifications/read-all', { method: 'POST' });
+        assert.equal(signal.aborted, false);
+        env.window.localStorage.setItem('token', 'new-account');
+        env.window.dispatchEvent(new env.window.Event('auth-token-updated'));
+        assert.equal(signal.aborted, true);
+        work.resolve(json({ id: 'previous' }));
+        await assert.rejects(pending, { name: 'AbortError' });
+    } finally { await env.close(); }
+});
+
+test('polling waits for the previous read, pauses while hidden and cancels timers on unmount', async () => {
+    const env = await setup();
+    const work = deferred();
+    let reads = 0;
+    const timers = new Map();
+    let seq = 0;
+    env.window.setTimeout = task => { timers.set(++seq, task); return seq; };
+    env.window.clearTimeout = id => timers.delete(id);
+    const visibility = value => {
+        Object.defineProperty(env.window.document, 'visibilityState', { value, configurable: true });
+        env.window.document.dispatchEvent(new env.window.Event('visibilitychange'));
+    };
+    function Consumer() {
+        env.useVisiblePolling(async () => { reads++; await work.promise; }, 3000, 'stats');
+        return null;
+    }
+    try {
+        await env.render(React.createElement(Consumer));
+        assert.equal(reads, 1);
+        assert.equal(timers.size, 0);
+        visibility('hidden');
+        visibility('visible');
+        assert.equal(reads, 1);
+        await React.act(async () => work.resolve());
+        assert.equal(timers.size, 1);
+        visibility('hidden');
+        assert.equal(timers.size, 0);
+        await React.act(async () => visibility('visible'));
+        assert.equal(reads, 2);
+        assert.equal(timers.size, 1);
+        await env.render(null);
+        assert.equal(timers.size, 0);
     } finally { await env.close(); }
 });

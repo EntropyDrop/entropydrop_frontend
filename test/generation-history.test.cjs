@@ -15,7 +15,7 @@ const compiled = build({
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
     external: ['react', 'react/jsx-runtime', 'react-router-dom', 'history-deps'],
     plugins: [{ name: 'history-deps', setup(builder) {
-        builder.onResolve({ filter: /^(?:@iconify\/react|framer-motion)$|\.\.\/(?:components\/|hooks\/|utils\/(?:api|httpClient|alert|date)$)/ },
+        builder.onResolve({ filter: /^(?:@iconify\/react|framer-motion)$|\.\.\/(?:components\/|hooks\/(?:useAuthSession|useCurrentUser|useSkinLicensePolicy)$|utils\/(?:api|httpClient|alert|date)$)/ },
             () => ({ path: 'history-deps', external: true }));
     } }],
 }).then(result => result.outputFiles[0].text);

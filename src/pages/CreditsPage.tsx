@@ -76,7 +76,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
             setIsLoading(true)
             setHistoryFailed(false)
             try {
-                const res = await apiFetch(`/api/users/me/credits/history?page=${p}&page_size=${pageSize}`, {
+                const res = await apiFetch(`/api/users/me/credits/history?page=${p}&page_size=${pageSize}&direction=${filter}`, {
                     auth: 'required', signal: request.signal, skipGlobalError: true,
                 })
                 if (!res.ok) throw new Error('No credit history')
@@ -90,7 +90,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                 if (request.isCurrent()) setIsLoading(false)
             }
         },
-        [page, pageSize, historyRequests],
+        [page, pageSize, filter, historyRequests],
     )
 
     useEffect(() => {
@@ -153,12 +153,6 @@ export function CreditsPage({ current }: CreditsPageProps) {
     }
 
     const formatActionName = (action: string): string => actionLabels[action] ?? action
-
-    const filteredItems = items.filter((item) => {
-        if (filter === 'income') return item.amount > 0
-        if (filter === 'expense') return item.amount < 0
-        return true
-    })
 
     const totalPages = Math.ceil(total / pageSize)
 
@@ -434,7 +428,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                                 key={f}
                                                 type="button"
                                                 aria-pressed={filter === f}
-                                                onClick={() => setFilter(f)}
+                                                onClick={() => { setFilter(f); setPage(1) }}
                                                 className={`px-2.5 py-1 text-[10px] font-bold border transition-colors cursor-pointer ${
                                                     filter === f
                                                         ? 'border-[#a6df7a] bg-[#a6df7a]/15 text-[#a6df7a]'
@@ -466,14 +460,14 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                         {current.common.requestFailed}
                                         <button type="button" className="underline cursor-pointer" onClick={() => void fetchHistory()}>{current.figurePrint.retry}</button>
                                     </div>
-                                ) : filteredItems.length === 0 ? (
+                                ) : items.length === 0 ? (
                                     <div className="flex-1 flex flex-col justify-center items-center gap-3 min-h-[300px] text-white/35">
                                         <Icon icon="pixelarticons:info-box" className="text-3xl" />
                                         <span className="text-xs tracking-widest uppercase">{c.empty}</span>
                                     </div>
                                 ) : (
                                     <div className="flex-1 overflow-y-auto custom-scrollbar">
-                                        {filteredItems.map((log, i) => {
+                                        {items.map((log, i) => {
                                             const styles = getActionStyles(log.amount)
                                             const localDateStr = new Date(log.timestamp).toLocaleString(getIntlLocale(current.lang))
                                             return (

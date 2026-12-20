@@ -25,6 +25,14 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
 
     // Comment input state
     const [commentText, setCommentText] = useState('')
+    const commentRequest = useRef<AbortController | null>(null)
+    useEffect(() => {
+        setCommentText('')
+        return () => {
+            commentRequest.current?.abort()
+            commentRequest.current = null
+        }
+    }, [selectedPost?.id])
 
     // Feedback/Toast state
     const [toastMessage, setToastMessage] = useState<string | null>(null)
@@ -174,9 +182,7 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
                     }
                     return p
                 }))
-                if (selectedPost && selectedPost.id === postId) {
-                    setSelectedPost(prev => prev ? { ...prev, isLiked, likes } : null)
-                }
+                setSelectedPost(prev => prev?.id === postId ? { ...prev, isLiked, likes } : prev)
             }
         } catch (err) {
             console.error("Failed to like post", err)
@@ -193,9 +199,12 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
             return
         }
 
-        if (selectedPost) {
+        if (selectedPost && !commentRequest.current) {
+            const controller = new AbortController()
+            commentRequest.current = controller
             try {
                 const res = await apiFetch(`/api/forum/posts/${selectedPost.id}/comments`, {
+                    signal: controller.signal,
                     method: 'POST',
                     body: JSON.stringify({
                         content: commentText.trim()
@@ -203,16 +212,20 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
                 })
                 if (res.ok) {
                     await fetchPostDetails(selectedPost.id)
+                    if (controller.signal.aborted) return
                     fetchComments(selectedPost.id, commentPage)
-                    setCommentText('')
+                    setCommentText(text => text === commentText ? '' : text)
                     triggerToast('Comment posted successfully!')
                 } else {
                     const err = await apiResponseJson(res).catch(() => ({}))
                     triggerToast(err.detail || 'Failed to post comment')
                 }
             } catch (err) {
+                if (controller.signal.aborted) return
                 console.error(err)
                 triggerToast('Network error')
+            } finally {
+                if (commentRequest.current === controller) commentRequest.current = null
             }
         }
     }

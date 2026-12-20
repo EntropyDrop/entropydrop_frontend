@@ -1,3 +1,4 @@
+import { readLocal } from './browserStorage';
 import { API_BASE_URL } from './apiConfig';
 import { getAuthSessionKey } from './authSession';
 import { refreshAuthSession, expireLocalSession, waitForAuthReady, getCurrentLocale } from './authClient';
@@ -77,7 +78,7 @@ export const request = async (input: RequestInfo | URL, init?: RequestOptions) =
         }
     };
     checkCurrent();
-    const prepared = prepareRequest(input, init, localStorage.getItem('token'));
+    const prepared = prepareRequest(input, init, readLocal('token'));
 
     try {
         let response = await originalFetch(prepared.input, prepared.init);
@@ -86,7 +87,7 @@ export const request = async (input: RequestInfo | URL, init?: RequestOptions) =
             const refreshed = await refreshAuthSession();
             requestSignal?.throwIfAborted();
             if (refreshed.token) {
-                if (localStorage.getItem('token') !== refreshed.token) throw new DOMException('Session changed during refresh', 'AbortError');
+                if (readLocal('token') !== refreshed.token) throw new DOMException('Session changed during refresh', 'AbortError');
                 session = getAuthSessionKey();
                 const retryHeaders = new Headers(typeof Request !== 'undefined' && prepared.retryInput instanceof Request ? prepared.retryInput.headers : prepared.retryInit?.headers);
                 retryHeaders.set('Authorization', `Bearer ${refreshed.token}`);

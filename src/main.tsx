@@ -20,34 +20,32 @@ if (umamiWebsiteId) {
 
 addCollection(pixelarticons)
 
-// Handle ChunkLoadError / failed dynamic module imports after new deployments
-window.addEventListener('vite:preloadError', () => {
-  const reloaded = sessionStorage.getItem('chunk_reload');
-  if (!reloaded) {
-    sessionStorage.setItem('chunk_reload', 'true');
-    window.location.reload();
+// A lazy import may fail long after window.load. Keep the guard across reloads
+// and never replace an interactive editor just because an optional chunk failed.
+let interactive = document.readyState === 'complete'
+for (const event of ['load', 'pointerdown', 'keydown', 'input']) {
+  window.addEventListener(event, () => { interactive = true }, { once: true })
+}
+function recoverChunk() {
+  if (interactive) return
+  try {
+    const key = 'chunk_reload:' + window.location.pathname
+    const now = Date.now()
+    if (now - Number(sessionStorage.getItem(key)) < 60_000) return
+    sessionStorage.setItem(key, String(now))
+  } catch {
+    // Without a persistent guard only a user-initiated retry is safe.
+    return
   }
-});
-
-window.addEventListener('unhandledrejection', (event) => {
-  if (event.reason && (
-    event.reason.name === 'ChunkLoadError' ||
-    (typeof event.reason.message === 'string' && (
-      event.reason.message.includes('Failed to fetch dynamically imported module') ||
-      event.reason.message.includes('Importing a module script failed')
-    ))
-  )) {
-    const reloaded = sessionStorage.getItem('chunk_reload');
-    if (!reloaded) {
-      sessionStorage.setItem('chunk_reload', 'true');
-      window.location.reload();
-    }
+  window.location.reload()
+}
+window.addEventListener('vite:preloadError', recoverChunk)
+window.addEventListener('unhandledrejection', ({ reason }) => {
+  if (reason?.name === 'ChunkLoadError' ||
+      /Failed to fetch dynamically imported module|Importing a module script failed/.test(reason?.message ?? '')) {
+    recoverChunk()
   }
-});
-
-window.addEventListener('load', () => {
-  sessionStorage.removeItem('chunk_reload');
-});
+})
 
 const renderApp = () => {
   document.getElementById('initial-title')?.remove()

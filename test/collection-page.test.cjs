@@ -265,7 +265,7 @@ async function chooseUploadImage(env, file = new File(['skin'], 'skin.png', { ty
     return env.window.document.querySelector('dialog');
 }
 
-async function mountUploader(isPro, { previewResponse, collectionResponse, uploadTargets, ...mountOptions } = {}) {
+async function mountUploader(isPro, { previewResponse, collectionResponse, uploadTargets, lostLink, ...mountOptions } = {}) {
     const writes = [];
     const previews = [];
     const metadataRequests = [];
@@ -279,8 +279,10 @@ async function mountUploader(isPro, { previewResponse, collectionResponse, uploa
                 public_license: url.searchParams.get('is_public') === 'true' ? 'cc-by-nc-4.0' : null,
             }));
         }
+        if (url.pathname === '/api/logs/uploaded/collections') return Promise.resolve(json(lostLink === 'committed' ? ['42-true-1'] : []));
         if (options.method === 'POST') {
             writes.push({ path: url.pathname, body: options.body });
+            if (lostLink && writes.length === 2) return Promise.resolve(new Response('{}', { status: 503 }));
             return Promise.resolve(json({ id: 'uploaded', log_id: 'uploaded', name: 'skin', data: { result: 'skin.png' } }));
         }
         if (url.pathname === '/api/collections/items') {
@@ -361,6 +363,7 @@ test('legacy 64x32 PNG skins still convert and upload as 64x64', async () => {
         assert.deepEqual(encodedSizes, [[64, 64, 'image/png']]);
         assert.equal(writes.length, 1);
         assert.equal(await writes[0].body.get('file').text(), 'converted skin');
+        assert.equal(env.revokedImageUrls.length, 2);
     } finally { await env.close(); }
 });
 
@@ -1122,3 +1125,20 @@ test('delete skin confirm dialogs portal to document.body, support "don\'t show 
         assert.equal(deletes.at(-1), '/api/collections/items/item-2');
     } finally { await env.close(); }
 });
+
+for (const lostLink of ['committed', 'not-committed']) {
+    test(`a lost collection-link response (${lostLink}) never uploads the same skin twice`, async () => {
+        const { env, writes } = await mountUploader(true, { lostLink });
+        try {
+            const dialog = await openUpload(env, true, true);
+            await click(env, env.current.modal.confirm, dialog);
+            const retry = env.window.document.querySelector('dialog');
+            assert.ok(retry.textContent.includes('custom-42-true-1'));
+            await click(env, env.current.modal.confirm, retry);
+            assert.equal(writes.filter(w => w.path.endsWith('/upload')).length, 1);
+            assert.equal(writes.filter(w => w.path === '/api/collections/items').length, lostLink === 'committed' ? 1 : 2);
+            assert.equal(JSON.parse(writes.at(-1).body).log_id, 'uploaded');
+            assert.equal(env.window.document.querySelector('dialog'), null);
+        } finally { await env.close(); }
+    });
+}

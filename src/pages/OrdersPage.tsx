@@ -122,7 +122,7 @@ export function OrdersPage({ current }: OrdersPageProps) {
         title: string
         message: string
         type: 'info' | 'error' | 'warning' | 'success'
-        onConfirm?: () => void
+        onConfirm?: () => Promise<void>
     }>({
         isOpen: false,
         title: '',
@@ -354,7 +354,18 @@ export function OrdersPage({ current }: OrdersPageProps) {
         try {
             const response = await apiFetch(`/api/orders/${orderId}/cancel`, {
                 method: 'PUT',
+                skipGlobalError: true,
             })
+            if (response.status === 409) {
+                void fetchOrders()
+                setModalConfig({
+                    isOpen: true,
+                    title: current.orders.cancelFailed,
+                    message: current.checkout.unconfirmed,
+                    type: 'warning',
+                })
+                return
+            }
             if (response.ok) {
                 window.dispatchEvent(new Event('user-updated'))
                 setModalConfig({

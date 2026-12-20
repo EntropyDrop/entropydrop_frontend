@@ -1,10 +1,11 @@
-import { useState, useEffect, useCallback, lazy, Suspense, type ReactNode } from 'react'
+import { readLocal, savePreference } from './utils/browserStorage'
+import { Component, useState, useEffect, useCallback, lazy, Suspense, type ReactNode } from 'react'
 import { BrowserRouter, Routes, Route, useLocation, Navigate, matchPath } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import english from './constants/locales/en'
 import { LoadingPlaceholder } from './components/LoadingPlaceholder'
 import { RouteLoadingSkeleton } from './components/RouteLoadingSkeleton'
-import { type LangKey, type LangData, loadLangData, getSystemLang, getHtmlLang, isLangKey } from './constants/lang'
+import { type LangKey, type LangData, loadLangData, getSystemLang, getHtmlLang, getPreferredLang } from './constants/lang'
 import { FIGURE_PRINT_TERMS } from './constants/figurePrintTerms'
 
 // Lazy load pages
@@ -39,10 +40,22 @@ const TerrainLabPage = import.meta.env.DEV
 const HomePage = lazy(() => import('./pages/HomePage').then(m => ({ default: m.HomePage })))
 
 
-const getStoredIsAuto = (): boolean => {
-  const stored = localStorage.getItem('isAuto')
-  return stored !== null ? JSON.parse(stored) : true
+class RouteErrorBoundary extends Component<{ current: LangData, children: ReactNode }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() {
+    const { current, children } = this.props
+    if (!this.state.failed) return children
+    return <div role="alert" className="m-auto p-6 text-center text-white">
+      <p>{current.common.requestFailed}</p>
+      <button type="button" className="mt-3 underline cursor-pointer" onClick={() => window.location.reload()}>
+        {current.figurePrint.retry}
+      </button>
+    </div>
+  }
 }
+
+const getStoredIsAuto = () => readLocal('isAuto') !== 'false'
 
 function isDiscoveryPath(pathname: string) {
   return pathname === '/' || matchPath('/skin/', pathname) !== null
@@ -98,14 +111,14 @@ function RouteTransition({ children, current, showLoadingSkeleton = true }: {
   }, [showLoadingSkeleton])
 
   return (
-    <>
+    <RouteErrorBoundary current={current}>
       <Suspense fallback={null}>
         <RouteReadySignal onReady={markRouteReady}>
           {children}
         </RouteReadySignal>
       </Suspense>
       {showLoadingSkeleton && !isRouteReady && showSkeleton && <RouteLoadingSkeleton current={current} />}
-    </>
+    </RouteErrorBoundary>
   )
 }
 
@@ -191,32 +204,22 @@ function AppContent({ currentLangData: preferredLangData, lang, setLang, isAuto,
 function App() {
   const [isAuto, setIsAuto] = useState<boolean>(getStoredIsAuto)
 
-  const [lang, setLang] = useState<LangKey>(() => {
-    if (getStoredIsAuto()) {
-      return getSystemLang()
-    }
-
-    const stored = localStorage.getItem('lang')
-    if (isLangKey(stored)) {
-      return stored
-    }
-    return getSystemLang()
-  })
+  const [lang, setLang] = useState<LangKey>(getPreferredLang)
 
   const [currentLangData, setCurrentLangData] = useState<LangData | null>(null)
 
   useEffect(() => {
-    localStorage.setItem('isAuto', JSON.stringify(isAuto))
+    savePreference('isAuto', JSON.stringify(isAuto))
   }, [isAuto])
 
   useEffect(() => {
-    localStorage.setItem('lang', lang)
+    savePreference('lang', lang)
   }, [lang])
 
   useEffect(() => {
     let active = true
     const loadData = async () => {
-      const data = await loadLangData(lang)
+      const data = await loadLangData(lang).catch(() => english)
       if (active) setCurrentLangData(data)
     }
     loadData()

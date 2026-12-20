@@ -637,6 +637,7 @@ export default {
         labelPublic: 'カスタムコレクション（公開）',
         labelPrivate: 'カスタムコレクション（非公開）',
         labelCustom: 'カスタムコレクション',
+        linkUploadFailed: '作品は保存されましたが、「{name}」に追加できませんでした。再アップロードせずに追加を再試行しますか？',
         uploadFailed: 'アップロードに失敗しました',
         fileTooLarge: 'スキンファイルが大きすぎます（最大 512KB）。',
         moveFailed: '移動に失敗しました',
@@ -2153,6 +2154,8 @@ Space API キーは現在のページセッション内にのみ保持され、l
         }
     },
     discovery: {
+        openSkin: 'スキンを開く',
+        likeSkin: 'いいね',
         searchPlaceholder: '検索…',
         searchResult: '検索結果',
         searching: '検索中…',

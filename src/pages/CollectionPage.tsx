@@ -1,3 +1,4 @@
+import { getAuthSessionKey } from '../utils/authSession'
 import { useSkinLicensePolicy } from '../hooks/useSkinLicensePolicy'
 import { useCollectionMoveTargets } from '../hooks/useCollectionMoveTargets'
 import { useCurrentUser } from '../hooks/useCurrentUser'
@@ -230,7 +231,8 @@ export function CollectionPage({ current }: CollectionPageProps) {
     const [isLoadingCollection, setIsLoadingCollection] = useState(false)
     const [items, setItems] = useState<CollectionItem[]>([])
     const [selectedItem, setSelectedItem] = useState<CollectionItem | null>(null)
-    const [isLoading, setIsLoading] = useState(false)
+    const [loadingCount, setLoadingCount] = useState(0)
+    const isLoading = loadingCount > 0
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
     const [confirmModal, setConfirmModal] = useState<{
         isOpen: boolean;
@@ -311,7 +313,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
         // If we don't specify isPublic, we might be fetching for someone else or initial load
         // But for "independent" UI, we should specify.
 
-        setIsLoading(true)
+        setLoadingCount(count => count + 1)
         try {
             let url = isMe ? `/api/collections?page=${page}&page_size=12` : `/api/users/${targetUserId}/collections?page=${page}&page_size=12`;
             if (isPublic !== undefined) {
@@ -344,12 +346,12 @@ export function CollectionPage({ current }: CollectionPageProps) {
         } catch (e) {
             if (!signal?.aborted) console.error('Failed to fetch collections', e)
         } finally {
-            if (!signal?.aborted) setIsLoading(false)
+            setLoadingCount(count => count - 1)
         }
     }, [myUserId])
 
     const fetchItems = useCallback(async (collectionId: number | string, page: number = 1, targetUserId?: string, signal?: AbortSignal) => {
-        setIsLoading(true)
+        setLoadingCount(count => count + 1)
 
         try {
             const uid = targetUserId || (collectionId === 'liked' || collectionId === 'creations_private' ? myUserId : userId);
@@ -368,7 +370,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
         } catch (e) {
             if (!signal?.aborted) console.error('Failed to fetch items', e)
         } finally {
-            if (!signal?.aborted) setIsLoading(false)
+            setLoadingCount(count => count - 1)
         }
     }, [myUserId, userId, filterName, filterMode])
 
@@ -570,8 +572,42 @@ export function CollectionPage({ current }: CollectionPageProps) {
         }
     }
 
+    const linkUploadedItem = async (collection: Collection, data: UploadedCollectionItem, name: string, retry = false) => {
+        const logId = data.log_id || data.id
+        const collectionId = String(collection.id)
+        if (!logId || getAuthSessionKey() !== authSession) return
+        try {
+            // A lost response can still mean the first link was committed.
+            if (retry) {
+                const result = await apiFetch(`/api/logs/${logId}/collections`, { skipGlobalError: true })
+                if (!result.ok) throw new Error('Membership unavailable')
+                const ids: string[] = await apiResponseJson(result)
+                if (ids.includes(collectionId)) {
+                    refreshCollectionSummaryAfterUpload(collection, data)
+                    return
+                }
+            }
+            const response = await apiFetch('/api/collections/items', {
+                method: 'POST', skipGlobalError: true,
+                body: JSON.stringify({
+                    collection_id: collectionId, name, type: 'human_upload',
+                    log_id: logId, data: data.data || {},
+                }),
+            })
+            if (!response.ok) throw new Error('Collection link failed')
+            refreshCollectionSummaryAfterUpload(collection, data)
+        } catch {
+            if (getAuthSessionKey() !== authSession) return
+            setConfirmModal({
+                isOpen: true, title: current.collection.labelDefault,
+                message: current.collection.linkUploadFailed.replace('{name}', () => collection.name),
+                onConfirm: () => void linkUploadedItem(collection, data, name, true),
+            })
+        }
+    }
+
     const uploadConfirmedItem = async (file: File, collection: Collection) => {
-        const processFile = async (): Promise<Blob> => {
+        const processFile = (url: string): Promise<Blob> => {
             return new Promise((resolve) => {
                 const img = new Image();
                 img.onload = () => {
@@ -603,12 +639,14 @@ export function CollectionPage({ current }: CollectionPageProps) {
                     resolve(file);
                 };
                 img.onerror = () => resolve(file);
-                img.src = URL.createObjectURL(file);
+                img.src = url;
             });
         };
 
         const formData = new FormData();
-        const finalBlob = await processFile();
+        const url = URL.createObjectURL(file)
+        const finalBlob = await processFile(url).finally(() => URL.revokeObjectURL(url))
+        if (getAuthSessionKey() !== authSession) return
         formData.append('file', finalBlob, file.name);
         formData.append('license_consent', 'true');
         formData.append('public_license_consent', String(collection.is_public));
@@ -622,35 +660,21 @@ export function CollectionPage({ current }: CollectionPageProps) {
 
             const response = await apiFetch(`/api/collections/${uploadColId}/upload`, {
                 method: 'POST',
-                body: formData
+                body: formData, skipGlobalError: true
             });
             if (response.ok) {
-                const data = await apiResponseJson(response).catch(() => ({})) as UploadedCollectionItem;
+                const data = await apiResponseJson(response) as UploadedCollectionItem;
+                if (!data.log_id && !data.id) throw new Error('Missing uploaded skin ID')
                 if (isCustom) {
-                    const linkResponse = await apiFetch('/api/collections/items', {
-                        method: 'POST',
-                        body: JSON.stringify({
-                            collection_id: String(collection.id),
-                            name: data.name || file.name.replace(/\.[^/.]+$/, ""),
-                            type: 'human_upload',
-                            log_id: data.log_id || data.id,
-                            data: data.data || {}
-                        })
-                    });
-                    if (linkResponse.ok) {
-                        refreshCollectionSummaryAfterUpload(collection, data);
-                    } else {
-                        const errorData = await linkResponse.json().catch(() => ({}));
-                        showError(errorData.detail || current.collection.uploadFailed);
-                    }
+                    await linkUploadedItem(collection, data, data.name || file.name.replace(/\.[^/.]+$/, ''))
                 } else {
                     refreshCollectionSummaryAfterUpload(collection, data);
                 }
             } else {
                 showError(current.collection.uploadFailed);
             }
-        } catch (e) {
-            console.error('Failed to upload item', e);
+        } catch {
+            if (getAuthSessionKey() === authSession) showError(current.collection.uploadFailed)
         }
     };
 

@@ -331,3 +331,17 @@ test('publishing and saving privately show distinct success messages with Contin
         assert.ok(env.node.querySelector('[data-collections-page="true"]'), 'navigates to /skin/collection');
     } finally { await env.close(); }
 });
+
+test('review | undo restores the arm layout selection along with the pixels', async () => {
+    const env = await mount();
+    try {
+        const button = label => [...env.node.querySelectorAll('button')].find(b => b.textContent === label);
+        const strongBefore = button(env.current.edit.strongMode).className;
+        await click(env, env.current.edit.slimMode);
+        assert.notEqual(button(env.current.edit.strongMode).className, strongBefore);
+        await click(env, env.current.edit.undo);
+        assert.equal(button(env.current.edit.strongMode).className, strongBefore);
+        await click(env, env.current.edit.redo);
+        assert.notEqual(button(env.current.edit.strongMode).className, strongBefore);
+    } finally { await env.close(); }
+});

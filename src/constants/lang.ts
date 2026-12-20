@@ -1,3 +1,4 @@
+import { readLocal } from '../utils/browserStorage'
 import type en from './locales/en'
 
 export const SUPPORTED_LANGUAGES = ['zh-hans', 'zh-hant', 'en', 'ja', 'ko', 'es', 'ru', 'fr', 'de'] as const;
@@ -113,16 +114,9 @@ export const getSystemLang = (): LangKey => {
 };
 
 export const getPreferredLang = (): LangKey => {
-    if (typeof localStorage !== 'undefined') {
-        try {
-            const isAuto = localStorage.getItem('isAuto') !== 'false';
-            if (!isAuto) {
-                const stored = localStorage.getItem('lang');
-                if (isLangKey(stored)) return stored;
-            }
-        } catch {
-            // Fall back to browser language when storage access is unavailable.
-        }
+    if (readLocal('isAuto') === 'false') {
+        const stored = readLocal('lang')
+        if (isLangKey(stored)) return stored
     }
     return getSystemLang();
 };

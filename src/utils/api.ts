@@ -20,13 +20,13 @@ function syncQueryScope() {
     if (!observing && typeof window !== 'undefined') {
         observing = true
         subscribeAuthSession(syncQueryScope)
-        window.addEventListener('user-updated', () => queries.clear())
+        window.addEventListener('user-updated', invalidateApiQueries)
     }
 }
 
 export interface ApiRequestOptions extends RequestOptions { cacheTtlMs?: number }
 
-export function invalidateApiQueries() { queries.clear() }
+export function invalidateApiQueries() { queries.invalidate() }
 
 export async function apiFetch(path: string, options: ApiRequestOptions = {}): Promise<Response> {
     if (options.auth === 'required' || path.startsWith('/api/users/me')) await waitForAuthReady()
@@ -47,7 +47,7 @@ export async function apiFetch(path: string, options: ApiRequestOptions = {}): P
         if (options.auth !== 'none' && !sessionControl && expectedSession !== getAuthSessionKey()) {
             throw new DOMException('Session changed', 'AbortError')
         }
-        if (!isGet && response.ok) queries.clear()
+        if (!isGet && response.ok) invalidateApiQueries()
         return trackResponse(response, options)
     }
     const expectedSession = getAuthSessionKey()

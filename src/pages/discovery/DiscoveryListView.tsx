@@ -29,6 +29,7 @@ export function DiscoveryListView({ current, search, selectedItem, onSelect, onV
                     <div className="relative flex-1 max-w-md flex items-center bg-black/40 border border-white/10 focus-within:border-white/30 transition-all p-1">
                         <input
                             type="text"
+                            aria-label={current.collection.search}
                             placeholder={current.discovery.searchPlaceholder}
                             className="bg-transparent text-white px-2 py-1 text-xs outline-none flex-1 placeholder:text-white/30 font-pixel-hans"
                             value={searchQuery}
@@ -36,6 +37,7 @@ export function DiscoveryListView({ current, search, selectedItem, onSelect, onV
                             onKeyDown={e => e.key === 'Enter' && handleSearch(1)}
                         />
                         <button
+                            type="button" aria-label={current.collection.search}
                             onClick={() => handleSearch(1)}
                             className="text-white/50 hover:text-white cursor-pointer px-2 border-l border-white/10 hover:bg-white/5 transition-colors"
                         >
@@ -102,8 +104,13 @@ export function DiscoveryListView({ current, search, selectedItem, onSelect, onV
                             <div
                                 key={item.id}
                                 className={`relative w-full aspect-square border transition-all cursor-pointer group bg-black/40 flex flex-col overflow-hidden ${selectedItem?.id === item.id ? 'border-[#4ea632] ring-1 ring-[#4ea632]/50' : 'border-white/5 hover:border-white/20'}`}
-                                onClick={() => onSelect(item)}
                             >
+                                <button
+                                    type="button"
+                                    className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
+                                    aria-label={`${current.discovery.openSkin} ${item.name || item.id}`}
+                                    onClick={() => onSelect(item)}
+                                />
                                 {/* Skin 2D Preview Container */}
                                 <div className="flex-[3] relative min-h-0 flex items-center justify-center p-3 sm:p-4">
                                     <Skin2DImg
@@ -125,11 +132,11 @@ export function DiscoveryListView({ current, search, selectedItem, onSelect, onV
                                         </div>
                                     </div>
                                     <button
-                                        onClick={(e) => {
-                                            e.stopPropagation()
-                                            handleLike(item)
-                                        }}
-                                        className="flex items-center gap-1.5 text-white/40 hover:text-red-500 transition-colors cursor-pointer select-none"
+                                        type="button"
+                                        aria-label={`${current.discovery.likeSkin} ${item.name || item.id} (${item.likes_count || 0})`}
+                                        aria-pressed={!!item.is_liked}
+                                        onClick={() => handleLike(item)}
+                                        className="relative z-20 flex items-center gap-1.5 text-white/40 hover:text-red-500 transition-colors cursor-pointer select-none"
                                     >
                                         <Icon
                                             icon={item.is_liked ? "pixelarticons:heart" : "pixelarticons:heart"}

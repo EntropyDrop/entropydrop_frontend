@@ -637,6 +637,7 @@ export default {
         labelPublic: '사용자 지정 컬렉션 (공개)',
         labelPrivate: '사용자 지정 컬렉션 (비공개)',
         labelCustom: '사용자 지정 컬렉션',
+        linkUploadFailed: '작품은 저장되었지만 “{name}”에 추가하지 못했습니다. 다시 업로드하지 않고 추가를 재시도할까요?',
         uploadFailed: '업로드 실패',
         fileTooLarge: '스킨 파일이 너무 큽니다 (최대 512KB).',
         moveFailed: '이동 실패',
@@ -2153,6 +2154,8 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
         }
     },
     discovery: {
+        openSkin: '스킨 열기',
+        likeSkin: '좋아요',
         searchPlaceholder: '검색...',
         searchResult: '검색 결과',
         searching: '검색 중...',

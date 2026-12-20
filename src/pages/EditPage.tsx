@@ -195,7 +195,7 @@ export function EditPage({ current }: EditPageProps) {
 
 
     // Undo/Redo state
-    const [history, setHistory] = useState<{ list: { data: ImageData, hsb: { h: number, s: number, b: number, c: number }, kmeansK: number }[], index: number }>({ list: [], index: -1 });
+    const [history, setHistory] = useState<{ list: { data: ImageData, modelType: 'steve' | 'alex', hsb: { h: number, s: number, b: number, c: number }, kmeansK: number }[], index: number }>({ list: [], index: -1 });
     const hasChangedRef = useRef(false);
     const hoverRef = useRef<{ x: number, y: number, savedData: ImageData } | null>(null);
 
@@ -454,7 +454,7 @@ export function EditPage({ current }: EditPageProps) {
             setIsEmptyModel(true);
             setModelType('steve');
             const initialData = c.getImageData(0, 0, 64, 64);
-            setHistory({ list: [{ data: initialData, hsb: { h: 0, s: 0, b: 0, c: 0 }, kmeansK: Math.min(48, Math.max(2, getUniqueColors(initialData).length)) }], index: 0 });
+            setHistory({ list: [{ data: initialData, modelType: 'steve', hsb: { h: 0, s: 0, b: 0, c: 0 }, kmeansK: Math.min(48, Math.max(2, getUniqueColors(initialData).length)) }], index: 0 });
             const tex = new THREE.CanvasTexture(canvas);
             tex.magFilter = THREE.NearestFilter;
             tex.minFilter = THREE.NearestFilter;
@@ -478,11 +478,12 @@ export function EditPage({ current }: EditPageProps) {
                 c.drawImage(img, 0, 0, 64, 64);
             }
             setCtx(c);
-            setModelType(isSlim(img) ? 'alex' : 'steve');
+            const importedType = isSlim(img) ? 'alex' : 'steve';
+            setModelType(importedType);
 
             // Save initial state for undo
             const initialData = c.getImageData(0, 0, 64, 64);
-            setHistory({ list: [{ data: initialData, hsb: { h: 0, s: 0, b: 0, c: 0 }, kmeansK: Math.min(48, Math.max(2, getUniqueColors(initialData).length)) }], index: 0 });
+            setHistory({ list: [{ data: initialData, modelType: importedType, hsb: { h: 0, s: 0, b: 0, c: 0 }, kmeansK: Math.min(48, Math.max(2, getUniqueColors(initialData).length)) }], index: 0 });
 
             // Create CanvasTexture
             const tex = new THREE.CanvasTexture(canvas);
@@ -604,14 +605,14 @@ export function EditPage({ current }: EditPageProps) {
         }
     };
 
-    const saveState = (currentHsb = { h: 0, s: 0, b: 0, c: 0 }, currentK = kmeansK) => {
+    const saveState = (currentHsb = { h: 0, s: 0, b: 0, c: 0 }, currentK = kmeansK, layout = modelType) => {
         if (!ctx) return;
         const canvas = canvasRef.current;
         if (!canvas) return;
         const imageData = ctx.getImageData(0, 0, 64, 64);
         setHistory(prev => {
             const newList = prev.list.slice(0, prev.index + 1);
-            newList.push({ data: imageData, hsb: { ...currentHsb }, kmeansK: currentK });
+            newList.push({ data: imageData, modelType: layout, hsb: { ...currentHsb }, kmeansK: currentK });
             const maxHistory = 50;
             if (newList.length > maxHistory) {
                 newList.shift();
@@ -637,6 +638,7 @@ export function EditPage({ current }: EditPageProps) {
         if (!ctx || index < 0 || index >= history.list.length) return;
         const item = history.list[index];
         ctx.putImageData(item.data, 0, 0);
+        setModelType(item.modelType);
         setHistory(prev => ({ ...prev, index }));
 
         // Restore HSB sliders from history
@@ -775,9 +777,10 @@ export function EditPage({ current }: EditPageProps) {
         setIsLocalImport(true);
         setSkinName(pendingImport.name);
         setBasedOnSkinRenderUrl(null);
-        setModelType(isSlim(img) ? 'alex' : 'steve');
+        const importedType = isSlim(img) ? 'alex' : 'steve';
+        setModelType(importedType);
         const imageData = ctx.getImageData(0, 0, 64, 64);
-        setHistory({ list: [{ data: imageData, hsb: { h: 0, s: 0, b: 0, c: 0 }, kmeansK: Math.min(48, Math.max(2, getUniqueColors(imageData).length)) }], index: 0 });
+        setHistory({ list: [{ data: imageData, modelType: importedType, hsb: { h: 0, s: 0, b: 0, c: 0 }, kmeansK: Math.min(48, Math.max(2, getUniqueColors(imageData).length)) }], index: 0 });
         setPendingImport(null);
     };
 
@@ -821,7 +824,7 @@ export function EditPage({ current }: EditPageProps) {
             texture.needsUpdate = true;
             setUpdateTrigger(prev => prev + 1);
         }
-        saveState();
+        saveState(undefined, kmeansK, target);
     };
 
     const currentCommittedImageData = history.index >= 0 ? history.list[history.index]?.data : undefined;

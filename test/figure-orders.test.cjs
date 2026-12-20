@@ -60,6 +60,10 @@ async function fixture(check, options = {}) {
                     if (!options.captureError) order.status = 'paid';
                     return { ok: !options.captureError, status: options.captureError ? 400 : 200, json: async () => options.captureError ? { detail: options.captureError } : order };
                 }
+                if (url.endsWith('/cancel') && options.cancelConflict) {
+                    order.status = 'paid';
+                    return { ok: false, status: 409, json: async () => ({}) };
+                }
                 if (init.method === 'DELETE') {
                     order.items = order.items.filter(item => item.id !== url.split('/').at(-1)); order.price -= 40; order.total_price -= 40;
                 }
@@ -387,3 +391,21 @@ for (const [label, fields] of [
         assert.equal(document.body.textContent.includes(e.en.orders.partiallyRefunded), false);
     }, { order: creditOrder, verified: { ...checked, ...fields } }));
 }
+
+test('review | a double click on remove confirmation sends one deletion', async () => fixture(async e => {
+    await e.click(e.button(e.en.orders.removeOne));
+    const confirm = e.button(e.en.modal.confirm);
+    await React.act(async () => { confirm.click(); confirm.click(); });
+    assert.equal(e.requests.filter(r => r.method === 'DELETE').length, 1);
+}));
+
+test('cancel conflict refreshes server state without retrying the mutation', async () => fixture(async e => {
+    const reads = () => e.requests.filter(r => r.url.startsWith('/api/orders?')).length;
+    const before = reads();
+    await e.click(e.button(e.en.orders.cancelOrder));
+    await e.click(e.button(e.en.modal.confirm));
+    assert.equal(e.requests.filter(r => r.url.endsWith('/cancel')).length, 1);
+    assert.equal(reads(), before + 1);
+    assert.ok(document.body.textContent.includes(e.en.checkout.unconfirmed));
+    assert.equal(e.button(e.en.orders.cancelOrder), undefined);
+}, { cancelConflict: true }));

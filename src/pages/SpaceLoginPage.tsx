@@ -1,3 +1,4 @@
+import { readLocal, removeLocal } from '../utils/browserStorage'
 import { useEffect, useState } from 'react'
 import { Icon } from '@iconify/react'
 import { GoogleSignInButton } from '../components/GoogleSignInButton'
@@ -38,7 +39,7 @@ export function SpaceLoginPage({ current }: SpaceLoginPageProps) {
     const redirect = (token: string | null) => {
       window.location.replace(spaceDestinationWithToken(new URL(destination), token, window.location.origin))
     }
-    const existingToken = localStorage.getItem('token')
+    const existingToken = readLocal('token')
     if (!reauthenticate && isSpaceTokenValid(existingToken)) {
       setHandoffSession(getAuthSessionKey())
       setChecking(false)
@@ -50,7 +51,7 @@ export function SpaceLoginPage({ current }: SpaceLoginPageProps) {
       if (isSpaceTokenValid(result.token)) {
         setHandoffSession(getAuthSessionKey())
       } else if (result.terminal) {
-        localStorage.removeItem('token')
+        removeLocal('token')
         window.dispatchEvent(new Event('auth-token-updated'))
         if (silent) redirect(null)
       } else {
@@ -68,7 +69,7 @@ export function SpaceLoginPage({ current }: SpaceLoginPageProps) {
     const redirect = (token: string | null) => {
       window.location.replace(spaceDestinationWithToken(new URL(destination), token, window.location.origin))
     }
-    const token = localStorage.getItem('token')
+    const token = readLocal('token')
     if (isSpaceTokenValid(token)) {
       redirect(token)
       return

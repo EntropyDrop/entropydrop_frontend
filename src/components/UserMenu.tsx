@@ -1,9 +1,11 @@
+import { useLatestRequest } from '../hooks/useLatestRequest'
+import { useVisiblePolling } from '../hooks/useVisiblePolling'
 import { FigureOrderNotification } from './FigureOrderNotification'
 import { NotificationActionLink } from './NotificationActionLink'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useSkinAvatar } from '../hooks/useSkinAvatar'
 import { Icon } from '@iconify/react'
-import { useState, useRef, useId, useEffect, lazy, Suspense, useCallback, useTransition } from 'react'
+import { useState, useRef, useId, useEffect, lazy, Suspense, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate } from 'react-router-dom'
 import { getGoogleSignInLocale, getIntlLocale, type LangData, type LangKey } from '../constants/lang'
@@ -113,29 +115,32 @@ export function UserMenu({ current }: UserMenuProps) {
         }
     }, [navigate, setUser])
 
-    const fetchNotifications = useCallback(async (page = notifPage) => {
+    const notificationRequests = useLatestRequest()
+    const markingRead = useRef(new Set<NotificationInfo['id']>())
+    const fetchNotifications = async () => {
+        const ticket = notificationRequests.begin()
         try {
-            const res = await apiFetch(`/api/forum/notifications?page=${page}&page_size=${notifPageSize}`, {
-                skipGlobalError: true
+            const res = await apiFetch(`/api/forum/notifications?page=${notifPage}&page_size=${notifPageSize}`, {
+                signal: ticket.signal, skipGlobalError: true,
             })
             if (res.ok) {
                 const data = await apiResponseJson(res) as NotificationsResponse
+                if (!ticket.isCurrent()) return
                 setNotifications(data.notifications)
                 setUnreadCount(data.unread_count)
                 setTotalNotifs(data.total)
             }
         } catch (e) {
-            console.error("Failed to fetch notifications", e)
+            if (ticket.isCurrent()) console.error('Failed to fetch notifications', e)
         }
-    }, [notifPage, notifPageSize])
-
+    }
     const handleToggleNotif = () => {
         const nextIsNotifOpen = !isNotifOpen
         setIsNotifOpen(nextIsNotifOpen)
         if (nextIsNotifOpen) {
             setIsOpen(false)
             setNotifPage(1)
-            fetchNotifications(1)
+            if (notifPage === 1) void fetchNotifications()
         }
     }
 
@@ -146,6 +151,7 @@ export function UserMenu({ current }: UserMenuProps) {
                 skipGlobalError: true
             })
             if (res.ok) {
+                notificationRequests.cancel()
                 setNotifications(prev => prev.map(n => ({ ...n, isRead: true })))
                 setUnreadCount(0)
             }
@@ -155,31 +161,31 @@ export function UserMenu({ current }: UserMenuProps) {
     }
 
     const markNotificationRead = async (notification: NotificationInfo) => {
-        if (notification.isRead) return
-        setUnreadCount(prev => Math.max(0, prev - 1))
-        setNotifications(prev => prev.map(item => item.id === notification.id ? { ...item, isRead: true } : item))
+        if (notification.isRead || markingRead.current.has(notification.id)) return
+        markingRead.current.add(notification.id)
         try {
-            await apiFetch(`/api/forum/notifications/${notification.id}/read`, {
-                method: 'POST',
-                skipGlobalError: true
+            const response = await apiFetch(`/api/forum/notifications/${notification.id}/read`, {
+                method: 'POST', skipGlobalError: true,
             })
+            if (!response.ok) return
+            notificationRequests.cancel()
+            setUnreadCount(prev => Math.max(0, prev - 1))
+            setNotifications(prev => prev.map(item => item.id === notification.id ? { ...item, isRead: true } : item))
         } catch (err) {
             console.error('Failed to mark notification as read', err)
+        } finally {
+            markingRead.current.delete(notification.id)
         }
     }
 
-    // Load and poll notifications
     useEffect(() => {
-        if (user) {
-            fetchNotifications(notifPage)
-            const timer = setInterval(() => fetchNotifications(notifPage), 30000)
-            return () => clearInterval(timer)
-        } else {
-            setNotifications([])
-            setUnreadCount(0)
-            setTotalNotifs(0)
-        }
-    }, [user, notifPage, fetchNotifications])
+        notificationRequests.cancel()
+        setNotifications([])
+        setUnreadCount(0)
+        setTotalNotifs(0)
+        setNotifPage(1)
+    }, [user?.id, notificationRequests])
+    useVisiblePolling(fetchNotifications, 30_000, user ? `${user.id}:${notifPage}` : null)
 
     const handleGoogleSuccess = async (credentialResponse: GoogleCredentialResponse) => {
         try {

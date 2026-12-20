@@ -637,6 +637,7 @@ export default {
         labelPublic: 'Eigene Sammlungen (Öffentlich)',
         labelPrivate: 'Eigene Sammlungen (Privat)',
         labelCustom: 'Eigene Sammlungen',
+        linkUploadFailed: 'Das Werk wurde gespeichert, konnte aber nicht zu „{name}“ hinzugefügt werden. Ohne erneuten Upload noch einmal versuchen?',
         uploadFailed: 'Upload fehlgeschlagen',
         fileTooLarge: 'Skin-Datei zu groß (max. 512KB).',
         moveFailed: 'Verschieben fehlgeschlagen',
@@ -2153,6 +2154,8 @@ E-Mail: support@entropydrop.com`
         }
     },
     discovery: {
+        openSkin: 'Skin öffnen',
+        likeSkin: 'Gefällt mir',
         searchPlaceholder: 'Suchen...',
         searchResult: 'Suchergebnisse',
         searching: 'Wird gesucht...',

@@ -637,6 +637,7 @@ export default {
         labelPublic: 'Custom Collections (Public)',
         labelPrivate: 'Custom Collections (Private)',
         labelCustom: 'Custom Collections',
+        linkUploadFailed: 'Saved to your creations, but could not add it to “{name}”. Retry adding it without uploading again?',
         uploadFailed: 'Upload failed',
         fileTooLarge: 'Skin file too large (max 512KB).',
         moveFailed: 'Move failed',
@@ -2140,6 +2141,8 @@ Email: support@entropydrop.com`
         }
     },
     discovery: {
+        openSkin: 'Open skin',
+        likeSkin: 'Like',
         searchPlaceholder: 'Search...',
         searchResult: 'Search Results',
         searching: 'Searching...',

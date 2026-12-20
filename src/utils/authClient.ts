@@ -1,3 +1,4 @@
+import { readLocal, removeLocal } from './browserStorage';
 import { API_BASE_URL } from './apiConfig';
 import { getAuthSessionKey } from './authSession';
 import { getPreferredLang, loadLangData } from '../constants/lang';
@@ -65,12 +66,12 @@ export function refreshAuthSession(): Promise<RefreshResult> {
 
 async function restoreAuthSession(): Promise<void> {
     const expectedSession = getAuthSessionKey();
-    const existingToken = localStorage.getItem('token');
+    const existingToken = readLocal('token');
     const result = await refreshAuthSession();
     if (result.token || !existingToken || expectedSession !== getAuthSessionKey()) return;
     const expiresAt = jwtExpiresAt(existingToken);
     if (result.terminal && (expiresAt === null || expiresAt <= Date.now())) {
-        localStorage.removeItem('token');
+        removeLocal('token');
         window.dispatchEvent(new Event('auth-token-updated'));
     }
 }
@@ -88,7 +89,7 @@ export async function revokeAuthSession(): Promise<void> {
         // Local logout must still complete if the backend is temporarily unavailable.
     } finally {
         if (expectedSession === getAuthSessionKey()) {
-            localStorage.removeItem('token');
+            removeLocal('token');
             window.dispatchEvent(new Event('auth-token-updated'));
         }
     }
@@ -97,10 +98,10 @@ export async function revokeAuthSession(): Promise<void> {
 export const getCurrentLocale = async () => loadLangData(getPreferredLang());
 
 export async function expireLocalSession() {
-    const token = localStorage.getItem('token');
+    const token = readLocal('token');
     if (!token || isAlerting) return;
     isAlerting = true;
-    localStorage.removeItem('token');
+    removeLocal('token');
     window.dispatchEvent(new Event('auth-token-updated'));
     try {
         const locale = await getCurrentLocale();

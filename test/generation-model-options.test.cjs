@@ -28,7 +28,7 @@ const compiled = build({
 }).then(result => result.outputFiles[0].text);
 
 async function mount(isPro, { imageOptions = options, maintenance = [], userStatusReady, enableText = false,
-    textOptions, editOptions, modelPolicies = {} } = {}) {
+    textOptions, editOptions, modelPolicies = {}, delayedSource, failFirstPrice, fixedRandom, trackPages } = {}) {
     const dom = new JSDOM('<div id="root"></div>', { url: 'https://site.example.test/skin/generate' });
     const { window } = dom;
     window.HTMLCanvasElement.prototype.getContext = () => ({ fillRect() {}, drawImage() {} });
@@ -37,21 +37,25 @@ async function mount(isPro, { imageOptions = options, maintenance = [], userStat
     window.localStorage.setItem('token', 'test-session');
     const requests = [];
     const writes = [];
+    const timers = new Set();
     const visuals = {
         Icon: ({ icon }) => React.createElement('svg', { 'data-icon': icon }),
         AnimatePresence: ({ children }) => children,
         motion: { div: ({ children }) => React.createElement('div', null, children) },
-        SEO: () => null, LoadingSpinner: () => null, MCModal: () => null, ConfirmModal: () => null, Footer: () => null,
+        SEO: () => null, LoadingSpinner: () => null, MCModal: ({ item }) => React.createElement('div', { 'data-result': item.id }), ConfirmModal: () => null, Footer: () => null,
     };
     const module = { exports: {} };
     const context = vm.createContext({
         window, document: window.document, localStorage: window.localStorage,
         URL, URLSearchParams, Headers, FormData, Response, Request, AbortController, DOMException, atob,
         File, Blob,
+        ...(fixedRandom == null ? {} : { Math: Object.assign(Object.create(Math), { random: () => fixedRandom }) }),
         FileReader: class { readAsDataURL() { this.onload({ target: { result: 'data:image/jpeg;base64,cmVmZXJlbmNl' } }); } },
         Image: class { width = 256; height = 256; set src(value) { this.onload(); } },
         CustomEvent: window.CustomEvent,
-        Event: window.Event, setInterval, clearInterval, setTimeout, clearTimeout, console,
+        Event: window.Event, setTimeout, clearTimeout, console,
+        setInterval(fn, ms) { if (ms === 30000) timers.add(fn); return fn; },
+        clearInterval(fn) { timers.delete(fn); },
         require: name => name === 'generation-visuals' ? visuals : require(name),
         module, exports: module.exports,
         fetch: async (input, init) => {
@@ -59,6 +63,9 @@ async function mount(isPro, { imageOptions = options, maintenance = [], userStat
             requests.push(url);
             let data;
             switch (url.pathname) {
+                case '/old.png':
+                    await delayedSource;
+                    return new Response(new Blob(['old'], { type: 'image/png' }));
                 case '/api/models': data = {
                     image_to_skin_models: [...new Set(imageOptions.map(option => option.model_version)), ...(enableText ? ['sking_v73_flux_4b_000027000'] : [])],
                     image_to_skin_options: imageOptions,
@@ -68,12 +75,18 @@ async function mount(isPro, { imageOptions = options, maintenance = [], userStat
                 case '/api/licenses/preview':
                     data = { code: url.searchParams.get('source_rights') === 'external' ? 'source-license'
                         : isPro ? 'entropydrop-commercial-1.0' : 'cc-by-nc-4.0',
-                        is_pro: isPro, parent_is_private: false, public_license: 'cc-by-nc-4.0' }; break;
+                        is_pro: isPro, parent_is_private: !!delayedSource && url.searchParams.has('parent'), public_license: 'cc-by-nc-4.0' }; break;
                 case '/api/users/me':
                     await userStatusReady;
                     data = { id: 'test-user', is_pro: isPro }; break;
                 case '/api/generate': writes.push(init.body); data = { id: 'generated' }; break;
-                case '/api/history': data = { items: [], total_pages: 0, page: 1 }; break;
+                case '/api/history': {
+                    const page = Number(url.searchParams.get('page'));
+                    const items = trackPages && page === 1 && writes.length ? [{ id: 'generated', status: 'pending', prompt: 'robot' }] : [];
+                    data = { items, total_pages: trackPages ? 2 : 0, page };
+                    break;
+                }
+                case '/api/logs/generated': data = { id: 'generated', result: 'robot.png', status: 'success' }; break;
                 case '/api/generate/queue_status': data = { queued_count: 0, processing_count: 0, total_queue_count: 0 }; break;
                 case '/api/generation_credit_cost': {
                     if (enableText && !textOptions && url.searchParams.has('aux_model_version')) { data = { credits: 4, is_pro: false, under_maintenance: false }; break; }
@@ -82,6 +95,10 @@ async function mount(isPro, { imageOptions = options, maintenance = [], userStat
                         && (option.aux_model_version ?? null) === url.searchParams.get('aux_model_version')
                         && (option.pricing_tier ?? null) === tier);
                     assert.ok(option, 'Cost requests identify an available model and pricing tier');
+                    if (failFirstPrice === option.id) {
+                        failFirstPrice = undefined;
+                        return Response.json({ detail: 'Price unavailable' }, { status: 503 });
+                    }
                     const policy = modelPolicies[option.model_version] || {};
                     const proPrice = tier === 'pro' || (!tier && isPro);
                     data = { credits: proPrice ? (policy.proCredits ?? 4) : (policy.freeCredits ?? 12),
@@ -103,9 +120,12 @@ async function mount(isPro, { imageOptions = options, maintenance = [], userStat
     const { createRoot } = require('react-dom/client');
     const root = createRoot(node);
     await React.act(() => root.render(React.createElement(MemoryRouter,
-        { initialEntries: ['/skin/generate'] }, React.createElement(GeneratePage, { current }))));
+        { initialEntries: [delayedSource ? {
+            pathname: '/skin/generate',
+            state: { mode: 'aigc_image_edit_to_skin', sourceImage: 'https://cdn.example.test/old.png', sourceId: 'old', isPublic: false },
+        } : '/skin/generate'] }, React.createElement(GeneratePage, { current }))));
     return {
-        node, window, requests, writes, current, generationModelParams,
+        node, window, requests, writes, current, generationModelParams, timers,
         trigger: () => node.querySelector(`button[aria-label="${current.generate.modelVersion}"]`),
         click: button => React.act(() => button.click()),
         async close() {
@@ -385,3 +405,75 @@ for (const [isPro, isPublic] of [[false, true], [true, true], [true, false]]) {
         } finally { await env.close(); }
     });
 }
+
+async function fillGenerationField(env, element, value) {
+    await React.act(() => {
+        Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value').set.call(element, value);
+        element.dispatchEvent(new env.window.Event('input', { bubbles: true }));
+    });
+}
+
+async function submitGeneration(env) {
+    await fillGenerationField(env, env.node.querySelector('textarea'), 'robot');
+    const start = [...env.node.querySelectorAll('button')].find(b => b.textContent.includes(env.current.generate.btnStart));
+    assert.equal(start.disabled, false);
+    await env.click(start);
+    assert.equal(env.writes.length, 1);
+    return env.writes[0];
+}
+
+test('review | preserve an explicit seed of zero in the generation request', async () => {
+    const env = await mount(true, { enableText: true, fixedRandom: 0.25 });
+    try {
+        await env.click([...env.node.querySelectorAll('button')].find(b => b.textContent.includes('Text to skin')));
+        const seed = env.node.querySelector('input[max="100000000"]');
+        await fillGenerationField(env, seed, '0');
+        assert.equal(seed.value, '0');
+        const body = await submitGeneration(env);
+        assert.equal(body.get('seed'), '0');
+    } finally { await env.close(); }
+});
+
+test('review | clearing a delayed source and selecting a local file submits only the new image', async () => {
+    let release;
+    const delayedSource = new Promise(done => { release = done; });
+    const env = await mount(true, { delayedSource, editOptions: [{ id: 'edit', model_version: 'edit' }] });
+    try {
+        const clear = [...env.node.querySelectorAll('button')].find(b => b.title === env.current.generate.unlockAndClear);
+        await env.click(clear);
+        const input = env.node.querySelector('input[type="file"]');
+        Object.defineProperty(input, 'files', { value: [new File(['new'], 'new.png', { type: 'image/png' })] });
+        await React.act(() => input.dispatchEvent(new env.window.Event('change', { bubbles: true })));
+        await React.act(async () => {
+            release();
+            await new Promise(resolve => setImmediate(resolve));
+        });
+        const body = await submitGeneration(env);
+        assert.equal(body.get('parent'), null);
+        assert.equal(body.get('file').name, 'new.jpg');
+    } finally { release(); await env.close(); }
+});
+
+test('review | a successful price retry keeps the chosen model selected', async () => {
+    const env = await mount(false, {
+        imageOptions: [...options, ...secondOptions], failFirstPrice: secondModel + ':standard',
+    });
+    try {
+        await selectSecondStandard(env);
+        assert.ok(env.trigger().textContent.startsWith(secondModel), env.trigger().textContent);
+    } finally { await env.close(); }
+});
+
+test('generation keeps following a submitted task after leaving the first history page', async () => {
+    const env = await mount(true, { enableText: true, trackPages: true });
+    try {
+        await env.click([...env.node.querySelectorAll('button')].find(b => b.textContent.includes('Text to skin')));
+        await submitGeneration(env);
+        await env.click(env.node.querySelector('button:not(:disabled) > [data-icon="pixelarticons:chevron-right"]').closest('button'));
+        assert.ok(env.requests.some(u => u.pathname === '/api/history' && u.searchParams.get('page') === '2'));
+        await React.act(async () => { for (const tick of [...env.timers]) await tick(); });
+        assert.ok(env.node.querySelector('[data-result="generated"]'));
+        await React.act(async () => { for (const tick of [...env.timers]) await tick(); });
+        assert.equal(env.requests.filter(u => u.pathname === '/api/logs/generated').length, 1);
+    } finally { await env.close(); }
+});

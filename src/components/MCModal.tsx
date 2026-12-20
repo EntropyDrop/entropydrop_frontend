@@ -59,7 +59,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
 
 
 
-    const { item, setItem, textureUrl, setTextureUrl, isLoadingDetails, parentItem, isParentDeleted, isNotFound,
+    const { failedId, item, setItem, textureUrl, setTextureUrl, isLoadingDetails, parentItem, isParentDeleted, isNotFound,
         derivedCount, relatedCollectionsCount, setRelatedCollectionsCount, loadDetails } = useSkinDetails(initialItem, initialTextureUrl);
     const handleEditImage = (src?: string) => {
         close();
@@ -195,7 +195,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                 body: JSON.stringify({ name: editedName.trim() })
             });
             if (res.ok) {
-                setItem(prev => prev ? { ...prev, name: editedName.trim() } : prev);
+                setItem(prev => prev.id === item.id ? { ...prev, name: editedName.trim() } : prev);
                 setIsEditingName(false);
             } else {
                 showError('Failed to update name');
@@ -874,7 +874,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                             >
                                 <Icon icon="pixelarticons:close" className="text-lg" />
                             </button>
-                            {isNotFound ? (
+                            {isNotFound || failedId ? (
                                 <div className="w-[400px] h-[300px] flex flex-col p-4 text-center bg-[#121212] text-white mx-auto">
                                     <div className="w-full hidden lg:flex justify-end">
                                         <button
@@ -888,7 +888,9 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                     </div>
                                     <div className="flex-1 flex flex-col items-center justify-center gap-3 p-4">
                                         <Icon icon="pixelarticons:warning-box" className="text-4xl text-red-500/80" />
-                                        <p className="font-pixel-hans text-sm text-white/90">{current.mcmodal.notFound}</p>
+                                        <p role="alert" className="font-pixel-hans text-sm text-white/90">{failedId ? current.common.requestFailed : current.mcmodal.notFound}</p>
+                                        {failedId && <button type="button" className="underline cursor-pointer"
+                                            onClick={() => void loadDetails(failedId)}>{current.figurePrint.retry}</button>}
                                     </div>
                                 </div>
                             ) : (

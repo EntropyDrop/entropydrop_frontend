@@ -1,7 +1,8 @@
+import { readLocal } from './browserStorage'
+
 /** Stable across access-token refresh, different across account changes. */
 export function getAuthSessionKey(): string | null {
-    if (typeof localStorage === 'undefined') return null;
-    const token = localStorage.getItem('token');
+    const token = readLocal('token');
     if (!token) return null;
     try {
         const segment = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');

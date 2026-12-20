@@ -2,10 +2,11 @@ import { useSkinLicensePolicy } from '../hooks/useSkinLicensePolicy'
 import { GeneratedLicenseCard } from '../components/GeneratedLicenseCard'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { request } from '../utils/httpClient'
+import { useLatestRequest } from '../hooks/useLatestRequest'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { PageContainer } from '../components/PageContainer';
 import { Footer } from '../components/Footer';
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useLayoutEffect, useEffectEvent } from 'react'
 import { Icon } from '@iconify/react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { type LangData } from '../constants/lang'
@@ -78,6 +79,50 @@ async function encodeGenerationImage(
     }
 }
 
+type Reference = {
+    file: File | null
+    preview: string | null
+    parent: string | null
+    type: 'source' | 'intermediate' | null
+    private: boolean
+    pending: boolean
+}
+const emptyReference: Reference = { file: null, preview: null, parent: null, type: null, private: false, pending: false }
+
+async function prepareReference(blob: Blob, filename: string, signal: AbortSignal) {
+    signal.throwIfAborted()
+    const url = URL.createObjectURL(blob)
+    try {
+        const img = new Image()
+        await new Promise<void>((resolve, reject) => {
+            img.onload = () => resolve()
+            img.onerror = () => reject(new Error('Invalid reference image'))
+            img.src = url
+        })
+        signal.throwIfAborted()
+        const skin = img.width === 64 && (img.height === 64 || img.height === 32)
+        const source = skin ? await Skin2D(url, { cuteMode: false }) : img
+        signal.throwIfAborted()
+        const canvas = document.createElement('canvas')
+        const size = GENERATION_IMAGE_SIZE
+        canvas.width = canvas.height = size
+        const ctx = canvas.getContext('2d')
+        if (!ctx) throw new Error('Canvas unavailable')
+        ctx.fillStyle = '#FFFFFF'
+        ctx.fillRect(0, 0, size, size)
+        const scale = size / Math.max(img.width, img.height)
+        const width = skin ? size : img.width * scale
+        const height = skin ? size : img.height * scale
+        ctx.drawImage(source, (size - width) / 2, (size - height) / 2, width, height)
+        const name = filename.replace(/\.[^/.]+$/, '') + (skin ? '_rendered.jpg' : '.jpg')
+        const encoded = await encodeGenerationImage(canvas, name)
+        signal.throwIfAborted()
+        return { file: encoded.file, preview: canvas.toDataURL('image/jpeg', encoded.quality) }
+    } finally {
+        URL.revokeObjectURL(url)
+    }
+}
+
 type GenMode = 'aigc_image_to_skin' | 'aigc_text_to_skin' | 'aigc_image_edit_to_skin'
 export function GeneratePage({ current }: GeneratePageProps) {
     const authSession = useAuthSession();
@@ -92,25 +137,21 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const { user: currentUser, refresh: refreshCurrentUser } = useCurrentUser()
     const isPro = currentUser?.is_pro === true
     const modelVersion = resolveGenerationModel(selectedModelVersion, modelOptions, isPro, modelMaintenanceStates)
-    const [generationCreditCost, setGenerationCreditCost] = useState<number | null>(null)
-    // showResult state removed
     const [prompt, setPrompt] = useState('')
-    const [imageFile, setImageFile] = useState<File | null>(null)
-    const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null)
+    const imageRequests = useLatestRequest()
+    const [reference, setReference] = useState(emptyReference)
+    const { file: imageFile, preview: imagePreviewUrl, parent: sourceId, type: editSourceType } = reference
+    const isSourcePrivate = reference.private
     const [isModelDropdownOpen, setIsModelDropdownOpen] = useState(false)
     const modelDropdownRef = useRef<HTMLDivElement>(null)
 
     const [history, setHistory] = useState<GenerationLogItem[]>([])
     const [totalPages, setTotalPages] = useState(0)
     const [selectedHistory, setSelectedHistory] = useState<GenerationLogItem>()
-    const [seed, setSeed] = useState<number | undefined>(() => Math.floor(Math.random() * max_seed))
+    const [seed, setSeed] = useState<number>()
     const [nStep, setNStep] = useState<number | undefined>(100)
     const [guidance, setGuidance] = useState<number | undefined>(4)
-    const [sourceId, setSourceId] = useState<string | null>(null)
-    const [editSourceType, setEditSourceType] = useState<'source' | 'intermediate' | null>(null)
-    // editedImage state removed
-    const [isSourcePrivate, setIsSourcePrivate] = useState(false)
-    const [lastSubmittedId, setLastSubmittedId] = useState<string | null>(null)
+    const [submittedIds, setSubmittedIds] = useState<string[]>([])
     const isTextToSkinEnabled = currentUser?.text_to_skin_enabled !== false
     const isImageToSkinEnabled = currentUser?.image_to_skin_enabled !== false
     const isImageEditToSkinEnabled = currentUser?.image_edit_to_skin_enabled !== false
@@ -123,8 +164,9 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const effectiveLicense = licensePolicy.code
     useEffect(() => {
         if (sourceId && licensePolicy.policy) {
-            setIsPrivate(licensePolicy.policy.parent_is_private)
-            setIsSourcePrivate(licensePolicy.policy.parent_is_private)
+            const parentPrivate = licensePolicy.policy.parent_is_private
+            setIsPrivate(parentPrivate)
+            setReference(previous => previous.parent === sourceId ? { ...previous, private: parentPrivate } : previous)
         }
     }, [sourceId, licensePolicy.policy])
     const [queueStatus, setQueueStatus] = useState<QueueStatusData | null>(null)
@@ -209,102 +251,61 @@ export function GeneratePage({ current }: GeneratePageProps) {
         return () => document.removeEventListener('mousedown', handleClickOutside)
     }, [])
 
-    useEffect(() => {
-        const loadStateImage = async () => {
-            if (location.state?.sourceImage && location.state?.mode === 'aigc_image_edit_to_skin') {
-                setGenMode('aigc_image_edit_to_skin');
-                setSourceId(location.state.sourceId || null);
-                setEditSourceType(location.state.sourceType || null);
-                setImageFile(null);
-                setImagePreviewUrl(location.state.sourceImage);
-                if (location.state.isPublic === false) {
-                    setIsPrivate(true);
-                    setIsSourcePrivate(true);
-                }
-                try {
-                    const res = await request(location.state.sourceImage);
-                    const blob = await res.blob();
-                    const filename = location.state.sourceImage.split('/').pop() || 'source.jpg';
+    const clearReference = useCallback(() => {
+        imageRequests.cancel()
+        setReference(emptyReference)
+        setIsPrivate(false)
+    }, [imageRequests])
 
-                    const img = new Image();
-                    const url = URL.createObjectURL(blob);
-                    await new Promise<void>((resolve, reject) => {
-                        img.onload = async () => {
-                            // Check if it is a Minecraft skin layout file (64x64 or 64x32)
-                            if (img.width === 64 && (img.height === 64 || img.height === 32)) {
-                                try {
-                                    const skinCanvas = await Skin2D(url, { cuteMode: false });
-                                    const canvas = document.createElement('canvas');
-                                    canvas.width = GENERATION_IMAGE_SIZE;
-                                    canvas.height = GENERATION_IMAGE_SIZE;
-                                    const ctx = canvas.getContext('2d');
-                                    if (ctx) {
-                                        ctx.fillStyle = '#FFFFFF';
-                                        ctx.fillRect(0, 0, GENERATION_IMAGE_SIZE, GENERATION_IMAGE_SIZE);
-                                        ctx.drawImage(skinCanvas, 0, 0, GENERATION_IMAGE_SIZE, GENERATION_IMAGE_SIZE);
-
-                                        const newName = filename.replace(/\.[^/.]+$/, "") + "_rendered.jpg";
-                                        const encoded = await encodeGenerationImage(canvas, newName);
-                                        setImageFile(encoded.file);
-                                        setImagePreviewUrl(canvas.toDataURL('image/jpeg', encoded.quality));
-                                        resolve();
-                                    } else {
-                                        reject(new Error('Failed to get 2D context'));
-                                    }
-                                } catch (err) {
-                                    reject(err);
-                                }
-                                return;
-                            }
-
-                            // Normal image load logic
-                            const canvas = document.createElement('canvas');
-                            canvas.width = GENERATION_IMAGE_SIZE;
-                            canvas.height = GENERATION_IMAGE_SIZE;
-                            const ctx = canvas.getContext('2d');
-                            if (ctx) {
-                                // Fill white background
-                                ctx.fillStyle = '#FFFFFF';
-                                ctx.fillRect(0, 0, GENERATION_IMAGE_SIZE, GENERATION_IMAGE_SIZE);
-
-                                // Calculate aspect ratio
-                                const scale = Math.min(GENERATION_IMAGE_SIZE / img.width, GENERATION_IMAGE_SIZE / img.height);
-                                const x = (GENERATION_IMAGE_SIZE - img.width * scale) / 2;
-                                const y = (GENERATION_IMAGE_SIZE - img.height * scale) / 2;
-                                const drawWidth = img.width * scale;
-                                const drawHeight = img.height * scale;
-
-                                ctx.drawImage(img, x, y, drawWidth, drawHeight);
-
-                                const newName = filename.replace(/\.[^/.]+$/, "") + ".jpg";
-                                const encoded = await encodeGenerationImage(canvas, newName);
-                                setImageFile(encoded.file);
-                                setImagePreviewUrl(canvas.toDataURL('image/jpeg', encoded.quality));
-                                resolve();
-                            } else {
-                                reject(new Error('Failed to get 2D context'));
-                            }
-                        };
-                        img.onerror = (err) => reject(err);
-                        img.src = url;
-                    }).finally(() => {
-                        URL.revokeObjectURL(url);
-                    });
-                } catch (e) {
-                    console.error('Failed to load and resize state image into File', e);
-                }
+    const loadReference = useCallback(async (input: string | File, initial: Reference, failure: string) => {
+        const ticket = imageRequests.begin()
+        setReference({ ...initial, pending: true })
+        try {
+            let blob: Blob
+            let name: string
+            if (typeof input === 'string') {
+                const response = await request(input, { signal: ticket.signal, skipGlobalError: true })
+                if (!response.ok) throw new Error('Image unavailable')
+                blob = await response.blob()
+                name = input.split(/[?#]/)[0].split('/').pop() || 'source.jpg'
+            } else {
+                blob = input
+                name = input.name
             }
-        };
-        loadStateImage();
-    }, [location.state]);
+            const prepared = await prepareReference(blob, name, ticket.signal)
+            if (ticket.isCurrent()) setReference(previous => ({ ...previous, ...prepared, pending: false }))
+        } catch {
+            if (!ticket.isCurrent()) return
+            setReference(previous => ({ ...previous, pending: false }))
+            showError(failure)
+        }
+    }, [imageRequests])
+
+    const importSource = useEffectEvent(() => {
+        const source = location.state
+        if (source?.sourceImage && source.mode === 'aigc_image_edit_to_skin') {
+            setGenMode(source.mode)
+            setIsPrivate(source.isPublic === false)
+            void loadReference(source.sourceImage, {
+                ...emptyReference, parent: source.sourceId || null, type: source.sourceType || null,
+                preview: source.sourceImage, private: source.isPublic === false,
+            }, current.common.requestFailed)
+        }
+    })
+    useLayoutEffect(() => {
+        clearReference()
+        if (authSession) importSource()
+        return () => imageRequests.cancel()
+    }, [location.state, authSession, clearReference, imageRequests])
 
     const [modelsConfig, setModelsConfig] = useState<Record<string, string[]>>({})
     const [modelCosts, setModelCosts] = useState<Record<string, number>>({})
     const [modelProStates, setModelProStates] = useState<Record<string, boolean>>({})
 
-    const fetchModels = async () => {
+    const generationCreditCost = modelCosts[modelVersion] ?? null
+    const fetchModels = async (signal: AbortSignal) => {
         try {
-            const response = await apiFetch('/api/models')
+            const response = await apiFetch('/api/models', { signal })
             if (response.ok) {
                 const data = await apiResponseJson(response)
                 
@@ -354,7 +355,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                     allUniqueModels.map(async (m) => {
                         try {
                             const url = `/api/generation_credit_cost?${generationModelParams(m, options)}`
-                            const res = await apiFetch(url)
+                            const res = await apiFetch(url, { signal, skipGlobalError: true })
                             if (res.ok) {
                                 const costData = await apiResponseJson(res)
                                 costs[m] = costData.credits
@@ -366,6 +367,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                         }
                     })
                 )
+                if (signal.aborted) return
                 setModelCosts(costs)
                 setModelProStates(proStates)
                 setModelMaintenanceStates(maintenanceStates)
@@ -380,54 +382,43 @@ export function GeneratePage({ current }: GeneratePageProps) {
         }
     }
 
-    const fetchGenerationCreditCost = useCallback(async (model?: string) => {
-        try {
-            let url = '/api/generation_credit_cost'
-            if (model && model !== 'unknown') {
-                url = `/api/generation_credit_cost?${generationModelParams(model, modelOptions)}`
-            }
-            const response = await apiFetch(url)
-            if (response.ok) {
-                const data = await apiResponseJson(response)
-                setGenerationCreditCost(data.credits)
-                if (model && model !== 'unknown') {
-                    setModelProStates(prev => ({ ...prev, [model]: !!data.is_pro }))
-                    setModelMaintenanceStates(prev => ({ ...prev, [model]: !!data.under_maintenance }))
-                }
-            }
-        } catch (e) {
-            console.error('Failed to fetch generation credit cost', e)
-        }
-    }, [modelOptions])
-
     useEffect(() => {
+        const controller = new AbortController()
         setHistory([])
+        setSubmittedIds([])
+        setSelectedHistory(undefined)
         setModelCosts({})
-        if (authSession) {
-            fetchModels()
-        }
+        setModelsConfig({})
+        setSelectedModelVersion('unknown')
+        if (authSession) void fetchModels(controller.signal)
+        return () => controller.abort()
     }, [authSession])
 
     useEffect(() => {
-        if (authSession && modelVersion && modelVersion !== 'unknown') {
-            if (modelCosts[modelVersion] !== undefined) {
-                setGenerationCreditCost(modelCosts[modelVersion])
-            } else {
-                setGenerationCreditCost(null)
-                fetchGenerationCreditCost(modelVersion)
-            }
-        } else {
-            setGenerationCreditCost(null)
+        if (!authSession || !modelVersion || modelVersion === 'unknown' || generationCreditCost !== null) return
+        const controller = new AbortController()
+        const model = modelVersion
+        const retry = async () => {
+            const response = await apiFetch(`/api/generation_credit_cost?${generationModelParams(model, modelOptions)}`,
+                { signal: controller.signal })
+            if (!response.ok) return
+            const data = await apiResponseJson(response)
+            if (controller.signal.aborted) return
+            setModelCosts(prev => ({ ...prev, [model]: data.credits }))
+            setModelProStates(prev => ({ ...prev, [model]: !!data.is_pro }))
+            setModelMaintenanceStates(prev => ({ ...prev, [model]: !!data.under_maintenance }))
         }
-    }, [authSession, modelVersion, modelCosts, fetchGenerationCreditCost])
+        void retry().catch(error => {
+            if (!controller.signal.aborted) console.error('Failed to fetch generation credit cost', error)
+        })
+        return () => controller.abort()
+    }, [authSession, modelVersion, generationCreditCost, modelOptions])
 
     useEffect(() => {
-        const currentMode = genMode
-        const currentConfig = modelsConfig[currentMode] || []
-        setSelectedModelVersion(preferredGenerationModel(currentConfig, modelMaintenanceStates))
+        const options = modelsConfig[genMode] ?? []
+        setSelectedModelVersion(previous => options.includes(previous) && !modelMaintenanceStates[previous]
+            ? previous : preferredGenerationModel(options, modelMaintenanceStates))
     }, [genMode, modelsConfig, modelMaintenanceStates])
-
-    // Pagination state
 
     const [currentPage, setCurrentPage] = useState(1)
     const itemsPerPage = 6
@@ -498,23 +489,51 @@ export function GeneratePage({ current }: GeneratePageProps) {
         }
     }, [authSession, hasActiveTask, currentPage, fetchHistory])
 
+    // The visible history page can change before a submitted task finishes.
+    const settleTask = useEffectEvent((item: GenerationLogItem) => {
+        if (!submittedIds.includes(item.id) || (item.status !== 'success' && item.status !== 'failed')) return
+        setSubmittedIds(ids => ids.filter(id => id !== item.id))
+        if (item.status === 'failed') showError(current.generate.generationFailed + (item.error_msg || 'Unknown Error'))
+        else if (item.id === submittedIds.at(-1)) setSelectedHistory(previous => previous ?? item)
+    })
     useEffect(() => {
-        if (lastSubmittedId && history.length > 0) {
-            const item = history.find(i => i.id === lastSubmittedId)
-            if (item && item.status === 'success') {
-
-                // setEditedImage and setShowResult removed
-                setSelectedHistory(item)
-                setLastSubmittedId(null) // Reset
-                // Trigger auto save if needed, handleSave is simple (removed)
-
-            } else if (item && item.status === 'failed') {
-                setLastSubmittedId(null)
-                showError(current.generate.generationFailed + (item.error_msg || 'Unknown Error'))
-            }
-
+        if (!authSession || !submittedIds.length) return
+        const visible = new Map(history.map(item => [item.id, item]))
+        for (const id of submittedIds) {
+            const item = visible.get(id)
+            if (item) settleTask(item)
         }
-    }, [history, lastSubmittedId, current.generate.generationFailed])
+    }, [history, submittedIds, authSession])
+
+    const pollMissing = useEffectEvent(async (signal: AbortSignal) => {
+        for (const id of submittedIds) {
+            if (signal.aborted) return
+            if (history.some(item => item.id === id)) continue
+            try {
+                const response = await apiFetch(`/api/logs/${id}`, { signal, skipGlobalError: true })
+                if (response.ok) {
+                    const task = await apiResponseJson(response)
+                    if (!signal.aborted && task.id === id) settleTask(task)
+                } else if (!signal.aborted && (response.status === 403 || response.status === 404)) {
+                    setSubmittedIds(ids => ids.filter(value => value !== id))
+                }
+            } catch {
+                // Retry transient failures on the next tick.
+            }
+        }
+    })
+    const hasSubmittedTasks = submittedIds.length > 0
+    useEffect(() => {
+        if (!authSession || !hasSubmittedTasks) return
+        const controller = new AbortController()
+        let busy = false
+        const timer = setInterval(async () => {
+            if (busy) return
+            busy = true
+            try { await pollMissing(controller.signal) } finally { busy = false }
+        }, 30_000)
+        return () => { clearInterval(timer); controller.abort() }
+    }, [authSession, hasSubmittedTasks])
 
     useEffect(() => {
         const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -528,7 +547,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
     }, [isGenerating])
 
     const handleGenerate = async () => {
-        if (isGenerating || modelVersion === 'unknown' || !modelVersion || !licensePolicy.ready) return
+        if (isGenerating || reference.pending || generationCreditCost === null || modelVersion === 'unknown' || !modelVersion || !licensePolicy.ready) return
 
         const isModelMaintenance = modelMaintenanceStates[modelVersion]
         if (isModelMaintenance) {
@@ -596,8 +615,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
             return
         }
 
-        const newSeed = Math.floor(Math.random() * max_seed)
-        setSeed(newSeed)
+        const newSeed = seed ?? Math.floor(Math.random() * max_seed)
 
         setIsGenerating(true)
         // setShowResult removed
@@ -645,7 +663,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                 throw new Error(current.generate.failedGetTaskId)
             }
 
-            setLastSubmittedId(logId)
+            setSubmittedIds(ids => [...ids, logId])
             setIsGenerating(false) // Unlock immediately
             if (currentPage === 1) {
                 fetchHistory(1) // Refresh immediately
@@ -677,17 +695,12 @@ export function GeneratePage({ current }: GeneratePageProps) {
         if (genMode !== mode) {
             setGenMode(mode)
             setPrompt('')
-            setImageFile(null)
-            setImagePreviewUrl(null)
-            setSourceId(null)
-            setEditSourceType(null)
+            clearReference()
             setSelectedHistory(undefined)
 
-            setSeed(Math.floor(Math.random() * max_seed))
+            setSeed(undefined)
             setNStep(100)
             setGuidance(4)
-            setIsSourcePrivate(false)
-            setIsPrivate(false)
 
             if (location.state) {
                 navigate(location.pathname, { replace: true, state: {} });
@@ -1053,11 +1066,8 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                                     <button
                                                         onClick={(e) => {
                                                             e.preventDefault();
-                                                            setSourceId(null);
-                                                            setImageFile(null);
-                                                            setImagePreviewUrl(null);
-                                                            setIsSourcePrivate(false);
-                                                            setIsPrivate(false);
+                                                            clearReference()
+                                                            navigate(location.pathname, { replace: true, state: null })
                                                         }}
                                                         className="bg-red-500 hover:bg-red-600 text-white p-1 cursor-pointer shadow-sm active:translate-y-px"
                                                         title={current.generate.unlockAndClear}
@@ -1085,75 +1095,9 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                                     className="hidden"
                                                     accept="image/*"
                                                     onChange={(e) => {
-                                                        if (e.target.files && e.target.files[0]) {
-                                                            const file = e.target.files[0];
-                                                            setImageFile(null);
-                                                            const reader = new FileReader();
-                                                            reader.onload = (ev) => {
-                                                                if (ev.target?.result) {
-                                                                    const img = new Image();
-                                                                    img.onload = async () => {
-                                                                        // Check if it is a Minecraft skin layout file (64x64 or 64x32)
-                                                                        if (img.width === 64 && (img.height === 64 || img.height === 32)) {
-                                                                            try {
-                                                                                const skinCanvas = await Skin2D(ev.target?.result as string, { cuteMode: false });
-                                                                                const canvas = document.createElement('canvas');
-                                                                                canvas.width = GENERATION_IMAGE_SIZE;
-                                                                                canvas.height = GENERATION_IMAGE_SIZE;
-                                                                                const ctx = canvas.getContext('2d');
-                                                                                if (ctx) {
-                                                                                    ctx.fillStyle = '#FFFFFF';
-                                                                                    ctx.fillRect(0, 0, GENERATION_IMAGE_SIZE, GENERATION_IMAGE_SIZE);
-                                                                                    ctx.drawImage(skinCanvas, 0, 0, GENERATION_IMAGE_SIZE, GENERATION_IMAGE_SIZE);
-
-                                                                                    const newName = file.name.replace(/\.[^/.]+$/, "") + "_rendered.jpg";
-                                                                                    const encoded = await encodeGenerationImage(canvas, newName);
-                                                                                    setImageFile(encoded.file);
-                                                                                    setImagePreviewUrl(canvas.toDataURL('image/jpeg', encoded.quality));
-                                                                                }
-                                                                            } catch (err) {
-                                                                                console.error("Failed to render skin via Skin2D:", err);
-                                                                                showError(current.generate.fileTooLarge);
-                                                                            }
-                                                                            return;
-                                                                        }
-
-                                                                        // Normal image load logic
-                                                                        const canvas = document.createElement('canvas');
-                                                                        canvas.width = GENERATION_IMAGE_SIZE;
-                                                                        canvas.height = GENERATION_IMAGE_SIZE;
-                                                                        const ctx = canvas.getContext('2d');
-                                                                        if (ctx) {
-                                                                            // Fill white background
-                                                                            ctx.fillStyle = '#FFFFFF';
-                                                                            ctx.fillRect(0, 0, GENERATION_IMAGE_SIZE, GENERATION_IMAGE_SIZE);
-
-                                                                            // Calculate aspect ratio
-                                                                            const scale = Math.min(GENERATION_IMAGE_SIZE / img.width, GENERATION_IMAGE_SIZE / img.height);
-                                                                            const x = (GENERATION_IMAGE_SIZE - img.width * scale) / 2;
-                                                                            const y = (GENERATION_IMAGE_SIZE - img.height * scale) / 2;
-                                                                            const drawWidth = img.width * scale;
-                                                                            const drawHeight = img.height * scale;
-
-                                                                            ctx.drawImage(img, x, y, drawWidth, drawHeight);
-
-                                                                            try {
-                                                                                const newName = file.name.replace(/\.[^/.]+$/, "") + ".jpg";
-                                                                                const encoded = await encodeGenerationImage(canvas, newName);
-                                                                                setImageFile(encoded.file);
-                                                                                setImagePreviewUrl(canvas.toDataURL('image/jpeg', encoded.quality));
-                                                                            } catch (err) {
-                                                                                console.error("Failed to compress uploaded image:", err);
-                                                                                showError(current.generate.fileTooLarge);
-                                                                            }
-                                                                        }
-                                                                    };
-                                                                    img.src = ev.target.result as string;
-                                                                }
-                                                            };
-                                                            reader.readAsDataURL(file);
-                                                            e.target.value = ''; // Allow uploading the same file repeatedly
-                                                        }
+                                                        const file = e.target.files?.[0]
+                                                        e.target.value = ''
+                                                        if (file) void loadReference(file, emptyReference, current.generate.fileTooLarge)
                                                     }}
                                                 />
                                                 {imagePreviewUrl ? (
@@ -1482,7 +1426,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
 
                                 <button
                                       disabled={
-                                          isGenerating ||
+                                          isGenerating || reference.pending || (Boolean(sourceId) && !imageFile) ||
                                           modelVersion === 'unknown' ||
                                           !modelVersion ||
                                           generationCreditCost === null ||
@@ -1569,9 +1513,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
             <AnimatePresence>
                 {selectedHistory && (
                     <MCModal
-                        item={{
-                            ...selectedHistory
-                        }}
+                        item={selectedHistory}
                         current={current}
                         textureUrl={selectedHistory.result}
                         closeModal={() => setSelectedHistory(undefined)}

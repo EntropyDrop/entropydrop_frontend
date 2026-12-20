@@ -6,7 +6,7 @@ const { build } = require('esbuild');
 const { JSDOM } = require('jsdom');
 const React = require('react');
 
-async function withMonitor(audits, check) {
+async function withMonitor(audits, check, reviews = []) {
     const compiled = await build({
         stdin: {
             contents: `export { MonitorPage } from './src/pages/MonitorPage';
@@ -45,6 +45,12 @@ async function withMonitor(audits, check) {
             data = { series: [] };
         } else if (url === '/api/monitor/mode_status') {
             data = { text_to_skin_enabled: true, image_to_skin_enabled: true, image_edit_to_skin_enabled: true };
+        } else if (url.startsWith('/api/monitor/digital-checkouts?')) {
+            data = { items: reviews, total_count: reviews.length, page: 1 };
+        } else if (url === '/api/monitor/digital-checkouts/test-purchase/resolve' && init.method === 'POST') {
+            writes.push(JSON.parse(init.body));
+            reviews.splice(0, 1);
+            data = { purchase_id: 'test-purchase', state: 'refunded' };
         } else if (url.startsWith('/api/monitor/subscription-credit-audits?')) {
             data = { items: audits, total_count: audits.length, total_pages: 1, summary: {
                 total_orders: audits.length, success_count: 0, anomaly_count: 0, total_credits_granted: 0, total_revenue: 0,
@@ -59,7 +65,7 @@ async function withMonitor(audits, check) {
     const visuals = new Proxy({}, { get: () => () => null });
     const module = { exports: {} };
     const context = vm.createContext({
-        window, document: window.document, setInterval, clearInterval, setTimeout, clearTimeout, console,
+        window, document: window.document, AbortController, setInterval, clearInterval, setTimeout, clearTimeout, console,
         module, exports: module.exports,
         require: name => name === 'monitor-api' ? api : name === 'monitor-visuals' ? visuals : require(name),
     });
@@ -149,4 +155,33 @@ test('Monitor only offers compensation for a confirmed shortfall', async () => {
         assert.equal(actions.length, 1);
         assert.match(actions[0].closest('tr').textContent, /short/);
     });
+});
+
+test('Digital review requires evidence and confirmation, closes once and refreshes the work list', async () => {
+    await withMonitor([], async ({ node, window, writes }) => {
+        const action = node.querySelector('[aria-label="Review action"]');
+        const note = node.querySelector('[aria-label="Review note"]');
+        const submit = action.closest('form').querySelector('button[type="submit"]');
+        assert.ok(submit.disabled);
+        assert.equal(action.querySelector('option[value="no_session"]'), null);
+        await React.act(() => {
+            action.value = 'close';
+            action.dispatchEvent(new window.Event('change', { bubbles: true }));
+            Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(note, ' Case 42 ');
+            note.dispatchEvent(new window.Event('input', { bubbles: true }));
+        });
+        assert.equal(submit.disabled, false);
+        window.confirm = () => false;
+        await React.act(() => submit.click());
+        assert.deepEqual(writes, []);
+        window.confirm = () => true;
+        await React.act(() => submit.click());
+        assert.deepEqual(writes, [{ action: 'close', note: 'Case 42' }]);
+        assert.equal(node.querySelector('[aria-label="Review action"]'), null);
+        assert.match(node.textContent, /test-purchase · refunded/);
+    }, [{
+        purchase_id: 'test-purchase', user_id: 'test-user', kind: 'credits', amount_cents: 500,
+        stripe_checkout_session_id: 'cs_test_1', reason: 'refund_or_dispute',
+        created_at: '2026-12-20T00:00:00Z', review_history: [],
+    }]);
 });
