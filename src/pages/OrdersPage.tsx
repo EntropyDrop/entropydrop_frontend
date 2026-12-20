@@ -12,7 +12,7 @@ import { getOrderPrintModel, FIGURE_MODELS, getFigureModelName } from './figure/
 import { PageContainer } from '../components/PageContainer'
 import { Footer } from '../components/Footer'
 import { Icon } from '@iconify/react'
-import { lazy, Suspense, useCallback, useState, useEffect } from 'react'
+import { useCallback, useState, useEffect } from 'react'
 import { FigureOrderStatus } from '../components/FigureOrderStatus'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { type LangData } from '../constants/lang'
@@ -20,14 +20,13 @@ import { countries, getCountryName } from '../constants/countries'
 import { Skin2DImg } from '../components/Skin2DImg'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { apiFetch, apiResponseJson } from '../utils/api'
-import { Skin3DModal } from '../components/Skin3DModal'
+import { lazyPreview } from '../components/lazyPreview'
 import { checkDigitalPayment, type DigitalPayment } from '../utils/digitalPayment'
 import { formatDate } from '../utils/date'
 
-const FigureOrderPreviewModal = lazy(() =>
-    import('./figure/print/FigureOrderPreviewModal').then((module) => ({
-        default: module.FigureOrderPreviewModal,
-    })),
+const Skin3DModal = lazyPreview(() => import('../components/Skin3DModal').then(m => m.Skin3DModal))
+const FigureOrderPreviewModal = lazyPreview(() =>
+    import('./figure/print/FigureOrderPreviewModal').then(m => m.FigureOrderPreviewModal),
 )
 
 interface OrdersPageProps {
@@ -508,16 +507,8 @@ export function OrdersPage({ current }: OrdersPageProps) {
                 onClose={() => setModalConfig((prev) => ({ ...prev, isOpen: false, onConfirm: undefined }))}
                 current={current}
             />
-            {!figurePreview && (
-                <Skin3DModal
-                    isOpen={skin3DModalConfig.isOpen}
-                    onClose={closePreview}
-                    textureUrl={skin3DModalConfig.textureUrl}
-                    current={current}
-                />
-            )}
-            {figurePreview && skin3DModalConfig.isOpen && skin3DModalConfig.textureUrl && (
-                <Suspense fallback={null}>
+            {skin3DModalConfig.isOpen && skin3DModalConfig.textureUrl && (
+                figurePreview ? (
                     <FigureOrderPreviewModal
                         key={`${skin3DModalConfig.textureUrl}-${skin3DModalConfig.modelName}`}
                         modelType={getOrderPrintModel(skin3DModalConfig.modelName)}
@@ -525,7 +516,14 @@ export function OrdersPage({ current }: OrdersPageProps) {
                         current={current}
                         onClose={closePreview}
                     />
-                </Suspense>
+                ) : (
+                    <Skin3DModal
+                        isOpen
+                        onClose={closePreview}
+                        textureUrl={skin3DModalConfig.textureUrl}
+                        current={current}
+                    />
+                )
             )}
 
             {/* Header */}

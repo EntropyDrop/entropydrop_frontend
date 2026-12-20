@@ -13,6 +13,7 @@ const { createRoot } = require('react-dom/client');
 const compiled = build({
     stdin: { contents: `export * from './src/pages/FigureManagePage'; export * from './src/components/FigureOrderNotification'; export { default as en } from './src/constants/locales/en'; export { default as zh } from './src/constants/locales/zh-hans';`, resolveDir: path.resolve(__dirname, '..'), loader: 'tsx' },
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
+    supported: { 'dynamic-import': false },
     external: ['react', 'react/jsx-runtime', 'react-dom', 'react-router-dom'],
     plugins: [{ name: 'admin-boundaries', setup(build) {
         build.onResolve({ filter: /\/components\/(Skin2DImg|Skin3DModal)$|\/utils\/(api|authSession)$|\/hooks\/(useAuthSession|useCurrentUser)$/ }, args => ({ path: args.path, external: true }));

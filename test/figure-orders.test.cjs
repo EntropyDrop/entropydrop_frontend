@@ -25,7 +25,7 @@ async function fixture(check, options = {}) {
     const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
     const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
     global.window = dom.window; global.document = dom.window.document; global.IS_REACT_ACT_ENVIRONMENT = true;
-    const requests = [];
+    const requests = [], previewLoads = [];
     const redirects = [], receipts = [];
     let session = 'account-a';
     let location;
@@ -70,12 +70,16 @@ async function fixture(check, options = {}) {
                 return { ok: true, json: async () => ({ items: [order], total_pages: 1 }) };
             } };
             if (name.endsWith('/components/Skin2DImg')) return { Skin2DImg: ({ src, cuteMode = false }) => React.createElement('img', { src, 'data-cute': String(cuteMode) }) };
+            if (name.endsWith('/components/Skin3DModal') || name.endsWith('/print/FigureOrderPreviewModal')) {
+                previewLoads.push(name.split('/').at(-1));
+                if (options.failFirstPreview && previewLoads.length === 1) throw new Error('Preview script unavailable');
+            }
             if (name.endsWith('/components/Skin3DModal')) return { Skin3DModal: ({ isOpen, textureUrl }) => isOpen ? React.createElement('div', { 'data-preview': 'legacy' }, textureUrl) : null };
             if (name.endsWith('/print/FigureOrderPreviewModal')) return { FigureOrderPreviewModal: ({ textureUrl, modelType, onClose }) => React.createElement('div', { 'data-preview': 'figure', 'data-model': modelType }, textureUrl, React.createElement('button', { onClick: onClose }, 'Close preview')) };
             return require(name);
         },
     });
-    const root = createRoot(document.getElementById('root'));
+    const root = createRoot(document.getElementById('root'), { onCaughtError: options.onCaughtError });
     const { OrdersPage, groupOrderItems, en } = module.exports;
     function Screen() {
         location = useLocation();
@@ -87,7 +91,7 @@ async function fixture(check, options = {}) {
     const click = el => React.act(async () => { assert.ok(el); el.click(); });
     try {
         await React.act(async () => render());
-        await check({ requests, items, en, button, click, groupOrderItems, redirects, receipts, search: () => location.search,
+        await check({ requests, previewLoads, items, en, button, click, groupOrderItems, redirects, receipts, search: () => location.search,
             changeSession: next => React.act(async () => { session = next; render(); }),
             unmount: () => React.act(async () => root.unmount()),
             renderDetails: item => React.act(async () => root.render(React.createElement(module.exports.OrderKitDetails, { item, current: en }))) });
@@ -236,15 +240,34 @@ test('removing one kit updates quantity and subtotal without removing the whole 
 }));
 
 test('Cute orders open the print preview from the saved snapshot; older models retain their preview', async () => fixture(async e => {
+    assert.deepEqual(e.previewLoads, []);
     await e.click(document.querySelectorAll('[aria-label="Preview model"]')[0]);
+    assert.deepEqual(e.previewLoads, ['FigureOrderPreviewModal']);
     assert.ok(document.querySelector('[data-preview="figure"]').textContent.includes('/snapshot-0.png'));
     assert.equal(document.querySelector('[data-preview="legacy"]'), null);
     assert.equal(document.querySelector('[data-preview="figure"]').dataset.model, 'cute10');
     await e.click(e.button('Close preview'));
     await e.click(document.querySelectorAll('[aria-label="Preview model"]')[1]);
+    assert.deepEqual(e.previewLoads, ['FigureOrderPreviewModal', 'Skin3DModal']);
     assert.ok(document.querySelector('[data-preview="legacy"]').textContent.includes('/legacy.png'));
     assert.equal(document.querySelector('[data-preview="figure"]'), null);
 }));
+
+test('a failed preview import leaves the order list mounted and can be retried in place', async () => {
+    const caught = [];
+    await fixture(async e => {
+        const trigger = document.querySelectorAll('[aria-label="Preview model"]')[1];
+        await e.click(trigger);
+        assert.deepEqual(caught, ['Preview script unavailable']);
+        assert.ok(trigger.isConnected);
+        assert.ok(document.querySelector('dialog[open]').textContent.includes(e.en.mcmodal.previewUnavailable));
+        await e.click(e.button(e.en.figurePrint.retry));
+        assert.deepEqual(e.previewLoads, ['Skin3DModal', 'Skin3DModal']);
+        assert.ok(trigger.isConnected);
+        assert.equal(document.querySelector('dialog[open]'), null);
+        assert.equal(document.querySelector('[data-preview="legacy"]').textContent, '/legacy.png');
+    }, { failFirstPreview: true, onCaughtError: error => caught.push(error.message) });
+});
 
 test('order kit details display purchased dimensions and materials per kit', async () => fixture(async e => {
     const detail = document.querySelector('details');

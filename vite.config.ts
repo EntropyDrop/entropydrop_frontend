@@ -178,20 +178,31 @@ export default defineConfig({
             return 'vite-preload-helper';
           }
           if (id.includes('node_modules')) {
+            // Keep Fiber's private scheduler here, but let Drei's shared helpers
+            // split automatically so the post editor never imports the renderer.
+            if (id.includes('/node_modules/@react-three/fiber/')) {
+              return 'vendor-react-three';
+            }
             if (
               id.includes('/node_modules/react/') ||
               id.includes('/node_modules/react-dom/') ||
               id.includes('/node_modules/react-router/') ||
               id.includes('/node_modules/react-router-dom/') ||
-              id.includes('/node_modules/scheduler/')
+              id.includes('/node_modules/scheduler/') ||
+              // Recharts shares this shim with Fiber but must not pull in Three.js.
+              id.includes('/node_modules/use-sync-external-store/')
             ) {
               return 'vendor-react';
             }
-            if (id.includes('@react-three')) {
-              return 'vendor-react-three';
+            // Allow examples, controls and loaders to follow their individual consumers.
+            if (id.endsWith('/node_modules/three/build/three.core.js')) {
+              return 'vendor-three-core';
             }
-            if (id.includes('three')) {
-              return 'vendor-three';
+            if (id.endsWith('/node_modules/three/build/three.module.js')) {
+              return 'vendor-three-webgl';
+            }
+            if (id.includes('/node_modules/lexical/') || id.includes('/node_modules/@lexical/')) {
+              return 'vendor-lexical';
             }
             if (id.includes('framer-motion')) {
               return 'vendor-framer-motion';

@@ -13,9 +13,10 @@ const compiled = build({
         export { default as current } from './src/constants/locales/en';`,
         resolveDir: path.resolve(__dirname, '..'), loader: 'tsx' },
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
+    supported: { 'dynamic-import': false },
     external: ['react', 'react/jsx-runtime', 'react-router-dom', 'history-deps'],
     plugins: [{ name: 'history-deps', setup(builder) {
-        builder.onResolve({ filter: /^(?:@iconify\/react|framer-motion)$|\.\.\/(?:components\/|hooks\/(?:useAuthSession|useCurrentUser|useSkinLicensePolicy)$|utils\/(?:api|httpClient|alert|date)$)/ },
+        builder.onResolve({ filter: /^(?:@iconify\/react|framer-motion)$|\.\.\/(?:components\/(?:GeneratedLicenseCard|PageContainer|Footer|SEO|utils|LoadingPlaceholder|MCModal|ConfirmModal)$|hooks\/(?:useAuthSession|useCurrentUser|useSkinLicensePolicy)$|utils\/(?:api|httpClient|alert|date)$)/ },
             () => ({ path: 'history-deps', external: true }));
     } }],
 }).then(result => result.outputFiles[0].text);

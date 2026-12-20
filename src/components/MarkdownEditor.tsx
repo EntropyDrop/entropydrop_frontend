@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState } from 'react'
+import { lazy, Suspense, useRef, useEffect, useState } from 'react'
 import { Icon } from '@iconify/react'
 import '@mdxeditor/editor/style.css'
 import {
@@ -17,7 +17,11 @@ import {
     ListsToggle,
     tablePlugin,
     codeBlockPlugin,
-    codeMirrorPlugin,
+    codeBlockLanguages$,
+    normalizeCodeBlockLanguages,
+    realmPlugin,
+    useCodeBlockEditorContext,
+    type CodeBlockEditorProps,
     InsertThematicBreak,
     Separator,
     imagePlugin,
@@ -25,6 +29,39 @@ import {
 } from '@mdxeditor/editor'
 import { apiFetch } from '../utils/api'
 import { compressImage } from './utils'
+
+// Keep the normal post editor independent of the syntax highlighter and its language packs.
+const codeLanguages = realmPlugin({
+    init(realm) {
+        realm.pub(codeBlockLanguages$, normalizeCodeBlockLanguages({
+            js: 'JavaScript', javascript: 'JavaScript', css: 'CSS', html: 'HTML', python: 'Python', json: 'JSON',
+        }))
+    },
+})
+
+function PlainCodeBlock({ code, language }: CodeBlockEditorProps) {
+    const { setCode } = useCodeBlockEditorContext()
+    return (
+        <textarea
+            aria-label={language || 'Code'}
+            value={code}
+            spellCheck={false}
+            className="w-full p-2 font-mono bg-black/60 text-white"
+            onKeyDown={event => event.stopPropagation()}
+            onChange={event => setCode(event.target.value)}
+        />
+    )
+}
+
+const CodeMirror = lazy(() => import('./ForumCodeBlock').catch(() => ({ default: PlainCodeBlock })))
+
+function CodeBlock(props: CodeBlockEditorProps) {
+    return (
+        <Suspense fallback={<pre aria-busy="true" className="min-h-16">{props.code}</pre>}>
+            <CodeMirror {...props} />
+        </Suspense>
+    )
+}
 
 interface MarkdownEditorProps {
     value: string
@@ -162,8 +199,11 @@ export function MarkdownEditor({ value, onChange, placeholder, current }: Markdo
                     quotePlugin(),
                     thematicBreakPlugin(),
                     tablePlugin(),
-                    codeBlockPlugin({ defaultCodeBlockLanguage: 'javascript' }),
-                    codeMirrorPlugin({ codeBlockLanguages: { js: 'JavaScript', css: 'CSS', html: 'HTML', python: 'Python', json: 'JSON' } }),
+                    codeBlockPlugin({
+                        defaultCodeBlockLanguage: 'javascript',
+                        codeBlockEditorDescriptors: [{ priority: 1, match: () => true, Editor: CodeBlock }],
+                    }),
+                    codeLanguages(),
                     imagePlugin({
                         imageUploadHandler: uploadImageFile
                     }),

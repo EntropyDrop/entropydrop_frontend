@@ -5,7 +5,7 @@ import type { LangData } from '../constants/lang'
 import { PageContainer } from '../components/PageContainer'
 import { FigureOrderStatus, type FigureOrderProgress } from '../components/FigureOrderStatus'
 import { Skin2DImg } from '../components/Skin2DImg'
-import { Skin3DModal } from '../components/Skin3DModal'
+import { lazyPreview } from '../components/lazyPreview'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { apiFetch, apiResponseJson } from '../utils/api'
@@ -17,6 +17,8 @@ import { getFigureModelName } from './figure/print/figureModels'
 import { FigureModelSettings } from './figure/FigureModelSettings'
 import { FigureDiscountSettings } from './figure/FigureDiscountSettings'
 import { FigureShippingSettings } from './figure/FigureShippingSettings'
+
+const Skin3DModal = lazyPreview(() => import('../components/Skin3DModal').then(m => m.Skin3DModal))
 
 type Source = {
     skin_id: string
@@ -526,12 +528,9 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                     }}
                 />
             )}
-            <Skin3DModal
-                isOpen={!!preview}
-                textureUrl={preview}
-                current={current}
-                onClose={() => setPreview(null)}
-            />
+            {preview && (
+                <Skin3DModal isOpen textureUrl={preview} current={current} onClose={() => setPreview(null)} />
+            )}
         </>
     )
 }

@@ -22,6 +22,7 @@ const compiled = build({
         export { useForumActions } from './src/pages/figure/useForumActions';
         export { useForumData } from './src/pages/figure/useForumData';
         export { useSkinLicensePolicy } from './src/hooks/useSkinLicensePolicy';
+        export { lazyPreview } from './src/components/lazyPreview';
         export { DiscoveryPage } from './src/pages/DiscoveryPage';
         export { FigurePage } from './src/pages/FigurePage';
         export { Layout } from './src/components/Layout';
@@ -441,6 +442,37 @@ test('review | a late like response for A leaves the detail of B unchanged', asy
         assert.equal(data.selectedPost.id, 'B');
         assert.equal(data.selectedPost.likes, 0);
         assert.equal(data.selectedPost.isLiked, false);
+    } finally { await env.close(); }
+});
+
+test('closing a loading preview does not cache a later import failure for the next open', async () => {
+    const env = await setup();
+    const gate = deferred();
+    let loads = 0;
+    const Preview = env.lazyPreview(async () => {
+        if (++loads === 1) {
+            await gate.promise;
+            throw new Error('Download interrupted');
+        }
+        return () => React.createElement('div', null, 'model ready');
+    });
+    function Page() {
+        const [open, setOpen] = React.useState(false);
+        return React.createElement('div', null,
+            React.createElement('button', { onClick: () => setOpen(true) }, 'view model'),
+            open && React.createElement(Preview, { current: env.current, closeModal: () => setOpen(false) }));
+    }
+    try {
+        await env.render(React.createElement(Page));
+        assert.equal(loads, 0);
+        await click(env, 'view model');
+        assert.ok(env.node.querySelector('dialog[open]').textContent.includes(env.current.mcmodal.loading));
+        await click(env, env.current.modal.cancel);
+        await React.act(async () => gate.resolve());
+        assert.equal(env.node.querySelector('dialog'), null);
+        await click(env, 'view model');
+        assert.equal(loads, 2);
+        assert.ok(env.node.textContent.includes('model ready'));
     } finally { await env.close(); }
 });
 

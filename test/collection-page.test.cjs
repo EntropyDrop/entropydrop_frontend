@@ -22,6 +22,7 @@ const compiled = build({
     platform: 'node',
     format: 'cjs',
     jsx: 'automatic',
+    supported: { 'dynamic-import': false },
     external: ['react', 'react/jsx-runtime', 'react-dom', 'react-router-dom', 'collection-visuals'],
     define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify('https://api.example.test') },
     // Keep the page, router, authentication and API code real. Only replace

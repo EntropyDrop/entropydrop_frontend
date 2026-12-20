@@ -25,7 +25,7 @@ vm.runInNewContext(code, {
         }) };
     } },
     require: name => {
-        if (name === 'react') return { ...React, useMemo: fn => fn(), useRef: value => ({ current: value }), useEffect() {} };
+        if (name === 'react') return { ...React, lazy: load => ({ load }), useMemo: fn => fn(), useRef: value => ({ current: value }), useEffect() {} };
         if (name === '@react-three/fiber') return { Canvas: 'canvas', useFrame: callback => frameCallbacks.push(callback) };
         if (name === '@react-three/drei') return { Stage: 'stage', OrbitControls: 'orbit-controls', useFBX: () => danceSource, useAnimations: () => ({ actions: {} }) };
         if (name === './utils') return { isSlim: image => image.slim, ensureSkinVoxelModeConsistency() {} };
@@ -221,7 +221,7 @@ test('an empty overlay creates no preview geometry', () => {
 });
 
 
-test('dance caches bone lookups and matches world rotations without mutating a shared FBX', () => {
+test('dance caches bone lookups and matches world rotations without mutating a shared FBX', async () => {
     danceSource = new THREE.Group();
     const names = ['body', 'head', 'left_up_arm', 'LeftLowArm', 'right up arm'];
     for (const [index, name] of names.entries()) {
@@ -232,9 +232,11 @@ test('dance caches bone lookups and matches world rotations without mutating a s
         danceSource.add(bone);
     }
     const texture = new THREE.Texture({ width: 64, height: 64, complete: false });
+    const idle = MinecraftCharacterInner({ texture, action: 'idle', mode: 'plane' });
+    assert.equal(findAll(idle, node => node.type?.load).length, 0);
     const tree = MinecraftCharacterInner({ texture, action: 'dance', mode: 'plane' });
-    const controller = findAll(tree, node => typeof node.type === 'function' && node.type.name === 'DanceController')[0];
-    const inner = controller.type(controller.props);
+    const inner = findAll(tree, node => node.type?.load)[0];
+    const { default: DanceController } = await inner.type.load();
     const refNames = ['body', 'head', 'left_arm', 'left_low_arm', 'right_arm'];
     const parent = new THREE.Group();
     parent.rotation.set(0.3, 0.1, -0.2);
@@ -243,7 +245,7 @@ test('dance caches bone lookups and matches world rotations without mutating a s
         parent.add(part);
         inner.props.partsRefs.current[name] = part;
     }
-    const animation = inner.type(inner.props);
+    const animation = DanceController(inner.props);
     const fbx = findAll(animation, node => node.type === 'primitive')[0].props.object;
     assert.notEqual(fbx, danceSource);
     assert.notEqual(fbx.children[0], danceSource.children[0]);

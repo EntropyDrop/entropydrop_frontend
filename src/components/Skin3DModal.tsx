@@ -32,6 +32,7 @@ export function Skin3DModal({ isOpen, onClose, textureUrl, current }: Skin3DModa
                 {/* Close Button */}
                 <button
                     onClick={onClose}
+                    aria-label={current.orders.closePreview}
                     className="absolute top-2 right-2 z-10 w-8 h-8 flex items-center justify-center bg-black/40 hover:bg-black/60 text-white/60 hover:text-white border border-white/10 cursor-pointer transition-colors"
                 >
                     <Icon icon="pixelarticons:close" className="text-lg" />
