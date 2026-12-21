@@ -263,7 +263,7 @@ export function UserMenu({ current }: UserMenuProps) {
         return () => document.removeEventListener('mousedown', handleClickOutside)
     }, [])
 
-    const accountLinkClass = `flex items-center gap-2 px-3 py-2.5 text-xs text-white hover:bg-white/10 no-underline ${current.fontClass}`
+    const accountLinkClass = 'flex items-center gap-2 px-3 py-2.5 text-xs text-white hover:bg-white/10 no-underline'
 
     return (
         <div className="relative z-[100000] pointer-events-auto flex items-center gap-2" ref={menuRef}>
@@ -477,7 +477,7 @@ export function UserMenu({ current }: UserMenuProps) {
             )}
 
             {isOpen && (
-                <div id={menuId} className="absolute top-full right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] [overflow-wrap:anywhere] sm:w-max sm:min-w-52 sm:max-w-64 max-h-[50vh] sm:max-h-[85vh] overflow-y-auto custom-scrollbar bg-zinc-950/95 backdrop-blur-md border border-white/10 shadow-2xl z-[100001] animate-in fade-in slide-in-from-top-2 duration-200">
+                <div id={menuId} className={`${current.fontClass} absolute top-full right-0 mt-2 w-64 max-w-[calc(100vw-2rem)] [overflow-wrap:anywhere] sm:w-max sm:min-w-52 sm:max-w-64 max-h-[50vh] sm:max-h-[85vh] overflow-y-auto custom-scrollbar bg-zinc-950/95 backdrop-blur-md border border-white/10 shadow-2xl z-[100001] animate-in fade-in slide-in-from-top-2 duration-200`}>
                     <div className="border-b border-white/10 p-1">
                         <Link to="/credits" onClick={() => setIsOpen(false)} className={accountLinkClass}>
                             <Icon icon="pixelarticons:zap" className="text-sm shrink-0" />
@@ -487,7 +487,7 @@ export function UserMenu({ current }: UserMenuProps) {
                         <Link to="/pro" onClick={() => setIsOpen(false)} className={accountLinkClass}>
                             <Icon icon="pixelarticons:crown" className="text-sm shrink-0" />
                             <span className="flex-1">{current.pro.title}</span>
-                            {user?.is_pro && <span className="font-sans text-[9px] bg-yellow-400 text-black px-1">{user.pro_level || 'PRO'}</span>}
+                            {user?.is_pro && <span className="text-[9px] bg-yellow-400 text-black px-1">{user.pro_level || 'PRO'}</span>}
                         </Link>
                         {user?.is_pro && user.pro_expires_at && (
                             <div className="mx-3 mb-2 text-white/75 text-xs">
@@ -525,7 +525,7 @@ export function UserMenu({ current }: UserMenuProps) {
                                 <Link
                                     to="/profile"
                                     onClick={() => setIsOpen(false)}
-                                    className={`w-full py-1.5 px-3 bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs no-underline flex items-center justify-center gap-2 transition-all ${current.fontClass}`}
+                                    className="w-full py-1.5 px-3 bg-white/5 hover:bg-white/10 border border-white/10 text-white text-xs no-underline flex items-center justify-center gap-2 transition-all"
                                 >
                                     <Icon icon="pixelarticons:user" className="text-sm" />
                                     {current.user.profile}
@@ -541,20 +541,20 @@ export function UserMenu({ current }: UserMenuProps) {
                                 <>
                                     <button
                                         onClick={() => { setIsOpen(false); navigate('/skin/monitor'); }}
-                                        className={`w-full px-4 py-2.5 text-left text-green-400 hover:bg-green-500/10 hover:text-green-300 transition-colors text-xs border-none cursor-pointer flex items-center gap-3 ${current.fontClass}`}
+                                        className="w-full px-4 py-2.5 text-left text-green-400 hover:bg-green-500/10 hover:text-green-300 transition-colors text-xs border-none cursor-pointer flex items-center gap-3"
                                     >
                                         <Icon icon="pixelarticons:device-tv" /> {current.nav.monitor}
                                     </button>
                                     <button
                                         onClick={() => { setIsOpen(false); navigate('/figure/manage'); }}
-                                        className={`w-full px-4 py-2.5 text-left text-[#a6df7a] hover:bg-white/10 text-xs cursor-pointer flex items-center gap-3 ${current.fontClass}`}
+                                        className="w-full px-4 py-2.5 text-left text-[#a6df7a] hover:bg-white/10 text-xs cursor-pointer flex items-center gap-3"
                                     >
                                         <Icon icon="pixelarticons:box" /> {current.figureManagement.title}
                                     </button>
                                     <div className="h-0.5 bg-black/20" />
                                 </>
                             )}
-                            <button onClick={handleLogout} className={`w-full px-4 py-2.5 text-left text-red-400 hover:bg-red-500/20 transition-colors text-xs border-none cursor-pointer flex items-center gap-3 ${current.fontClass}`}>
+                            <button onClick={handleLogout} className="w-full px-4 py-2.5 text-left text-red-400 hover:bg-red-500/20 transition-colors text-xs border-none cursor-pointer flex items-center gap-3">
                                 <Icon icon="pixelarticons:logout" /> {current.user.logout}
                             </button>
                         </>

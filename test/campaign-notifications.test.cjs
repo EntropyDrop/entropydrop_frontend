@@ -55,6 +55,8 @@ async function fixture(check, notifications = [], history = []) {
             else if (url === '/api/monitor/mode_status') data = { text_to_skin_enabled: true, image_to_skin_enabled: true, image_edit_to_skin_enabled: true };
             else if (url.startsWith('/api/monitor/unfinished?') || url.startsWith('/api/monitor/subscription-credit-audits?')) {
                 data = { items: [], total_count: 0, total_pages: 0, summary: { total_orders: 0, success_count: 0, anomaly_count: 0, total_credits_granted: 0, total_revenue: 0 } };
+            } else if (url.startsWith('/api/monitor/model-feedback-stats') || url.startsWith('/api/monitor/digital-checkouts?')) {
+                data = { items: [], total_count: 0, page: 1 };
             } else throw new Error(`Unexpected request: ${url}`);
             return new Response(JSON.stringify(data));
         },

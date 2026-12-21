@@ -59,6 +59,11 @@ async function withMonitor(audits, check, reviews = []) {
             data = { items: [], total_count: 0, total_pages: 0, summary: {
                 total_orders: 0, success_count: 0, anomaly_count: 0, total_credits_granted: 0, total_revenue: 0,
             } };
+        } else if (url.startsWith('/api/monitor/model-feedback-stats')) {
+            data = { items: [], days: null, summary: {
+                model_count: 0, total_count: 0, good_count: 0, bad_count: 0, rated_logs_count: 0,
+                overall_approval_rate: null, overall_flaw_rate: null,
+            } };
         } else throw new Error(`Unexpected request: ${url}`);
         return new Response(JSON.stringify(data));
     } };
@@ -91,6 +96,14 @@ async function withMonitor(audits, check, reviews = []) {
 
 test('Monitor saves prices, switches and display priorities for every model and restores them on reload', async () => {
     await withMonitor([], async ({ node, root, window, prices, writes, MonitorPage, current }) => {
+        const pageText = node.textContent;
+        assert.doesNotMatch(pageText, /SKING_DDJ History|SKING_DDJ 历史/);
+        const auditPos = pageText.indexOf('Subscription Payment & Credit Recharge Audit');
+        const switchPos = pageText.indexOf(current.monitor.textToSkinToggleTitle);
+        const pricingPos = pageText.indexOf('Model Pricing & Order');
+        const purgePos = pageText.indexOf('Emergency User Account Purge (Admin)');
+        assert.ok(auditPos > -1 && auditPos < switchPos, 'Monitoring & audit panels appear above maintenance switches');
+        assert.ok(switchPos < pricingPos && pricingPos < purgePos, 'Switches, pricing, and account purge appear in order at the bottom');
         for (const model of Object.keys(prices)) {
             const input = name => node.querySelector(`input[aria-label="${model} ${name} credits"]`);
             const priority = () => node.querySelector(`input[aria-label="${model} Display priority"]`);

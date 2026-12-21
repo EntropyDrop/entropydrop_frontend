@@ -68,19 +68,12 @@ test('MonitorPage toggles payment service maintenance, and payment pages show ma
         apiResponseJson: async (res) => res.json(),
     };
 
-    const visuals = {
+    const visuals = new Proxy({
         Icon: () => null,
-        AreaChart: () => null,
-        Area: () => null,
-        XAxis: () => null,
-        YAxis: () => null,
-        CartesianGrid: () => null,
-        Tooltip: () => null,
         ResponsiveContainer: ({ children }) => children,
-        Legend: () => null,
-        LineChart: () => null,
-        Line: () => null,
-    };
+    }, {
+        get: (target, prop) => (prop in target ? target[prop] : () => null),
+    });
 
     const routerDom = {
         useNavigate: () => () => {},
