@@ -1209,7 +1209,7 @@ for (const lang of ['zh', 'en']) {
             assert.ok(headerFileInput, 'origami workspace header exposes local skin PNG import');
             assert.equal(headerFileInput.accept, 'image/png,.png');
             assert.equal(env.node.querySelector(`header label[for="${headerFileInput.id}"]`).textContent, env.current.figurePrint.importSkinPng);
-            assert.equal(env.node.textContent.includes(env.current.checkout.figuresPaused), true, 'header describes preview-only figure kits');
+            assert.equal(env.node.textContent.includes(env.current.checkout.figuresPaused), false, 'header omits redundant preview-only figuresPaused text');
             const commissionBtn = env.button(env.current.figurePrint.commission);
             assert.ok(commissionBtn, 'header shows Order a Figure Kit button');
             assert.equal(commissionBtn.getAttribute('aria-disabled'), 'true', 'Order a Figure Kit button is aria-disabled on origami page');

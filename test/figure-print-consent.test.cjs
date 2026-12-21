@@ -207,7 +207,7 @@ async function withPage(options, check) {
 }
 
 async function assertComingSoonCommission(env) {
-    assert.equal(env.node.textContent.includes(env.current.checkout.figuresPaused), true, 'header shows commission intro');
+    assert.equal(env.node.textContent.includes(env.current.checkout.figuresPaused), false, 'header omits redundant preview-only figuresPaused text');
     const commissionBtn = env.button(env.current.figurePrint.commission);
     assert.ok(commissionBtn, 'header shows commission button');
     assert.equal(commissionBtn.textContent, env.current.figurePrint.commission, 'coming-soon button omits price');
