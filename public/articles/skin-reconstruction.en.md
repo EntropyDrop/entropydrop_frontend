@@ -1,4 +1,4 @@
-# From Normalized Renders to Minecraft UV Reconstruction
+# Reconstructing UV Maps for Pixel Art Skins from Normalized Renders
 
 **Author: EntropyDrop Dev Team**
 
@@ -10,7 +10,7 @@
 
 ## Introduction
 
-Our previous article, [From Reference Images to Minecraft Skins: Generative Model Training in Practice](/public/blog/skingen), explored direct image-to-image generation of a composite containing a UV atlas and multiple renders. That approach could learn character appearance and Minecraft style, but it often reduced emblems, text, hair, and accessories as ordinary image detail. Contours disappeared, colors mixed, and inner-versus-outer layer ownership remained unstable.
+Our previous article, [Training a Generative Model to Turn Reference Images into Pixel Art Skins](/public/blog/skingen), explored direct image-to-image generation of a composite containing a UV atlas and multiple renders. That approach could learn character appearance and Minecraft style, but it often reduced emblems, text, hair, and accessories as ordinary image detail. Contours disappeared, colors mixed, and inner-versus-outer layer ownership remained unstable.
 
 The current system uses two stages. Stage One converts an arbitrary character reference into front and back Minecraft views with fixed cameras, pose, and canvas placement. Stage Two uses SkingToolkit v101 to reconstruct a 64×64 RGBA skin from those views. The deployed model is named `SKING_DDJ_v101c`.
 

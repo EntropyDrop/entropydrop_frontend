@@ -2071,9 +2071,9 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
             title: '最新動態',
             description: '閱讀來自 EntropyDrop 的最新動態、研究、架構深度剖析與開發日誌。',
             list: [
-                { id: 'skin-reconstruction', title: '圖生皮膚的新路徑：從規範化渲染到 Minecraft UV 重建', date: '2026-09-21', tags: ['Minecraft', '電腦視覺', '幾何重建', '生成模型'], summary: '基於線上 SkingToolkit v101/v101c，介紹固定幾何候選、SigLIP2 語義路由、Minecraft 前景模型、頭飾整體分層、可見材質擬合與皇冠重渲染修正，並說明訓練證據與目前泛化邊界。' },
+                { id: 'skin-reconstruction', title: '從規範化渲染到像素角色皮膚 UV 重建', date: '2026-09-21', tags: ['Minecraft', '電腦視覺', '幾何重建', '生成模型'], summary: '基於線上 SkingToolkit v101/v101c，介紹固定幾何候選、SigLIP2 語義路由、Minecraft 前景模型、頭飾整體分層、可見材質擬合與皇冠重渲染修正，並說明訓練證據與目前泛化邊界。' },
                 { id: 'architecture', title: 'EntropyDrop 後端執行期架構與彈性擴展邊界', date: '2026-05-22', tags: ['架構', '後端', '可擴展性'], summary: '基於目前後端程式碼與 AWS 部署腳本，說明 API readiness、連線池、ECS Service Auto Scaling、singleton 背景服務、一次性遷移任務，以及 GPU/RQ worker 仍未自動擴展的真實邊界。' },
-                { id: 'skingen', title: '從參考圖到 Minecraft 皮膚：生成模型訓練實踐', date: '2026-05-12', tags: ['LoRA', '微調', '資料集', '開源'], summary: '基於 Flux2 Klein 4B 基礎模型，梳理從參考圖生成可用 Minecraft 皮膚的完整微調訓練實踐，涵蓋皮膚結構解析、高品質 Control-Target 資料集建構、LoRA 訓練設定以及 Alpha Marker 透明通道後處理提取技術。' },
+                { id: 'skingen', title: '從參考圖到像素角色皮膚的生成模型訓練實踐', date: '2026-05-12', tags: ['LoRA', '微調', '資料集', '開源'], summary: '基於 Flux2 Klein 4B 基礎模型，梳理從參考圖生成可用 Minecraft 皮膚的完整微調訓練實踐，涵蓋皮膚結構解析、高品質 Control-Target 資料集建構、LoRA 訓練設定以及 Alpha Marker 透明通道後處理提取技術。' },
                 { id: 'root-trust-governance', title: '根信任治理典範', date: '2026-04-29', tags: ['工程架構', '根信任'], summary: 'EntropyDrop 以公開變更規範與防竄改透明日誌為根信任底座，將程式碼、資料、演算法與自動化製造過程納入可驗證、可稽核的開放生產體系。' }
             ]
         },

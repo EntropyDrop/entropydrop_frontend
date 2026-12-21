@@ -1,4 +1,4 @@
-# From Reference Images to Minecraft Skins: Generative Model Training in Practice
+# Training a Generative Model to Turn Reference Images into Pixel Art Skins
 
 **Author: EntropyDrop Dev Team**
 **Date: 2026-05-12**

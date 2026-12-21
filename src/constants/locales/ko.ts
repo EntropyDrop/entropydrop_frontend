@@ -2071,9 +2071,9 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
             title: '최신 소식',
             description: 'EntropyDrop의 최신 소식, 연구, 아키텍처 심층 분석 및 개발 노트를 읽어 보세요.',
             list: [
-                { id: 'skin-reconstruction', title: '정규화 렌더링에서 Minecraft UV 재구성까지', date: '2026-09-21', tags: ['Minecraft', '컴퓨터 비전', '지오메트리 재구성', '생성 모델'], summary: '프로덕션 SkingToolkit v101/v101c 스택의 고정 지오메트리 후보, SigLIP2 조건부 라우팅, Minecraft 전경 추출, 머리 장식 전체 레이어 일관성, 가시 재질 피팅 및 재렌더링 근거 기반 크라운 보정을 설명하고 학습 근거와 일반화 한계를 다룹니다.' },
+                { id: 'skin-reconstruction', title: '정규화된 렌더링 이미지에서 픽셀 아트 스킨의 UV 맵 복원하기', date: '2026-09-21', tags: ['Minecraft', '컴퓨터 비전', '지오메트리 재구성', '생성 모델'], summary: '프로덕션 SkingToolkit v101/v101c 스택의 고정 지오메트리 후보, SigLIP2 조건부 라우팅, Minecraft 전경 추출, 머리 장식 전체 레이어 일관성, 가시 재질 피팅 및 재렌더링 근거 기반 크라운 보정을 설명하고 학습 근거와 일반화 한계를 다룹니다.' },
                 { id: 'architecture', title: 'EntropyDrop 백엔드 런타임 아키텍처와 탄력적 확장 경계', date: '2026-05-22', tags: ['아키텍처', '백엔드', '확장성'], summary: '실제 코드를 바탕으로 API 준비성 검사, 커넥션 풀링, ECS Service Auto Scaling, 싱글톤 백그라운드 서비스, 일회성 마이그레이션 및 남아 있는 GPU/RQ 워커 확장 경계를 정리합니다.' },
-                { id: 'skingen', title: '참고 이미지에서 Minecraft 스킨으로: 생성 모델 학습 실전', date: '2026-05-12', tags: ['LoRA', '파인튜닝', '데이터셋', '오픈소스'], summary: 'Flux2 Klein 4B 베이스 모델을 기반으로 참고 이미지에서 실사용 가능한 Minecraft 스킨을 생성하기 위한 전체 파인튜닝 워크플로를 정리하며, 스킨 구조 분석, 고품질 Control-Target 데이터셋 구축, LoRA 학습 파라미터 및 Alpha Marker 후처리 추출 기법을 다룹니다.' },
+                { id: 'skingen', title: '참고 이미지로 픽셀 아트 스킨을 만드는 생성 모델 훈련하기', date: '2026-05-12', tags: ['LoRA', '파인튜닝', '데이터셋', '오픈소스'], summary: 'Flux2 Klein 4B 베이스 모델을 기반으로 참고 이미지에서 실사용 가능한 Minecraft 스킨을 생성하기 위한 전체 파인튜닝 워크플로를 정리하며, 스킨 구조 분석, 고품질 Control-Target 데이터셋 구축, LoRA 학습 파라미터 및 Alpha Marker 후처리 추출 기법을 다룹니다.' },
                 { id: 'root-trust-governance', title: '루트 트러스트(Root Trust) 거버넌스 패러다임', date: '2026-04-29', tags: ['아키텍처', '루트 트러스트'], summary: 'EntropyDrop은 검증 가능하고 감사 가능한 개방형 생산 체계를 위한 루트 트러스트 계층으로서 공개 변경 명세와 위변조 방지 투명성 로그를 제시합니다.' }
             ]
         },
