@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { PageContainer } from '../components/PageContainer'
@@ -29,6 +29,8 @@ import { OrigamiPreview } from './figure/origami/OrigamiPreview'
 import { analyzeHeadSymmetryFromSource, type HeadSymmetryReport } from './figure/headSymmetry'
 import { HeadSymmetryWarning } from './figure/HeadSymmetryWarning'
 import { FigureCommissionComingSoon } from './figure/FigureCommissionComingSoon'
+import { LocalSkinImportError, readLocalSkinPng, type LocalSkinImportFailure } from './figure/localSkinImport'
+import { SkinPngImportControl } from './figure/SkinPngImportControl'
 
 const HeadSymmetryModal = lazy(() => import('./figure/HeadSymmetryModal').then(m => ({ default: m.HeadSymmetryModal })))
 
@@ -36,6 +38,13 @@ interface OrigamiSourceState {
     textureUrl?: string
     name?: string
     source?: unknown
+    localImport?: boolean
+}
+
+interface LocalSkinFallback {
+    search: string
+    state: unknown
+    nextState: OrigamiSourceState
 }
 
 type DownloadTarget = 'sheet' | 'svg'
@@ -91,29 +100,35 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
     const [includeOverlay, setIncludeOverlay] = useState(true)
     const [showGuideLines, setShowGuideLines] = useState(true)
     const [pageChoice, setPageChoice] = useState<{ output: OrigamiOutput; index: number } | null>(null)
-    const linkedSource = useFigureSourceById(currentSearch)
-    const state = location.state as OrigamiSourceState | null
+    const [localSkin, setLocalSkin] = useState<LocalSkinFallback | null>(null)
+    if (localSkin && location.state === localSkin.nextState) {
+        setLocalSkin(null)
+    }
+    const isLocalFallbackActive = localSkin !== null && currentSearch === localSkin.search && location.state === localSkin.state
+    const linkedSource = useFigureSourceById(isLocalFallbackActive ? '' : currentSearch)
+    const state = isLocalFallbackActive ? localSkin.nextState : (location.state as OrigamiSourceState | null)
+    const isLocalImport = !linkedSource.active && state?.localImport === true
     const textureUrl = linkedSource.active
         ? linkedSource.data?.textureUrl || ''
         : typeof state?.textureUrl === 'string'
             ? state.textureUrl
             : ''
     const source = useMemo(
-        () => (linkedSource.active ? linkedSource.data?.source || null : readFigureSource(state?.source)),
-        [linkedSource.active, linkedSource.data, state?.source],
+        () => (linkedSource.active ? linkedSource.data?.source || null : isLocalImport ? null : readFigureSource(state?.source)),
+        [linkedSource.active, linkedSource.data, isLocalImport, state?.source],
     )
     const name = source?.name || (!linkedSource.active && typeof state?.name === 'string' ? state.name : '')
 
     const stickerInfo = useMemo(() => ({
         modelName: `${model.name} · ${layerMode.toUpperCase()}`,
         name: name || printT.unnamedSkin,
-        publisher: source?.publisher || printT.unknownPublisher,
+        publisher: source?.publisher || (isLocalImport ? printT.localPngSource : printT.unknownPublisher),
         publisherId: source?.publisherId || '',
         sourceId: source?.id || '',
         sourceUrl: source ? figureSourceUrl(source.id) : '',
         sourceIsPublic: source?.isPublic,
         labels: printT.stickerInfo,
-    }), [model.name, layerMode, name, source, printT.unnamedSkin, printT.unknownPublisher, printT.stickerInfo])
+    }), [model.name, layerMode, name, source, isLocalImport, printT.unnamedSkin, printT.localPngSource, printT.unknownPublisher, printT.stickerInfo])
 
     const [output, setOutput] = useState<OrigamiOutput | null>(null)
     const [progress, setProgress] = useState(0)
@@ -126,14 +141,81 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
     const [headSymmetryState, setHeadSymmetryState] = useState<{ textureUrl: string; report: HeadSymmetryReport } | null>(null)
     const [ignoredSymmetryUrl, setIgnoredSymmetryUrl] = useState<string | null>(null)
     const [symmetryModalUrl, setSymmetryModalUrl] = useState<string | null>(null)
+    const [importFailureState, setImportFailureState] = useState<{ search: string; state: unknown; code: LocalSkinImportFailure } | null>(null)
+    const [isHeroDragOver, setIsHeroDragOver] = useState(false)
     const downloadAbortRef = useRef<AbortController | null>(null)
+    const importAbortRef = useRef<AbortController | null>(null)
+    const heroImportHintId = useId()
+    const heroImportErrorId = useId()
+    const workspaceImportErrorId = useId()
+    const downloadLicenseNoticeId = useId()
+    const importFailure = importFailureState && importFailureState.search === currentSearch && importFailureState.state === location.state
+        ? importFailureState.code
+        : null
+
+    useEffect(() => () => {
+        importAbortRef.current?.abort()
+    }, [])
+
+    const handleLocalSkinFile = useCallback((file: File) => {
+        importAbortRef.current?.abort()
+        const controller = new AbortController()
+        importAbortRef.current = controller
+        setImportFailureState(null)
+        void (async () => {
+            try {
+                const imported = await readLocalSkinPng(file, controller.signal)
+                if (controller.signal.aborted) return
+                setPendingDownload(null)
+                const params = new URLSearchParams(currentSearch)
+                const hadId = params.has('id')
+                params.delete('id')
+                const nextSearch = params.toString() ? `?${params.toString()}` : ''
+                const nextState: OrigamiSourceState = {
+                    textureUrl: imported.textureUrl,
+                    name: imported.name,
+                    localImport: true,
+                }
+                setLocalSkin({
+                    search: currentSearch,
+                    state: location.state,
+                    nextState,
+                })
+                navigate({ search: nextSearch }, { replace: !hadId, state: nextState })
+            } catch (error) {
+                if (controller.signal.aborted || (error instanceof Error && error.name === 'AbortError')) return
+                const code: LocalSkinImportFailure = error instanceof LocalSkinImportError ? error.code : 'invalidSkin'
+                setImportFailureState({ search: currentSearch, state: location.state, code })
+            }
+        })()
+    }, [currentSearch, location.state, navigate])
+
+    const handleHeroDragOver = useCallback((event: DragEvent<HTMLDivElement>) => {
+        if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return
+        event.preventDefault()
+        setIsHeroDragOver(true)
+    }, [])
+
+    const handleHeroDragLeave = useCallback((event: DragEvent<HTMLDivElement>) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+        setIsHeroDragOver(false)
+    }, [])
+
+    const handleHeroDrop = useCallback((event: DragEvent<HTMLDivElement>) => {
+        if (!Array.from(event.dataTransfer?.types || []).includes('Files')) return
+        event.preventDefault()
+        setIsHeroDragOver(false)
+        const file = event.dataTransfer?.files?.[0]
+        if (file) handleLocalSkinFile(file)
+    }, [handleLocalSkinFile])
 
     const sheets = output?.sheets ?? []
     const activePageIndex = output && pageChoice?.output === output
         ? Math.min(pageChoice.index, Math.max(0, sheets.length - 1))
         : 0
     const activeSheet = sheets[activePageIndex]
-    const canDownload = !!output && !busy
+    const hasVerifiedSource = Boolean(source)
+    const canDownload = !!output && !busy && hasVerifiedSource
     const closeDownload = useCallback(() => setPendingDownload(null), [])
     const onPreviewError = useCallback(() => setPreviewFailed(true), [])
     const headSymmetry = headSymmetryState?.textureUrl === textureUrl ? headSymmetryState.report : null
@@ -164,10 +246,15 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
             if (!textureUrl) return
             let stage: Failure = 'loadFailed'
             try {
-                const response = await request(textureUrl, { signal: controller.signal, skipGlobalError: true })
-                if (!response.ok) throw new Error(`Skin request failed: ${response.status}`)
-                imageUrl = URL.createObjectURL(await response.blob())
-                const img = await loadImage(imageUrl)
+                let img: HTMLImageElement
+                if (textureUrl.startsWith('data:image/')) {
+                    img = await loadImage(textureUrl)
+                } else {
+                    const response = await request(textureUrl, { signal: controller.signal, skipGlobalError: true })
+                    if (!response.ok) throw new Error(`Skin request failed: ${response.status}`)
+                    imageUrl = URL.createObjectURL(await response.blob())
+                    img = await loadImage(imageUrl)
+                }
                 controller.signal.throwIfAborted()
                 stage = 'invalidSkin'
                 if (img.width !== 64 || ![32, 64].includes(img.height)) throw new Error('Invalid skin dimensions')
@@ -211,11 +298,11 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
     }, [textureUrl, retry, stickerInfo, model.id, layerMode, includeOverlay, showGuideLines, t.sheetLabels])
 
     function requestDownload(target: DownloadTarget) {
-        if (output && !busy) setPendingDownload({ output, target, pageIndex: activePageIndex })
+        if (hasVerifiedSource && output && !busy) setPendingDownload({ output, target, pageIndex: activePageIndex })
     }
 
     const completeDownload = useCallback(async () => {
-        if (!pendingDownload || pendingDownload.output !== output || busy) return
+        if (!hasVerifiedSource || !pendingDownload || pendingDownload.output !== output || busy) return
         const { target, pageIndex } = pendingDownload
         const activeOutput = output
         const targetSheet = activeOutput.sheets[pageIndex] ?? activeOutput.sheets[0]
@@ -267,7 +354,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
             console.error(error)
             setFailure('exportFailed')
         }
-    }, [pendingDownload, output, busy, model.name, t.generatingFull])
+    }, [hasVerifiedSource, pendingDownload, output, busy, model.name, t.generatingFull])
 
     if (linkedSource.active && !linkedSource.data) {
         return (
@@ -314,7 +401,12 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
 
                 <div className="relative z-10 min-h-full shrink-0 flex flex-col justify-end pt-24 sm:pt-32">
                     <div className="pb-6 sm:pb-8 lg:pb-10 px-4 w-full">
-                        <div className="flex flex-col items-center text-center gap-3.5 max-w-2xl mx-auto w-full p-4 sm:p-5 bg-black/30 backdrop-blur-md border border-white/20 shadow-2xl">
+                        <div
+                            onDragOver={handleHeroDragOver}
+                            onDragLeave={handleHeroDragLeave}
+                            onDrop={handleHeroDrop}
+                            className={`flex flex-col items-center text-center gap-3.5 max-w-2xl mx-auto w-full p-4 sm:p-5 backdrop-blur-md border shadow-2xl transition-colors ${isHeroDragOver ? 'bg-black/50 border-[#84c96b]' : 'bg-black/30 border-white/20'}`}
+                        >
                             <div className="flex items-center gap-2">
                                 <span className={`px-2.5 py-0.5 text-[10px] sm:text-xs ${current.fontClass || 'font-pixel-hans'} uppercase tracking-wider border border-amber-500/40 bg-amber-500/20 text-amber-300 backdrop-blur-md`}>
                                     {t.badge}
@@ -323,29 +415,45 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                             <p className="text-xs sm:text-sm text-white/85 m-0 leading-relaxed max-w-md">
                                 {t.empty}
                             </p>
-                            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 w-full sm:w-auto">
+                            {importFailure && (
+                                <p id={heroImportErrorId} role="alert" className="m-0 w-full max-w-lg border border-red-400/35 bg-red-950/70 px-3 py-2 text-xs leading-relaxed text-red-200">
+                                    {importFailure === 'fileTooLarge' ? current.collection.fileTooLarge : printT.invalidSkin}
+                                </p>
+                            )}
+                            <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-2.5 w-full sm:w-auto">
+                                <SkinPngImportControl
+                                    label={printT.importSkinPng}
+                                    wrapperClassName="relative inline-flex w-full sm:w-auto"
+                                    className="w-full sm:w-auto min-h-11 px-5 py-2.5 bg-[#3c8527] hover:bg-[#4ea632] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-950/60 border border-black active:translate-y-px"
+                                    describedBy={importFailure ? `${heroImportErrorId} ${heroImportHintId}` : heroImportHintId}
+                                    invalid={!!importFailure}
+                                    onFileSelected={handleLocalSkinFile}
+                                />
                                 <Link
                                     to="/skin/collection"
-                                    className="w-full sm:w-auto px-5 py-2.5 bg-[#3c8527] hover:bg-[#4ea632] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-950/60 border border-black active:translate-y-px no-underline"
+                                    className="w-full sm:w-auto min-h-11 px-5 py-2.5 bg-white/10 hover:bg-white/15 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-all backdrop-blur-md border border-white/20 hover:border-white/35 active:translate-y-px no-underline"
                                 >
                                     <Icon icon="pixelarticons:folder" className="text-base" />
                                     <span>{printT.chooseCollection}</span>
                                 </Link>
                                 <Link
                                     to="/skin/"
-                                    className="w-full sm:w-auto px-5 py-2.5 bg-white/10 hover:bg-white/15 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-all backdrop-blur-md border border-white/20 hover:border-white/35 active:translate-y-px no-underline"
+                                    className="w-full sm:w-auto min-h-11 px-5 py-2.5 bg-white/10 hover:bg-white/15 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-all backdrop-blur-md border border-white/20 hover:border-white/35 active:translate-y-px no-underline"
                                 >
                                     <Icon icon="pixelarticons:search" className="text-base" />
                                     <span>{printT.discoverSkins}</span>
                                 </Link>
                                 <Link
                                     to="/figure/showcase"
-                                    className="w-full sm:w-auto px-5 py-2.5 bg-white/10 hover:bg-white/15 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-all backdrop-blur-md border border-white/20 hover:border-white/35 active:translate-y-px no-underline"
+                                    className="w-full sm:w-auto min-h-11 px-5 py-2.5 bg-white/10 hover:bg-white/15 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-all backdrop-blur-md border border-white/20 hover:border-white/35 active:translate-y-px no-underline"
                                 >
                                     <Icon icon="pixelarticons:image" className="text-base" />
                                     <span>{current.nav.showcase}</span>
                                 </Link>
                             </div>
+                            <p id={heroImportHintId} className="m-0 text-[11px] leading-relaxed text-white/65 max-w-lg">
+                                {printT.importSkinHint}
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -395,8 +503,9 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                                     setModelState({ search: currentSearch, model: selected })
                                                     const params = new URLSearchParams(currentSearch)
                                                     if (linkedSource.active || params.has('model')) {
+                                                        if (isLocalFallbackActive) params.delete('id')
                                                         params.set('model', selected.id)
-                                                        navigate({ search: `?${params.toString()}` }, { replace: true, state: location.state })
+                                                        navigate({ search: `?${params.toString()}` }, { replace: true, state: state ?? location.state })
                                                     }
                                                 }
                                             }}
@@ -435,6 +544,14 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                         <Icon icon="pixelarticons:chevron-down" aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" />
                                     </span>
                                 </label>
+                                <SkinPngImportControl
+                                    label={printT.importSkinPng}
+                                    className={`${buttonClass} h-9 shrink-0 !py-0`}
+                                    iconClassName="text-sm shrink-0"
+                                    describedBy={importFailure ? workspaceImportErrorId : undefined}
+                                    invalid={!!importFailure}
+                                    onFileSelected={handleLocalSkinFile}
+                                />
                                 <Link to="/figure/showcase" className={`${buttonClass} h-9 shrink-0 !py-0 no-underline`}>
                                     <Icon icon="pixelarticons:image" />
                                     {current.nav.showcase}
@@ -450,6 +567,35 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                         <FigureCommissionComingSoon current={current} />
                     </div>
                 </header>
+
+                {!hasVerifiedSource && (
+                    <div
+                        id={downloadLicenseNoticeId}
+                        data-local-preview-notice="true"
+                        className="shrink-0 border border-amber-400/30 bg-amber-500/10 p-3 sm:px-4 sm:py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-amber-100/90"
+                    >
+                        <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                            <Icon icon="pixelarticons:info-box" aria-hidden="true" className="text-base text-amber-300 shrink-0 mt-0.5 sm:mt-0" />
+                            <span className="leading-relaxed">{printT.localPreviewDownloadNotice}</span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+                            <Link
+                                to="/skin/collection"
+                                className="inline-flex items-center justify-center gap-1.5 border border-[#84c96b]/45 bg-[#3c8527] hover:bg-[#4ea632] px-3 py-1.5 text-xs font-medium text-white transition-colors no-underline active:translate-y-px"
+                            >
+                                <Icon icon="pixelarticons:folder" aria-hidden="true" className="text-sm" />
+                                <span>{printT.chooseCollection}</span>
+                            </Link>
+                            <Link
+                                to="/skin/"
+                                className="inline-flex items-center justify-center gap-1.5 border border-white/20 bg-white/10 hover:bg-white/15 px-3 py-1.5 text-xs font-medium text-white transition-colors no-underline active:translate-y-px"
+                            >
+                                <Icon icon="pixelarticons:search" aria-hidden="true" className="text-sm" />
+                                <span>{printT.discoverSkins}</span>
+                            </Link>
+                        </div>
+                    </div>
+                )}
 
                 {hasDownloaded && !isPro && !proPromptDismissed && (
                     <div className="shrink-0 border border-[#a6df7a]/25 bg-gradient-to-r from-[#a6df7a]/12 via-[#a6df7a]/5 to-transparent p-3 sm:px-4 sm:py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs backdrop-blur-sm relative">
@@ -488,6 +634,12 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                     />
                 )}
 
+                {importFailure && (
+                    <div id={workspaceImportErrorId} role="alert" className="flex flex-wrap items-center gap-3 border border-red-400/25 bg-red-400/10 p-3 text-xs text-red-200 shrink-0">
+                        <span className="flex-1">{importFailure === 'fileTooLarge' ? current.collection.fileTooLarge : printT.invalidSkin}</span>
+                    </div>
+                )}
+
                 {failure && (
                     <div role="alert" className="flex flex-wrap items-center gap-3 border border-red-400/25 bg-red-400/10 p-3 text-xs text-red-200 shrink-0">
                         <span className="flex-1">{failure === 'buildFailed' ? t.buildFailed : failure === 'exportFailed' ? t.exportFailed : printT[failure]}</span>
@@ -521,6 +673,17 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                     <Link to={figureSourcePath(source.id)} title={source.name || printT.unnamedSkin} className="truncate text-[#84c96b] underline underline-offset-2">
                                         {source.name || printT.unnamedSkin}
                                     </Link>
+                                ) : isLocalImport ? (
+                                    <span className="flex min-w-0 items-center gap-1.5 text-white/80">
+                                        <span className="shrink-0 border border-[#84c96b]/35 bg-[#3c8527]/20 px-1.5 py-0.5 text-[10px] text-[#a6df7a]">
+                                            {printT.localPngSource}
+                                        </span>
+                                        {name && (
+                                            <span className="flex min-w-0 whitespace-nowrap text-white/75">
+                                                <span className="overflow-hidden text-ellipsis">{name}</span>.png
+                                            </span>
+                                        )}
+                                    </span>
                                 ) : (
                                     <Link to="/skin/collection" className="truncate underline underline-offset-2" title={printT.sourceUnavailable}>
                                         {printT.sourceUnavailable}
@@ -550,7 +713,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                         xrayHint={t.xrayModeHint}
                                         onError={onPreviewError}
                                     />
-                                    {previewFailed && <p className="absolute inset-x-4 bottom-3 text-xs bg-black/70 p-3">{t.previewFailed}</p>}
+                                    {previewFailed && <p className="absolute inset-x-4 bottom-3 text-xs bg-black/70 p-3">{hasVerifiedSource ? t.previewFailed : printT.previewFailedNoDownload}</p>}
                                 </>
                             ) : (
                                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center text-white/35">
@@ -693,6 +856,8 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                 <button
                                     type="button"
                                     disabled={!canDownload}
+                                    aria-describedby={!hasVerifiedSource ? downloadLicenseNoticeId : undefined}
+                                    title={!hasVerifiedSource ? printT.localPreviewDownloadNotice : undefined}
                                     onClick={() => requestDownload('svg')}
                                     className={`${buttonClass} flex-1`}
                                 >
@@ -702,6 +867,8 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                 <button
                                     type="button"
                                     disabled={!canDownload}
+                                    aria-describedby={!hasVerifiedSource ? downloadLicenseNoticeId : undefined}
+                                    title={!hasVerifiedSource ? printT.localPreviewDownloadNotice : undefined}
                                     onClick={() => requestDownload('sheet')}
                                     className={`${buttonClass} flex-1`}
                                 >
@@ -718,7 +885,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                 <Footer current={current} />
             </div>
 
-            {pendingDownload && pendingDownload.output === output && !busy && (
+            {hasVerifiedSource && pendingDownload && pendingDownload.output === output && !busy && (
                 <FigureDownloadDialog current={current} onClose={closeDownload} onDownload={completeDownload} />
             )}
 

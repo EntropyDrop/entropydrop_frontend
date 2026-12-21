@@ -28,6 +28,23 @@ function deferred() { let resolve; const promise = new Promise(done => { resolve
 const downloadButtons = node => Array.from(node.querySelectorAll('button')).filter(button =>
     /STL$/.test(button.getAttribute('aria-label') || '') || /^(下载|Download).* (SVG|PNG)$/.test(button.textContent));
 
+function makePngBytes(width = 64, height = 64, extraBytes = 0) {
+    const out = new Uint8Array(37 + extraBytes);
+    out.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+    const view = new DataView(out.buffer);
+    view.setUint32(8, 13, false);
+    out.set([0x49, 0x48, 0x44, 0x52], 12);
+    view.setUint32(16, width, false);
+    view.setUint32(20, height, false);
+    out.set([8, 6, 0, 0, 0], 24);
+    out.set([0x49, 0x45, 0x4e, 0x44], 33);
+    return out;
+}
+
+function makePngFile(width = 64, height = 64, { name = 'my-hero.png', type = 'image/png', extraBytes = 0, rawBytes = null } = {}) {
+    return new File([rawBytes || makePngBytes(width, height, extraBytes)], name, { type });
+}
+
 async function withPage(options, check) {
     const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
     const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
@@ -45,12 +62,55 @@ async function withPage(options, check) {
     let session = options.guest ? null : 'account-a';
     const listeners = new Set();
     const server = { stockStatus: 200, stock: [{ model_type: 'Cute DIY Kit', price: 40 }], ...options.server };
-    const location = { search: options.search || '', state: options.empty ? null : { textureUrl: 'data:image/png;base64,test', source: options.source } };
+    const defaultSource = { id: 'fixture-skin', name: 'Fixture skin', publisher: 'Maker', publisherId: 'maker-1', parentId: '', publicLicense: 'CC BY-NC 4.0', isPublic: true };
+    const location = { search: options.search || '', state: options.empty ? null : { textureUrl: 'data:image/png;base64,test', source: options.source === undefined ? defaultSource : options.source } };
+    const createdBlobs = new Map();
+    let blobSeq = 0;
+    let failNextDecode = false;
     const module = { exports: {} };
-    vm.runInNewContext(await compiled, { module, exports: module.exports, console, AbortController, document, URLSearchParams,
+    vm.runInNewContext(await compiled, { module, exports: module.exports, console, AbortController, Blob, btoa, DOMException, document, URLSearchParams,
         window: dom.window, localStorage: dom.window.localStorage, Event: dom.window.Event,
-        URL: { createObjectURL: () => 'blob:mock', revokeObjectURL() {} },
-        Image: class { width = 64; height = 64; set src(_url) { queueMicrotask(() => this.onload()); } },
+        URL: {
+            createObjectURL(blob) {
+                const u = `blob:mock-${++blobSeq}`;
+                createdBlobs.set(u, blob);
+                return u;
+            },
+            revokeObjectURL(u) {
+                createdBlobs.delete(u);
+            },
+        },
+        Image: class {
+            width = 64;
+            height = 64;
+            set src(url) {
+                queueMicrotask(async () => {
+                    if (failNextDecode) {
+                        failNextDecode = false;
+                        if (this.onerror) this.onerror(new Error('Decode failed'));
+                        return;
+                    }
+                    const blob = createdBlobs.get(url);
+                    if (blob && typeof blob.arrayBuffer === 'function') {
+                        const buf = await blob.arrayBuffer();
+                        if (buf.byteLength >= 24) {
+                            const dv = new DataView(buf);
+                            if (dv.getUint32(12, false) === 0x49484452) {
+                                this.width = dv.getUint32(16, false);
+                                this.height = dv.getUint32(20, false);
+                            }
+                        }
+                    } else if (typeof url === 'string' && url.startsWith('data:image/png;base64,')) {
+                        const raw = Buffer.from(url.slice('data:image/png;base64,'.length), 'base64');
+                        if (raw.byteLength >= 24 && raw.readUInt32BE(12) === 0x49484452) {
+                            this.width = raw.readUInt32BE(16);
+                            this.height = raw.readUInt32BE(20);
+                        }
+                    }
+                    if (this.onload) this.onload();
+                });
+            }
+        },
         setTimeout: callback => callback(),
         require(name) {
             if (name.endsWith('/utils/httpClient')) return { request: async url => { imageRequests.push(url); return { ok: true, blob: async () => ({}) }; } };
@@ -107,16 +167,37 @@ async function withPage(options, check) {
     const click = element => { assert.ok(element, 'expected a clickable element'); return React.act(async () => element.click()); };
     try {
         await render();
-        await check({ node, downloads, requests, imageRequests, stored, generatedInfo, navigations, server, current,
+        await check({ node, downloads, requests, imageRequests, stored, generatedInfo, navigations, server, current, createdBlobs,
             terms: FIGURE_PRINT_TERMS, noticeDismissedKey: FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, tosVersion: TERMS_OF_SERVICE_VERSION, button, click,
             modal: () => document.querySelector('dialog'),
             finish: () => React.act(async () => generation.resolve()), resolve: pending => React.act(async () => pending.resolve()),
             cancel: () => click(button(current.modal.cancel)),
             confirmDownload: () => click(button(current.figurePrint.continueDownload)),
             switchAccount: account => React.act(async () => { session = account; listeners.forEach(listener => listener()); }),
-            replaceSource: async () => { location.state = { textureUrl: 'data:image/png;base64,replacement' }; await render(); },
+            replaceSource: async () => { location.state = { textureUrl: 'data:image/png;base64,replacement', source: { ...defaultSource, id: 'replacement-skin' } }; await render(); },
             navigate: async (search, state = null) => { location.search = search; location.state = state; await render(); },
             remount: async () => { await React.act(() => root.unmount()); root = createRoot(node); await render(); },
+            failNextImageDecode: () => { failNextDecode = true; },
+            importFile: async (file) => {
+                const input = node.querySelector('input[type="file"]');
+                assert.ok(input, 'expected file input');
+                Object.defineProperty(input, 'files', { value: [file], configurable: true });
+                await React.act(async () => {
+                    input.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+                    await new Promise(resolve => setImmediate(resolve));
+                });
+            },
+            dropFile: async (target, file) => {
+                assert.ok(target, 'expected drop target');
+                const dropEvent = new dom.window.Event('drop', { bubbles: true, cancelable: true });
+                Object.defineProperty(dropEvent, 'dataTransfer', {
+                    value: { types: ['Files'], files: [file] },
+                });
+                await React.act(async () => {
+                    target.dispatchEvent(dropEvent);
+                    await new Promise(resolve => setImmediate(resolve));
+                });
+            },
         });
     } finally {
         await React.act(() => root.unmount());
@@ -152,7 +233,10 @@ for (const lang of ['zh', 'en']) {
     test(`${lang}: a selected skin keeps its source in the page and sticker while keeping commissioning non-clickable with coming-soon reason`, async () => {
         const source = { id: 'skin123', name: 'Test skin', publisher: 'Sample maker', publisherId: 'maker456', parentId: 'original789', publicLicense: 'CC BY-NC 4.0', isPublic: false };
         await withPage({ lang, source }, async env => {
-            assert.equal(env.node.querySelector('input[type="file"]'), null);
+            const headerFileInput = env.node.querySelector('header input[type="file"]');
+            assert.ok(headerFileInput, 'workspace header exposes local skin PNG import');
+            assert.equal(headerFileInput.accept, 'image/png,.png');
+            assert.equal(env.node.querySelector(`header label[for="${headerFileInput.id}"]`).textContent, env.current.figurePrint.importSkinPng);
             assert.equal(env.node.querySelector('header a[href="/skin/collection"]').textContent, env.current.figurePrint.chooseCollection);
             assert.equal(Array.from(env.node.querySelectorAll('a')).some(link => link.textContent === env.current.figurePrint.discoverSkins), false);
             assert.equal(env.node.querySelector('header a[href="/figure/showcase"]').textContent, env.current.nav.showcase);
@@ -180,13 +264,17 @@ for (const lang of ['zh', 'en']) {
     });
 }
 
-test('an empty page offers collections, Discover and Showcase without a local upload or commissioning action', async () => {
+test('an empty page offers browser PNG import alongside collections, Discover and Showcase without a commissioning action', async () => {
     await withPage({ empty: true }, async env => {
+        const heroFileInput = env.node.querySelector('input[type="file"]');
+        assert.ok(heroFileInput, 'empty hero dock exposes local skin PNG import');
+        assert.equal(heroFileInput.accept, 'image/png,.png');
+        assert.equal(env.node.querySelector(`label[for="${heroFileInput.id}"]`).textContent, env.current.figurePrint.importSkinPng);
+        assert.ok(env.node.textContent.includes(env.current.figurePrint.importSkinHint));
         assert.equal(env.node.querySelector('a[href="/skin/collection"]').textContent, env.current.figurePrint.chooseCollection);
         assert.equal(env.node.querySelector('a[href="/skin/"]').textContent, env.current.figurePrint.discoverSkins);
         assert.equal(env.node.querySelector('a[href="/figure/showcase"]').textContent, env.current.nav.showcase);
         assert.equal(env.button(env.current.figurePrint.commission), undefined);
-        assert.equal(env.node.querySelector('input[type="file"]'), null);
         assert.equal(env.node.querySelector('select:not(#footer-language-select)'), null);
         assert.equal(downloadButtons(env.node).length, 0);
         assert.equal(Array.from(env.node.querySelectorAll('a')).filter(link => !link.closest('footer')).length, 3);
@@ -195,7 +283,146 @@ test('an empty page offers collections, Discover and Showcase without a local up
         assert.equal(env.node.querySelector('header'), null);
         assert.equal(env.node.querySelector('a[href="/skin/edit"]'), null);
         assert.ok(env.node.textContent.includes(env.current.figurePrint.empty));
+        assert.equal(env.node.textContent.includes(env.current.checkout.figuresPaused), false, 'empty hero card omits physical orders paused banner');
+        assert.equal(env.node.querySelector('[data-local-preview-notice="true"]'), null, 'empty landing page omits the workspace download-disabled license disclaimer');
+        assert.equal(env.node.textContent.includes(env.current.figurePrint.localPreviewDownloadNotice), false);
         assert.equal(env.generatedInfo.length, 0);
+    });
+});
+
+for (const lang of ['zh', 'en']) {
+    test(`${lang}: a guest can directly import 64x64 and 64x32 skin PNGs in the browser and preview 3D print models without signing in`, async () => {
+        await withPage({ lang, guest: true, empty: true, server: { payment: { payment_enabled: true, figure_orders_enabled: true } } }, async env => {
+            // 1. Import 64x64 PNG directly from the empty landing page as a guest
+            await env.importFile(makePngFile(64, 64, { name: 'guest-knight.png' }));
+            assert.equal(env.requests.some(r => !r.url.includes('/model-stock')), false, 'local browser PNG preview makes zero skin upload or log lookup API requests');
+            assert.equal(env.imageRequests.length, 0, 'data URL decodes locally without network fetch');
+            assert.equal(env.createdBlobs.size, 0, 'temporary validation Blob URL is revoked cleanly');
+            assert.equal(env.generatedInfo.length, 1);
+            assert.equal(env.generatedInfo[0].name, 'guest-knight');
+            assert.equal(env.generatedInfo[0].publisher, env.current.figurePrint.localPngSource);
+            assert.equal(env.generatedInfo[0].sourceId, '');
+            assert.equal(env.generatedInfo[0].sourceUrl, '');
+
+            await env.finish();
+            assert.ok(env.node.textContent.includes('preview'), '3D FigurePreview renders for guest');
+            assert.ok(env.node.textContent.includes(env.current.figurePrint.localPngSource), 'source header labels local PNG');
+            assert.ok(env.node.textContent.includes('guest-knight.png'), 'source header preserves full filename with .png');
+            assert.equal(env.node.textContent.includes(env.current.figurePrint.sourceUnavailable), false);
+
+            // Edit link carries inline data URL + imported name
+            const editLink = env.node.querySelector('a[href="/skin/edit"]');
+            assert.ok(editLink);
+            const editState = JSON.parse(editLink.dataset.routeState);
+            assert.match(editState.textureUrl, /^data:image\/png;base64,/);
+            assert.equal(editState.name, 'guest-knight');
+
+            // Commissioning stays disabled for un-uploaded local PNGs even when figure payments are enabled
+            const commissionBtn = env.button(env.current.figurePrint.commission);
+            assert.ok(commissionBtn);
+            assert.equal(commissionBtn.disabled, true, 'local PNG without server source ID cannot place physical order directly');
+
+            // Direct PNG imports are preview-only: downloads stay disabled for both guests and signed-in users because skin license cannot be verified
+            const previewNotice = env.node.querySelector('[data-local-preview-notice="true"]');
+            assert.ok(previewNotice, 'workspace displays preview-only license notice banner for local PNG import');
+            assert.ok(previewNotice.textContent.includes(env.current.figurePrint.localPreviewDownloadNotice));
+            assert.ok(previewNotice.querySelector('a[href="/skin/collection"]'), 'notice links to Collections');
+            assert.ok(previewNotice.querySelector('a[href="/skin/"]'), 'notice links to Discover');
+
+            const guestButtons = downloadButtons(env.node);
+            assert.equal(guestButtons.length, 10);
+            assert.ok(guestButtons.every(btn => btn.disabled), 'all STL, SVG and PNG download buttons are disabled for direct PNG import');
+            assert.ok(guestButtons.every(btn => btn.getAttribute('aria-describedby') === previewNotice.id), 'disabled download buttons reference the license notice via aria-describedby');
+            await env.click(guestButtons[0]);
+            assert.equal(env.modal(), null, 'clicking disabled download button never opens download dialog');
+            assert.equal(env.downloads.length, 0);
+
+            // Even after signing in, directly imported PNG still cannot be downloaded without entering from Collections or Discover
+            await env.switchAccount('account-a');
+            assert.ok(downloadButtons(env.node).every(btn => btn.disabled), 'signing in alone does not unlock downloads for un-sourced local PNG');
+            assert.ok(env.node.querySelector('[data-local-preview-notice="true"]'));
+
+            // 2. Replace with a legacy 64x32 PNG from the workspace header
+            await env.importFile(makePngFile(64, 32, { name: 'legacy_steve.PNG' }));
+            await env.finish();
+            assert.equal(env.generatedInfo.length, 2);
+            assert.equal(env.generatedInfo[1].name, 'legacy_steve');
+            assert.ok(env.node.textContent.includes('legacy_steve.png'));
+            assert.ok(downloadButtons(env.node).every(btn => btn.disabled));
+        });
+    });
+}
+
+test('un-sourced navigation state without a verified platform skin source also disables 3D print downloads', async () => {
+    await withPage({ source: null }, async env => {
+        await env.finish();
+        assert.ok(env.node.querySelector('[data-local-preview-notice="true"]'));
+        assert.ok(env.node.textContent.includes(env.current.figurePrint.sourceUnavailable));
+        assert.equal(downloadButtons(env.node).length, 10);
+        assert.ok(downloadButtons(env.node).every(btn => btn.disabled));
+    });
+});
+
+test('3D print local PNG import validates format, dimensions, 512KB limit, corrupt streams, drag-and-drop, and shared ?id= replacement', async () => {
+    await withPage({ guest: true, empty: true }, async env => {
+        // 1. Non-PNG MIME/header rejected on hero dock with aria-invalid
+        await env.importFile(new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'photo.jpg', { type: 'image/jpeg' }));
+        assert.equal(env.node.querySelector('[role="alert"]').textContent, env.current.figurePrint.invalidSkin);
+        assert.equal(env.node.querySelector('input[type="file"]').getAttribute('aria-invalid'), 'true');
+        assert.equal(env.generatedInfo.length, 0);
+
+        // 2. Renamed non-PNG with .png extension rejected via 8-byte PNG signature check
+        await env.importFile(new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])], 'disguised.png', { type: 'image/png' }));
+        assert.equal(env.node.querySelector('[role="alert"]').textContent, env.current.figurePrint.invalidSkin);
+        assert.equal(env.generatedInfo.length, 0);
+
+        // 3. Invalid PNG dimensions (256x256) rejected via IHDR check
+        await env.importFile(makePngFile(256, 256, { name: 'avatar.png' }));
+        assert.equal(env.node.querySelector('[role="alert"]').textContent, env.current.figurePrint.invalidSkin);
+        assert.equal(env.generatedInfo.length, 0);
+
+        // 4. Oversized (> 512KB) PNG rejected with fileTooLarge
+        await env.importFile(makePngFile(64, 64, { name: 'huge.png', extraBytes: 512 * 1024 }));
+        assert.equal(env.node.querySelector('[role="alert"]').textContent, env.current.collection.fileTooLarge);
+        assert.equal(env.generatedInfo.length, 0);
+
+        // 5. Corrupt PNG stream (valid 64x64 IHDR, Image decode fails) rejected cleanly
+        env.failNextImageDecode();
+        await env.importFile(makePngFile(64, 64, { name: 'corrupt.png' }));
+        assert.equal(env.node.querySelector('[role="alert"]').textContent, env.current.figurePrint.invalidSkin);
+        assert.equal(env.createdBlobs.size, 0);
+        assert.equal(env.generatedInfo.length, 0);
+
+        // 6. Drag-and-drop valid 64x64 PNG onto hero dock clears error and opens preview
+        const heroCard = env.node.querySelector('input[type="file"]').closest('div.backdrop-blur-md');
+        await env.dropFile(heroCard, makePngFile(64, 64, { name: 'dropped-hero.png' }));
+        await env.finish();
+        assert.equal(env.node.querySelector('[role="alert"]'), null);
+        assert.equal(env.generatedInfo.length, 1);
+        assert.equal(env.generatedInfo[0].name, 'dropped-hero');
+
+        // 7. Invalid import while previewing keeps existing 3D preview intact and shows alert
+        await env.importFile(makePngFile(128, 64, { name: 'bad-wide.png' }));
+        assert.equal(env.node.querySelector('[role="alert"]').textContent, env.current.figurePrint.invalidSkin);
+        assert.ok(env.node.textContent.includes('preview'), 'active 3D preview is preserved when replacement file is invalid');
+        assert.ok(env.node.textContent.includes('dropped-hero.png'));
+    });
+
+    // 8. Importing local PNG while viewing a shared ?id= URL strips ?id= and previews local PNG
+    await withPage({
+        guest: true,
+        empty: true,
+        search: '?id=shared-skin&model=standard',
+        server: { skins: { 'shared-skin': { data: publicSkin } } },
+    }, async env => {
+        await env.finish();
+        assert.equal(env.generatedInfo[0].sourceId, 'shared-skin');
+        await env.importFile(makePngFile(64, 64, { name: 'custom-override.png' }));
+        assert.equal(env.generatedInfo.at(-1).name, 'custom-override');
+        assert.equal(env.generatedInfo.at(-1).sourceId, '');
+        assert.equal(env.generatedInfo.at(-1).generatedModelType, 'standard');
+        assert.equal(env.navigations.at(-1)[0].search, '?model=standard');
+        assert.equal(env.navigations.at(-1)[1].state.localImport, true);
     });
 });
 
@@ -505,6 +732,7 @@ test('production reloads the saved order image and exact sticker text even with 
             labels: { publisher: 'Published by', userId: 'User ID', source: 'Skin' },
         });
         assert.equal(env.node.querySelector('select').disabled, true);
+        assert.equal(env.node.querySelector('input[type="file"]'), null, 'production orders never expose local PNG import');
         assert.equal(env.node.querySelector('a[href="/skin/edit"]'), null);
         assert.equal(env.button(env.current.figurePrint.commission), undefined);
         assert.ok(env.node.textContent.includes(savedSticker.skin_name));

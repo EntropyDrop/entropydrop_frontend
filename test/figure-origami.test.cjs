@@ -915,6 +915,23 @@ function deferred() {
     return { promise, resolve };
 }
 
+function makeOrigamiPngBytes(width = 64, height = 64, extraBytes = 0) {
+    const out = new Uint8Array(37 + extraBytes);
+    out.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+    const view = new DataView(out.buffer);
+    view.setUint32(8, 13, false);
+    out.set([0x49, 0x48, 0x44, 0x52], 12);
+    view.setUint32(16, width, false);
+    view.setUint32(20, height, false);
+    out.set([8, 6, 0, 0, 0], 24);
+    out.set([0x49, 0x45, 0x4e, 0x44], 33);
+    return out;
+}
+
+function makeOrigamiPngFile(width = 64, height = 64, { name = 'origami-guest.png', type = 'image/png', extraBytes = 0, rawBytes = null } = {}) {
+    return new File([rawBytes || makeOrigamiPngBytes(width, height, extraBytes)], name, { type });
+}
+
 async function withOrigamiPage(options, check) {
     const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
     const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
@@ -932,10 +949,14 @@ async function withOrigamiPage(options, check) {
     let currentDeferred = deferred();
     let session = options.guest ? null : 'account-a';
     const listeners = new Set();
+    const defaultSource = { id: 'fixture-origami-skin', name: 'Fixture origami skin', publisher: 'Maker', publisherId: 'maker-1', parentId: '', publicLicense: 'CC BY-NC 4.0', isPublic: true };
     const location = {
         search: options.search || '',
-        state: options.empty ? null : { textureUrl: 'data:image/png;base64,test', source: options.source },
+        state: options.empty ? null : { textureUrl: 'data:image/png;base64,test', source: options.source === undefined ? defaultSource : options.source },
     };
+    const createdBlobs = new Map();
+    let mockBlobSeq = 0;
+    let failNextDecode = false;
 
     const mod = { exports: {} };
     vm.runInNewContext(await pageCompiled, {
@@ -943,14 +964,56 @@ async function withOrigamiPage(options, check) {
         exports: mod.exports,
         console,
         AbortController,
+        Blob,
+        btoa,
+        DOMException,
         document,
         URLSearchParams,
         window: dom.window,
         localStorage: dom.window.localStorage,
         sessionStorage: dom.window.sessionStorage,
         Event: dom.window.Event,
-        URL: { createObjectURL: () => 'blob:mock', revokeObjectURL() {} },
-        Image: class { width = 64; height = 64; set src(_url) { queueMicrotask(() => this.onload()); } },
+        URL: {
+            createObjectURL(blob) {
+                const u = `blob:mock-${++mockBlobSeq}`;
+                createdBlobs.set(u, blob);
+                return u;
+            },
+            revokeObjectURL(u) {
+                createdBlobs.delete(u);
+            },
+        },
+        Image: class {
+            width = 64;
+            height = 64;
+            set src(url) {
+                queueMicrotask(async () => {
+                    if (failNextDecode) {
+                        failNextDecode = false;
+                        if (this.onerror) this.onerror(new Error('Decode failed'));
+                        return;
+                    }
+                    const blob = createdBlobs.get(url);
+                    if (blob && typeof blob.arrayBuffer === 'function') {
+                        const buf = await blob.arrayBuffer();
+                        if (buf.byteLength >= 24) {
+                            const dv = new DataView(buf);
+                            if (dv.getUint32(12, false) === 0x49484452) {
+                                this.width = dv.getUint32(16, false);
+                                this.height = dv.getUint32(20, false);
+                            }
+                        }
+                    } else if (typeof url === 'string' && url.startsWith('data:image/png;base64,')) {
+                        const raw = Buffer.from(url.slice('data:image/png;base64,'.length), 'base64');
+                        if (raw.byteLength >= 24 && raw.readUInt32BE(12) === 0x49484452) {
+                            this.width = raw.readUInt32BE(16);
+                            this.height = raw.readUInt32BE(20);
+                        }
+                    }
+                    if (this.onload) this.onload();
+                });
+            }
+        },
         setTimeout: callback => callback(),
         require(name) {
             if (name.endsWith('/utils/httpClient')) return { request: async () => ({ ok: true, blob: async () => ({}) }) };
@@ -1106,6 +1169,28 @@ async function withOrigamiPage(options, check) {
             switchAccount: account => React.act(async () => { session = account; listeners.forEach(l => l()); }),
             navigate: async (search, state = null) => { location.search = search; location.state = state; await render(); },
             remount: async () => { await React.act(() => root.unmount()); root = createRoot(node); await render(); },
+            createdBlobs,
+            failNextImageDecode: () => { failNextDecode = true; },
+            importFile: async (file) => {
+                const input = node.querySelector('input[type="file"]');
+                assert.ok(input, 'expected file input');
+                Object.defineProperty(input, 'files', { value: [file], configurable: true });
+                await React.act(async () => {
+                    input.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+                    await new Promise(resolve => setImmediate(resolve));
+                });
+            },
+            dropFile: async (target, file) => {
+                assert.ok(target, 'expected drop target');
+                const dropEvent = new dom.window.Event('drop', { bubbles: true, cancelable: true });
+                Object.defineProperty(dropEvent, 'dataTransfer', {
+                    value: { types: ['Files'], files: [file] },
+                });
+                await React.act(async () => {
+                    target.dispatchEvent(dropEvent);
+                    await new Promise(resolve => setImmediate(resolve));
+                });
+            },
         });
     } finally {
         await React.act(() => root.unmount());
@@ -1120,7 +1205,10 @@ for (const lang of ['zh', 'en']) {
     test(`${lang}: origami workspace supports PAPER-STD-10cm & PAPER-CUTE-10cm with DUAL (default) / SINGLE layer selector and no purchase entry`, async () => {
         const source = { id: 'skin123', name: 'Paper Knight', publisher: 'CraftMaker', publisherId: 'm1', parentId: '', publicLicense: 'CC BY-NC 4.0', isPublic: true };
         await withOrigamiPage({ lang, source }, async env => {
-            assert.equal(env.node.querySelector('input[type="file"]'), null);
+            const headerFileInput = env.node.querySelector('header input[type="file"]');
+            assert.ok(headerFileInput, 'origami workspace header exposes local skin PNG import');
+            assert.equal(headerFileInput.accept, 'image/png,.png');
+            assert.equal(env.node.querySelector(`header label[for="${headerFileInput.id}"]`).textContent, env.current.figurePrint.importSkinPng);
             assert.equal(env.node.textContent.includes(env.current.checkout.figuresPaused), true, 'header describes preview-only figure kits');
             const commissionBtn = env.button(env.current.figurePrint.commission);
             assert.ok(commissionBtn, 'header shows Order a Figure Kit button');
@@ -1273,15 +1361,154 @@ for (const lang of ['zh', 'en']) {
     });
 }
 
-test('empty origami page shows collections, Discover, Showcase, and Footer with zero purchase UI', async () => {
+test('empty origami page offers browser PNG import alongside collections, Discover, Showcase, and Footer with zero purchase UI', async () => {
     await withOrigamiPage({ empty: true }, async env => {
+        const heroFileInput = env.node.querySelector('input[type="file"]');
+        assert.ok(heroFileInput, 'empty origami hero dock exposes local skin PNG import');
+        assert.equal(heroFileInput.accept, 'image/png,.png');
+        assert.equal(env.node.querySelector(`label[for="${heroFileInput.id}"]`).textContent, env.current.figurePrint.importSkinPng);
+        assert.ok(env.node.textContent.includes(env.current.figurePrint.importSkinHint));
         assert.equal(env.node.querySelector('a[href="/skin/collection"]').textContent, env.current.figurePrint.chooseCollection);
         assert.equal(env.node.querySelector('a[href="/skin/"]').textContent, env.current.figurePrint.discoverSkins);
         assert.equal(env.node.querySelector('a[href="/figure/showcase"]').textContent, env.current.nav.showcase);
         assert.equal(env.button(env.current.figurePrint.commission), undefined);
-        assert.equal(env.node.querySelector('input[type="file"]'), null);
         assert.ok(env.node.querySelector('footer'));
         assert.ok(env.node.textContent.includes(env.current.figureOrigami.empty));
+        assert.equal(env.node.querySelector('[data-local-preview-notice="true"]'), null, 'empty origami landing page omits the workspace download-disabled license disclaimer');
+        assert.equal(env.node.textContent.includes(env.current.figurePrint.localPreviewDownloadNotice), false);
+    });
+});
+
+for (const lang of ['zh', 'en']) {
+    test(`${lang}: a guest can directly import 64x64 and 64x32 skin PNGs on the origami page and preview 3D + A4 sheets without signing in`, async () => {
+        await withOrigamiPage({ lang, guest: true, empty: true }, async env => {
+            await env.importFile(makeOrigamiPngFile(64, 64, { name: 'paper-fox.png' }));
+            assert.equal(env.requests.length, 0, 'guest PNG import makes zero API calls');
+            assert.equal(env.createdBlobs.size, 0, 'temporary validation Blob URL is revoked cleanly');
+            assert.equal(env.generatedCalls.length, 1);
+            assert.equal(env.generatedCalls[0].info.name, 'paper-fox');
+            assert.equal(env.generatedCalls[0].info.publisher, env.current.figurePrint.localPngSource);
+            assert.equal(env.generatedCalls[0].info.sourceId, '');
+            assert.equal(env.generatedCalls[0].info.sourceUrl, '');
+
+            await env.finish();
+            assert.ok(env.node.textContent.includes('origami-3d'), '3D OrigamiPreview renders for guest');
+            assert.ok(env.node.textContent.includes(env.current.figurePrint.localPngSource), 'source bar shows Local PNG badge');
+            assert.ok(env.node.textContent.includes('paper-fox.png'), 'source bar shows full imported filename');
+            assert.equal(env.node.textContent.includes(env.current.figurePrint.sourceUnavailable), false);
+
+            const editLink = env.node.querySelector('a[href="/skin/edit"]');
+            assert.ok(editLink);
+            const editState = JSON.parse(editLink.dataset.routeState);
+            assert.match(editState.textureUrl, /^data:image\/png;base64,/);
+            assert.equal(editState.name, 'paper-fox');
+
+            // Guest can switch origami model & layer mode freely while previewing local PNG
+            await env.selectModel('paper-cute-10cm');
+            await env.finish();
+            assert.equal(env.generatedCalls.at(-1).opts.modelId, 'paper-cute-10cm');
+            assert.equal(env.generatedCalls.at(-1).info.name, 'paper-fox');
+
+            // Direct PNG imports are preview-only: downloads stay disabled for both guests and signed-in users because skin license cannot be verified
+            const previewNotice = env.node.querySelector('[data-local-preview-notice="true"]');
+            assert.ok(previewNotice, 'origami workspace displays preview-only license notice banner for local PNG import');
+            assert.ok(previewNotice.textContent.includes(env.current.figurePrint.localPreviewDownloadNotice));
+            assert.ok(previewNotice.querySelector('a[href="/skin/collection"]'), 'notice links to Collections');
+            assert.ok(previewNotice.querySelector('a[href="/skin/"]'), 'notice links to Discover');
+
+            const svgBtn = env.button(`${env.current.figureOrigami.exportSvg} (1/3)`);
+            const pngBtn = env.button(`${env.current.figureOrigami.downloadSheet} (1/3)`);
+            assert.ok(svgBtn && pngBtn, 'renders SVG and PNG download buttons');
+            assert.equal(svgBtn.disabled, true, 'SVG download is disabled for direct PNG import');
+            assert.equal(pngBtn.disabled, true, 'PNG sheet download is disabled for direct PNG import');
+            assert.equal(svgBtn.getAttribute('aria-describedby'), previewNotice.id);
+            assert.equal(pngBtn.getAttribute('aria-describedby'), previewNotice.id);
+            await env.click(pngBtn);
+            assert.equal(env.modal(), null, 'clicking disabled origami download button never opens download dialog');
+            assert.equal(env.downloads.length, 0);
+
+            // Even after signing in, directly imported PNG remains preview-only without platform skin license
+            await env.switchAccount('account-a');
+            assert.equal(env.button(`${env.current.figureOrigami.exportSvg} (1/3)`).disabled, true);
+            assert.equal(env.button(`${env.current.figureOrigami.downloadSheet} (1/3)`).disabled, true);
+
+            // Replace with legacy 64x32 skin PNG from workspace header
+            await env.importFile(makeOrigamiPngFile(64, 32, { name: 'classic-paper.png' }));
+            await env.finish();
+            assert.equal(env.generatedCalls.at(-1).info.name, 'classic-paper');
+            assert.ok(env.node.textContent.includes('classic-paper.png'));
+            assert.equal(env.button(`${env.current.figureOrigami.downloadSheet} (1/3)`).disabled, true);
+        });
+    });
+}
+
+test('un-sourced navigation state without a verified platform skin source also disables origami downloads', async () => {
+    await withOrigamiPage({ source: null }, async env => {
+        await env.finish();
+        assert.ok(env.node.querySelector('[data-local-preview-notice="true"]'));
+        assert.ok(env.node.textContent.includes(env.current.figurePrint.sourceUnavailable));
+        assert.equal(env.button(`${env.current.figureOrigami.exportSvg} (1/2)`).disabled, true);
+        assert.equal(env.button(`${env.current.figureOrigami.downloadSheet} (1/2)`).disabled, true);
+    });
+});
+
+test('origami local PNG import rejects invalid formats/dimensions/sizes, supports hero drag-and-drop, and replaces shared ?id= links', async () => {
+    await withOrigamiPage({ guest: true, empty: true }, async env => {
+        // Invalid dimensions
+        await env.importFile(makeOrigamiPngFile(1024, 1024, { name: 'wallpaper.png' }));
+        assert.equal(env.node.querySelector('[role="alert"]').textContent, env.current.figurePrint.invalidSkin);
+        assert.equal(env.node.querySelector('input[type="file"]').getAttribute('aria-invalid'), 'true');
+        assert.equal(env.generatedCalls.length, 0);
+
+        // Oversized (> 512KB)
+        await env.importFile(makeOrigamiPngFile(64, 64, { name: 'oversized.png', extraBytes: 512 * 1024 }));
+        assert.equal(env.node.querySelector('[role="alert"]').textContent, env.current.collection.fileTooLarge);
+        assert.equal(env.generatedCalls.length, 0);
+
+        // Corrupt decode
+        env.failNextImageDecode();
+        await env.importFile(makeOrigamiPngFile(64, 64, { name: 'corrupt.png' }));
+        assert.equal(env.node.querySelector('[role="alert"]').textContent, env.current.figurePrint.invalidSkin);
+        assert.equal(env.generatedCalls.length, 0);
+
+        // Drag-and-drop valid 64x64 PNG onto hero dock
+        const heroCard = env.node.querySelector('input[type="file"]').closest('div.backdrop-blur-md');
+        await env.dropFile(heroCard, makeOrigamiPngFile(64, 64, { name: 'dropped-origami.png' }));
+        await env.finish();
+        assert.equal(env.node.querySelector('[role="alert"]'), null);
+        assert.equal(env.generatedCalls.length, 1);
+        assert.equal(env.generatedCalls[0].info.name, 'dropped-origami');
+
+        // Invalid replacement inside workspace preserves current 3D origami preview
+        await env.importFile(new File([new Uint8Array([1, 2, 3])], 'not-a-png.txt', { type: 'text/plain' }));
+        assert.equal(env.node.querySelector('[role="alert"]').textContent, env.current.figurePrint.invalidSkin);
+        assert.ok(env.node.textContent.includes('origami-3d'));
+        assert.ok(env.node.textContent.includes('dropped-origami.png'));
+    });
+
+    // Shared ?id= replacement
+    const publicSkin = {
+        id: 'origami-skin',
+        name: 'Paper Hero',
+        is_public: true,
+        result: 'https://cdn.example.test/origami-skin.png',
+        creator: { id: 'maker1', username: 'CraftMaker' },
+    };
+    await withOrigamiPage({
+        guest: true,
+        empty: true,
+        search: '?id=origami-skin&model=paper-cute-13cm',
+        skins: { 'origami-skin': { data: publicSkin } },
+    }, async env => {
+        await env.finish();
+        assert.equal(env.generatedCalls.at(-1).info.sourceId, 'origami-skin');
+        await env.importFile(makeOrigamiPngFile(64, 64, { name: 'my-cute13.png' }));
+        await env.finish();
+        assert.equal(env.generatedCalls.at(-1).info.name, 'my-cute13');
+        assert.equal(env.generatedCalls.at(-1).info.sourceId, '');
+        assert.equal(env.generatedCalls.at(-1).opts.modelId, 'paper-cute-13cm');
+        assert.equal(env.navigations.at(-1)[0].search, '?model=paper-cute-13cm');
+        assert.equal(env.navigations.at(-1)[1].state.localImport, true);
     });
 });
 
