@@ -1,13 +1,14 @@
 import type { LangData } from '../constants/lang'
 import { Icon } from '@iconify/react'
 import { motion, AnimatePresence } from 'framer-motion'
-import type { GenerationLogItem } from '../types/log'
+import type { GenerationLogItem, SkinModalItem } from '../types/log'
 import type { Collection, CollectionItem } from './MCModal'
 import { Skin2DImg } from './Skin2DImg'
 
 interface MCModalSidebarProps {
     sidebarType: 'author' | 'containing' | 'derived';
-    item: GenerationLogItem;
+    item: SkinModalItem;
+    authorName?: string;
     parentItem?: GenerationLogItem | null;
     collections: Collection[];
     expandedCols: string[];
@@ -28,6 +29,7 @@ interface MCModalSidebarProps {
 export function MCModalSidebar({
     sidebarType,
     item,
+    authorName,
     parentItem,
     collections,
     expandedCols,
@@ -44,6 +46,8 @@ export function MCModalSidebar({
     onLoadMoreItems,
     current
 }: MCModalSidebarProps) {
+    const resolvedAuthorName = item.creator?.username || authorName || 'Unknown';
+
     return (
         <motion.div
             initial={{ width: 0, opacity: 0 }}
@@ -53,13 +57,17 @@ export function MCModalSidebar({
             className="h-full lg:h-[720px] [@media(max-height:850px)]:lg:h-full border-b lg:border-b-0 lg:border-r border-white/10 bg-[#0a0a0a] flex flex-col overflow-hidden shrink-0"
         >
             <div className="p-4 border-b border-white/5 flex justify-between items-center bg-black/20">
-                <div className="flex items-center gap-2">
-                    <Icon icon={sidebarType === 'author' ? "pixelarticons:user" : sidebarType === 'derived' ? "pixelarticons:git-merge" : "pixelarticons:folder"} className="text-base text-[#4ea632]" />
-                    <span className="font-pixel-hans text-[11px] text-white/90">
-                        {sidebarType === 'author' ? item.creator.username : sidebarType === 'derived' ? current.mcmodal.allDerived : current.mcmodal.relatedCollections}
+                <div className="flex items-center gap-2 min-w-0">
+                    <Icon icon={sidebarType === 'author' ? "pixelarticons:user" : sidebarType === 'derived' ? "pixelarticons:git-merge" : "pixelarticons:folder"} className="text-base text-[#4ea632] shrink-0" />
+                    <span className="font-pixel-hans text-[11px] text-white/90 truncate">
+                        {sidebarType === 'author'
+                            ? resolvedAuthorName
+                            : sidebarType === 'derived'
+                                ? (current.mcmodal?.allDerived || '')
+                                : (current.mcmodal?.relatedCollections || '')}
                     </span>
                 </div>
-                <button onClick={() => setShowSidebar(false)} className="text-white/40 hover:text-white transition-colors cursor-pointer">
+                <button onClick={() => setShowSidebar(false)} className="text-white/40 hover:text-white transition-colors cursor-pointer shrink-0">
                     <Icon icon="pixelarticons:arrow-left" className="text-lg" />
                 </button>
             </div>
@@ -83,9 +91,9 @@ export function MCModalSidebar({
                                     <div className="flex flex-col flex-1 truncate">
                                         <div className="flex items-center gap-1">
                                             <Icon icon="pixelarticons:arrow-left" className="text-[#4ea632] text-xs" />
-                                            <span className="font-pixel-hans text-[9px] text-[#4ea632]">{current.mcmodal.derivedFrom}</span>
+                                            <span className="font-pixel-hans text-[9px] text-[#4ea632]">{current.mcmodal?.derivedFrom || ''}</span>
                                         </div>
-                                        <span className="font-pixel-hans text-xs text-white/80 truncate">{parentItem.name || current.mcmodal.noName}</span>
+                                        <span className="font-pixel-hans text-xs text-white/80 truncate">{parentItem.name || current.mcmodal?.noName || ''}</span>
                                     </div>
                                     <Icon icon="pixelarticons:chevron-right" className="text-white/30 group-hover:text-white/60 text-xs" />
                                 </div>

@@ -2,11 +2,11 @@ import { useCallback, useEffectEvent, useLayoutEffect, useState } from 'react'
 import { apiFetch, apiJson, apiResponseJson } from '../../utils/api'
 import { useLatestRequest } from '../../hooks/useLatestRequest'
 import { useAuthSession } from '../../hooks/useAuthSession'
-import type { GenerationLogItem } from '../../types/log'
+import type { GenerationLogItem, SkinModalItem } from '../../types/log'
 
 /** Detail, ancestry and counts belong to one cancellable selection. */
-export function useSkinDetails(initialItem: GenerationLogItem, initialTextureUrl: string) {
-    const [item, setItem] = useState(initialItem)
+export function useSkinDetails(initialItem: SkinModalItem, initialTextureUrl: string) {
+    const [item, setItem] = useState<SkinModalItem>(initialItem)
     const [textureUrl, setTextureUrl] = useState(initialTextureUrl)
     const [isLoadingDetails, setIsLoadingDetails] = useState(true)
     const [parentItem, setParentItem] = useState<GenerationLogItem | null>(null)
@@ -27,6 +27,7 @@ export function useSkinDetails(initialItem: GenerationLogItem, initialTextureUrl
         setDerivedCount(null)
         setRelatedCollectionsCount(null)
         if (!id) return
+        setItem(prev => prev.id === id ? prev : { id, result: '', prompt: '', is_public: true })
         const options = { signal: ticket.signal, skipGlobalError: true }
         try {
             const response = await apiFetch(`/api/logs/${id}`, options)

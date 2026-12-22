@@ -1,4 +1,4 @@
-import type { GenerationLogItem } from '../../../types/log'
+import type { SkinModalItem } from '../../../types/log'
 import type { FigureModel } from './figureModels'
 import type { OrigamiModelId } from '../origami/origamiModels'
 
@@ -12,7 +12,7 @@ export interface FigureSkinSource {
     isPublic?: boolean
 }
 
-export function createFigureSource(item: GenerationLogItem): FigureSkinSource {
+export function createFigureSource(item: SkinModalItem): FigureSkinSource {
     return {
         id: item.id,
         name: item.name || '',

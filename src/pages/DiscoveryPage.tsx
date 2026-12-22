@@ -8,7 +8,6 @@ import { useAuthSession } from '../hooks/useAuthSession'
 import { useDiscoverySelection } from './discovery/useDiscoverySelection'
 import { useDiscoverySearch } from './discovery/useDiscoverySearch'
 import { DiscoveryListView } from './discovery/DiscoveryListView'
-import type { GenerationLogItem } from '../types/log'
 import type { LangData } from '../constants/lang'
 
 const DiscoverySearch = lazy(() => import('../components/DiscoverySearch').then(module => ({ default: module.DiscoverySearch })))
@@ -40,7 +39,7 @@ export function DiscoveryPage({ current }: { current: LangData }) {
             </div>}
         </> : <DiscoveryListView current={current} search={search} selectedItem={selected} onSelect={select} onView3D={() => setView('3d')} />}
         {selected && <Suspense fallback={<LoadingPlaceholder current={current} />}>
-            <MCModal item={selected as GenerationLogItem} textureUrl={selected.result} current={current} closeModal={closeModal}
+            <MCModal item={selected} textureUrl={selected.result} current={current} closeModal={closeModal}
                 onEdit={(textureUrl, passedLogId, isPublic, name) => navigate('/skin/edit', { state: { textureUrl, passedLogId, isPublic, name } })}
                 onAiEdit={(sourceImage, sourceId, isPublic) => navigate('/skin/generate', { state: { sourceImage, sourceId, mode: 'aigc_image_edit_to_skin', isPublic } })}
                 onItemSelect={id => select({ id, result: '', is_public: true, prompt: '' })} />

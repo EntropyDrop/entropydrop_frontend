@@ -27,9 +27,9 @@ export interface GenerationLogItem extends GenerationLogItemBrief {
     error_msg?: string
     has_feedback?: boolean
     creator: {
-        id: string
+        id: string | null
         username: string
-        avatar_url?: string
+        avatar_url?: string | null
         skin_url?: string | null
         skin_type?: string | null
     }
@@ -44,3 +44,5 @@ export interface GenerationLogItem extends GenerationLogItemBrief {
     is_pro: boolean
     pro_priority?: boolean
 }
+
+export type SkinModalItem = GenerationLogItemBrief & Partial<Omit<GenerationLogItem, keyof GenerationLogItemBrief>>

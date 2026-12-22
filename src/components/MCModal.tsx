@@ -6,7 +6,7 @@ import { Icon } from '@iconify/react'
 import { useCallback, useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import type { GenerationLogItem } from '../types/log'
+import type { GenerationLogItem, SkinModalItem } from '../types/log'
 import { MCModalSidebar } from './MCModalSidebar'
 import { MCModalPreview } from './MCModalPreview'
 import { MCModalDropdown } from './MCModalDropdown'
@@ -29,7 +29,7 @@ export interface Collection {
     item_count: number;
     is_public: boolean;
     username?: string;
-    user_id?: number;
+    user_id?: string | number;
 }
 
 export interface CollectionItem {
@@ -45,7 +45,7 @@ export interface CollectionItem {
 
 export interface MCModalProps {
     textureUrl: string
-    item: GenerationLogItem
+    item: SkinModalItem
     closeModal: () => void
     onEdit?: (textureUrl: string, id: string, isPublic: boolean, name: string) => void
     onAiEdit?: (source: string, id: string, isPublic: boolean) => void
@@ -413,8 +413,26 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
     const [isLoadingNav, setIsLoadingNav] = useState(false);
 
     const lastSidebarContext = useRef<{ type: string; id: string } | null>(null);
+    const sidebarAbortRef = useRef<AbortController | null>(null);
     const reportRef = useRef<HTMLDivElement>(null);
     const reportButtonRef = useRef<HTMLButtonElement>(null);
+
+    const hasCreatorIdentity = Boolean(item.creator?.id || item.creator?.username);
+    const [loadedCreator, setLoadedCreator] = useState<GenerationLogItem['creator'] | null>(
+        () => hasCreatorIdentity ? item.creator! : null
+    );
+    useEffect(() => {
+        if (hasCreatorIdentity) {
+            setLoadedCreator(item.creator!);
+        } else if (!isLoadingDetails) {
+            setLoadedCreator(null);
+        }
+    }, [hasCreatorIdentity, item.creator, isLoadingDetails]);
+    useEffect(() => () => sidebarAbortRef.current?.abort(), []);
+
+    const activeCreator = hasCreatorIdentity ? item.creator! : (isLoadingDetails ? loadedCreator : null);
+    const activeAuthorId = activeCreator?.id ? String(activeCreator.id) : undefined;
+    const activeAuthorName = activeCreator?.username || 'Unknown';
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -437,7 +455,10 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
 
     useEffect(() => {
         if (!showSidebar) {
+            sidebarAbortRef.current?.abort();
+            sidebarAbortRef.current = null;
             lastSidebarContext.current = null;
+            setIsLoadingNav(false);
         }
     }, [showSidebar]);
 
@@ -487,46 +508,100 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
 
     const fetchCollections = useCallback(async (pageNum: number = 1) => {
         if (sidebarType === 'derived') {
+            if (!item.id) return;
             const isSame = lastSidebarContext.current?.type === sidebarType && lastSidebarContext.current?.id === item.id;
             if (isSame) return;
+
+            sidebarAbortRef.current?.abort();
+            const controller = new AbortController();
+            sidebarAbortRef.current = controller;
+            const { signal } = controller;
 
             setIsLoadingNav(true);
             setCollections([]);
             setExpandedCols([]);
+            setItemsByCol({});
+            setItemsPageByCol({});
+            setItemsTotalPagesByCol({});
+            setColPage(1);
+            setColTotalPages(1);
             lastSidebarContext.current = { type: 'derived', id: item.id };
             try {
-                const res = await apiFetch(`/api/logs/${item.id}/derived`);
+                const res = await apiFetch(`/api/logs/${encodeURIComponent(item.id)}/derived`, { signal });
+                if (!res.ok) {
+                    if (!signal.aborted) lastSidebarContext.current = null;
+                    return;
+                }
                 const data = await apiResponseJson(res);
+                if (signal.aborted) return;
                 setCollections([{ id: 'derived', name: current.mcmodal.allDerived, item_count: data.items?.length || 0, is_public: true }]);
                 setItemsByCol({ 'derived': data.items || [] });
                 setExpandedCols(['derived']);
             } catch (err) {
-                console.error('Failed to fetch derived logs', err);
+                if (!signal.aborted) {
+                    lastSidebarContext.current = null;
+                    console.error('Failed to fetch derived logs', err);
+                }
             } finally {
+                if (!signal.aborted) {
+                    setIsLoadingNav(false);
+                }
+            }
+            return;
+        }
+
+        const currentId = sidebarType === 'author' ? activeAuthorId : item.id;
+        if (!currentId) {
+            if (!isLoadingDetails) {
+                sidebarAbortRef.current?.abort();
+                sidebarAbortRef.current = null;
+                lastSidebarContext.current = null;
+                setCollections([]);
+                setExpandedCols([]);
+                setItemsByCol({});
+                setItemsPageByCol({});
+                setItemsTotalPagesByCol({});
+                setColPage(1);
+                setColTotalPages(1);
                 setIsLoadingNav(false);
             }
             return;
         }
 
-        const currentId = sidebarType === 'author' ? item.creator?.id : item.id;
-        if (!currentId) return;
-
         const isSame = lastSidebarContext.current?.type === sidebarType && lastSidebarContext.current?.id === currentId;
         if (isSame && pageNum === 1) return;
+
+        let controller = sidebarAbortRef.current;
+        if (pageNum === 1 || !controller || controller.signal.aborted) {
+            sidebarAbortRef.current?.abort();
+            controller = new AbortController();
+            sidebarAbortRef.current = controller;
+        }
+        const { signal } = controller;
 
         setIsLoadingNav(true);
         if (pageNum === 1) {
             setCollections([]);
             setExpandedCols([]);
+            setItemsByCol({});
+            setItemsPageByCol({});
+            setItemsTotalPagesByCol({});
+            setColPage(1);
+            setColTotalPages(1);
             lastSidebarContext.current = { type: sidebarType, id: currentId };
         }
         try {
             const url = sidebarType === 'author'
-                ? `/api/users/${currentId}/collections?page=${pageNum}&page_size=12`
-                : `/api/logs/${currentId}/public_collections?page=${pageNum}&page_size=12`;
+                ? `/api/users/${encodeURIComponent(currentId)}/collections?page=${pageNum}&page_size=12`
+                : `/api/logs/${encodeURIComponent(currentId)}/public_collections?page=${pageNum}&page_size=12`;
 
-            const res = await apiFetch(url);
+            const res = await apiFetch(url, { signal });
+            if (!res.ok) {
+                if (!signal.aborted && pageNum === 1) lastSidebarContext.current = null;
+                return;
+            }
             const data = await apiResponseJson(res);
+            if (signal.aborted) return;
             const fetchedItems = data.items || [];
 
             setCollections(prev => {
@@ -539,17 +614,22 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
             setColTotalPages(data.total_pages || 1);
             setColPage(pageNum);
         } catch (err) {
-            console.error('Failed to fetch collections', err);
+            if (!signal.aborted) {
+                if (pageNum === 1) lastSidebarContext.current = null;
+                console.error('Failed to fetch collections', err);
+            }
         } finally {
-            setIsLoadingNav(false);
+            if (!signal.aborted) {
+                setIsLoadingNav(false);
+            }
         }
-    }, [sidebarType, item.id, item.creator?.id, current.mcmodal.allDerived]);
+    }, [sidebarType, item.id, activeAuthorId, isLoadingDetails, current.mcmodal.allDerived]);
 
     useEffect(() => {
         if (showSidebar) {
-            fetchCollections();
+            void fetchCollections();
         }
-    }, [showSidebar, sidebarType, item.id, item.creator?.id, fetchCollections]);
+    }, [showSidebar, fetchCollections]);
 
     const toggleSidebar = (type: 'author' | 'containing' | 'derived') => {
         if (showSidebar && sidebarType === type) {
@@ -652,20 +732,22 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
     };
 
     const fetchCollectionItems = async (colId: string, pageNum: number = 1) => {
+        const signal = sidebarAbortRef.current?.signal;
         try {
             const targetCol = collections.find(c => c.id === colId);
-            const userId = targetCol?.user_id || (sidebarType === 'author' ? item.creator?.id : undefined);
-            const tokenUser = localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user') || '{}') : null;
-            const fallbackId = userId || tokenUser?.id;
+            const userId = targetCol?.user_id != null ? String(targetCol.user_id) : (sidebarType === 'author' ? activeAuthorId : undefined);
+            const fallbackId = userId || (currentUser?.id != null ? String(currentUser.id) : undefined);
 
             if (!fallbackId) {
                 console.error("user_id is missing for collection item fetch");
                 return;
             }
 
-            const url = `/api/collections/items?collection_id=${colId}&user_id=${fallbackId}&page=${pageNum}&page_size=12`;
-            const res = await apiFetch(url);
+            const url = `/api/collections/items?collection_id=${encodeURIComponent(colId)}&user_id=${encodeURIComponent(fallbackId)}&page=${pageNum}&page_size=12`;
+            const res = await apiFetch(url, { signal });
+            if (!res.ok) return;
             const data = await apiResponseJson(res);
+            if (signal?.aborted) return;
 
             setItemsByCol(prev => ({
                 ...prev,
@@ -674,7 +756,9 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
             setItemsPageByCol(prev => ({ ...prev, [colId]: pageNum }));
             setItemsTotalPagesByCol(prev => ({ ...prev, [colId]: data.total_pages || 1 }));
         } catch (err) {
-            console.error('Failed to fetch collection items', err);
+            if (!signal?.aborted) {
+                console.error('Failed to fetch collection items', err);
+            }
         }
     };
 
@@ -714,6 +798,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
 
 
     const handleItemSelect = async (logId: string) => {
+        if (!logId) return;
         if (logId === item.id) {
             if (window.innerWidth < 1024) setShowSidebar(false);
             return;
@@ -901,6 +986,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                             <MCModalSidebar
                                                 sidebarType={sidebarType}
                                                 item={item}
+                                                authorName={activeAuthorName}
                                                 parentItem={parentItem}
                                                 collections={collections}
                                                 expandedCols={expandedCols}
@@ -938,7 +1024,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                 setFbxUrl={setFbxUrl}
                                                 convertModel={convertModel}
                                                 showModelTempNotice={showModelTempNotice}
-                                                onEdit={onEdit ? () => onEdit(textureUrl, item.id, item.is_public === true, item.name) : undefined}
+                                                onEdit={onEdit ? () => onEdit(textureUrl, item.id, item.is_public === true, item.name || '') : undefined}
                                                 printHref={printHref}
                                                 origamiHref={origamiHref}
                                                 downloadFilename={item.id ? `skin_${item.id.toString().substring(0, 8)}.png` : 'skin.png'}
@@ -1171,7 +1257,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                                 {/* Derived From (if exists) */}
                                                                 {parentItem && (
                                                                     <div
-                                                                        onClick={() => handleItemSelect(item.parent!)}
+                                                                        onClick={() => handleItemSelect(parentItem.id)}
                                                                         className="flex items-center gap-2 p-2 border cursor-pointer bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20 transition-all group"
                                                                     >
                                                                         <div className="w-8 h-8 bg-[#222] flex items-center justify-center border border-white/10 overflow-hidden group-hover:border-[#4ea632]/40 transition-colors shrink-0">

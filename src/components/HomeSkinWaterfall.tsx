@@ -191,7 +191,7 @@ export function HomeSkinWaterfall({ current }: { current: LangData }) {
                 {selected && <Suspense fallback={<LoadingPlaceholder current={current} />}>
                     <MCModal
                         embedded
-                        item={selected as GenerationLogItem}
+                        item={selected}
                         textureUrl={selected.result}
                         current={current}
                         closeModal={() => dialogRef.current?.close()}
