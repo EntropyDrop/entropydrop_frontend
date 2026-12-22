@@ -84,6 +84,13 @@ export function Footer({
                 {/* Navigation, Legal Links & Language Settings */}
                 <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
                     <Link
+                        to="/credits"
+                        className="text-white/50 hover:text-white transition-colors no-underline"
+                    >
+                        {current.credits.topUpTitle}
+                    </Link>
+                    <span className="text-white/20">·</span>
+                    <Link
                         to="/public"
                         className="text-white/50 hover:text-white transition-colors no-underline"
                     >

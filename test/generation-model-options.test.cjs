@@ -23,7 +23,7 @@ const compiled = build({
     external: ['react', 'react/jsx-runtime', 'react-router-dom', 'generation-visuals'],
     define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify('https://api.example.test') },
     plugins: [{ name: 'generation-visuals', setup(build) {
-        build.onResolve({ filter: /^(?:@iconify\/react|framer-motion)$|\/components\/(?:SEO|utils|LoadingPlaceholder|MCModal|ConfirmModal|Footer)$/ },
+        build.onResolve({ filter: /^(?:@iconify\/react|framer-motion)$|\/components\/(?:SEO|utils|LoadingPlaceholder|MCModal|ConfirmModal|Footer|GoogleSignInButton)$/ },
             () => ({ path: 'generation-visuals', external: true }));
     } }],
 }).then(result => result.outputFiles[0].text);
@@ -43,7 +43,7 @@ async function mount(isPro, { imageOptions = options, maintenance = [], userStat
         Icon: ({ icon }) => React.createElement('svg', { 'data-icon': icon }),
         AnimatePresence: ({ children }) => children,
         motion: { div: ({ children }) => React.createElement('div', null, children) },
-        SEO: () => null, LoadingSpinner: () => null, MCModal: ({ item }) => React.createElement('div', { 'data-result': item.id }), ConfirmModal: () => null, Footer: () => null,
+        SEO: () => null, LoadingSpinner: () => null, MCModal: ({ item }) => React.createElement('div', { 'data-result': item.id }), ConfirmModal: () => null, Footer: () => null, GoogleSignInButton: () => null,
     };
     const module = { exports: {} };
     const context = vm.createContext({

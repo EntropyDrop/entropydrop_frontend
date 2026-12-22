@@ -44,6 +44,10 @@ async function withDialog(options, check) {
             if (name.endsWith('/utils/api') || name === './api') return { apiResponseJson: response => response.json(), apiFetch: async (url, init = {}) => {
                 requests.push({ url, ...init });
                 events.push(url);
+                if (url === '/api/auth/google') {
+                    const authStatus = server.authStatus ?? 200;
+                    return { ok: authStatus === 200, status: authStatus, json: async () => server.authBody ?? { access_token: 'jwt-session-1' } };
+                }
                 if (url === '/api/orders/payment/status') return { ok: !options.statusFail, status: options.statusFail ? 503 : 200,
                     json: async () => options.payment ?? { payment_enabled: true, figure_orders_enabled: true } };
                 if (url.endsWith('/create-checkout-session')) return { ok: !server.checkoutError, status: server.checkoutError ? 500 : 200, json: async () => server.checkoutError ? { detail: server.checkoutError } : { id: 'cs_test_direct_1', status: server.stripeStatus || 'open', checkout_url: 'https://checkout.stripe.com/c/pay/cs_test_direct_1' } };
@@ -66,7 +70,7 @@ async function withDialog(options, check) {
                 return { ok: status === 200, status, json: async () => url.includes('model-stock') ? server.stock : server.postError ? { detail: server.postError } : { id: 'order-a' } };
             } };
             if (name === '@iconify/react') return { Icon: () => null };
-            if (name.endsWith('/components/GoogleSignInButton')) return { GoogleSignInButton: () => React.createElement('button', null, 'Google sign in') };
+            if (name.endsWith('/components/GoogleSignInButton')) return { GoogleSignInButton: ({ onSuccess, onError }) => React.createElement('button', { type: 'button', onClick: () => options.googleError ? onError?.() : onSuccess?.({ credential: options.googleCredential ?? 'google-jwt-1' }) }, 'Google sign in') };
             if (name === 'react-router-dom') return { useNavigate: () => url => navigated.push(url), Link: ({ to, children, ...props }) => React.createElement('a', { href: to, ...props }, children) };
             return require(name);
         },
@@ -146,6 +150,33 @@ test('guests see sign-in and cannot retrieve addresses or create orders', async 
         assert.equal(env.submit(), undefined);
         assert.equal(env.requests.some(request => request.url === '/api/addresses'), false);
         assert.equal(env.requests.some(request => request.url === '/api/orders' && request.method === 'POST'), false);
+    });
+});
+
+test('guest Google sign-in posts { token } to /api/auth/google, stores access_token, dispatches auth-token-updated, and closes the drawer', async () => {
+    await withDialog({ guest: true, googleCredential: 'google-id-token-xyz' }, async env => {
+        let authEvents = 0;
+        window.addEventListener('auth-token-updated', () => { authEvents++; });
+        await env.click(env.button('Google sign in'));
+        const authReq = env.requests.find(request => request.url === '/api/auth/google' && request.method === 'POST');
+        assert.ok(authReq, 'expected POST /api/auth/google');
+        assert.deepEqual(JSON.parse(authReq.body), { token: 'google-id-token-xyz' });
+        assert.equal(window.localStorage.getItem('token'), 'jwt-session-1');
+        assert.equal(authEvents, 1);
+        assert.equal(env.closed(), 1);
+    });
+});
+
+for (const [label, opts] of [
+    ['backend rejects token', { guest: true, server: { authStatus: 400 } }],
+    ['response omits access_token', { guest: true, server: { authBody: {} } }],
+    ['Google widget reports error', { guest: true, googleError: true }],
+]) test(`failed guest Google sign-in (${label}) keeps the drawer open and shows loginFailed`, async () => {
+    await withDialog(opts, async env => {
+        await env.click(env.button('Google sign in'));
+        assert.equal(window.localStorage.getItem('token'), null);
+        assert.equal(env.closed(), 0);
+        assert.ok(document.querySelector('[role="alert"]').textContent.includes(env.en.figurePrint.commissionOrder.loginFailed));
     });
 });
 

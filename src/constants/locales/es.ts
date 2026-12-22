@@ -1934,7 +1934,7 @@ Correo electrónico: support@entropydrop.com`
                 { key: 'Shift+1..5', label: 'Formas de selección', desc: 'Con el Selector activo: caja, cilindro, esfera, escalera o línea' },
                 { key: 'Teclas de flecha', label: 'Rotación en ejes 3D', desc: 'Rota guiñada y cabeceo para máscaras de selección o planos del Martillo' },
                 { key: 'V', label: 'Subir a vehículo', desc: 'Apunta al asiento del piloto de un vehículo y pulsa V para abordar y conducir' },
-                { key: 'E', label: 'Mochila y mercado', desc: 'Abre objetos y juegos de colores; explora o publica en el Mercado' },
+                { key: 'E', label: 'Mochila y biblioteca', desc: 'Abre objetos y juegos de colores; explora o comparte en la Biblioteca comunitaria' },
                 { key: 'R', label: 'Copiar selección', desc: 'Copia el terreno seleccionado y las entidades incluidas como un solo objeto' },
                 { key: 'Tab', label: 'Escala de selección / pincel', desc: 'Alterna el Selector o Pincel entre bloques estándar y microbloques' },
                 { key: 'I', label: 'Color y material', desc: 'Edita el color de la paleta activa, el degradado y el material' },
@@ -1994,7 +1994,7 @@ Correo electrónico: support@entropydrop.com`
             example: 'Ver prompt y documentación',
         },
         agentDevTitle: 'Motor principal y ecosistema de creadores',
-        agentDevSubtitle: 'Combinamos entornos seguros de scripts, física de vóxeles en tiempo real y un mercado integrado para una creatividad programable sin límites.',
+        agentDevSubtitle: 'Combinamos entornos seguros de scripts, física de vóxeles en tiempo real y una biblioteca comunitaria integrada para una creatividad programable sin límites.',
         agentDevCards: [
             {
                 icon: 'pixelarticons:code',
@@ -2008,8 +2008,8 @@ Correo electrónico: support@entropydrop.com`
             },
             {
                 icon: 'pixelarticons:folder',
-                title: 'Objetos compartidos y mercado comunitario',
-                desc: 'Guarda bloques de terreno y entidades completas juntos en objetos reutilizables, con juegos de colores almacenados por separado. Tu mochila se guarda en este navegador; publica o descarga desde el Mercado para compartir creaciones.'
+                title: 'Objetos compartidos y biblioteca comunitaria',
+                desc: 'Guarda bloques de terreno y entidades completas juntos en objetos reutilizables, con juegos de colores almacenados por separado. Tu mochila se guarda en este navegador; publica o descarga desde la Biblioteca comunitaria para compartir creaciones.'
             }
         ],
         closingTitle: 'Elige un mundo y empieza a construir.',

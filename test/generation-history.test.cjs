@@ -16,7 +16,7 @@ const compiled = build({
     supported: { 'dynamic-import': false },
     external: ['react', 'react/jsx-runtime', 'react-router-dom', 'history-deps'],
     plugins: [{ name: 'history-deps', setup(builder) {
-        builder.onResolve({ filter: /^(?:@iconify\/react|framer-motion)$|\.\.\/(?:components\/(?:GeneratedLicenseCard|PageContainer|Footer|SEO|utils|LoadingPlaceholder|MCModal|ConfirmModal)$|hooks\/(?:useAuthSession|useCurrentUser|useSkinLicensePolicy)$|utils\/(?:api|httpClient|alert|date)$)/ },
+        builder.onResolve({ filter: /^(?:@iconify\/react|framer-motion)$|\.\.\/(?:components\/(?:GeneratedLicenseCard|PageContainer|Footer|SEO|utils|LoadingPlaceholder|MCModal|ConfirmModal|GoogleSignInButton)$|hooks\/(?:useAuthSession|useCurrentUser|useSkinLicensePolicy)$|utils\/(?:api|httpClient|alert|date)$)/ },
             () => ({ path: 'history-deps', external: true }));
     } }],
 }).then(result => result.outputFiles[0].text);
@@ -27,22 +27,30 @@ function historyResponse(prompt, status = 'success') {
         page: 1, total_pages: 1 }));
 }
 
-async function mount(initialSession = 'user-one') {
+async function mount(initialSession = 'user-one', { authStatus = 200, authBody = { access_token: 'guest-access-token' } } = {}) {
     const dom = new JSDOM('<div id="root"></div>', { url: 'https://example.test/skin/generate' });
     const { window } = dom;
     let session = initialSession;
-    const requests = [], timers = new Set();
+    const requests = [], authCalls = [], timers = new Set();
     const passthrough = ({ children }) => children;
     const deps = {
         useAuthSession: () => session,
         useCurrentUser: () => ({ user: { id: session, is_pro: false }, refresh() {} }),
         useSkinLicensePolicy: () => ({ ready: true, code: 'cc-by-nc-4.0', key: session }),
         PageContainer: passthrough, GeneratedLicenseCard: () => null, SEO: () => null, Footer: () => null,
+        GoogleSignInButton: ({ onSuccess }) => React.createElement('button', {
+            type: 'button',
+            onClick: () => onSuccess({ credential: 'guest-google-jwt' }),
+        }, 'Google sign in'),
         Icon: () => null, LoadingSpinner: () => null, MCModal: () => null, ConfirmModal: () => null,
         AnimatePresence: passthrough, motion: { div: passthrough },
         formatDate: value => value, showError: message => { throw new Error(message); },
         apiResponseJson: response => response.json(),
-        apiFetch: async (url, options) => {
+        apiFetch: async (url, options = {}) => {
+            if (url === '/api/auth/google') {
+                authCalls.push({ url, ...options });
+                return new Response(JSON.stringify(authBody), { status: authStatus });
+            }
             if (url.startsWith('/api/history?')) {
                 return new Promise(resolve => requests.push({ url, signal: options.signal, resolve }));
             }
@@ -54,7 +62,7 @@ async function mount(initialSession = 'user-one') {
     vm.runInNewContext(await compiled, {
         module, exports: module.exports, require: name => name === 'history-deps' ? deps : require(name),
         window, document: window.document, localStorage: window.localStorage,
-        URLSearchParams, AbortController, console,
+        Event: window.Event, URLSearchParams, AbortController, console,
         setInterval: fn => { timers.add(fn); return fn; }, clearInterval: fn => timers.delete(fn),
         setTimeout, clearTimeout,
     });
@@ -65,7 +73,7 @@ async function mount(initialSession = 'user-one') {
     const render = () => root.render(React.createElement(MemoryRouter, null,
         React.createElement(module.exports.GeneratePage, { current: module.exports.current })));
     await React.act(render);
-    return { node, requests, timers,
+    return { node, window, requests, authCalls, timers,
         async changeSession(value) { session = value; await React.act(render); },
         async respond(index, response) { await React.act(async () => { requests[index].resolve(response); }); },
         async close() {
@@ -117,7 +125,21 @@ test('shows contextual Discover and Collection links across unauthenticated, emp
     const loggedOut = await mount(null);
     try {
         const links = linkHrefs(loggedOut.node);
-        assert.deepEqual(links, [{ href: '/skin/', text: 'Discover Public Skins' }]);
+        assert.deepEqual(links, [
+            { href: '/skin/', text: 'Discover Public Skins' },
+            { href: '/credits', text: 'AI Generation Packs' },
+            { href: '/pro', text: 'Pro Membership' },
+        ]);
+        assert.ok(loggedOut.node.textContent.includes('One-time AI Generation Packs · $5, $10, $20, or $50 USD'));
+        let authEvents = 0;
+        loggedOut.window.addEventListener('auth-token-updated', () => { authEvents++; });
+        const signInBtn = [...loggedOut.node.querySelectorAll('button')].find(btn => btn.textContent === 'Google sign in');
+        assert.ok(signInBtn, 'unauthenticated GeneratePage exposes inline Google sign-in');
+        await React.act(async () => { signInBtn.click(); });
+        assert.equal(loggedOut.authCalls.length, 1);
+        assert.deepEqual(JSON.parse(loggedOut.authCalls[0].body), { token: 'guest-google-jwt' });
+        assert.equal(loggedOut.window.localStorage.getItem('token'), 'guest-access-token');
+        assert.equal(authEvents, 1);
     } finally { await loggedOut.close(); }
 
     const env = await mount('user-one');

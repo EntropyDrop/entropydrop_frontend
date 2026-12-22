@@ -108,12 +108,19 @@ test('HomePage.tsx renders Footer with contact info, terms of service, and priva
         assert.match(localeSource, /emailAddress:\s*'support@entropydrop\.com'/);
     }
 
-    // About us, terms of service and privacy policy links
+    // About us, AI Generation Packs, terms of service and privacy policy links
+    assert.match(footerSource, /to="\/credits"/);
+    assert.match(footerSource, /current\.credits\.topUpTitle/);
     assert.match(footerSource, /to="\/public"/);
     assert.match(footerSource, /data\.links\.aboutUs/);
     assert.match(footerSource, /\/skin\/tos/);
     assert.match(footerSource, /\/skin\/privacy/);
     assert.doesNotMatch(footerSource, /custom-product-files|figurePrintTerms/);
+
+    // Desktop unauthenticated visitors can also reach /credits from top-right UserMenu and HomePage Skin Studio section
+    const userMenuSource = readFileSync(join(__dirname, '../src/components/UserMenu.tsx'), 'utf8');
+    assert.match(userMenuSource, /to="\/credits"[\s\S]*?hidden lg:inline-flex[\s\S]*?current\.user\.credits/);
+    assert.match(homeSource, /to="\/credits"[\s\S]*?current\.credits\.topUpTitle/);
 });
 
 test('Footer.tsx renders language selector and UserMenu no longer contains it', () => {

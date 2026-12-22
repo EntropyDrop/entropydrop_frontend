@@ -1934,7 +1934,7 @@ E-mail : support@entropydrop.com`
                 { key: 'Shift+1..5', label: 'Formes de sélection', desc: 'Avec le Sélecteur actif : boîte, cylindre, sphère, escaliers ou ligne' },
                 { key: 'Flèches', label: 'Rotation 3D', desc: 'Faire pivoter le lacet et le tangage des masques de sélection ou plans du Marteau' },
                 { key: 'V', label: 'Monter dans un véhicule', desc: 'Visez le siège conducteur d’un véhicule et appuyez sur V pour monter et piloter' },
-                { key: 'E', label: 'Sac à dos et Marché', desc: 'Ouvrir Objets et Palettes de couleurs ; parcourir ou publier sur le Marché' },
+                { key: 'E', label: 'Sac à dos et Bibliothèque', desc: 'Ouvrir Objets et Palettes de couleurs ; parcourir ou publier dans la Bibliothèque communautaire' },
                 { key: 'R', label: 'Copier la sélection', desc: 'Copier le terrain sélectionné et les entités incluses en un seul Objet' },
                 { key: 'Tab', label: 'Échelle Sélection / Pinceau', desc: 'Basculer le Sélecteur ou le Pinceau entre blocs standard et micro-blocs' },
                 { key: 'I', label: 'Couleur et matériau', desc: 'Modifier la couleur de palette active, le dégradé et le matériau' },
@@ -1994,7 +1994,7 @@ E-mail : support@entropydrop.com`
             example: 'Voir le Prompt et la documentation',
         },
         agentDevTitle: 'Moteur principal et écosystème créateur',
-        agentDevSubtitle: 'Réunissant des bacs à sable de scripts sécurisés, une physique voxel en temps réel et une place de marché intégrée pour une créativité programmable sans limites.',
+        agentDevSubtitle: 'Réunissant des bacs à sable de scripts sécurisés, une physique voxel en temps réel et une bibliothèque communautaire intégrée pour une créativité programmable sans limites.',
         agentDevCards: [
             {
                 icon: 'pixelarticons:code',
@@ -2008,8 +2008,8 @@ E-mail : support@entropydrop.com`
             },
             {
                 icon: 'pixelarticons:folder',
-                title: 'Objets partagés et Marché communautaire',
-                desc: 'Regroupez blocs de terrain et entités complètes dans des Objets réutilisables, avec les Palettes de couleurs stockées séparément. Votre sac à dos reste dans ce navigateur ; publiez ou téléchargez sur le Marché pour partager vos créations.'
+                title: 'Objets partagés et Bibliothèque communautaire',
+                desc: 'Regroupez blocs de terrain et entités complètes dans des Objets réutilisables, avec les Palettes de couleurs stockées séparément. Votre sac à dos reste dans ce navigateur ; publiez ou téléchargez dans la Bibliothèque communautaire pour partager vos créations.'
             }
         ],
         closingTitle: 'Choisissez un monde et commencez à construire.',

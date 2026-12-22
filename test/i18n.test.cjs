@@ -217,6 +217,11 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
             /Space marketplace|virtual item|资源市场|虚拟物品|資源市場|虛擬物品|マーケットプレイス|バーチャルアイテム|마켓플레이스|가상 아이템|mercado de Space|artículos virtuales|маркетплейс|виртуальн\w+ предмет|place de marché|objets virtuels|Marktplatz|virtuelle Gegenstände/i,
             `${lang}: legal policies must not reference unreleased Space marketplace or virtual items`,
         );
+        assert.doesNotMatch(
+            JSON.stringify(loaded.space_page),
+            /\bmarket(?:place)?\b|市场|市場|マーケット|마켓|\bmarkt(?:platz)?\b|маркет|marché|\bmercado\b/i,
+            `${lang}: space_page must use non-commercial library sharing terms instead of market/marketplace`,
+        );
 
         // Roadmap statuses match activeStatuses / developmentStatuses
         const activeStatuses = loaded.public_page.roadmap.activeStatuses;

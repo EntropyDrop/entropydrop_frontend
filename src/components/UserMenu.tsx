@@ -458,6 +458,13 @@ export function UserMenu({ current }: UserMenuProps) {
                 </div>
             ) : (
                 <Suspense fallback={<UserMenuPlaceholder current={current} />}>
+                    <Link
+                        to="/credits"
+                        className={`hidden lg:inline-flex items-center gap-1.5 h-10 px-3 bg-black/40 border border-white/10 hover:border-[#3c8527]/70 hover:bg-white/5 text-xs text-[#a6df7a] hover:text-white transition-colors no-underline shrink-0 ${current.fontClass}`}
+                    >
+                        <Icon icon="pixelarticons:zap" className="text-[#a6df7a] text-sm shrink-0" />
+                        <span>{current.user.credits}</span>
+                    </Link>
                     {/* Mobile Nav Toggle when not logged in */}
                     <button ref={trigger} aria-label={current.nav.menu} aria-expanded={isOpen}
                         aria-controls={isOpen ? menuId : undefined}

@@ -317,6 +317,12 @@ export function HomePage({ current }: HomePageProps) {
                         <Link to="/skin/" className={`text-xs font-bold text-white/70 hover:text-white no-underline ${fontClass}`}>
                             {data.services.skin.ctaSecondary} ›
                         </Link>
+                        <Link to="/credits" className={`text-xs font-bold text-[#a6df7a] hover:underline no-underline ${fontClass}`}>
+                            {current.credits.topUpTitle} ›
+                        </Link>
+                        <Link to="/pro" className={`text-xs font-bold text-amber-300/90 hover:text-amber-200 hover:underline no-underline ${fontClass}`}>
+                            {current.pro.title} ›
+                        </Link>
                     </div>
                 </section>
 

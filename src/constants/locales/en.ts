@@ -1934,7 +1934,7 @@ Email: support@entropydrop.com`
                 { key: 'Shift+1..5', label: 'Selection Shapes', desc: 'With Selector active: box, cylinder, sphere, stairs, or line' },
                 { key: 'Arrow Keys', label: '3D Axis Rotation', desc: 'Rotate yaw and pitch for selection masks or Hammer blueprints' },
                 { key: 'V', label: 'Mount Vehicle', desc: 'Aim at a vehicle pilot seat and press V to board and drive' },
-                { key: 'E', label: 'Backpack & Market', desc: 'Open Items and Color Sets; browse or publish to the Market' },
+                { key: 'E', label: 'Backpack & Library', desc: 'Open Items and Color Sets; browse or share in the Community Library' },
                 { key: 'R', label: 'Copy Selection', desc: 'Copy selected terrain and enclosed entities as one Item' },
                 { key: 'Tab', label: 'Selection / Brush Scale', desc: 'Switch Selector or Brush between standard and micro blocks' },
                 { key: 'I', label: 'Color & Material', desc: 'Edit the active palette color, gradient, and material' },
@@ -1981,7 +1981,7 @@ Email: support@entropydrop.com`
             note: 'Authorization grants full Space access. Only approve agents you trust. No model API key is needed here.',
         },
         agentDevTitle: 'Core Engine & Creator Ecosystem',
-        agentDevSubtitle: 'Combining secure script sandboxes, real-time voxel physics, and a built-in marketplace for endless programmable creativity.',
+        agentDevSubtitle: 'Combining secure script sandboxes, real-time voxel physics, and a built-in community library for endless programmable creativity.',
         agentDevCards: [
             {
                 icon: 'pixelarticons:code',
@@ -1995,8 +1995,8 @@ Email: support@entropydrop.com`
             },
             {
                 icon: 'pixelarticons:folder',
-                title: 'Shared Items & Community Market',
-                desc: 'Keep terrain blocks and complete entities together in reusable Items, with Color Sets stored separately. Your backpack stays in this browser; publish to or download from the Market to share creations.'
+                title: 'Shared Items & Community Library',
+                desc: 'Keep terrain blocks and complete entities together in reusable Items, with Color Sets stored separately. Your backpack stays in this browser; publish to or download from the Community Library to share creations.'
             }
         ],
         closingTitle: 'Choose a world and start building.',

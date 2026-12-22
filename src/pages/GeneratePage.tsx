@@ -6,10 +6,10 @@ import { useLatestRequest } from '../hooks/useLatestRequest'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { PageContainer } from '../components/PageContainer';
 import { Footer } from '../components/Footer';
-import { useState, useEffect, useRef, useCallback, useLayoutEffect, useEffectEvent } from 'react'
+import { useState, useEffect, useRef, useCallback, useLayoutEffect, useEffectEvent, lazy, Suspense } from 'react'
 import { Icon } from '@iconify/react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { type LangData } from '../constants/lang'
+import { getGoogleSignInLocale, type LangData } from '../constants/lang'
 import { SEO } from '../components/SEO'
 import { Skin2D } from '../components/utils'
 import { LoadingSpinner } from '../components/LoadingPlaceholder'
@@ -23,6 +23,7 @@ import { formatDate } from '../utils/date'
 import { generationModelLabel, generationModelParams, preferredGenerationModel, resolveGenerationModel, type GenerationModelOption } from '../utils/generationModels'
 
 const MCModal = lazyPreview(() => import('../components/MCModal').then(m => m.MCModal))
+const GoogleSignInButton = lazy(() => import('../components/GoogleSignInButton').then(m => ({ default: m.GoogleSignInButton })))
 
 interface GeneratePageProps {
     current: LangData
@@ -711,36 +712,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
 
 
     if (!authSession) {
-        return (
-            <PageContainer
-                alignItems="items-start"
-                outerClassName="max-h-dvh"
-                overflow="overflow-y-auto custom-scrollbar"
-                animate="animate-in fade-in zoom-in duration-300"
-            >
-                <SEO title={current.nav.generate} description={current.generate.loginPrompt} />
-                <div className="flex min-h-full shrink-0 flex-col items-center justify-center gap-4 text-center">
-                    <Icon icon="pixelarticons:lock" className="text-6xl opacity-30" />
-                    <div className="text-center flex flex-col gap-1">
-                        <h2 className={`text-xl font-bold ${current.fontClass}`}>
-                            {current.common.authRequired}
-                        </h2>
-                        <p className={`text-white/60 text-xs ${current.fontClass}`}>
-                            {current.generate.loginPrompt}
-                        </p>
-                    </div>
-                    <Link
-                        to="/skin/"
-                        className={`mt-2 px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/15 hover:border-[#3c8527]/70 text-white/85 hover:text-white text-xs transition-all flex items-center gap-2 no-underline ${current.fontClass}`}
-                    >
-                        <Icon icon="pixelarticons:image-new" className="text-sm text-[#a6df7a]" />
-                        <span>{current.generate.discoverPublicSkins}</span>
-                        <Icon icon="pixelarticons:chevron-right" className="text-xs opacity-70" />
-                    </Link>
-                </div>
-                <Footer current={current} />
-            </PageContainer>
-        )
+        return <GuestGenerateGate current={current} />
     }
 
     const activeTasks = history.filter(item => ['pending', 'processing', 'pending_skin', 'processing_skin'].includes(item.status || ''))
@@ -1561,6 +1533,171 @@ export function GeneratePage({ current }: GeneratePageProps) {
                     </motion.div>
                 )}
             </AnimatePresence>
+        </PageContainer>
+    )
+}
+
+function GuestGenerateGate({ current }: { current: LangData }) {
+    const [loggingIn, setLoggingIn] = useState(false)
+    const [loginError, setLoginError] = useState('')
+    const pendingRef = useRef<AbortController | null>(null)
+
+    useEffect(() => () => pendingRef.current?.abort(), [])
+
+    const handleGoogleLogin = async ({ credential }: { credential?: string }) => {
+        if (!credential || loggingIn) return
+        pendingRef.current?.abort()
+        const controller = new AbortController()
+        pendingRef.current = controller
+        setLoggingIn(true)
+        setLoginError('')
+        try {
+            const response = await apiFetch('/api/auth/google', {
+                method: 'POST',
+                signal: controller.signal,
+                skipGlobalError: true,
+                body: JSON.stringify({ token: credential }),
+            })
+            if (!response.ok) throw new Error(current.figurePrint.commissionOrder.loginFailed)
+            const data = await apiResponseJson(response)
+            if (controller.signal.aborted) return
+            if (typeof data?.access_token !== 'string' || !data.access_token) {
+                throw new Error(current.figurePrint.commissionOrder.loginFailed)
+            }
+            localStorage.setItem('token', data.access_token)
+            window.dispatchEvent(new Event('auth-token-updated'))
+        } catch {
+            if (!controller.signal.aborted) {
+                setLoginError(current.figurePrint.commissionOrder.loginFailed)
+            }
+        } finally {
+            if (!controller.signal.aborted) {
+                setLoggingIn(false)
+            }
+        }
+    }
+
+    return (
+        <PageContainer
+            alignItems="items-start"
+            outerClassName="max-h-dvh"
+            overflow="overflow-y-auto custom-scrollbar"
+            animate="animate-in fade-in zoom-in duration-300"
+        >
+            <SEO title={current.nav.generate} description={current.home.services.skin.desc} />
+            <div className={`flex min-h-full w-full max-w-3xl mx-auto shrink-0 flex-col items-center justify-center gap-6 py-6 text-center ${current.fontClass}`}>
+                <div className="flex flex-col items-center gap-2.5">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-bold uppercase text-emerald-400 bg-emerald-500/10 border border-emerald-500/20">
+                        <Icon icon="pixelarticons:robot" className="text-sm" />
+                        <span>{current.home.services.skin.tag}</span>
+                    </span>
+                    <h1 className="m-0 text-2xl sm:text-3xl font-bold text-white leading-tight">
+                        {current.home.services.skin.title}
+                    </h1>
+                    <p className="m-0 max-w-xl text-xs sm:text-sm text-white/65 leading-relaxed">
+                        {current.home.services.skin.desc}
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center justify-center gap-2 text-xs text-white/80">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white/5 border border-white/10">
+                            <Icon icon="pixelarticons:image" className="text-[#a6df7a] text-sm" />
+                            <span>{current.generate.modeImageToSkin}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white/5 border border-white/10">
+                            <Icon icon="pixelarticons:notes" className="text-[#a6df7a] text-sm" />
+                            <span>{current.generate.modeTextToSkin}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white/5 border border-white/10">
+                            <Icon icon="pixelarticons:edit" className="text-[#a6df7a] text-sm" />
+                            <span>{current.generate.modeImageEditToSkin}</span>
+                        </span>
+                    </div>
+                </div>
+
+                <div className="grid w-full grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+                    <div className="flex flex-col gap-1.5 border border-white/10 bg-black/35 p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
+                                <Icon icon="pixelarticons:gift" className="text-[#a6df7a] text-sm shrink-0" />
+                                <span>{current.credits.earnMonthlyTitle}</span>
+                            </span>
+                            <span className="text-[11px] font-bold text-[#a6df7a]">
+                                {current.credits.earnMonthlyReward}
+                            </span>
+                        </div>
+                        <p className="m-0 text-xs text-white/60 leading-relaxed">
+                            {current.credits.earnMonthlyDesc}
+                        </p>
+                    </div>
+                    <div className="flex flex-col gap-1.5 border border-white/10 bg-black/35 p-4">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-white">
+                            <Icon icon="pixelarticons:zap" className="text-[#a6df7a] text-sm shrink-0" />
+                            <span>{current.credits.exchangeRateHint}</span>
+                        </div>
+                        <p className="m-0 text-xs text-white/60 leading-relaxed">
+                            {current.checkout.intro}
+                        </p>
+                    </div>
+                </div>
+
+                <div className="flex w-full max-w-md flex-col items-center gap-3 border border-white/15 bg-black/45 px-6 py-5">
+                    <div className="flex flex-col gap-1">
+                        <h2 className="m-0 text-base font-bold text-white">
+                            {current.common.authRequired}
+                        </h2>
+                        <p className="m-0 text-xs text-white/60">
+                            {current.generate.loginPrompt}
+                        </p>
+                    </div>
+                    {loggingIn ? (
+                        <p role="status" className="m-0 text-xs text-white/75">
+                            {current.figurePrint.loggingIn}
+                        </p>
+                    ) : (
+                        <Suspense fallback={<p className="m-0 text-xs text-white/60">{current.user.googleSignInLoading}</p>}>
+                            <GoogleSignInButton
+                                onSuccess={handleGoogleLogin}
+                                onError={() => setLoginError(current.figurePrint.commissionOrder.loginFailed)}
+                                locale={getGoogleSignInLocale(current.lang)}
+                                configErrorText={current.user.googleSignInUnavailable}
+                                loadingText={current.user.googleSignInLoading}
+                            />
+                        </Suspense>
+                    )}
+                    {loginError && (
+                        <p role="alert" className="m-0 text-xs text-amber-300">
+                            {loginError}
+                        </p>
+                    )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                    <Link
+                        to="/skin/"
+                        className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/15 hover:border-[#3c8527]/70 text-white/85 hover:text-white text-xs transition-all flex items-center gap-2 no-underline"
+                    >
+                        <Icon icon="pixelarticons:image-new" className="text-sm text-[#a6df7a]" />
+                        <span>{current.generate.discoverPublicSkins}</span>
+                        <Icon icon="pixelarticons:chevron-right" className="text-xs opacity-70" />
+                    </Link>
+                    <Link
+                        to="/credits"
+                        className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/15 hover:border-[#3c8527]/70 text-white/85 hover:text-white text-xs transition-all flex items-center gap-2 no-underline"
+                    >
+                        <Icon icon="pixelarticons:zap" className="text-sm text-[#a6df7a]" />
+                        <span>{current.credits.topUpTitle}</span>
+                        <Icon icon="pixelarticons:chevron-right" className="text-xs opacity-70" />
+                    </Link>
+                    <Link
+                        to="/pro"
+                        className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/15 hover:border-amber-400/50 text-white/85 hover:text-white text-xs transition-all flex items-center gap-2 no-underline"
+                    >
+                        <Icon icon="pixelarticons:crown" className="text-sm text-amber-300" />
+                        <span>{current.pro.title}</span>
+                        <Icon icon="pixelarticons:chevron-right" className="text-xs opacity-70" />
+                    </Link>
+                </div>
+            </div>
+            <Footer current={current} />
         </PageContainer>
     )
 }

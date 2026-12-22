@@ -1934,7 +1934,7 @@ E-Mail: support@entropydrop.com`
                 { key: 'Shift+1..5', label: 'Auswahlformen', desc: 'Bei aktiver Auswahl: Quader, Zylinder, Kugel, Treppe oder Linie' },
                 { key: 'Pfeiltasten', label: '3D-Achsendrehung', desc: 'Gier- und Nickwinkel für Auswahlmasken oder Hammer-Baupläne drehen' },
                 { key: 'V', label: 'Fahrzeug besteigen', desc: 'Auf einen Pilotensitz zielen und V drücken, um einzusteigen und zu fahren' },
-                { key: 'E', label: 'Rucksack & Markt', desc: 'Items und Farbsets öffnen; im Markt stöbern oder veröffentlichen' },
+                { key: 'E', label: 'Rucksack & Bibliothek', desc: 'Items und Farbsets öffnen; in der Community-Bibliothek stöbern oder teilen' },
                 { key: 'R', label: 'Auswahl kopieren', desc: 'Ausgewähltes Gelände und enthaltene Entitäten als ein Item kopieren' },
                 { key: 'Tab', label: 'Auswahl- / Pinselmaßstab', desc: 'Auswahl oder Pinsel zwischen Standard- und Mikroblöcken umschalten' },
                 { key: 'I', label: 'Farbe & Material', desc: 'Aktive Palettenfarbe, Verlauf und Material bearbeiten' },
@@ -1994,7 +1994,7 @@ E-Mail: support@entropydrop.com`
             example: 'Prompt & Dokumentation ansehen',
         },
         agentDevTitle: 'Kern-Engine & Creator-Ökosystem',
-        agentDevSubtitle: 'Sichere Skript-Sandboxen, Echtzeit-Voxel-Physik und ein integrierter Marktplatz für grenzenlose programmierbare Kreativität.',
+        agentDevSubtitle: 'Sichere Skript-Sandboxen, Echtzeit-Voxel-Physik und eine integrierte Community-Bibliothek für grenzenlose programmierbare Kreativität.',
         agentDevCards: [
             {
                 icon: 'pixelarticons:code',
@@ -2008,8 +2008,8 @@ E-Mail: support@entropydrop.com`
             },
             {
                 icon: 'pixelarticons:folder',
-                title: 'Geteilte Items & Community-Marktplatz',
-                desc: 'Speichern Sie Geländeblöcke und komplette Entitäten gemeinsam in wiederverwendbaren Items, während Farbsets separat verwaltet werden. Ihr Rucksack bleibt in diesem Browser gespeichert; veröffentlichen oder laden Sie Kreationen über den Marktplatz herunter.'
+                title: 'Geteilte Items & Community-Bibliothek',
+                desc: 'Speichern Sie Geländeblöcke und komplette Entitäten gemeinsam in wiederverwendbaren Items, während Farbsets separat verwaltet werden. Ihr Rucksack bleibt in diesem Browser gespeichert; veröffentlichen oder laden Sie Kreationen über die Community-Bibliothek herunter.'
             }
         ],
         closingTitle: 'Wählen Sie eine Welt und beginnen Sie zu bauen.',

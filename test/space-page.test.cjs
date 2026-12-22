@@ -40,12 +40,14 @@ test('Space welcome page exposes isolated offline mode entry for all worlds', ()
   assert.match(source, /data\.offlineCta/);
 });
 
-test('Space intro presents the donut world as the only terrain mode', () => {
+test('Space intro presents the donut world as the only terrain mode and avoids marketplace wording', () => {
   for (const locale of ['en', 'zh-hans']) {
     const source = readFileSync(join(__dirname, `../src/constants/locales/${locale}.ts`), 'utf8');
-    const spacePage = source.split('    space_page: {')[1];
+    const spacePage = source.split('    space_page: {')[1].split('    public_page: {')[0];
     assert.doesNotMatch(spacePage, /Earth|earth|地球/);
+    assert.doesNotMatch(spacePage, /\bmarket(?:place)?\b|市场/i);
     assert.match(spacePage, /Torus|甜甜圈/);
+    assert.match(spacePage, /Community Library|社区共享库/);
   }
 });
 

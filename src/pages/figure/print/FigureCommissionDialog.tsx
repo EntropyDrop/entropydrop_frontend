@@ -203,7 +203,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
         setLoggingIn(true)
         setError('')
         try {
-            const response = await apiFetch('/api/auth/google', { method: 'POST', signal: controller.signal, skipGlobalError: true, body: JSON.stringify({ credential }) })
+            const response = await apiFetch('/api/auth/google', { method: 'POST', signal: controller.signal, skipGlobalError: true, body: JSON.stringify({ token: credential }) })
             if (!response.ok) throw new Error(t.loginFailed)
             const data = await apiResponseJson(response)
             if (controller.signal.aborted || session !== getAuthSessionKey()) return
@@ -270,7 +270,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
                 <p className="m-0 text-xs text-white/40">{t.disclaimer}</p>
             </div>
             <footer className="flex shrink-0 flex-col gap-4 border-t border-white/10 px-6 py-5">
-                {!session ? <div className="space-y-3"><p className="text-sm">{t.signIn}</p><p className="text-xs text-white/50">{current.figurePrint.loginForCommission}</p>{loggingIn ? <p role="status">{current.figurePrint.loggingIn}</p> : <Suspense fallback={<p>{current.figurePrint.loggingIn}</p>}><GoogleSignInButton onSuccess={login} onError={() => setError(t.loginFailed)} locale={getGoogleSignInLocale(current.lang)} /></Suspense>}</div> : <>
+                {!session ? <div className="space-y-3"><p className="text-sm">{t.signIn}</p><p className="text-xs text-white/50">{current.figurePrint.loginForCommission}</p>{loggingIn ? <p role="status">{current.figurePrint.loggingIn}</p> : <Suspense fallback={<p>{current.figurePrint.loggingIn}</p>}><GoogleSignInButton onSuccess={login} onError={() => setError(t.loginFailed)} locale={getGoogleSignInLocale(current.lang)} configErrorText={current.user.googleSignInUnavailable} loadingText={current.user.googleSignInLoading} /></Suspense>}</div> : <>
                     <div className="min-w-0 space-y-2 border border-white/10 p-4">
                         <div className="flex justify-between gap-3 text-sm">
                             <span>{t.shipTo}</span>
