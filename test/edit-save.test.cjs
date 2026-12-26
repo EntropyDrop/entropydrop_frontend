@@ -24,15 +24,22 @@ const compiled = build({
     } }],
 }).then(result => result.outputFiles[0].text);
 
-async function mount({ isPro = true, parent = null, previewFails = false, confirmImport = true } = {}) {
+async function mount({ isPro = true, parent = null, previewFails = false, confirmImport = true, onUpload } = {}) {
     const dom = new JSDOM('<div id="root"></div>', { url: 'https://app.example.test/skin/edit' });
     const { window } = dom;
     window.localStorage.setItem('token', 'editor-user');
     const writes = [];
     const imageLoads = [];
+    const pixels = new Uint8ClampedArray(64 * 64 * 4);
+    window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    window.HTMLDialogElement.prototype.close = function () {
+        this.open = false;
+        this.dispatchEvent(new window.Event('close'));
+    };
     window.HTMLCanvasElement.prototype.getContext = () => ({
-        clearRect() {}, drawImage() {}, putImageData() {},
-        getImageData: (x, y, width, height) => ({ data: new Uint8ClampedArray(width * height * 4), width, height }),
+        clearRect() { pixels.fill(0); }, drawImage() {}, putImageData() {}, fillRect() {},
+        createImageData: (width, height) => ({ data: new Uint8ClampedArray(width * height * 4), width, height }),
+        getImageData: (x, y, width, height) => ({ data: pixels.slice(0, width * height * 4), width, height }),
     });
     window.HTMLCanvasElement.prototype.toBlob = callback => callback(new Blob(['skin'], { type: 'image/png' }));
     window.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,c2tpbg==';
@@ -51,6 +58,7 @@ async function mount({ isPro = true, parent = null, previewFails = false, confir
         module, exports: module.exports,
         require: name => name === 'editor-visuals' ? visuals : require(name),
         window, localStorage: window.localStorage, document: window.document, navigator: window.navigator,
+        ResizeObserver: class { observe() {} disconnect() {} },
         Image: class { width = 64; height = 64; set src(value) { imageLoads.push(() => this.onload?.()); } },
         FileReader: class { readAsDataURL() { queueMicrotask(() => this.onload?.({ target: { result: 'data:image/png;base64,c2tpbg==' } })); } },
         fetch: async (input, options) => {
@@ -58,6 +66,7 @@ async function mount({ isPro = true, parent = null, previewFails = false, confir
             let data;
             if (options.method === 'POST') {
                 writes.push({ path: url.pathname, body: options.body });
+                if (onUpload) return onUpload();
                 data = { id: 'saved' };
             } else if (url.pathname === '/api/licenses/preview') {
                 if (previewFails) return new Response('{}', { status: 403 });
@@ -84,7 +93,7 @@ async function mount({ isPro = true, parent = null, previewFails = false, confir
         ))));
     await React.act(async () => { await new Promise(resolve => setImmediate(resolve)); });
     const env = {
-        node: window.document.getElementById('root'), window, current, writes,
+        node: window.document.getElementById('root'), window, current, writes, pixels,
         async close() {
             await React.act(() => root.unmount());
             global.window = previous.window; global.document = previous.document; global.IS_REACT_ACT_ENVIRONMENT = previous.act;
@@ -329,6 +338,52 @@ test('publishing and saving privately show distinct success messages with Contin
         assert.equal(privateDialog.textContent.includes(env.current.edit.publishSuccess), false);
         await click(env, env.current.edit.goToCollections);
         assert.ok(env.node.querySelector('[data-collections-page="true"]'), 'navigates to /skin/collection');
+    } finally { await env.close(); }
+});
+
+test('only a successful upload resets the comparison to the submitted canvas, preserving later edits', async () => {
+    let completeUpload;
+    const pending = new Promise(resolve => { completeUpload = resolve; });
+    let failed = true;
+    const env = await mount({
+        parent: { id: 'parent', is_public: true, creator: { id: 123 } },
+        onUpload: () => failed ? new Response('{}', { status: 500 }) : pending,
+    });
+    try {
+        const t = env.current.skinDiff;
+        const open = async () => {
+            await click(env, t.unsaved);
+            return env.node.querySelector('dialog.skin-diff-dialog[open]');
+        };
+        const paint = x => env.pixels.set([200, 40, 10, 255], (8 * 64 + x) * 4);
+        paint(8);
+        await click(env, env.current.edit.publish);
+        await click(env, env.current.edit.saveAsPublic);
+        const failedDiff = await open();
+        assert.ok(failedDiff.textContent.includes(t.original));
+        assert.match(failedDiff.textContent, /All layers 1/);
+        await React.act(async () => failedDiff.close());
+
+        failed = false;
+        await click(env, env.current.edit.publish);
+        await click(env, env.current.edit.saveAsPrivate);
+        paint(9);
+        await React.act(async () => {
+            completeUpload(new Response('{"id":"saved"}'));
+            await new Promise(resolve => setImmediate(resolve));
+        });
+        await click(env, env.current.edit.continueEditing);
+        const savedDiff = await open();
+        assert.ok(savedDiff.textContent.includes(t.saved));
+        assert.match(savedDiff.textContent, /All layers 1/);
+        await click(env, t.inspect);
+        assert.match(savedDiff.textContent, /UV \(9, 8\)/);
+        await React.act(async () => savedDiff.close());
+        await env.pickImport();
+        await click(env, env.current.edit.confirmImport);
+        const fresh = await open();
+        assert.ok(fresh.textContent.includes(t.original));
+        assert.ok(fresh.textContent.includes(t.unchanged));
     } finally { await env.close(); }
 });
 

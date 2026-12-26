@@ -17,6 +17,8 @@ import { useAuthSession } from '../hooks/useAuthSession'
 import { analyzeBodyOuterSymmetry, type SymmetryScope } from '../utils/skinSymmetry'
 import { SymmetryFixModal } from './edit/SymmetryFixModal'
 import { SaveSuccessModal } from './edit/SaveSuccessModal'
+import { SkinDiffDialog } from '../components/SkinDiffDialog'
+import { compareSkins, type SkinSnapshot } from '../utils/skinDiff'
 
 function isOverlayPixel(x: number, y: number): boolean {
     return (
@@ -199,6 +201,9 @@ export function EditPage({ current }: EditPageProps) {
 
     // Undo/Redo state
     const [history, setHistory] = useState<{ list: { data: ImageData, modelType: 'steve' | 'alex', hsb: { h: number, s: number, b: number, c: number }, kmeansK: number }[], index: number }>({ list: [], index: -1 });
+    // The oldest undo entry is evicted after 50 steps. Keep the comparison baseline independent.
+    const [diffBase, setDiffBase] = useState<(SkinSnapshot & { saved: boolean }) | null>(null);
+    const [diffPreview, setDiffPreview] = useState<SkinSnapshot | null>(null);
     const hasChangedRef = useRef(false);
     const hoverRef = useRef<{ x: number, y: number, savedData: ImageData } | null>(null);
 
@@ -458,8 +463,12 @@ export function EditPage({ current }: EditPageProps) {
 
     const handleSaveToCreation = async (isPublic: boolean) => {
         const canvas = canvasRef.current;
-        if (savingCreationRef.current || !authSession || !canvas || !isSaveLicenseReady || (isPublic ? sourceIsPrivate : !isProUser)) return;
+        if (savingCreationRef.current || !authSession || !canvas || !ctx || !isSaveLicenseReady || (isPublic ? sourceIsPrivate : !isProUser)) return;
 
+        handleHoverEnd();
+        // Match the exact frame sent to toBlob, even if the user keeps editing during upload.
+        const submitted = { pixels: ctx.getImageData(0, 0, 64, 64).data, slim: modelType === 'alex', saved: true };
+        const loadVersion = textureLoadVersionRef.current;
         savingCreationRef.current = true;
         setSavingTarget(isPublic ? 'public' : 'private');
         canvas.toBlob(async (blob) => {
@@ -487,6 +496,9 @@ export function EditPage({ current }: EditPageProps) {
                     body: formData
                 });
                 if (res.ok) {
+                    if (loadVersion !== textureLoadVersionRef.current) return;
+                    setDiffPreview(null);
+                    setDiffBase(submitted);
                     setSavedSuccessMode(isPublic ? 'public' : 'private');
                     setIsDropdownOpen(false);
                 } else {
@@ -521,6 +533,9 @@ export function EditPage({ current }: EditPageProps) {
 
         let cancelled = false;
         const loadVersion = ++textureLoadVersionRef.current;
+        setDiffBase(null);
+        setDiffPreview(null);
+        hoverRef.current = null;
 
         canvas.width = 64;
         canvas.height = 64;
@@ -571,6 +586,7 @@ export function EditPage({ current }: EditPageProps) {
 
             // Save initial state for undo
             const initialData = c.getImageData(0, 0, 64, 64);
+            setDiffBase({ pixels: initialData.data, slim: importedType === 'alex', saved: false });
             const initialK = Math.min(48, Math.max(2, getUniqueColors(initialData).length));
             kmeansKRef.current = initialK;
             setHistory({ list: [{ data: initialData, modelType: importedType, hsb: resetHsb, kmeansK: initialK }], index: 0 });
@@ -600,13 +616,14 @@ export function EditPage({ current }: EditPageProps) {
     }, [passedTextureUrl]);
 
     useEffect(() => {
+        let active = true;
+        setBasedOnSkinRenderUrl(null);
         if (parentSkinId && passedTextureUrl) {
             Skin2D(passedTextureUrl)
-                .then(canvas => setBasedOnSkinRenderUrl(canvas.toDataURL('image/png')))
+                .then(canvas => { if (active) setBasedOnSkinRenderUrl(canvas.toDataURL('image/png')); })
                 .catch(e => console.error('Failed to render based on skin', e));
-        } else {
-            setBasedOnSkinRenderUrl(null);
         }
+        return () => { active = false; };
     }, [parentSkinId, passedTextureUrl]);
 
     const readOriginalPixelHex = (x: number, y: number): string | null => {
@@ -742,6 +759,7 @@ export function EditPage({ current }: EditPageProps) {
     const restoreState = (index: number) => {
         if (!ctx || index < 0 || index >= history.list.length) return;
         const item = history.list[index];
+        hoverRef.current = null;
         ctx.putImageData(item.data, 0, 0);
         setModelType(item.modelType);
         setHistory(prev => ({ ...prev, index }));
@@ -883,6 +901,8 @@ export function EditPage({ current }: EditPageProps) {
         kmeansDirtyRef.current = false;
         originalKMeansImageDataRef.current = null;
         const imageData = ctx.getImageData(0, 0, 64, 64);
+        setDiffBase({ pixels: imageData.data, slim: importedType === 'alex', saved: false });
+        setDiffPreview(null);
         const initialK = Math.min(48, Math.max(2, getUniqueColors(imageData).length));
         kmeansKRef.current = initialK;
         setHistory({ list: [{ data: imageData, modelType: importedType, hsb: resetHsb, kmeansK: initialK }], index: 0 });
@@ -922,6 +942,7 @@ export function EditPage({ current }: EditPageProps) {
         const canvas = canvasRef.current;
         if (!canvas) return;
 
+        handleHoverEnd();
         convertSkinLayout(canvas, target);
 
         setModelType(target);
@@ -933,6 +954,18 @@ export function EditPage({ current }: EditPageProps) {
     };
 
     const currentCommittedImageData = history.index >= 0 ? history.list[history.index]?.data : undefined;
+    const changedPixels = useMemo(() => {
+        if (!diffBase || !currentCommittedImageData) return 0;
+        return compareSkins(diffBase, { pixels: currentCommittedImageData.data, slim: modelType === 'alex' }).changes.length;
+    }, [diffBase, currentCommittedImageData, modelType]);
+
+    const openDiff = () => {
+        if (!ctx || !diffBase) return;
+        handleHoverEnd();
+        setIsDropdownOpen(false);
+        setDiffPreview({ pixels: ctx.getImageData(0, 0, 64, 64).data, slim: modelType === 'alex' });
+    };
+
     const symmetryReport = useMemo(() => {
         if (isEmptyModel || !currentCommittedImageData) return null;
         try {
@@ -1003,6 +1036,7 @@ export function EditPage({ current }: EditPageProps) {
     const handleSave = () => {
         const canvas = canvasRef.current;
         if (!canvas) return;
+        handleHoverEnd();
         const link = document.createElement('a');
         link.download = 'skin_edited.png';
         link.href = canvas.toDataURL();
@@ -1564,32 +1598,50 @@ export function EditPage({ current }: EditPageProps) {
 
                     </div>
 
-                    {parentSkinId && (
-                        <div className="absolute z-30 bg-black/60 backdrop-blur-md p-1.5 border border-white/10 flex items-center gap-2 pointer-events-auto lg:top-10 lg:left-10 max-lg:top-14 max-lg:right-2.5 sm:max-lg:top-16 sm:max-lg:right-4">
-                            {basedOnSkinRenderUrl ? (
-                                <div key="based-on-image" className="w-10 h-10 bg-black/40 border border-white/5 overflow-hidden flex items-center justify-center">
-                                    <img
-                                        src={basedOnSkinRenderUrl}
-                                        className="w-full h-full object-contain"
-                                        style={{ imageRendering: 'pixelated' }}
-                                        alt="Based On"
-                                    />
+                    <div className="absolute z-30 flex items-center gap-2 pointer-events-auto lg:top-4 lg:left-4 max-lg:top-14 max-lg:right-2.5 sm:max-lg:top-16 sm:max-lg:right-4">
+                        {parentSkinId && (
+                            <div className="bg-black/60 backdrop-blur-md p-1 sm:p-1.5 border border-white/10 flex items-center gap-1.5 sm:gap-2">
+                                {basedOnSkinRenderUrl ? (
+                                    <div key="based-on-image" className="size-7 sm:size-10 bg-black/40 border border-white/5 overflow-hidden flex items-center justify-center">
+                                        <img
+                                            src={basedOnSkinRenderUrl}
+                                            className="w-full h-full object-contain"
+                                            style={{ imageRendering: 'pixelated' }}
+                                            alt=""
+                                        />
+                                    </div>
+                                ) : (
+                                    <div key="based-on-loading" className="size-7 sm:size-10 bg-black/40 border border-white/5 flex items-center justify-center">
+                                        <Icon icon="pixelarticons:reload" className="text-white/20 animate-spin" />
+                                    </div>
+                                )}
+                                <div className="flex flex-col">
+                                    <span className="text-white/65 text-[9px] font-pixel-hans uppercase tracking-wide">{current.mcmodal.derivedFrom}</span>
+                                    <span className="text-[#4ea632] font-pixel-hans text-[11px] font-bold" title={parentSkinId}>
+                                        {parentSkinId.substring(0, 8).toUpperCase()}
+                                    </span>
                                 </div>
-                            ) : (
-                                <div key="based-on-loading" className="w-10 h-10 bg-black/40 border border-white/5 flex items-center justify-center">
-                                    <Icon icon="pixelarticons:reload" className="text-white/20 animate-spin" />
-                                </div>
-                            )}
-                            <div className="flex flex-col">
-                                <span className="text-white/30 text-[8px] font-pixel-hans uppercase tracking-widest">Based on</span>
-                                <span className="text-[#4ea632] font-pixel-hans text-[11px] font-bold" title={parentSkinId}>
-                                    {parentSkinId.substring(0, 8).toUpperCase()}
-                                </span>
                             </div>
-                        </div>
-                    )}
+                        )}
+                        {diffBase && !isEmptyModel && (
+                            <button type="button" aria-haspopup="dialog" onClick={openDiff} title={current.skinDiff.unsaved}
+                                className={`skin-diff-trigger flex items-center gap-1.5 px-2.5 min-h-9 text-xs border border-[#84c96b]/50 bg-black/65 hover:bg-[#21421a] text-[#b7f29d] backdrop-blur-md cursor-pointer ${current.fontClass}`}>
+                                <Icon icon="pixelarticons:git-branch" aria-hidden="true" className="text-base" />
+                                {current.skinDiff.button}
+                                {changedPixels > 0 ? (
+                                    <span className="bg-[#3c8527] text-white px-1.5 font-mono text-[11px]">{changedPixels}</span>
+                                ) : diffBase.slim !== (modelType === 'alex') && (
+                                    <span className="text-sky-200 text-[11px]">{modelType === 'alex' ? current.edit.slimMode : current.edit.strongMode}</span>
+                                )}
+                            </button>
+                        )}
+                    </div>
                 </div>
 
+                {diffBase && diffPreview && (
+                    <SkinDiffDialog current={current} comparison={{ type: 'edit', saved: diffBase.saved, before: diffBase, after: diffPreview }}
+                        onClose={() => setDiffPreview(null)} />
+                )}
                 <ConfirmModal isOpen={pendingImport !== null} current={current}
                     title={current.edit.importRightsTitle} message={current.edit.importRightsMessage}
                     confirmText={current.edit.confirmImport}

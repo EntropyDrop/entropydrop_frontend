@@ -36,6 +36,7 @@ A high-performance, in-browser editor allowing developers and creators to refine
 - **Dual-Layer Support:** Toggle editing between the base character body layer and the outer decorative (Overlay) layer.
 - **Paint Toolkit:** Pencil, Eraser, Color Picker, and HSV adjustment panel (Hue, Saturation, Brightness).
 - **History Control:** Smooth Undo and Redo capabilities.
+- **View changes** compares the full skin with the version you opened or last saved. Rotate the models together, isolate a body part or layer, and select a highlighted pixel to see its UV coordinates and both RGBA values.
 - **Geometry Selection:** Switch between Steve (**Strong** / 4-pixel arms) and Alex (**Slim** / 3-pixel arms) geometry models.
 - **Save & Export:** Directly download the 64x64 PNG or save it directly into your creations.
 
@@ -213,6 +214,29 @@ of preview pixels, with 240 entries per cache and a five-minute TTL. Pending wor
 is deduplicated, failed work is retryable, and account changes clear the caches
 and abort pending source requests. Active DOM and GPU copies have separate lifetimes.
 Run `npm run test:discovery` to check loading, rendering controls and cache behavior.
+
+### Comparing skin changes
+
+In the editor, a successful publish or private save moves the comparison baseline
+to the exact image submitted. Edits made during upload stay visible. Downloads,
+failed saves, hover previews and eviction from undo history leave the baseline
+intact. Confirming a replacement import starts a new comparison.
+
+In `MCModal`, **View changes** compares a saved skin with its immediate parent.
+**Compare** in the derived list opens the same viewer without changing the selection.
+The viewer loads saved textures on demand through the shared preview cache.
+Temporary model previews stay local to the modal.
+
+Counts cover both layers of the six body parts on the 64×64 editor layout.
+The viewer mirrors legacy limbs, aligns differing arm widths with the editor's
+conversion, and skips unused UV space and RGB changes under zero alpha.
+**All layers** and **Overlay** render the outer skin at the editor's offset of
+0.5 pixels per side on the head and 0.25 pixels elsewhere. **Overlay** replaces
+the base colors with a neutral checker. Select a highlight to inspect its actual
+layer and UV, including deleted pixels on the outer surface.
+Each changed layer counts separately. Use **Inspect pixels** to reach hidden
+faces and overlapping edits. Run `npm run test:edit` and `npm run test:discovery`
+to check both entry points.
 
 ### Architecture boundaries
 

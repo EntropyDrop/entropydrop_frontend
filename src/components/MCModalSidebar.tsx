@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import type { GenerationLogItem, SkinModalItem } from '../types/log'
 import type { Collection, CollectionItem } from './MCModal'
 import { Skin2DImg } from './Skin2DImg'
+import type { ReactNode } from 'react'
+import type { SavedSkin } from './SkinDiffDialog'
 
 interface MCModalSidebarProps {
     sidebarType: 'author' | 'containing' | 'derived';
@@ -16,6 +18,7 @@ interface MCModalSidebarProps {
     isLoadingNav: boolean;
     toggleCollection: (id: string) => void;
     handleItemSelect: (id: string) => void;
+    renderDiff?: (before: SavedSkin, after: SavedSkin) => ReactNode;
     setShowSidebar: (show: boolean) => void;
     colPage: number;
     colTotalPages: number;
@@ -38,6 +41,7 @@ export function MCModalSidebar({
     isLoadingNav,
     toggleCollection,
     handleItemSelect,
+    renderDiff,
     setShowSidebar,
     colPage,
     colTotalPages,
@@ -79,25 +83,23 @@ export function MCModalSidebar({
                     <div className="text-center text-white/30 text-[10px] font-pixel-hans py-4">{current.mcmodal?.loading || '加载中...'}</div>
                 ) : (
                     <div className="flex flex-col gap-1">
-                        {sidebarType === 'derived' && parentItem && (
+                        {sidebarType === 'derived' && parentItem && parentItem.id === item.parent && (
                             <div className="px-1 pt-1">
-                                <div
-                                    onClick={() => handleItemSelect(parentItem.id)}
-                                    className="flex items-center gap-1.5 p-1.5 hover:bg-white/5 cursor-pointer transition-all group bg-white/3 border border-white/5 rounded"
-                                >
-                                    <div className="w-5 h-5 bg-black/40 flex items-center justify-center overflow-hidden border border-white/5 shrink-0">
-                                        {parentItem.result && (
-                                            <Skin2DImg src={parentItem.result} className="w-full h-full object-contain" />
-                                        )}
-                                    </div>
-                                    <div className="flex flex-col flex-1 truncate">
-                                        <div className="flex items-center gap-1">
-                                            <Icon icon="pixelarticons:arrow-left" className="text-[#4ea632] text-xs" />
-                                            <span className="font-pixel-hans text-[9px] text-[#4ea632]">{current.mcmodal?.derivedFrom || ''}</span>
-                                        </div>
-                                        <span className="font-pixel-hans text-xs text-white/80 truncate">{parentItem.name || current.mcmodal?.noName || ''}</span>
-                                    </div>
-                                    <Icon icon="pixelarticons:chevron-right" className="text-white/30 group-hover:text-white/60 text-xs" />
+                                <div className="flex items-center gap-1">
+                                    <button type="button" onClick={() => handleItemSelect(parentItem.id)}
+                                        className="min-w-0 flex-1 flex text-left items-center gap-1.5 p-1.5 hover:bg-white/5 cursor-pointer transition-all group bg-white/3 border border-white/5 rounded">
+                                        <span className="w-5 h-5 bg-black/40 flex items-center justify-center overflow-hidden border border-white/5 shrink-0">
+                                            {parentItem.result && <Skin2DImg src={parentItem.result} className="w-full h-full object-contain" />}
+                                        </span>
+                                        <span className="flex flex-col flex-1 truncate">
+                                            <span className="flex items-center gap-1">
+                                                <Icon icon="pixelarticons:arrow-left" className="text-[#84c96b] text-xs" />
+                                                <span className="font-pixel-hans text-[9px] text-[#84c96b]">{current.mcmodal?.derivedFrom || ''}</span>
+                                            </span>
+                                            <span className="font-pixel-hans text-xs text-white/80 truncate">{parentItem.name || current.mcmodal?.noName || ''}</span>
+                                        </span>
+                                    </button>
+                                    {renderDiff?.(parentItem, item)}
                                 </div>
                                 <div className="border-b border-white/5 mt-1.5 mb-1" />
                             </div>
@@ -135,19 +137,23 @@ export function MCModalSidebar({
                                                 <div className="text-[10px] text-white/20 font-pixel-hans p-1.5">{current.mcmodal?.noPublicItems || '无公开项目'}</div>
                                             ) : (
                                                 itemsByCol[col.id].map(subItem => (
-                                                    <div
-                                                        key={subItem.id}
-                                                        onClick={() => handleItemSelect(subItem.log_id)}
-                                                        className={`flex items-center gap-1.5 p-1 hover:bg-white/5 cursor-pointer rounded transition-colors ${item.id === subItem.log_id ? 'bg-[#4ea632]/10 border-l-2 border-[#4ea632]' : ''}`}
-                                                    >
-                                                        <div className="w-5 h-5 bg-black/40 flex items-center justify-center overflow-hidden border border-white/5 shrink-0">
-                                                            {subItem.data && subItem.data.result && (
-                                                                <Skin2DImg src={subItem.data.result} className="w-full h-full object-contain" />
-                                                            )}
-                                                        </div>
-                                                        <span className="font-pixel-hans text-[11px] text-white/60 truncate flex-1 hover:text-white transition-colors">
-                                                            {subItem.name}
-                                                        </span>
+                                                    <div key={subItem.id} className="flex items-center gap-1">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleItemSelect(subItem.log_id)}
+                                                            className={`min-w-0 flex-1 flex text-left items-center gap-1.5 p-1 hover:bg-white/5 cursor-pointer rounded transition-colors ${item.id === subItem.log_id ? 'bg-[#4ea632]/10 border-l-2 border-[#4ea632]' : ''}`}
+                                                        >
+                                                            <span className="w-5 h-5 bg-black/40 flex items-center justify-center overflow-hidden border border-white/5 shrink-0">
+                                                                {subItem.data?.result && (
+                                                                    <Skin2DImg src={subItem.data.result} className="w-full h-full object-contain" />
+                                                                )}
+                                                            </span>
+                                                            <span className="font-pixel-hans text-[11px] text-white/70 truncate flex-1 hover:text-white transition-colors">
+                                                                {subItem.name}
+                                                            </span>
+                                                        </button>
+                                                        {sidebarType === 'derived' && col.id === 'derived' && subItem.data?.id === subItem.log_id && subItem.data?.result &&
+                                                            renderDiff?.(item, { ...subItem.data, name: subItem.name })}
                                                     </div>
                                                 ))
                                             )}

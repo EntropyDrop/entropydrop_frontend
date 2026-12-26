@@ -390,11 +390,76 @@
 
 .head-symmetry-dialog::backdrop,
 .symmetry-fix-dialog::backdrop,
+.skin-diff-dialog::backdrop,
 .save-success-dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
   background: rgb(0 0 0 / 72%);
   backdrop-filter: blur(4px);
+}
+
+.skin-diff-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.skin-diff-dialog > :not(.skin-diff-stage) {
+  flex: none;
+}
+
+.skin-diff-stage {
+  block-size: clamp(220px, 48dvh, 480px);
+  min-block-size: 200px;
+  grid-template-rows: minmax(0, 1fr);
+  background-color: #101312;
+  background-image: radial-gradient(circle, rgb(255 255 255 / 10%) 0.8px, transparent 1px);
+  background-size: 16px 16px;
+  border-top: 1px solid rgb(255 255 255 / 10%);
+}
+
+@media (width < 40rem) and (height < 41rem) {
+  .skin-diff-dialog[open] {
+    max-block-size: calc(100dvh - 12px);
+  }
+  .skin-diff-dialog > :is(header, footer) {
+    padding-block: 4px;
+  }
+  .skin-diff-stage {
+    min-block-size: 150px;
+  }
+}
+
+.skin-diff-center {
+  background: radial-gradient(ellipse, rgb(116 190 98 / 12%), transparent 80%);
+  border-inline: 1px solid rgb(255 255 255 / 10%);
+}
+
+.skin-diff-option {
+  overflow-wrap: anywhere;
+  color: #c7cec9;
+  background: rgb(255 255 255 / 4%);
+  border-color: rgb(255 255 255 / 12%);
+}
+
+.skin-diff-option:hover:not(:disabled) {
+  background: rgb(255 255 255 / 10%);
+}
+
+.skin-diff-option:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.skin-diff-option[aria-pressed="true"],
+.skin-diff-option[data-active="true"] {
+  background: rgb(60 133 39 / 30%);
+  color: #c4f9b3;
+  border-color: #84c96b;
+}
+
+.skin-diff-dialog :is(button, input):focus-visible {
+  outline: 2px solid #b7f29d;
+  outline-offset: 2px;
 }
 
 @media (pointer: coarse) {
@@ -405,6 +470,8 @@
   }
 
   .symmetry-fix-dialog :where(button),
+  .skin-diff-trigger,
+  .skin-diff-dialog :where(button),
   .save-success-dialog :where(button) {
     min-block-size: 44px;
     min-inline-size: 44px;

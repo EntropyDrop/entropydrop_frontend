@@ -30,7 +30,7 @@ const compiled = build({
         name: 'mcmodal-sidebar-leaf-stubs',
         setup(builder) {
             builder.onResolve(
-                { filter: /^(?:@iconify\/react|framer-motion)$|(?:^\.\/|\/components\/)(?:MCModalPreview|MCModalDropdown|Skin2DImg|SkinAvatarImage|GoogleSignInButton|LoadingPlaceholder|utils)$/ },
+                { filter: /^(?:@iconify\/react|framer-motion)$|(?:^\.\/|\/components\/)(?:MCModalPreview|MCModalDropdown|Skin2DImg|SkinAvatarImage|GoogleSignInButton|LoadingPlaceholder)$/ },
                 args => ({ path: `stub:${args.path}`, external: true }),
             );
         },
@@ -78,6 +78,17 @@ async function setupEnv(fetchHandler, token = 'test-token') {
     const { window } = dom;
     window.innerWidth = 1280;
     if (token) window.localStorage.setItem('token', token);
+    window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    window.HTMLDialogElement.prototype.close = function () {
+        this.open = false;
+        this.dispatchEvent(new window.Event('close'));
+    };
+    window.createImageBitmap = async () => ({ width: 64, height: 64, close() {} });
+    window.HTMLCanvasElement.prototype.getContext = () => ({
+        drawImage() {}, putImageData() {}, fillRect() {},
+        createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+        getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    });
 
     const requests = [];
     window.fetch = (input, init = {}) => {
@@ -118,13 +129,6 @@ async function setupEnv(fetchHandler, token = 'test-token') {
         if (key.endsWith('LoadingPlaceholder')) {
             return { LoadingSpinner: () => React.createElement('div', { 'data-testid': 'spinner' }) };
         }
-        if (key.endsWith('utils')) {
-            return {
-                Skin2D: async () => window.document.createElement('canvas'),
-                isSlim: () => false,
-                convertSkinLayout: () => {},
-            };
-        }
         throw new Error(`Unexpected stub: ${name}`);
     };
 
@@ -146,6 +150,8 @@ async function setupEnv(fetchHandler, token = 'test-token') {
         FormData,
         Blob,
         Image: class MockImage { set src(_v) {} },
+        createImageBitmap: window.createImageBitmap,
+        ResizeObserver: class { observe() {} disconnect() {} },
         AbortController,
         DOMException,
         Event: window.Event,
@@ -183,6 +189,85 @@ async function setupEnv(fetchHandler, token = 'test-token') {
         },
     };
 }
+
+test('MCModal compares the saved parent and immediate children in place, retries failures and clears the dialog on logout', async () => {
+    const target = makeLog('child', undefined, { parent: 'source' });
+    let first = true;
+    const env = await setupEnv(async url => {
+        const p = url.pathname;
+        if (p === '/api/users/me') return json({ id: 'viewer-1', username: 'Viewer' });
+        if (p === '/api/logs/child') return json(target);
+        if (p === '/api/logs/source') return json(makeLog('source'));
+        if (p === '/api/logs/child/derived') return json({ items: [
+            { id: 'new', name: 'New design', log_id: 'new', data: { id: 'new', result: 'https://cdn.example.test/new.png' } },
+            { id: 'none', name: 'Missing texture', log_id: 'none', data: { id: 'none', result: '' } },
+        ] });
+        if (p === '/source.png' && first) {
+            first = false;
+            return new Response('', { status: 503 });
+        }
+        return json({ items: [], total: 0 });
+    });
+    const selections = [];
+    try {
+        await env.render(React.createElement(env.MCModal, {
+            embedded: true, item: target, current: env.current, textureUrl: 'https://cdn.example.test/temporary.png',
+            closeModal() {}, onItemSelect: id => selections.push(id),
+        }));
+        await env.flush();
+        const { document, current } = env;
+        const click = async el => {
+            assert.ok(el);
+            await React.act(async () => el.click());
+            await env.flush();
+        };
+        const dialog = () => document.querySelector('dialog.skin-diff-dialog[open]');
+        const buttons = () => [...document.querySelectorAll('button[aria-haspopup="dialog"]')];
+        const images = () => env.requests.map(r => r.url.pathname).filter(p => p.endsWith('.png')).sort();
+        assert.deepEqual(images(), [], 'opening details does not download either comparison texture');
+        await click(buttons().find(b => b.textContent === current.skinDiff.button));
+        assert.equal(dialog().querySelector('[role="alert"]').textContent, current.skinDiff.loadFailed);
+        assert.deepEqual(images(), ['/child.png', '/source.png']);
+        await click([...dialog().querySelectorAll('button')].find(b => b.textContent === current.figurePrint.retry));
+        assert.equal(dialog().querySelectorAll('canvas').length, 3);
+        assert.match(dialog().textContent, /Skin source.*Skin child/);
+        await React.act(async () => dialog().close());
+        await click([...document.querySelectorAll('button')].find(b => b.textContent.includes(current.mcmodal.allDerived)));
+        const compact = buttons().filter(b => b.textContent === current.skinDiff.compare);
+        assert.equal(compact.length, 2, 'one parent, one child, no action for missing images');
+        await click(compact.find(b => b.getAttribute('aria-label').includes('New design')));
+        assert.match(dialog().textContent, /Skin child.*New design/);
+        assert.deepEqual(images(), ['/child.png', '/new.png', '/source.png', '/source.png']);
+        assert.deepEqual(selections, []);
+        await React.act(async () => {
+            env.window.localStorage.removeItem('token');
+            env.window.dispatchEvent(new env.window.Event('logout'));
+        });
+        await env.flush();
+        assert.equal(dialog(), null);
+        assert.equal(buttons().length, 0);
+    } finally { await env.close(); }
+});
+
+test('MCModal hides parent comparison when source details are forbidden, missing or inconsistent', async () => {
+    for (const code of [403, 404, 200]) {
+        const child = makeLog('child', undefined, { parent: 'source' });
+        const env = await setupEnv(async url => {
+            if (url.pathname === '/api/logs/child') return json(child);
+            if (url.pathname === '/api/logs/source') return json(makeLog('wrong'), code);
+            return json({ items: [], total: 0 });
+        });
+        try {
+            await env.render(React.createElement(env.MCModal, {
+                embedded: true, item: child, current: env.current, textureUrl: child.result, closeModal() {},
+            }));
+            await env.flush();
+            assert.ok(env.requests.some(r => r.url.pathname === '/api/logs/source'));
+            assert.equal(env.document.querySelector('button[aria-haspopup="dialog"]'), null);
+            assert.equal(env.document.body.textContent.includes(env.current.mcmodal.originalSkinDeleted), code === 404);
+        } finally { await env.close(); }
+    }
+});
 
 test('MCModalSidebar: clicking a skin in the Author sidebar while parent passes a brief stub without creator does not crash or flash Unknown, and isolates virtual collections across authors', async () => {
     const skinA2Detail = deferred();

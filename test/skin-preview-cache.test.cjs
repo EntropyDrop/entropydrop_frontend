@@ -83,7 +83,10 @@ async function skinEnvironment(fetchOverride) {
     const counts = { fetch: 0, decode: 0, close: 0, iso: 0, avatar: 0 };
     const requests = [];
     dom.window.createImageBitmap = () => {};
-    dom.window.HTMLCanvasElement.prototype.getContext = () => ({ drawImage() {}, imageSmoothingEnabled: true });
+    dom.window.HTMLCanvasElement.prototype.getContext = () => ({
+        drawImage() {}, imageSmoothingEnabled: true,
+        getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
+    });
     const module = { exports: {} };
     vm.runInNewContext(await skinCode, {
         module, exports: module.exports, window: dom.window, document: dom.window.document,
@@ -127,6 +130,21 @@ test('different preview sizes and avatars share one fetch and one decode', async
     } finally { env.close(); }
 });
 
+test('diff snapshots and thumbnails share a decode, with independent source pixels and signed URL identity', async () => {
+    const env = await skinEnvironment();
+    try {
+        const src = '/skin.png?signature=one';
+        const [a, b] = await Promise.all([env.loadSkinSnapshot(src), env.loadSkinSnapshot(src), env.Skin2D(src)]);
+        assert.equal(a.pixels.length, 64 * 64 * 4);
+        assert.equal(a.slim, true);
+        a.pixels[3] = 255;
+        assert.equal(b.pixels[3], 0);
+        assert.equal(env.counts.decode, 1);
+        await env.loadSkinSnapshot('/skin.png?signature=two');
+        assert.equal(env.counts.fetch, 2);
+    } finally { env.close(); }
+});
+
 test('a failed image request is retried instead of poisoning either cache', async () => {
     let failures = 1;
     const env = await skinEnvironment(() => failures-- > 0
@@ -159,12 +177,13 @@ test('account changes invalidate previews, abort pending sources and keep refres
     try {
         const work = pending.Skin2D('/pending.png');
         const rejected = assert.rejects(work, error => error.name === 'AbortError');
+        const comparison = assert.rejects(pending.loadSkinSnapshot('/pending.png'), error => error.name === 'AbortError');
         for (let i = 0; i < 5; i++) await Promise.resolve();
         assert.equal(pending.requests.length, 1);
         pending.window.localStorage.setItem('token', token('b', 1));
         pending.window.dispatchEvent(new pending.window.Event('auth-token-updated'));
         assert.equal(pending.requests[0].options.signal.aborted, true);
-        await rejected;
+        await Promise.all([rejected, comparison]);
     } finally { pending.close(); }
 });
 

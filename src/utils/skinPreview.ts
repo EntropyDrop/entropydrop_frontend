@@ -2,6 +2,8 @@ import { request } from './httpClient'
 import type { SkinImageSource, Skin2DRenderOptions } from './skin2dRenderer'
 import { AsyncResourceCache } from './asyncResourceCache'
 import { getAuthSessionKey, subscribeAuthSession } from './authSession'
+import { drawNormalizedSkinToCanvas, isLegacySkinDimensions } from './skin64'
+import type { SkinSnapshot } from './skinDiff'
 
 type Skin2DOptions = Partial<Skin2DRenderOptions>
 const DEFAULT_OPTIONS: Skin2DRenderOptions = { scale: 8, showOverlay: true, overlayInflated: true }
@@ -84,6 +86,25 @@ function getSource(imgSrc: string) {
             } finally { decoded.dispose() }
         } finally { sourceControllers.delete(controller) }
     })
+}
+
+/** Compare the source texture, never the rendered thumbnail or a modified cache entry. */
+export async function loadSkinSnapshot(imgSrc: string): Promise<SkinSnapshot> {
+    checkSession()
+    const epoch = sessionEpoch
+    const source = await getSource(imgSrc)
+    checkSession()
+    if (epoch !== sessionEpoch) throw new DOMException('Session changed', 'AbortError')
+    const { width, height } = source
+    if (width < 64 || width % 64 || (height !== width && !isLegacySkinDimensions(width, height))) {
+        throw new Error('Invalid skin dimensions')
+    }
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 64
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('Failed to create skin context')
+    drawNormalizedSkinToCanvas(ctx, source)
+    return { pixels: ctx.getImageData(0, 0, 64, 64).data, slim: isSlim(canvas) }
 }
 
 function renderPreview(imgSrc: string, options: Skin2DOptions, avatar: boolean) {

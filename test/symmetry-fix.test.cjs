@@ -386,6 +386,7 @@ async function mountEditPage({ initialPixels, openSymmetryFix = false, lang = 'z
         localStorage: window.localStorage,
         navigator: window.navigator,
         HTMLDialogElement: window.HTMLDialogElement,
+        ResizeObserver: class { observe() {} disconnect() {} },
         Image: class {
             constructor() {
                 this.width = 64;
@@ -606,6 +607,52 @@ test('EditPage auto-opens SymmetryFixModal when navigated with openSymmetryFix: 
     } finally {
         await env.cleanup();
     }
+});
+
+test('EditPage compares against the loaded skin after undo history rolls over, excluding the hover pixel', async () => {
+    const env = await mountEditPage({ initialPixels: makeBaseSkin(), lang: 'en' });
+    try {
+        const { document, current } = env;
+        const editor = () => env.mcPropsHistory.filter(p => p.mode === 'plane').at(-1);
+        const trigger = () => document.querySelector(`button[title="${current.skinDiff.unsaved}"]`);
+        const click = button => React.act(async () => button.click());
+        const dialog = () => document.querySelector('dialog.skin-diff-dialog[open]');
+        const dismiss = () => React.act(async () => dialog().close());
+        const button = text => [...dialog().querySelectorAll('button')].find(b => b.textContent.startsWith(text));
+
+        await React.act(async () => editor().onHover(42, 9));
+        await click(trigger());
+        assert.ok(dialog().textContent.includes(current.skinDiff.unchanged));
+        assert.equal(dialog().querySelectorAll('canvas').length, 3);
+        await dismiss();
+        assert.deepEqual(getPx(env.getEditorCanvasPixels(), 42, 9), [0, 0, 0, 0]);
+
+        await React.act(async () => {
+            for (let i = 0; i < 56; i++) {
+                editor().onPaint(40 + i % 8, 8 + Math.floor(i / 8));
+                editor().onPaintEnd();
+            }
+        });
+        assert.equal(trigger().textContent, current.skinDiff.button + '56');
+        await React.act(async () => editor().onHover(40, 15));
+        await click(trigger());
+        assert.equal(button(current.skinDiff.allLayers).textContent, current.skinDiff.allLayers + ' 56');
+        await click(button(current.edit.pickerInnerLayer));
+        assert.ok(dialog().textContent.includes(current.skinDiff.unchanged));
+        await click(button(current.edit.pickerOuterLayer));
+        await click(button(current.skinDiff.inspect));
+        assert.match(dialog().textContent, /UV \(40, 8\)/);
+        assert.match(dialog().textContent, /Original#00000000→Current#FF0000FF/);
+        await click(dialog().querySelector(`button[aria-label="${current.skinDiff.next}"]`));
+        assert.match(dialog().textContent, /UV \(41, 8\)/);
+        await dismiss();
+        assert.equal(dialog(), null);
+        assert.deepEqual(getPx(env.getEditorCanvasPixels(), 40, 15), [0, 0, 0, 0]);
+        await click(document.querySelector(`button[title="${current.edit.undo}"]`));
+        assert.equal(trigger().textContent, current.skinDiff.button + '55');
+        await click(document.querySelector(`button[title="${current.edit.redo}"]`));
+        assert.equal(trigger().textContent, current.skinDiff.button + '56');
+    } finally { await env.cleanup(); }
 });
 
 test('EditPage color picker shows live original-color preview, picks exact unlit sRGB hex, and never paints during pick', async () => {

@@ -143,3 +143,44 @@ export function drawNormalizedSkinToCanvas(
         ctx.drawImage(source, 0, 0, width, height, 0, 0, targetSize, targetSize);
     }
 }
+
+/** Use the editor's exact arm resampling for both model switches and comparisons. */
+export function convertSkinLayoutPixels(pixels: Uint8ClampedArray, target: 'steve' | 'alex'): Uint8ClampedArray {
+    const result = new Uint8ClampedArray(pixels);
+    const arms = [
+        { loc: [40, 16], overlay: [0, 16] }, // Right Arm
+        { loc: [32, 48], overlay: [16, 0] }  // Left Arm
+    ];
+
+    const A2S_Top = [-1, -1, -1, -1, 4, 5, 5, 6, 7, 8, 8, 9, -1, -1, -1, -1];
+    const A2S_Side = [0, 1, 2, 3, 4, 5, 5, 6, 7, 8, 9, 10, 11, 12, 12, 13];
+    const S2A_Top = [-1, -1, -1, -1, 4, 5, 7, 8, 9, 11, -2, -2, -2, -2, -2, -2];
+    const S2A_Side = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 15, -2, -2];
+
+    const mapTop = target === 'steve' ? A2S_Top : S2A_Top;
+    const mapSide = target === 'steve' ? A2S_Side : S2A_Side;
+
+    for (const arm of arms) {
+        for (const off of [[0, 0], arm.overlay]) {
+            const ox = arm.loc[0] + off[0];
+            const oy = arm.loc[1] + off[1];
+            for (let dy = 0; dy < 16; dy++) {
+                const columns = dy < 4 ? mapTop : mapSide;
+                const row = ((oy + dy) * 64 + ox) * 4;
+                for (const [dx, src] of columns.entries()) {
+                    const dest = row + dx * 4;
+                    if (src === -2) result.fill(0, dest, dest + 4);
+                    else if (src >= 0) result.set(pixels.subarray(row + src * 4, row + src * 4 + 4), dest);
+                }
+            }
+        }
+    }
+
+    // The editor and isSlim() use (55, 20) to distinguish the two layouts.
+    const idx = (20 * 64 + 55) * 4;
+    if (target === 'steve' && !result[idx + 3]) {
+        result.copyWithin(idx, idx - 4, idx);
+        result[idx + 3] ||= 255;
+    }
+    return result;
+}

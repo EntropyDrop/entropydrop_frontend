@@ -1,5 +1,5 @@
-export { Skin2D, SkinAvatar, isSlim } from '../utils/skinPreview'
-import { isLegacySkinDimensions, mirrorLegacyLimbsOnCanvas } from '../utils/skin64'
+export { Skin2D, SkinAvatar, isSlim, loadSkinSnapshot } from '../utils/skinPreview'
+import { convertSkinLayoutPixels, isLegacySkinDimensions, mirrorLegacyLimbsOnCanvas } from '../utils/skin64'
 
 /**
  * In plane mode, the decorative layer (overlay) does not necessarily appear on another adjacent face.
@@ -185,74 +185,7 @@ export function convertSkinLayout(canvas: HTMLCanvasElement, target: 'steve' | '
 
     const imageData = ctx.getImageData(0, 0, 64, 64);
     const newData = ctx.createImageData(64, 64);
-    newData.data.set(imageData.data);
-
-    const getP = (x: number, y: number) => {
-        const i = (y * 64 + x) * 4;
-        return [imageData.data[i], imageData.data[i + 1], imageData.data[i + 2], imageData.data[i + 3]];
-    };
-    const setP = (nx: number, ny: number, rgba: number[]) => {
-        if (nx < 0 || nx >= 64 || ny < 0 || ny >= 64) return;
-        const i = (ny * 64 + nx) * 4;
-        newData.data[i] = rgba[0];
-        newData.data[i + 1] = rgba[1];
-        newData.data[i + 2] = rgba[2];
-        newData.data[i + 3] = rgba[3];
-    };
-
-    const arms = [
-        { loc: [40, 16], overlay: [0, 16] }, // Right Arm
-        { loc: [32, 48], overlay: [16, 0] }  // Left Arm
-    ];
-
-    const A2S_Top = [-1, -1, -1, -1, 4, 5, 5, 6, 7, 8, 8, 9, -1, -1, -1, -1];
-    const A2S_Side = [0, 1, 2, 3, 4, 5, 5, 6, 7, 8, 9, 10, 11, 12, 12, 13];
-    const S2A_Top = [-1, -1, -1, -1, 4, 5, 7, 8, 9, 11, -2, -2, -2, -2, -2, -2];
-    const S2A_Side = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 15, -2, -2];
-
-    const mapTop = target === 'steve' ? A2S_Top : S2A_Top;
-    const mapSide = target === 'steve' ? A2S_Side : S2A_Side;
-
-    for (const arm of arms) {
-        for (const off of [[0, 0], arm.overlay]) {
-            const ox = arm.loc[0] + off[0];
-            const oy = arm.loc[1] + off[1];
-
-            // Top/Bottom (dy = 0..3)
-            for (let dy = 0; dy < 4; dy++) {
-                for (let dx = 0; dx < 16; dx++) {
-                    const src = mapTop[dx];
-                    if (src === -2) setP(ox + dx, oy + dy, [0, 0, 0, 0]);
-                    else if (src !== -1) setP(ox + dx, oy + dy, getP(ox + src, oy + dy));
-                }
-            }
-            // Sides (dy = 4..15)
-            for (let dy = 4; dy < 16; dy++) {
-                for (let dx = 0; dx < 16; dx++) {
-                    const src = mapSide[dx];
-                    if (src === -2) setP(ox + dx, oy + dy, [0, 0, 0, 0]);
-                    else if (src !== -1) setP(ox + dx, oy + dy, getP(ox + src, oy + dy));
-                }
-            }
-        }
-    }
-
-    // Force metadata pixel at (55, 20) for layout detection
-    const idx = (20 * 64 + 55) * 4;
-    if (target === 'steve') {
-        if (newData.data[idx + 3] === 0) {
-            newData.data[idx] = newData.data[idx - 4];
-            newData.data[idx + 1] = newData.data[idx - 3];
-            newData.data[idx + 2] = newData.data[idx - 2];
-            newData.data[idx + 3] = newData.data[idx - 1] || 255;
-        }
-    } else {
-        newData.data[idx] = 0;
-        newData.data[idx + 1] = 0;
-        newData.data[idx + 2] = 0;
-        newData.data[idx + 3] = 0;
-    }
-
+    newData.data.set(convertSkinLayoutPixels(imageData.data, target));
     ctx.putImageData(newData, 0, 0);
 }
 

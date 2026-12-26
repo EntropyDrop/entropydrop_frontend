@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import type { GenerationLogItem, SkinModalItem } from '../types/log'
 import { MCModalSidebar } from './MCModalSidebar'
+import { DerivedSkinDiffButton } from './SkinDiffDialog'
 import { MCModalPreview } from './MCModalPreview'
 import { MCModalDropdown } from './MCModalDropdown'
 import { Skin2DImg } from './Skin2DImg'
@@ -483,7 +484,11 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
             setLoadedCreator(null);
         }
     }, [hasCreatorIdentity, item.creator, isLoadingDetails]);
-    useEffect(() => () => sidebarAbortRef.current?.abort(), []);
+    useLayoutEffect(() => {
+        // A derived list and its signed texture URLs belong to one viewer session.
+        setShowSidebar(false);
+        return () => sidebarAbortRef.current?.abort();
+    }, [authSession]);
 
     const activeCreator = hasCreatorIdentity ? item.creator! : (isLoadingDetails ? loadedCreator : null);
     const activeAuthorId = activeCreator?.id ? String(activeCreator.id) : undefined;
@@ -1200,6 +1205,9 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                 isLoadingNav={isLoadingNav}
                                                 toggleCollection={toggleCollection}
                                                 handleItemSelect={handleItemSelect}
+                                                renderDiff={isLoggedIn && !isLoadingDetails ? (before, after) => (
+                                                    <DerivedSkinDiffButton key={item.id} before={before} after={after} current={current} compact />
+                                                ) : undefined}
                                                 setShowSidebar={setShowSidebar}
                                                 colPage={colPage}
                                                 colTotalPages={colTotalPages}
@@ -1462,27 +1470,26 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                                 </div>
 
                                                                 {/* Derived From (if exists) */}
-                                                                {parentItem && (
-                                                                    <div
-                                                                        onClick={() => handleItemSelect(parentItem.id)}
-                                                                        className="flex items-center gap-2 p-2 border cursor-pointer bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20 transition-all group"
-                                                                    >
-                                                                        <div className="w-8 h-8 bg-[#222] flex items-center justify-center border border-white/10 overflow-hidden group-hover:border-[#4ea632]/40 transition-colors shrink-0">
-                                                                            {parentItem.result ? (
-                                                                                <Skin2DImg src={parentItem.result}
-                                                                                    className="w-full h-full object-contain"
-                                                                                />
-                                                                            ) : (
-                                                                                <Icon icon="pixelarticons:history" className="text-lg text-white/40 group-hover:text-[#4ea632] transition-colors" />
-                                                                            )}
-                                                                        </div>
-                                                                        <div className="min-w-0 flex-1">
-                                                                            <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest mb-0.5">Derived From</div>
-                                                                            <div className="text-sm font-pixel-hans text-white/90 group-hover:text-[#4ea632] transition-colors truncate">{parentItem.name || parentItem.id}</div>
-                                                                            {parentItem.creator?.username && (
-                                                                                <div className="text-white/40 text-[10px] font-pixel-hans mt-0.5">by {parentItem.creator.username}</div>
-                                                                            )}
-                                                                        </div>
+                                                                {parentItem && parentItem.id === item.parent && (
+                                                                    <div className="flex items-center gap-2 p-2 border bg-white/5 border-white/10">
+                                                                        <button type="button" onClick={() => handleItemSelect(parentItem.id)}
+                                                                            className="min-w-0 flex-1 flex items-center gap-2 text-left cursor-pointer group">
+                                                                            <span className="w-8 h-8 bg-[#222] flex items-center justify-center border border-white/10 overflow-hidden group-hover:border-[#4ea632]/40 transition-colors shrink-0">
+                                                                                {parentItem.result ? (
+                                                                                    <Skin2DImg src={parentItem.result} className="w-full h-full object-contain" />
+                                                                                ) : (
+                                                                                    <Icon icon="pixelarticons:git-branch" className="text-lg text-white/40" />
+                                                                                )}
+                                                                            </span>
+                                                                            <span className="min-w-0 flex-1 flex flex-col font-pixel-hans">
+                                                                                <span className="text-white/65 text-[9px] uppercase tracking-widest mb-0.5">{current.mcmodal.derivedFrom}</span>
+                                                                                <span className="text-sm text-white/90 group-hover:text-[#84c96b] transition-colors truncate">{parentItem.name || parentItem.id}</span>
+                                                                                {parentItem.creator?.username && (
+                                                                                    <span className="text-white/60 text-[10px] mt-0.5 truncate">by {parentItem.creator.username}</span>
+                                                                                )}
+                                                                            </span>
+                                                                        </button>
+                                                                        <DerivedSkinDiffButton before={parentItem} after={item} current={current} />
                                                                     </div>
                                                                 )}
 
@@ -1492,7 +1499,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                                             <Icon icon="pixelarticons:warning-box" className="text-lg text-red-400" />
                                                                         </div>
                                                                         <div className="min-w-0 flex-1">
-                                                                            <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest mb-0.5">Derived From</div>
+                                                                            <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest mb-0.5">{current.mcmodal.derivedFrom}</div>
                                                                             <div className="text-xs font-pixel-hans">{current.mcmodal.originalSkinDeleted}</div>
                                                                         </div>
                                                                     </div>
@@ -1520,23 +1527,24 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                                     </div>
 
                                                                     {/* Derived Card */}
-                                                                    <div
+                                                                    <button type="button"
                                                                         onClick={() => toggleSidebar('derived')}
-                                                                        className={`flex items-center gap-2 p-2 border cursor-pointer transition-all group min-w-0 ${showSidebar && sidebarType === 'derived' ? 'bg-[#4ea632]/5 border-[#4ea632]/30' : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20'}`}
+                                                                        aria-expanded={showSidebar && sidebarType === 'derived'}
+                                                                        className={`flex items-center text-left gap-2 p-2 border cursor-pointer transition-all group min-w-0 ${showSidebar && sidebarType === 'derived' ? 'bg-[#4ea632]/5 border-[#4ea632]/30' : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20'}`}
                                                                     >
-                                                                        <div className="w-7 h-7 bg-[#222] flex items-center justify-center border border-white/10 overflow-hidden group-hover:border-[#4ea632]/40 transition-colors shrink-0">
+                                                                        <span className="w-7 h-7 bg-[#222] flex items-center justify-center border border-white/10 overflow-hidden group-hover:border-[#4ea632]/40 transition-colors shrink-0">
                                                                             <Icon icon="pixelarticons:git-merge" className="text-base text-white/40 group-hover:text-[#4ea632] transition-colors" />
-                                                                        </div>
-                                                                        <div className="min-w-0 flex-1">
-                                                                            <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest mb-0.5 truncate">Derived</div>
-                                                                            <div className="text-xs font-pixel-hans text-white/90 group-hover:text-[#4ea632] transition-colors truncate">{current.mcmodal.allDerived}</div>
-                                                                        </div>
+                                                                        </span>
+                                                                        <span className="min-w-0 flex-1 flex flex-col">
+                                                                            <span className="text-white/60 text-[9px] font-pixel-hans uppercase tracking-widest mb-0.5 truncate">Derived</span>
+                                                                            <span className="text-xs font-pixel-hans text-white/90 group-hover:text-[#84c96b] transition-colors truncate">{current.mcmodal.allDerived}</span>
+                                                                        </span>
                                                                         {derivedCount !== null && (
                                                                             <span className="text-[10px] text-white/40 font-pixel-hans group-hover:text-[#4ea632] transition-colors shrink-0">
                                                                                 {derivedCount}
                                                                             </span>
                                                                         )}
-                                                                    </div>
+                                                                    </button>
                                                                 </div>
                                                             </div>
                                                         )}
