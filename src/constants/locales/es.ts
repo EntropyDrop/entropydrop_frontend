@@ -4,6 +4,11 @@ import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
     petLibrary: {
+        primary: "Mascota principal",
+        setPrimary: "Elegir como principal",
+        unsetPrimary: "Quitar como principal",
+        primaryHint: "Elige una mascota para que te siga en Space. Solo tú podrás verla.",
+        playTogether: "Explorar Space juntos",
         updated: 'Últimos cambios',
         manage: 'Gestionar',
         still: 'En pausa',
@@ -2441,6 +2446,14 @@ Correo electrónico: support@entropydrop.com`
         },
         carousels: {
             hero: {
+                pet: {
+                    badge: "Taller de mascotas",
+                    title: "Sal de aventura en compañía",
+                    desc: "Crea un gato o un perro y dibuja sus manchas.",
+                    imageAlt: "Un corgi y una gata tricolor de vóxeles en un prado",
+                    ctaText: "Descubrir mascotas",
+                    intro: "Ajusta las orejas y la cola, elige el pelaje y los accesorios y observa cómo corre y juega. Guárdala en Mis mascotas y elígela como principal para explorar Space juntos.",
+                },
                 skin: {
                     badge: 'Generador de skins IA',
                     title: 'Imagen de referencia a skin vóxel 3D',

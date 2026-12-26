@@ -9,7 +9,8 @@ import { SEO } from '../components/SEO'
 import { PageContainer } from '../components/PageContainer'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { speciesPath } from '../utils/petRoute'
-import { explain, petRequest, usePetResource, type CloudPet, type PetList } from './petLibrary/api'
+import { SpacePetLaunch } from './petLibrary/SpacePet'
+import { choosePrimary, explain, petRequest, usePetResource, type CloudPet, type PetList } from './petLibrary/api'
 import { Thumbnail, useThumbnails, type Design } from './petLibrary/Preview'
 import { PetDetail, LikeButton } from './petLibrary/PetDetail'
 import './petLibrary/library.css'
@@ -60,6 +61,7 @@ function Library({ current, mine, session }: Props & { session: string | null })
     if (q) query.set('q', q)
     const { data, error, reload, update } = usePetResource<PetList>(locked ? null : '?' + query)
     const usage = data?.usage
+    const primary = data?.primary
     const pages = data && Math.ceil(data.total / data.page_size)
     const isEmpty = !q && !species && scope !== 'liked'
     useEffect(() => { setInput(q) }, [q])
@@ -73,6 +75,18 @@ function Library({ current, mine, session }: Props & { session: string | null })
         else next.delete(name)
         setNotice('')
         setParams(next, { replace })
+    }
+    async function selectCompanion(pet: CloudPet) {
+        if (busy) return
+        setBusy(true)
+        setNotice('')
+        try {
+            const { primary } = await choosePrimary(pet)
+            update(list => ({ ...list, primary, items: list.items.map(item => ({
+                ...item, is_primary: item.id === primary?.id,
+            })) }))
+        } catch (reason) { setNotice(explain(reason, current)) }
+        finally { setBusy(false) }
     }
     async function like(pet: CloudPet) {
         if (!session) return setNotice(t.login)
@@ -111,6 +125,15 @@ function Library({ current, mine, session }: Props & { session: string | null })
             {usage.total >= usage.limit && <span>{t.quota}</span>}
             {usage.public >= usage.public_limit && <span>{t.publicQuota}</span>}
         </div>}
+        {mine && !!usage?.total && <div className="vp-companion" role="status">
+            <Icon icon="pixelarticons:crown" aria-hidden="true" />
+            {primary ? <>
+                <button type="button" onClick={() => setFilter('view', primary.id, true)}>
+                    {t.primary} · <bdi>{primary.name}</bdi>
+                </button>
+                <SpacePetLaunch current={current} id={primary.id} />
+            </> : <span>{t.primaryHint}</span>}
+        </div>}
         {!locked && <div className="vp-filters">
             <div className="vp-switch" role="group" aria-label={current.pet.species.switcherLabel}>
                 {(['', 'dog', 'cat'] as const).map(kind =>
@@ -143,7 +166,7 @@ function Library({ current, mine, session }: Props & { session: string | null })
                 {isEmpty && <FirstPets current={current} />}
                 {!isEmpty && <button type="button" className="vp-btn" onClick={() => setParams({})}>{current.pet.toolbar.reset}</button>}
             </div>
-            : <Grid current={current} items={data.items} mine={mine} busy={busy} like={like} cache={thumbnails}
+            : <Grid current={current} items={data.items} mine={mine} busy={busy} like={like} select={selectCompanion} cache={thumbnails}
                 open={id => setFilter('view', id, true)} />}
         {data && pages && pages > 1 ? <nav className="vp-pager" aria-label={current.common.navigation}>
             <button type="button" className="vp-btn vp-icon" aria-label={c.previousPage} disabled={data.page <= 1}
@@ -160,7 +183,8 @@ function Library({ current, mine, session }: Props & { session: string | null })
     </PageContainer>
 }
 
-function Grid({ current, items, mine, busy, open, like, cache }: Props & {
+function Grid({ current, items, mine, busy, open, like, select, cache }: Props & {
+    select: (pet: CloudPet) => void
     items: CloudPet[], busy: boolean, open: (id: string) => void, like: (pet: CloudPet) => void, cache: Map<string, string>
 }) {
     const images = useThumbnails(items, cache)
@@ -171,6 +195,13 @@ function Grid({ current, items, mine, busy, open, like, cache }: Props & {
                 <span className="vp-species"><Icon icon={'pixelarticons:pet-' + pet.species} aria-hidden="true" />
                     {current.pet.species[pet.species]}</span>
             </button>
+            {mine && <button type="button" className="vp-crown" disabled={busy}
+                aria-label={current.petLibrary.primary + ' · ' + pet.name}
+                title={pet.is_primary ? current.petLibrary.unsetPrimary : current.petLibrary.setPrimary}
+                aria-pressed={pet.is_primary} onClick={() => select(pet)}>
+                <Icon icon="pixelarticons:crown" aria-hidden="true" />
+                {pet.is_primary && <span>{current.petLibrary.primary}</span>}
+            </button>}
             <div className="vp-meta">
                 <div>
                     <bdi title={pet.name}>{pet.name}</bdi>

@@ -3,13 +3,14 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { join } = require('node:path');
 
-test('Home page localization contains all 3 business lines and creative loop in en and zh-hans', () => {
+test('Home page localization contains all 4 business lines and creative loop in en and zh-hans', () => {
     for (const locale of ['en', 'zh-hans']) {
         const source = readFileSync(join(__dirname, `../src/constants/locales/${locale}.ts`), 'utf8');
         assert.match(source, /nav:\s*\{[\s\S]*home:\s*['"][^'"]+['"]/);
         assert.match(source, /home:\s*\{/);
         assert.match(source, /loop:\s*\{/);
         assert.match(source, /services:\s*\{/);
+        assert.match(source, /carousels:[\s\S]*hero:[\s\S]*pet:[\s\S]*intro:/);
         assert.match(source, /skin:\s*\{/);
         assert.match(source, /space:\s*\{/);
         assert.match(source, /figure:\s*\{/);
@@ -61,10 +62,11 @@ test('Standalone policy and lab pages also expose a top-left brand link back to 
     assert.match(terrainLabSource, /<Link[\s\S]*to="\/"[\s\S]*EntropyDrop/);
 });
 
-test('HomePage.tsx introduces the 3 business lines with direct CTA links', () => {
+test('HomePage.tsx introduces the 4 business lines with direct CTA links', () => {
     const homeSource = readFileSync(join(__dirname, '../src/pages/HomePage.tsx'), 'utf8');
     // Skin Studio
     assert.match(homeSource, /\/skin\/generate/);
+    for (const path of ['/pet/cat', '/pet/dog', '/pet/discover']) assert.ok(homeSource.includes(path));
     // Space Voxel Multiverse
     assert.match(homeSource, /\/space\/intro/);
     // 3D Printed Figures

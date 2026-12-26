@@ -4,6 +4,11 @@ import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
     petLibrary: {
+        primary: "主宠",
+        setPrimary: "设为主宠",
+        unsetPrimary: "取消主宠",
+        primaryHint: "选一只主宠，进入 Space 世界时它会跟着你。只有你能看见它。",
+        playTogether: "一起去 Space",
         updated: '最近修改',
         manage: '管理',
         still: '静止',
@@ -2441,6 +2446,14 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
         },
         carousels: {
             hero: {
+                pet: {
+                    badge: "宠物工坊",
+                    title: "带上你的小伙伴去探险",
+                    desc: "捏一只猫或狗，为它画上独一无二的花纹。",
+                    imageAlt: "草地上的方块柯基和三花猫",
+                    ctaText: "发现宠物",
+                    intro: "调整耳朵和尾巴，搭配毛色与配饰，再试试奔跑和撒娇的动作。保存到「我的宠物」，选一只做主宠，它就会陪你探索 Space 世界。",
+                },
                 skin: {
                     badge: 'AI 皮肤生成器',
                     title: '参考图转 3D 体素皮肤',

@@ -1,3 +1,4 @@
+export const SPACE_LAUNCH_UNDER_MAINTENANCE = true
 export const SPACE_DEFAULT_ENTRANCE_WORLD = 'aether-archipelago' as const
 export const SPACE_OFFLINE_APP_PATH = '/space/offline/'
 

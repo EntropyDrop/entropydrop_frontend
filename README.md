@@ -119,6 +119,10 @@ Open [Discover pets](http://localhost:5173/pet/discover) to search public design
 
 Use **Save to my pets** in the website workshop to create a private account save. [My pets](http://localhost:5173/pet/mine) shows the account's remaining capacity and lets owners edit, rename, publish, hide or permanently delete a design. Editing a saved pet is separate from the browser draft. Save explicitly to update it, or save a private copy. Publishing exposes the name, public creator name and editable design including coat markings. The original photo stays local.
 
+Select the crown on a saved pet to take it into Space Online. A private pet can follow its owner. This never publishes it to other players. A second selection replaces the first. Return to the game window to refresh the active companion. Use **Explore Space together** to launch the default world or choose a world from the Space introduction. While online launch is under maintenance, this explicitly passes the current appearance to the site's offline client in the same tab. The short-lived transfer excludes account credentials and is removed on receipt. When online launch reopens the button uses the existing sign-in route.
+
+Run `node scripts/export-space-pet.mjs` to regenerate the sibling Space client's lazy module after changing pet meshes or animation. The script also accepts an output directory. It excludes the editor and uses the host's Three.js. Run `node scripts/render-pet-cover.mjs` with Chrome to reproduce the static homepage meadow from the two workshop models.
+
 Discovery and cloud saves require the account API under `/api/pets`. The API returns the configured limits and a revision for each record. A conflicting edit must be resolved by reopening the pet or saving a new copy. Run `node scripts/export-pet-schema.mjs` to generate the API allowlist from the engine when model fields change. Keep schema versions in sync. The optional `scripts/check-pet-library.mjs` browser test requires the isolated API test harness and exercises two temporary accounts.
 
 Open [the dog workshop](http://localhost:5173/pet/dog) or

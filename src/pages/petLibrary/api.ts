@@ -13,6 +13,7 @@ export interface CloudPet {
     revision: number
     is_public: boolean
     is_mine: boolean
+    is_primary: boolean
     creator: string | null
     likes: number
     liked: boolean
@@ -22,10 +23,17 @@ export interface CloudPet {
 
 export interface PetList {
     items: CloudPet[]
+    primary: Pick<CloudPet, 'id' | 'name'> | null
     page: number
     page_size: number
     total: number
     usage: { total: number, public: number, limit: number, public_limit: number } | null
+}
+
+export function choosePrimary(pet: CloudPet) {
+    return petRequest<Pick<CloudPet, 'is_primary'> & Pick<PetList, 'primary'>>('/' + pet.id + '/primary', 'PUT', {
+        primary: !pet.is_primary, revision: pet.revision,
+    })
 }
 
 export function explain(error: unknown, current: LangData) {

@@ -120,3 +120,31 @@ button.vp-heart:hover, .vp-heart[aria-pressed=true] { color: #ff9e98; }
   .vp-grid, .vp-starters { grid-template-columns: minmax(0, 1fr); }
   .vp-switch button { padding-inline: .35rem; }
 }
+
+.vp-companion {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .55rem;
+  border: 1px solid #594922; color: #ffdc87; background: #252217;
+  padding: .65rem .9rem; font-size: .88rem; line-height: 1.5;
+}
+.vp-companion > svg { font-size: 1.25rem; }
+.vp-companion > span, .vp-companion > button:first-of-type:not(.vp-btn) {
+  flex: 1 1 12rem; text-align: start; overflow-wrap: anywhere;
+}
+.vp-companion > button:first-of-type:not(.vp-btn) { flex-basis: 6.5rem; cursor: pointer; }
+.vp-companion > button:not(.vp-btn):hover { text-decoration: underline; }
+.vp-companion > .vp-btn { margin-inline-start: auto; }
+.pet-dialog .vp-companion { margin-top: .9rem; font-size: .8rem; }
+.vp-grid > li { position: relative; }
+.vp-crown {
+  position: absolute; inset: .35rem .35rem auto auto; display: flex; gap: .4rem;
+  align-items: center; justify-content: center; min-inline-size: 2.6rem; min-block-size: 2.6rem;
+  font-size: .75rem; color: white; background: #14201dcc; cursor: pointer;
+  padding-inline: .55rem; max-inline-size: 72%;
+}
+.vp-crown svg { flex: none; font-size: 1.25rem; }
+.vp-crown:is(:hover,[aria-pressed=true]) { background: #ffda79; color: #382000; }
+.vp-grid > li:has([aria-pressed=true].vp-crown) { border-color: #ffda79; }
+@container pets (width < 46rem) {
+  .vp-crown span { display: none; }
+  .vp-crown { inset: .25rem .25rem auto auto; }
+}

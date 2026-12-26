@@ -4,6 +4,11 @@ import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
     petLibrary: {
+        primary: "대표 반려동물",
+        setPrimary: "대표로 설정",
+        unsetPrimary: "대표 설정 해제",
+        primaryHint: "Space에서 함께할 한 마리를 고르세요. 나에게만 보여요.",
+        playTogether: "함께 Space로",
         updated: '최근 수정순',
         manage: '관리',
         still: '정지',
@@ -2441,6 +2446,14 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
         },
         carousels: {
             hero: {
+                pet: {
+                    badge: "반려동물 공방",
+                    title: "작은 친구와 함께 모험을 떠나요",
+                    desc: "나만의 고양이나 강아지를 만들고 무늬를 그려 보세요.",
+                    imageAlt: "풀밭에 있는 복셀 코기와 삼색 고양이",
+                    ctaText: "반려동물 둘러보기",
+                    intro: "귀와 꼬리 모양, 털 색깔과 장신구를 고르고 달리거나 장난치는 모습을 확인하세요. 내 반려동물에 저장한 후 대표로 설정하면 Space을 함께 탐험할 수 있어요.",
+                },
                 skin: {
                     badge: 'AI 스킨 생성기',
                     title: '참고 이미지를 3D 복셀 스킨으로',

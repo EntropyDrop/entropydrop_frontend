@@ -4,6 +4,11 @@ import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
     petLibrary: {
+        primary: "Haupttier",
+        setPrimary: "Als Haupttier wählen",
+        unsetPrimary: "Haupttier abwählen",
+        primaryHint: "Wähle ein Tier, das dir in Space folgt. Nur du kannst es sehen.",
+        playTogether: "Gemeinsam in Space",
         updated: 'Zuletzt bearbeitet',
         manage: 'Verwalten',
         still: 'Standbild',
@@ -2441,6 +2446,14 @@ E-Mail: support@entropydrop.com`
         },
         carousels: {
             hero: {
+                pet: {
+                    badge: "Tierwerkstatt",
+                    title: "Mit deinem Tier ins Abenteuer",
+                    desc: "Gestalte eine Katze oder einen Hund mit eigenem Fellmuster.",
+                    imageAlt: "Ein Voxel-Corgi und eine dreifarbige Katze auf einer Wiese",
+                    ctaText: "Tiere entdecken",
+                    intro: "Wähle Ohren, Schwanz, Fell und Zubehör und sieh deinem Tier beim Rennen und Spielen zu. Speichere es unter „Meine Tiere“ und wähle es als Haupttier, um gemeinsam Space zu erkunden.",
+                },
                 skin: {
                     badge: 'KI-Skin-Generator',
                     title: 'Vom Referenzbild zum 3D-Voxel-Skin',

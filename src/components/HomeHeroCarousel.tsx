@@ -9,7 +9,7 @@ export interface HomeHeroCarouselProps {
 }
 
 interface SlideItem {
-    id: 'space' | 'skin' | 'figure'
+    id: 'space' | 'skin' | 'figure' | 'pet'
     badge: string
     title: string
     desc: string
@@ -40,6 +40,17 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
             accentColor: 'emerald'
         },
         {
+            id: 'pet',
+            badge: data.pet.badge,
+            title: data.pet.title,
+            desc: data.pet.desc,
+            image: '/images/home_carousel_pet.webp',
+            imageAlt: data.pet.imageAlt,
+            ctaText: data.pet.ctaText,
+            ctaLink: '/pet/discover',
+            accentColor: 'amber'
+        },
+        {
             id: 'space',
             badge: data.space.badge,
             title: data.space.title,
@@ -65,7 +76,17 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
 
     // 3 complete cycles for seamless infinite horizontal loop
     const extendedSlides = [...slides, ...slides, ...slides]
-    const [currentIndex, setCurrentIndex] = useState(3) // starts at index 3 (Slide 0 of middle cycle)
+    const count = slides.length
+    const [currentIndex, setCurrentIndex] = useState(count)
+    const [reducedMotion, setReducedMotion] = useState(() =>
+        globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+    useEffect(() => {
+        const query = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')
+        if (!query) return
+        const sync = () => setReducedMotion(query.matches)
+        query.addEventListener('change', sync)
+        return () => query.removeEventListener('change', sync)
+    }, [])
     const [isAnimating, setIsAnimating] = useState(false)
     const [enableTransition, setEnableTransition] = useState(true)
     const [isPaused, setIsPaused] = useState(false)
@@ -110,9 +131,18 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
 
     // Safety timeout in case transitionEnd event is dropped
     useEffect(() => {
+        if (isAnimating && reducedMotion) {
+            const frame = requestAnimationFrame(() => {
+                setIsAnimating(false)
+                setCurrentIndex(index => count + index % count)
+            })
+            return () => cancelAnimationFrame(frame)
+        }
         if (isAnimating) {
             animationTimeoutRef.current = window.setTimeout(() => {
                 setIsAnimating(false)
+                setEnableTransition(false)
+                setCurrentIndex(index => count + index % count)
             }, 800)
         }
         return () => {
@@ -121,7 +151,7 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
                 animationTimeoutRef.current = null
             }
         }
-    }, [isAnimating])
+    }, [isAnimating, reducedMotion, count])
 
     // Pause timer when browser tab is hidden to prevent pile-up
     useEffect(() => {
@@ -138,23 +168,23 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
 
     // Keep focused slide controls in place for keyboard users.
     useEffect(() => {
-        if (isPaused) return
+        if (isPaused || reducedMotion) return
         const timer = setInterval(() => {
             if (!carouselRef.current?.contains(document.activeElement)) nextSlide()
         }, SLIDE_DURATION)
         return () => clearInterval(timer)
-    }, [isPaused, nextSlide])
+    }, [isPaused, reducedMotion, nextSlide])
 
     // Reset without transition when reaching boundaries
     const handleTransitionEnd = (e: React.TransitionEvent) => {
         if (e.target !== trackRef.current || e.propertyName !== 'transform') return
         setIsAnimating(false)
-        if (currentIndex >= 6) {
+        if (currentIndex >= 2 * count) {
             setEnableTransition(false)
-            setCurrentIndex(currentIndex - 3)
-        } else if (currentIndex < 3) {
+            setCurrentIndex(currentIndex - count)
+        } else if (currentIndex < count) {
             setEnableTransition(false)
-            setCurrentIndex(currentIndex + 3)
+            setCurrentIndex(currentIndex + count)
         }
     }
 
@@ -194,11 +224,19 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
         touchStartX.current = null
     }
 
+    function positionOf(index: number) {
+        const distance = index - currentIndex
+        const otherCopy = currentIndex >= 2 * count ? distance + count : currentIndex < count ? distance - count : distance
+        return {
+            isCycleActive: distance === 0 || otherCopy === 0,
+            isCyclePrev: distance === -1 || otherCopy === -1,
+            isCycleNext: distance === 1 || otherCopy === 1,
+        }
+    }
+
     const handleSlideClick = (index: number, link: string) => {
         if (isAnimating || !enableTransition) return
-        const isCycleActive = index === currentIndex || (currentIndex >= 6 && index === currentIndex - 3) || (currentIndex < 3 && index === currentIndex + 3)
-        const isCyclePrev = index === currentIndex - 1 || (currentIndex >= 6 && index === currentIndex - 4) || (currentIndex < 3 && index === currentIndex + 2)
-        const isCycleNext = index === currentIndex + 1 || (currentIndex >= 6 && index === currentIndex - 2) || (currentIndex < 3 && index === currentIndex + 4)
+        const { isCycleActive, isCyclePrev, isCycleNext } = positionOf(index)
 
         if (isCycleActive) {
             navigate(link)
@@ -240,7 +278,7 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
     return (
         <div
             ref={carouselRef}
-            className={`relative w-full max-w-7xl mx-auto overflow-visible select-none group/carousel ${fontClass}`}
+            className={`relative w-full max-w-7xl mx-auto overflow-x-clip select-none group/carousel ${fontClass}`}
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
             onTouchStart={handleTouchStart}
@@ -254,14 +292,12 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
                 style={{
                     gap: `${gapPx}px`,
                     transform: `translateX(calc(${(100 - slideWidthPercent) / 2}% - ${currentIndex} * (${slideWidthPercent}% + ${gapPx}px)))`,
-                    transition: enableTransition ? 'transform 650ms cubic-bezier(0.16, 1, 0.3, 1)' : 'none',
+                    transition: enableTransition && !reducedMotion ? 'transform 650ms cubic-bezier(0.16, 1, 0.3, 1)' : 'none',
                     willChange: 'transform'
                 }}
             >
                 {extendedSlides.map((slide, index) => {
-                    const isCycleActive = index === currentIndex || (currentIndex >= 6 && index === currentIndex - 3) || (currentIndex < 3 && index === currentIndex + 3)
-                    const isCyclePrev = index === currentIndex - 1 || (currentIndex >= 6 && index === currentIndex - 4) || (currentIndex < 3 && index === currentIndex + 2)
-                    const isCycleNext = index === currentIndex + 1 || (currentIndex >= 6 && index === currentIndex - 2) || (currentIndex < 3 && index === currentIndex + 4)
+                    const { isCycleActive, isCyclePrev, isCycleNext } = positionOf(index)
                     const isFar = !isCycleActive && !isCyclePrev && !isCycleNext
                     const slideAccent = getAccentClasses(slide.accentColor)
 
@@ -269,7 +305,7 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
                         <div
                             key={`${slide.id}-${index}`}
                             onClick={() => handleSlideClick(index, slide.ctaLink)}
-                            aria-hidden={isFar}
+                            aria-hidden={index !== currentIndex}
                             className={`flex-none w-[82%] flex flex-col bg-[#0d0d0f]/95 md:block md:aspect-video md:bg-transparent relative select-none overflow-hidden cursor-pointer ${
                                 isFar
                                     ? 'opacity-0 pointer-events-none invisible z-0'
@@ -278,7 +314,7 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
                                         : 'opacity-70 hover:opacity-95 z-10 border border-white/10 hover:border-white/20'
                             }`}
                             style={{
-                                transition: enableTransition
+                                transition: enableTransition && !reducedMotion
                                     ? 'transform 700ms ease-out, opacity 700ms ease-out, filter 700ms ease-out, border-color 700ms ease-out, box-shadow 700ms ease-out'
                                     : 'none',
                                 transform: isCycleActive
@@ -309,13 +345,13 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
                                     src={slide.image}
                                     alt={slide.imageAlt}
                                     loading={isFar ? 'lazy' : 'eager'}
-                                    fetchPriority={index === 3 ? 'high' : isFar ? 'low' : undefined}
+                                    fetchPriority={index === count ? 'high' : isFar ? 'low' : undefined}
                                     decoding="async"
                                     className={`w-full h-full object-cover object-center ${
                                         isCycleActive ? 'group-hover/carousel:scale-[1.015]' : ''
                                     }`}
                                     style={{
-                                        transition: enableTransition ? 'transform 700ms ease-out' : 'none'
+                                        transition: enableTransition && !reducedMotion ? 'transform 700ms ease-out' : 'none'
                                     }}
                                 />
                             </div>
@@ -330,7 +366,7 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
                                             : 'opacity-100 bg-gradient-to-l from-black/80 via-black/30 to-transparent'
                                 }`}
                                 style={{
-                                    transition: enableTransition ? 'opacity 500ms ease-out' : 'none'
+                                    transition: enableTransition && !reducedMotion ? 'opacity 500ms ease-out' : 'none'
                                 }}
                             />
 
@@ -343,7 +379,7 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
                                         : 'opacity-100 translate-y-0 pointer-events-none md:opacity-0 md:translate-y-4'
                                 }`}
                                 style={{
-                                    transition: enableTransition ? 'opacity 500ms ease-out, transform 500ms ease-out' : 'none'
+                                    transition: enableTransition && !reducedMotion ? 'opacity 500ms ease-out, transform 500ms ease-out' : 'none'
                                 }}
                             >
                                 <div className="flex min-w-0 flex-col gap-1 md:gap-1.5 max-w-xl text-left w-full md:w-auto">

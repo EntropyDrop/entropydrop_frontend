@@ -5,7 +5,7 @@ import type { LangData } from '../../constants/lang'
 import { speciesPath } from '../../utils/petRoute'
 import { Dialog } from './Dialog'
 import { LivePet } from './Preview'
-import { explain, petRequest, usePetResource, type CloudPet } from './api'
+import { choosePrimary, explain, petRequest, usePetResource, type CloudPet } from './api'
 
 interface Props {
     current: LangData
@@ -45,7 +45,7 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
         setLink('')
         setName(pet.name)
     }
-    async function act(action: Action | 'like') {
+    async function act(action: Action | 'like' | 'primary') {
         if (busy) return
         setBusy(true)
         setError('')
@@ -56,6 +56,9 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
             if (action === 'delete') {
                 await petRequest(path + '?revision=' + revision, 'DELETE')
                 close(true)
+            } else if (action === 'primary') {
+                const result = await choosePrimary(pet)
+                setPet({ ...pet, is_primary: result.is_primary })
             } else if (action === 'like') {
                 const result = await petRequest<Pick<CloudPet, 'likes' | 'liked'>>(path + '/like', 'PUT', { liked: !pet.liked })
                 setPet({ ...pet, ...result })
@@ -102,6 +105,12 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
                 : <LikeButton current={current} pet={pet} busy={busy}
                     onClick={() => session ? void act('like') : setNotice(t.login)} />}
         </div>
+        {pet.is_mine && <div className="vp-companion">
+            <span>{t.primaryHint}</span>
+            <button className="vp-btn" type="button" disabled={busy} onClick={() => void act('primary')}>
+                <Icon icon="pixelarticons:crown" aria-hidden="true" />{pet.is_primary ? t.unsetPrimary : t.setPrimary}
+            </button>
+        </div>}
         <div className="vp-actions">
             {pet.is_mine && <>
                 <Link to={speciesPath(pet.species) + '?edit=' + pet.id} className="vp-btn vp-main">{current.nav.edit}</Link>

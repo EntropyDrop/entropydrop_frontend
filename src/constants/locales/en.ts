@@ -4,6 +4,11 @@ import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
     petLibrary: {
+        primary: "Primary pet",
+        setPrimary: "Set as primary pet",
+        unsetPrimary: "Remove as primary pet",
+        primaryHint: "Choose one pet to follow you in Space. Only you can see it.",
+        playTogether: "Explore Space together",
         updated: 'Recently edited',
         manage: 'Manage',
         still: 'Still',
@@ -2428,6 +2433,14 @@ Email: support@entropydrop.com`
         },
         carousels: {
             hero: {
+                pet: {
+                    badge: "Pet Workshop",
+                    title: "Take a friend on your next adventure",
+                    desc: "Shape a cat or dog and give it a coat of its own.",
+                    imageAlt: "A voxel corgi and a calico cat in a meadow",
+                    ctaText: "Discover pets",
+                    intro: "Shape the ears and tail, pick a coat and accessories, then watch your pet run or play. Save it to My Pets and set it as your primary pet to explore Space together.",
+                },
                 skin: {
                     badge: 'AI Skin Generator',
                     title: 'Reference Image to 3D Voxel Skin',

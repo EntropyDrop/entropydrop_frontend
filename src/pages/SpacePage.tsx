@@ -2,12 +2,15 @@ import { useEffect, useId, useState } from 'react'
 import { Icon } from '@iconify/react'
 import { spaceAgentConnection, spaceAgentPrompt } from '@entropydrop/space/agent-guide'
 
+import { useAuthSession } from '../hooks/useAuthSession'
+import { WorldPet } from './petLibrary/SpacePet'
 import { PageContainer } from '../components/PageContainer'
 import { Footer } from '../components/Footer'
 import { SpaceWorldBackground, SpaceWorldControls } from '../components/SpaceWorldCarousel'
 import {
     SPACE_DEFAULT_ENTRANCE_WORLD,
     SPACE_ENTRANCE_WORLDS,
+    SPACE_LAUNCH_UNDER_MAINTENANCE,
     spaceOfflineWorldLaunchUrl,
     spaceWorldLaunchUrl,
     type SpaceEntranceWorld,
@@ -21,7 +24,6 @@ interface SpacePageProps {
 }
 
 const SPACE_WORLD_CAROUSEL_MS = 5_000
-const SPACE_LAUNCH_UNDER_MAINTENANCE = true
 
 interface SpaceImageSlotProps {
     src?: string
@@ -100,6 +102,7 @@ function SpaceImageSlot({
 }
 
 export function SpacePage({ current }: SpacePageProps) {
+    const session = useAuthSession()
     const data = current.space_page
     const fontClass = current.fontClass || 'font-pixel-hans'
     const defaultSpaceUrl = import.meta.env.DEV ? '/space/app/' : 'https://space.entropydrop.com/'
@@ -226,6 +229,8 @@ export function SpacePage({ current }: SpacePageProps) {
                         setAgentCopyMessage('')
                     }}
                 />
+
+                {session && <WorldPet key={session} current={current} session={session} world={selectedWorld} />}
 
                 {SPACE_LAUNCH_UNDER_MAINTENANCE ? (
                     <div className="flex flex-col gap-3 max-w-[560px]">

@@ -4,6 +4,11 @@ import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
     petLibrary: {
+        primary: "Compagnon principal",
+        setPrimary: "Choisir ce compagnon",
+        unsetPrimary: "Retirer ce compagnon",
+        primaryHint: "Choisissez un animal pour vous suivre dans Space. Vous seul le verrez.",
+        playTogether: "Explorer Space ensemble",
         updated: 'Modifiés récemment',
         manage: 'Gérer',
         still: 'Immobile',
@@ -2441,6 +2446,14 @@ E-mail : support@entropydrop.com`
         },
         carousels: {
             hero: {
+                pet: {
+                    badge: "Atelier des animaux",
+                    title: "Partez à deux à l’aventure",
+                    desc: "Créez un chat ou un chien et dessinez son pelage.",
+                    imageAlt: "Un corgi et un chat tricolore en voxels dans une prairie",
+                    ctaText: "Découvrir les animaux",
+                    intro: "Ajustez les oreilles et la queue, choisissez la robe et les accessoires puis regardez votre animal courir et jouer. Enregistrez-le dans Mes animaux et choisissez-le comme compagnon principal pour explorer Space ensemble.",
+                },
                 skin: {
                     badge: 'Générateur de skins IA',
                     title: 'D’une image de référence à un skin voxel 3D',

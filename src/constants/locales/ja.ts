@@ -4,6 +4,11 @@ import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
     petLibrary: {
+        primary: "メインペット",
+        setPrimary: "メインに設定",
+        unsetPrimary: "メインを解除",
+        primaryHint: "1匹選ぶと、Spaceでついてきます。自分だけに見えます。",
+        playTogether: "一緒に Space へ",
         updated: '更新順',
         manage: '管理',
         still: '静止',
@@ -2441,6 +2446,14 @@ Space API キーは現在のページセッション内にのみ保持され、l
         },
         carousels: {
             hero: {
+                pet: {
+                    badge: "ペット工房",
+                    title: "小さな相棒と冒険に出よう",
+                    desc: "犬や猫を作って、自分だけの模様を描こう。",
+                    imageAlt: "草原にいるボクセルのコーギーと三毛猫",
+                    ctaText: "ペットを探す",
+                    intro: "耳やしっぽの形、毛色、アクセサリーを選んで、走ったり遊んだりする姿を見てみよう。自分のペットに保存し、メインに設定すると、Spaceで一緒に冒険できます。",
+                },
                 skin: {
                     badge: 'AI スキン生成',
                     title: '参考画像から 3D ボクセルスキンへ',
