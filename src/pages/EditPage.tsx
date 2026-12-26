@@ -1,5 +1,6 @@
 import { SkinLicenseNotice } from '../components/SkinLicenseNotice'
 import { ConfirmModal } from '../components/ConfirmModal'
+import { useEditorPalette } from './edit/useEditorPalette'
 import { useSaveLicensePreview } from './edit/useSaveLicensePreview'
 import { PageContainer } from '../components/PageContainer';
 import { Icon } from '@iconify/react'
@@ -208,11 +209,10 @@ export function EditPage({ current }: EditPageProps) {
     const hoverRef = useRef<{ x: number, y: number, savedData: ImageData } | null>(null);
 
     const [modelType, setModelType] = useState<'steve' | 'alex'>('steve');
-    const [currentColor, setCurrentColor] = useState('#ff0000');
+    const { currentColor, setCurrentColor, recentColors, rememberPaintColor } = useEditorPalette();
     const [isEmptyModel, setIsEmptyModel] = useState(!passedTextureUrl);
     const [tool, setTool] = useState<'pencil' | 'eraser' | 'picker'>('pencil');
     const [pickerPreview, setPickerPreview] = useState<{ x: number; y: number; hex: string; isOverlay: boolean } | null>(null);
-    const [recentColors, setRecentColors] = useState<string[]>([]);
     const previewMode = 'plane';
     const [previewAction] = useState<'idle' | 'walk' | 'dance'>('idle');
 
@@ -701,12 +701,7 @@ export function EditPage({ current }: EditPageProps) {
                 ctx.fillRect(x, y, 1, 1);
                 changed = true;
 
-                // Add to recent colors
-                setRecentColors(prev => {
-                    if (prev[0]?.toLowerCase() === currentColor.toLowerCase()) return prev;
-                    const filtered = prev.filter(c => c.toLowerCase() !== currentColor.toLowerCase());
-                    return [currentColor, ...filtered].slice(0, 10);
-                });
+                rememberPaintColor();
             } else if (tool === 'eraser') {
                 if (isOverlay) {
                     ctx.clearRect(x, y, 1, 1);
@@ -1530,7 +1525,7 @@ export function EditPage({ current }: EditPageProps) {
                                                 key={c}
                                                 style={{ backgroundColor: c }}
                                                 onClick={() => setCurrentColor(c)}
-                                                className={`w-8 h-8 sm:w-6 sm:h-6 shrink-0 border border-black cursor-pointer transform hover:scale-110 transition-transform ${currentColor === c ? 'ring-2 ring-white/60' : ''}`}
+                                                className={`w-8 h-8 sm:w-6 sm:h-6 shrink-0 border border-black cursor-pointer transform hover:scale-110 transition-transform ${currentColor === c.toLowerCase() ? 'ring-2 ring-white/60' : ''}`}
                                             />
                                         ))}
                                     </div>

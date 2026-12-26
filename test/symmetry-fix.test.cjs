@@ -268,9 +268,10 @@ const editCompiled = build({
     }],
 }).then(result => result.outputFiles[0].text);
 
-async function mountEditPage({ initialPixels, openSymmetryFix = false, lang = 'zh' }) {
+async function mountEditPage({ initialPixels, openSymmetryFix = false, lang = 'zh', setupStorage }) {
     const dom = new JSDOM('<div id="root"></div>', { url: 'https://app.example.test/skin/edit', pretendToBeVisual: true });
     const { window } = dom;
+    setupStorage?.(window);
     window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); this.open = true; };
     window.HTMLDialogElement.prototype.close = function () {
         this.removeAttribute('open');
@@ -653,6 +654,66 @@ test('EditPage compares against the loaded skin after undo history rolls over, e
         await click(document.querySelector(`button[title="${current.edit.redo}"]`));
         assert.equal(trigger().textContent, current.skinDiff.button + '56');
     } finally { await env.cleanup(); }
+});
+
+const paletteKey = 'skinEditor.palette.v1';
+const swatches = env => [...env.document.querySelectorAll('button[style*="background-color"]')];
+
+test('EditPage restores the selected color separately from the last ten distinct painted colors', async () => {
+    const env = await mountEditPage({ initialPixels: makeBaseSkin() });
+    let saved;
+    try {
+        const presets = swatches(env);
+        const input = env.document.querySelector('input[type="color"]');
+        const used = [];
+        for (const index of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 3]) {
+            await React.act(async () => presets[index].click());
+            used.push(input.value);
+            await React.act(async () => env.mcPropsHistory.at(-1).onPaint(42, 9));
+        }
+        await React.act(async () => presets[11].click());
+        saved = env.window.localStorage.getItem(paletteKey);
+        assert.deepEqual(JSON.parse(saved), {
+            currentColor: input.value,
+            recentColors: [...new Set(used.reverse())].slice(0, 10),
+        });
+    } finally { await env.cleanup(); }
+
+    const reopened = await mountEditPage({
+        initialPixels: makeBaseSkin(),
+        setupStorage: window => window.localStorage.setItem(paletteKey, saved),
+    });
+    try {
+        const input = reopened.document.querySelector('input[type="color"]');
+        const { currentColor, recentColors } = JSON.parse(saved);
+        assert.equal(input.value, currentColor);
+        await React.act(async () => reopened.mcPropsHistory.at(-1).onPaint(42, 9));
+        assert.deepEqual(getPx(reopened.getEditorCanvasPixels(), 42, 9), [0x34, 0x25, 0x1f, 255]);
+        await React.act(async () => swatches(reopened)[1].click());
+        assert.equal(input.value, recentColors[0]);
+    } finally { await reopened.cleanup(); }
+});
+
+test('EditPage keeps painting with corrupt or inaccessible local storage', async () => {
+    for (const setupStorage of [
+        window => window.localStorage.setItem(paletteKey, '{broken'),
+        window => window.localStorage.setItem(paletteKey, JSON.stringify({
+            currentColor: 'red', recentColors: [null, '#abc', 123, 'invalid'],
+        })),
+        window => {
+            const denied = () => { throw new window.DOMException('Blocked', 'SecurityError'); };
+            window.Storage.prototype.getItem = denied;
+            window.Storage.prototype.setItem = denied;
+        },
+    ]) {
+        const env = await mountEditPage({ initialPixels: makeBaseSkin(), setupStorage });
+        try {
+            assert.equal(env.document.querySelector('input[type="color"]').value, '#ff0000');
+            await React.act(async () => swatches(env)[0].click());
+            await React.act(async () => env.mcPropsHistory.at(-1).onPaint(42, 9));
+            assert.deepEqual(getPx(env.getEditorCanvasPixels(), 42, 9), [0xff, 0x59, 0x5e, 255]);
+        } finally { await env.cleanup(); }
+    }
 });
 
 test('EditPage color picker shows live original-color preview, picks exact unlit sRGB hex, and never paints during pick', async () => {
