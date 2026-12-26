@@ -10,6 +10,7 @@ import type { GenerationLogItem, SkinModalItem } from '../types/log'
 import { MCModalSidebar } from './MCModalSidebar'
 import { DerivedSkinDiffButton } from './SkinDiffDialog'
 import { MCModalPreview } from './MCModalPreview'
+import { SkinPreviewStars } from './SkinPreviewStars'
 import { MCModalDropdown } from './MCModalDropdown'
 import { Skin2DImg } from './Skin2DImg'
 import { SkinAvatarImage } from './SkinAvatarImage'
@@ -1864,7 +1865,8 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
 
 function MCModalPreviewPlaceholder() {
     return (
-        <div className="w-full aspect-square lg:aspect-auto lg:w-[600px] h-full lg:h-full bg-gradient-to-b from-[#1a1a1a] to-[#0a0a0a] relative overflow-hidden flex-shrink-0 border-b lg:border-b-0 lg:border-r border-white/10 flex items-center justify-center">
+        <div className="skin-preview-background w-full aspect-square lg:aspect-auto lg:w-[600px] h-full lg:h-full relative overflow-hidden flex-shrink-0 border-b lg:border-b-0 lg:border-r border-white/10 flex items-center justify-center">
+            <SkinPreviewStars />
             <LoadingSpinner className="w-8 h-8 border-4" />
         </div>
     );

@@ -116,6 +116,32 @@
   animation: retro-stripe 1.5s linear infinite;
 }
 
+.skin-preview-background {
+  isolation: isolate;
+  background-color: #111;
+  background-image: radial-gradient(ellipse, #414141, #303030 38%, #111 85%);
+}
+
+.skin-preview-stars {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-size: var(--star-tile) var(--star-tile);
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Overscan only the two incoming edges and move exactly one tile per loop. */
+    left: calc(-1 * var(--star-tile));
+    bottom: calc(-1 * var(--star-tile));
+    animation: skin-star-drift 160s linear infinite;
+  }
+}
+
+@keyframes skin-star-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(var(--star-tile), calc(-1 * var(--star-tile)), 0); }
+}
+
 .animate-pixel-glow {
   animation: pixel-glow 2s infinite ease-in-out;
 }

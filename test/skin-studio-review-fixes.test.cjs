@@ -212,6 +212,8 @@ test('FE-STU-2 & FE-STU-12 & FE-STU-13: MC plane mode preserves materials on upd
     global.IS_REACT_ACT_ENVIRONMENT = true;
 
     const clearedUrls = [];
+    let frameRequests = 0;
+    const invalidate = () => { frameRequests++; };
     let isSlimCalls = 0;
     let voxelConsistencyCalls = 0;
     const loadedTextures = new Map();
@@ -255,7 +257,7 @@ test('FE-STU-2 & FE-STU-12 & FE-STU-13: MC plane mode preserves materials on upd
         },
         require: name => {
             if (name === 'react/jsx-runtime') return { ...jsxRuntime, jsx: hostJsx, jsxs: hostJsx };
-            if (name === '@react-three/fiber') return { Canvas: () => null, useFrame() {} };
+            if (name === '@react-three/fiber') return { Canvas: () => null, useFrame() {}, useThree: select => select({ invalidate }) };
             if (name === '@react-three/drei') return { Stage: () => null, OrbitControls: () => null, useTexture: useTextureStub };
             if (name === './utils') return {
                 isSlim: () => { isSlimCalls++; return false; },
@@ -295,6 +297,7 @@ test('FE-STU-2 & FE-STU-12 & FE-STU-13: MC plane mode preserves materials on upd
             assert.equal(isSlimCalls, 0, 'passing modelType avoids isSlim canvas readback');
             assert.equal(voxelConsistencyCalls, 0, 'plane mode skips ensureSkinVoxelModeConsistency');
             const disposeBefore = disposeCount;
+            const framesBefore = frameRequests;
 
             for (let tick = 1; tick <= 5; tick++) {
                 capturedMeshes.length = 0;
@@ -309,6 +312,7 @@ test('FE-STU-2 & FE-STU-12 & FE-STU-13: MC plane mode preserves materials on upd
                 });
                 const nextHeadMats = capturedMeshes.find(m => m.userData?.skinPart === 'head' && !m.userData?.isOverlay)?.material;
                 assert.strictEqual(nextHeadMats, initialHeadMats, `tick ${tick} must reuse exact same material array in place`);
+                assert.equal(frameRequests, framesBefore + tick, 'each texture edit requests a fresh frame');
             }
             assert.equal(disposeCount, disposeBefore, 'hover/paint ticks in plane mode must NOT dispose/rebuild materials');
             assert.equal(isSlimCalls, 0, 'hover/paint ticks must NOT run isSlim');

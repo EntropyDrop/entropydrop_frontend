@@ -8,6 +8,7 @@ import { OrbitControls, Stage } from '@react-three/drei'
 import type { TOUCH } from 'three'
 import type { OrbitControls as OrbitControlsInstance } from 'three-stdlib'
 import { MinecraftCharacter } from './MC'
+import { SkinPreviewStars } from './SkinPreviewStars'
 import { useCanvasContextHandlers } from '../hooks/useCanvasContextHandlers'
 
 interface MCModalPreviewProps {
@@ -450,7 +451,6 @@ const PreviewScene = memo(function PreviewScene({ textureUrl, mode, action, fbxU
             style={{ touchAction: 'none' }}
             onCreated={handleCanvasCreated}
         >
-            <color attach="background" args={['#1a1a1a']} />
             <ambientLight intensity={0.6} />
             <spotLight position={[10, 20, 10]} angle={0.15} penumbra={1} intensity={1.5} />
             <pointLight position={[-10, -10, -10]} intensity={0.5} />
@@ -568,8 +568,9 @@ export function MCModalPreview({
     return (
         <div
             ref={previewContainerRef}
-            className="w-full aspect-square lg:aspect-auto lg:w-[600px] h-full lg:h-full bg-gradient-to-b from-[#1a1a1a] to-[#0a0a0a] relative overflow-hidden flex-shrink-0 border-b lg:border-b-0 lg:border-r border-white/10 touch-none select-none"
+            className="skin-preview-background w-full aspect-square lg:aspect-auto lg:w-[600px] h-full lg:h-full relative overflow-hidden flex-shrink-0 border-b lg:border-b-0 lg:border-r border-white/10 touch-none select-none"
         >
+            <SkinPreviewStars />
             <PreviewScene textureUrl={textureUrl} mode={mode} action={action} fbxUrl={fbxUrl} containerRef={previewContainerRef} onError={handlePreviewError} onRecover={handlePreviewRecover} />
 
             {previewFailed && (

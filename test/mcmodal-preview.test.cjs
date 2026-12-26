@@ -44,10 +44,22 @@ test('modal scene skips unrelated updates, renders idle on demand, and suspends 
         assert.equal(renders.at(-1).frameloop, 'demand');
         assert.deepEqual(Array.from(renders.at(-1).dpr), [1, 1.5]);
         const count = renders.length;
+        assert.ok(!React.Children.toArray(renders.at(-1).children).some(child => child.props?.attach === 'background'),
+            'The transparent canvas must leave the starfield visible');
+        const stars = document.querySelector('.skin-preview-background .skin-preview-stars');
+        assert.equal(stars.getAttribute('aria-hidden'), 'true');
+        const pattern = stars.style.backgroundImage;
+        const svg = decodeURIComponent(pattern.slice(pattern.indexOf(',') + 1, pattern.lastIndexOf(')')).replace(/["']$/, ''));
+        const points = new window.DOMParser().parseFromString(svg, 'image/svg+xml').querySelectorAll('circle');
+        for (const attr of ['cx', 'cy', 'r', 'opacity']) {
+            const values = new Set(Array.from(points, point => point.getAttribute(attr)));
+            assert.ok(values.size > 1, `star ${attr} must vary`);
+        }
         await render({ current: { mcmodal: {} }, onEdit() {}, modelType: 'alex', downloadFilename: 'renamed.png' });
         assert.equal(renders.length, count, 'Metadata and model detection must not rebuild the scene');
         await render({ action: 'walk' });
         assert.equal(renders.at(-1).frameloop, 'always');
+        assert.equal(document.querySelector('.skin-preview-stars').style.backgroundImage, pattern, 'changing pose must not reshuffle the stars');
         await render({ action: 'idle', mode: 'cute' });
         assert.equal(renders.at(-1).frameloop, 'always', 'Cute idle breathing stays animated');
         await React.act(async () => {

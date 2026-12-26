@@ -26,7 +26,7 @@ vm.runInNewContext(code, {
     } },
     require: name => {
         if (name === 'react') return { ...React, lazy: load => ({ load }), useMemo: fn => fn(), useRef: value => ({ current: value }), useEffect() {} };
-        if (name === '@react-three/fiber') return { Canvas: 'canvas', useFrame: callback => frameCallbacks.push(callback) };
+        if (name === '@react-three/fiber') return { Canvas: 'canvas', useFrame: callback => frameCallbacks.push(callback), useThree: select => select({ invalidate() {} }) };
         if (name === '@react-three/drei') return { Stage: 'stage', OrbitControls: 'orbit-controls', useFBX: () => danceSource, useAnimations: () => ({ actions: {} }) };
         if (name === './utils') return { isSlim: image => image.slim, ensureSkinVoxelModeConsistency() {} };
         return require(name);
@@ -100,6 +100,16 @@ test('ordinary and dance previews retain split arms', () => {
     for (const props of [{ unifiedArms: false }, { unifiedArms: false, action: 'dance' }, { unifiedArms: true, action: 'dance' }]) {
         const { shoulders } = fixture(props);
         for (const shoulder of shoulders) assert.equal(findAll(shoulder, node => node.type === 'mesh').length, 4);
+    }
+});
+
+test('idle editors draw on demand while animated characters keep rendering', () => {
+    for (const mode of ['plane', 'voxel']) {
+        assert.equal(MC({ mode, action: 'idle' }).props.frameloop, 'demand');
+    }
+    assert.equal(MC({ mode: 'cute', action: 'idle' }).props.frameloop, 'always');
+    for (const action of ['walk', 'walking', 'dance']) {
+        assert.equal(MC({ mode: 'plane', action }).props.frameloop, 'always');
     }
 });
 

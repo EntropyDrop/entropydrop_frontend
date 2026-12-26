@@ -2,7 +2,7 @@ import type { OrbitControls as OrbitControlsInstance } from 'three-stdlib';
 import type { SkinImageSource } from '../utils/skin2dRenderer';
 import { lazy, useMemo, useRef, useEffect, Suspense } from 'react';
 import * as THREE from 'three';
-import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, useTexture, Stage } from '@react-three/drei';
 import { ensureSkinVoxelModeConsistency, isSlim } from './utils';
 import { EditorLighting } from './EditorLighting';
@@ -1078,7 +1078,8 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
         };
     }, [voxels]);
 
-    // 5. 监听 updateTrigger 更新材质纹理 (用于 Plane 模式流畅更新)
+    // In-place canvas edits don't change material props, so request a frame to upload them.
+    const invalidate = useThree(state => state.invalidate);
     useEffect(() => {
         if (!mats) return;
 
@@ -1089,7 +1090,8 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
                 }
             });
         });
-    }, [updateTrigger, mats]);
+        invalidate();
+    }, [updateTrigger, mats, invalidate]);
 
     const cuteConfig = useMemo(() => {
         if (!isCute) {
@@ -1433,6 +1435,7 @@ export function MC({ textureUrl, texture, mode = 'voxel', action = 'idle', visib
     return (
         <Canvas
             camera={{ position: [25, 25, 25], fov: 50 }}
+            frameloop={action === 'idle' && mode !== 'cute' ? 'demand' : 'always'}
             shadows={flatLighting ? false : 'percentage'}
             flat={flatLighting}
             dpr={[1, 1.5]}

@@ -8,6 +8,7 @@ import { useState, useEffect, useRef, useMemo, useCallback, type ChangeEvent } f
 import { useLocation, useNavigate } from 'react-router-dom'
 import { type LangData } from '../constants/lang'
 import { MC } from '../components/MC'
+import { SkinPreviewStars } from '../components/SkinPreviewStars'
 import { Skin2D, isSlim, convertSkinLayout } from '../components/utils'
 import * as THREE from 'three'
 import { showError } from '../utils/alert'
@@ -1069,7 +1070,7 @@ export function EditPage({ current }: EditPageProps) {
 
 
                     <div
-                        className={`w-full h-full bg-[#1a1a1a] overflow-hidden flex items-center justify-center shadow-inner relative ${tool === 'picker' ? 'cursor-crosshair' : ''}`}
+                        className={`w-full h-full overflow-hidden flex items-center justify-center shadow-inner relative ${isEmptyModel ? 'bg-[#1a1a1a]' : 'skin-preview-background'} ${tool === 'picker' ? 'cursor-crosshair' : ''}`}
                         onPointerLeave={handleHoverEnd}
                     >
                         <input
@@ -1106,6 +1107,7 @@ export function EditPage({ current }: EditPageProps) {
 
                         {!isEmptyModel && texture && (
                             <>
+                                <SkinPreviewStars />
                                 <MC
                                     texture={texture}
                                     updateTrigger={updateTrigger}
