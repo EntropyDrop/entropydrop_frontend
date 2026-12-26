@@ -1,7 +1,7 @@
 export const TOP_NAV_ITEMS = [
     { key: 'home', icon: 'pixelarticons:home', path: '/' },
     { key: 'skin', icon: 'pixelarticons:avatar', path: '/skin/' },
-    { key: 'pet', icon: 'pixelarticons:heart', path: '/pet/dog' },
+    { key: 'pet', icon: 'pixelarticons:heart', path: '/pet/discover' },
     { key: 'space', icon: 'pixelarticons:earth', path: '/space/intro' },
     { key: 'figure', icon: 'pixelarticons:box', path: '/figure/3dprint' },
     { key: 'pro', icon: 'pixelarticons:crown', path: '/pro' },
@@ -9,8 +9,10 @@ export const TOP_NAV_ITEMS = [
 ] as const
 
 export const PET_NAV_ITEMS = [
+    { key: 'discover', icon: 'pixelarticons:image-new', path: '/pet/discover' },
     { key: 'petDog', icon: 'pixelarticons:pet-dog', path: '/pet/dog' },
     { key: 'petCat', icon: 'pixelarticons:pet-cat', path: '/pet/cat' },
+    { key: 'myPets', icon: 'pixelarticons:folder', path: '/pet/mine' },
 ] as const
 
 export const SPACE_NAV_ITEMS = [

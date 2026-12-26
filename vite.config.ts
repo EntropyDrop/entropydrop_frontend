@@ -123,7 +123,7 @@ export default defineConfig({
     tailwindcss(),
   ],
   resolve: {
-    dedupe: ['three'],
+    dedupe: ['three', 'react', 'react-dom', 'react-router-dom'],
   },
   server: {
     fs: {
@@ -134,6 +134,9 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
+    // The offline workshop is a separate Vite root with its own React installation.
+    // Scanning its HTML here can pair the site's React with the other react-dom/client.
+    entries: ['index.html'],
     // Space loads this WASM variant from a worker. Pre-bundling can strand the
     // module-relative WASM URL inside Vite's dependency cache.
     exclude: ['quickjs-emscripten-core', '@jitl/quickjs-wasmfile-release-sync'],

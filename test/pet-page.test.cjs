@@ -57,6 +57,7 @@ function compileBundle(mockViewport = false) {
         write: false,
         platform: 'node',
         format: 'cjs',
+        define: { 'import.meta.env': '{}' },
         jsx: 'automatic',
         external: ['react', 'react/jsx-runtime', 'react-router-dom', 'react-dom', '@entropydrop/voxel-pet/*'],
         plugins,

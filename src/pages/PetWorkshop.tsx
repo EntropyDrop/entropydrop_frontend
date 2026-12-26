@@ -89,9 +89,11 @@ const DOG_FACE_PANEL_GROUPS = pickDogGroups([
     'head', 'muzzle', 'eyeMode', 'eyes', 'leftEye', 'nose', 'accessory', 'accessoryColor',
 ])
 
-export function PetWorkshop({ current, host, seo, footer }: {
+export function PetWorkshop({ current, host, seo, footer, initialProject, accountTools }: {
     current: { pet: PetLocale, fontClass: string }
     host?: PetHost
+    initialProject?: PetProject
+    accountTools?: (species: PetSpecies, pet: PetConfigUnion) => ReactNode
     seo?: ReactNode
     footer?: ReactNode
 }) {
@@ -101,10 +103,10 @@ export function PetWorkshop({ current, host, seo, footer }: {
     const petT: PetLocale = current.pet
 
     const [dogHistory, setDogHistory] = useState<PetHistoryState<DogConfig>>(() =>
-        createHistoryState(host?.initial.dog ?? loadSavedDog()),
+        createHistoryState(initialProject?.species === 'dog' ? initialProject.pet : host?.initial.dog ?? loadSavedDog()),
     )
     const [catHistory, setCatHistory] = useState<PetHistoryState<CatConfig>>(() =>
-        createHistoryState(host?.initial.cat ?? loadSavedCat()),
+        createHistoryState(initialProject?.species === 'cat' ? initialProject.pet : host?.initial.cat ?? loadSavedCat()),
     )
 
     const [activeTabBySpecies, setActiveTabBySpecies] = useState<Record<PetSpecies, string>>({
@@ -160,6 +162,8 @@ export function PetWorkshop({ current, host, seo, footer }: {
     const lastSpecies = useRef(host?.initial.species)
     const writeNumber = useRef(0)
     const persist = useEffectEvent((flushDraft = false) => {
+        // Editing a cloud save must never replace the browser's independent local draft.
+        if (initialProject) return
         if (host) {
             const cat = species === 'cat'
             const saved = cat ? savedCat : savedDog
@@ -496,7 +500,7 @@ export function PetWorkshop({ current, host, seo, footer }: {
                             {species === 'cat' ? petT.catTitle : petT.dogTitle}
                         </h1>
                     </div>
-                    <nav aria-label={petT.species.switcherLabel} className="pet-species">
+                    {!initialProject && <nav aria-label={petT.species.switcherLabel} className="pet-species">
                         {(['dog', 'cat'] as const).map(kind => (
                             <Link
                                 key={kind}
@@ -510,7 +514,7 @@ export function PetWorkshop({ current, host, seo, footer }: {
                                 <span>{petT.species[kind]}</span>
                             </Link>
                         ))}
-                    </nav>
+                    </nav>}
 
                     <div className="pet-header-actions">
                         {historyTools}
@@ -524,6 +528,7 @@ export function PetWorkshop({ current, host, seo, footer }: {
                             <span>{petT.toolbar.randomize}</span>
                         </button>
                         <PetFiles
+                            fixedSpecies={initialProject?.species}
                             host={host}
                             species={species}
                             pet={activePet}
@@ -531,6 +536,7 @@ export function PetWorkshop({ current, host, seo, footer }: {
                             onOpen={handleOpenProject}
                             announce={announce}
                         />
+                        {accountTools?.(species, activePet)}
                         <button
                             type="button"
                             disabled={isExporting}

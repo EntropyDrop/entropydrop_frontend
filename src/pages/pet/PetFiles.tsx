@@ -7,6 +7,7 @@ import type { PetConfigUnion } from './PetViewportStage'
 import { downloadPetProject, MAX_PROJECT_BYTES, parsePetProject, type PetProject } from './petProject'
 
 interface PetFilesProps {
+    fixedSpecies?: PetSpecies
     host?: PetHost
     species: PetSpecies
     pet: PetConfigUnion
@@ -15,7 +16,7 @@ interface PetFilesProps {
     announce: (message: string) => void
 }
 
-export function PetFiles({ host, species, pet, labels, onOpen, announce }: PetFilesProps) {
+export function PetFiles({ host, species, pet, labels, onOpen, announce, fixedSpecies }: PetFilesProps) {
     const fileInput = useRef<HTMLInputElement>(null)
     const revision = useRef(0)
     // Ignore late reads after another file, an edit, a route change or unmount.
@@ -29,7 +30,7 @@ export function PetFiles({ host, species, pet, labels, onOpen, announce }: PetFi
         try {
             const project = file.size <= MAX_PROJECT_BYTES ? parsePetProject(await file.text()) : null
             if (request !== revision.current) return
-            if (!project) return announce(labels.invalid)
+            if (!project || (fixedSpecies && project.species !== fixedSpecies)) return announce(labels.invalid)
             onOpen(project)
             announce(labels.opened)
         } catch {

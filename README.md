@@ -115,9 +115,15 @@ VITE_UMAMI_SCRIPT_URL=https://cloud.umami.is/script.js
 
 ### Voxel Pet Workshop
 
+Open [Discover pets](http://localhost:5173/pet/discover) to search public designs by pet or creator, filter by species and sort by publication or likes. Select a card to inspect the animated pet and copy its public link. Signed-in viewers can like other creators' pets.
+
+Use **Save to my pets** in the website workshop to create a private account save. [My pets](http://localhost:5173/pet/mine) shows the account's remaining capacity and lets owners edit, rename, publish, hide or permanently delete a design. Editing a saved pet is separate from the browser draft. Save explicitly to update it, or save a private copy. Publishing exposes the name, public creator name and editable design including coat markings. The original photo stays local.
+
+Discovery and cloud saves require the account API under `/api/pets`. The API returns the configured limits and a revision for each record. A conflicting edit must be resolved by reopening the pet or saving a new copy. Run `node scripts/export-pet-schema.mjs` to generate the API allowlist from the engine when model fields change. Keep schema versions in sync. The optional `scripts/check-pet-library.mjs` browser test requires the isolated API test harness and exercises two temporary accounts.
+
 Open [the dog workshop](http://localhost:5173/pet/dog) or
 [the cat workshop](http://localhost:5173/pet/cat) with the main dev server.
-`/pet` defaults to the dog workshop and `/pet?species=cat` opens the cat workshop.
+`/pet` opens discovery. Legacy `/pet?species=cat` and `/pet?species=dog` links still open their workshops.
 The shared viewport requires WebGL 2. Editing and downloads remain available
 if the preview cannot start. Select a motion to play it. Press its active
 shortcut to stop it, and press it again to restart. With reduced motion
