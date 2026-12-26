@@ -82,6 +82,12 @@ class OpaqueSSAOPass extends SSAOPass {
       for (const obj of hidden) obj.visible = true;
     }
   }
+
+  override dispose() {
+    super.dispose();
+    this.ssaoMaterial?.dispose();
+    this.noiseTexture?.dispose();
+  }
 }
 
 const CUBE_FACES: ReadonlyArray<{
@@ -1992,6 +1998,19 @@ export function TerrainLabPage() {
   });
   const [panelsVisible, setPanelsVisible] = useState(true);
   const [copiedCode, setCopiedCode] = useState<'ts' | 'py' | null>(null);
+  const [customCodeDraftState, setCustomCodeDraftState] = useState<{ base: string; value: string }>(() => ({
+    base: DEFAULT_CONFIG.customCode,
+    value: DEFAULT_CONFIG.customCode,
+  }));
+  const customCodeDraft = customCodeDraftState.base === config.customCode ? customCodeDraftState.value : config.customCode;
+
+  useEffect(() => {
+    if (customCodeDraft === config.customCode) return;
+    const timer = window.setTimeout(() => {
+      setConfig(c => (c.customCode === customCodeDraft ? c : { ...c, customCode: customCodeDraft }));
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [customCodeDraft, config.customCode]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -2009,34 +2028,41 @@ export function TerrainLabPage() {
   const composerRef = useRef<EffectComposer | null>(null);
   const bloomRef = useRef<UnrealBloomPass | null>(null);
   const aoRef = useRef<SSAOPass | null>(null);
-  const duskSkyRef = useRef<THREE.CanvasTexture | null>(null);
-  const harborSkyRef = useRef<THREE.CanvasTexture | null>(null);
+  const activeSkyRef = useRef<{ preset: string; texture: THREE.CanvasTexture } | null>(null);
   const harborOverviewRef = useRef<ReturnType<typeof generateColossusHarbor>['overviewView'] | null>(null);
   const statueViewsRef = useRef<ReturnType<typeof generateColossusHarbor>['statueViews']>([]);
   const statueIndexRef = useRef(0);
-  const hyperloopSkyRef = useRef<THREE.CanvasTexture | null>(null);
   const hyperloopOverviewRef = useRef<ReturnType<typeof generateVerdantHyperloop>['overviewView'] | null>(null);
   const hyperloopViewsRef = useRef<ReturnType<typeof generateVerdantHyperloop>['landmarkViews']>([]);
   const hyperloopViewIndexRef = useRef(0);
-  const conduitSkyRef = useRef<THREE.CanvasTexture | null>(null);
   const conduitOverviewRef = useRef<ReturnType<typeof generateSunsetConduit>['overviewView'] | null>(null);
   const conduitViewsRef = useRef<ReturnType<typeof generateSunsetConduit>['landmarkViews']>([]);
   const conduitViewIndexRef = useRef(0);
-  const aeroglassSkyRef = useRef<THREE.CanvasTexture | null>(null);
   const aeroglassOverviewRef = useRef<ReturnType<typeof generateAeroglassValley>['overviewView'] | null>(null);
   const aeroglassViewsRef = useRef<ReturnType<typeof generateAeroglassValley>['landmarkViews']>([]);
   const aeroglassViewIndexRef = useRef(0);
-  const skyweaveSkyRef = useRef<THREE.CanvasTexture | null>(null);
   const skyweaveOverviewRef = useRef<ReturnType<typeof generateSkyweaveInterchange>['overviewView'] | null>(null);
   const skyweaveViewsRef = useRef<ReturnType<typeof generateSkyweaveInterchange>['landmarkViews']>([]);
   const skyweaveViewIndexRef = useRef(0);
-  const canyonSkyRef = useRef<THREE.CanvasTexture | null>(null);
-  const astralSkyRef = useRef<THREE.CanvasTexture | null>(null);
   const canyonOverviewRef = useRef<ReturnType<typeof generateTitanCanyon>['overviewView'] | null>(null);
   const platformViewRef = useRef<ReturnType<typeof generateAstralFoundry>['deckView']>(null);
-  const aetherSkyRef = useRef<THREE.CanvasTexture | null>(null);
 
   const noise = useMemo(() => new FastSimplexNoise(config.seed), [config.seed]);
+  const noise3DFn = useMemo(() => (x: number, y: number, z: number) => noise.noise3D(x, y, z), [noise]);
+  const noise2DFn = useMemo(() => (x: number, y: number) => noise.noise2D(x, y), [noise]);
+  const compiledCustomHeightFn = useMemo(() => {
+    try {
+      return new Function('wx', 'wz', 'noise3D', 'noise2D', 'config', config.customCode) as (
+        wx: number,
+        wz: number,
+        noise3D: (x: number, y: number, z: number) => number,
+        noise2D: (x: number, y: number) => number,
+        config: TerrainConfig,
+      ) => unknown;
+    } catch {
+      return null;
+    }
+  }, [config.customCode]);
 
   // Compute terrain height at world coordinates
   const sampleHeight = useCallback((wx: number, wz: number, cfg: TerrainConfig): number => {
@@ -2174,17 +2200,17 @@ export function TerrainLabPage() {
     }
 
     if (algorithm === 'custom_code') {
+      if (!compiledCustomHeightFn) return baseHeight;
       try {
-        const fn = new Function('wx', 'wz', 'noise3D', 'noise2D', 'config', cfg.customCode);
-        const res = fn(wx, wz, (x: number, y: number, z: number) => noise.noise3D(x, y, z), (x: number, y: number) => noise.noise2D(x, y), cfg);
-        return Math.max(minClamp, Math.min(maxClamp, Number.isFinite(res) ? Math.round(res) : baseHeight));
+        const res = compiledCustomHeightFn(wx, wz, noise3DFn, noise2DFn, cfg);
+        return Math.max(minClamp, Math.min(maxClamp, typeof res === 'number' && Number.isFinite(res) ? Math.round(res) : baseHeight));
       } catch {
         return baseHeight;
       }
     }
 
     return baseHeight;
-  }, [noise]);
+  }, [noise, noise3DFn, noise2DFn, compiledCustomHeightFn]);
 
   // Check 3D density for cavity/arch mode
   const sampleDensity = useCallback((wx: number, wy: number, wz: number, cfg: TerrainConfig): boolean => {
@@ -2199,10 +2225,12 @@ export function TerrainLabPage() {
   // ==========================================================================
 
   useEffect(() => {
-    if (!canvasRef.current || !containerRef.current) return;
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
 
-    const width = containerRef.current.clientWidth;
-    const height = containerRef.current.clientHeight;
+    const width = Math.max(1, container.clientWidth);
+    const height = Math.max(1, container.clientHeight);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0a0e14);
@@ -2214,7 +2242,7 @@ export function TerrainLabPage() {
     cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({
-      canvas: canvasRef.current,
+      canvas,
       antialias: true,
       powerPreference: 'high-performance',
     });
@@ -2242,7 +2270,7 @@ export function TerrainLabPage() {
     composerRef.current = composer;
     bloomRef.current = bloom;
 
-    const controls = new OrbitControls(camera, canvasRef.current);
+    const controls = new OrbitControls(camera, canvas);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.maxPolarAngle = Math.PI / 2 + 0.1;
@@ -2280,11 +2308,17 @@ export function TerrainLabPage() {
     scene.add(terrainGroup);
     terrainGroupRef.current = terrainGroup;
 
+    let contextLost = false;
+    let animId: number | null = null;
+    let frameCount = 0;
+    let lastFpsUpdate = performance.now();
+
     // Handle Window Resize
     const handleResize = () => {
-      if (!containerRef.current || !rendererRef.current || !cameraRef.current) return;
+      if (contextLost || !containerRef.current || !rendererRef.current || !cameraRef.current) return;
       const w = containerRef.current.clientWidth;
       const h = containerRef.current.clientHeight;
+      if (w <= 0 || h <= 0) return;
       cameraRef.current.aspect = w / h;
       if (cinematicRef.current && panelsVisibleRef.current) cameraRef.current.setViewOffset(w, h, -Math.min(130, w * 0.1), 0, w, h);
       else cameraRef.current.clearViewOffset();
@@ -2294,14 +2328,21 @@ export function TerrainLabPage() {
     };
     window.addEventListener('resize', handleResize);
     const resizeObserver = new ResizeObserver(handleResize);
-    resizeObserver.observe(containerRef.current);
+    resizeObserver.observe(container);
+
+    const stopLoop = () => {
+      if (animId !== null) {
+        cancelAnimationFrame(animId);
+        animId = null;
+      }
+    };
 
     // Render Loop
-    let animId: number;
-    let frameCount = 0;
-    let lastFpsUpdate = performance.now();
-
     const animate = () => {
+      if (contextLost) {
+        animId = null;
+        return;
+      }
       animId = requestAnimationFrame(animate);
       controls.update();
       if (cinematicRef.current) composer.render();
@@ -2317,32 +2358,40 @@ export function TerrainLabPage() {
         lastFpsUpdate = now;
       }
     };
-    animate();
+    const startLoop = () => {
+      if (contextLost || animId !== null) return;
+      frameCount = 0;
+      lastFpsUpdate = performance.now();
+      animId = requestAnimationFrame(animate);
+    };
+
+    const handleContextLost = (event: Event) => {
+      event.preventDefault();
+      contextLost = true;
+      stopLoop();
+    };
+    const handleContextRestored = () => {
+      contextLost = false;
+      handleResize();
+      startLoop();
+    };
+    canvas.addEventListener('webglcontextlost', handleContextLost);
+    canvas.addEventListener('webglcontextrestored', handleContextRestored);
+
+    startLoop();
 
     return () => {
-      cancelAnimationFrame(animId);
+      stopLoop();
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
+      canvas.removeEventListener('webglcontextrestored', handleContextRestored);
       window.removeEventListener('resize', handleResize);
       resizeObserver.disconnect();
       controls.dispose();
       ao.dispose();
-      harborSkyRef.current?.dispose();
-      harborSkyRef.current = null;
-      hyperloopSkyRef.current?.dispose();
-      hyperloopSkyRef.current = null;
-      conduitSkyRef.current?.dispose();
-      conduitSkyRef.current = null;
-      aeroglassSkyRef.current?.dispose();
-      aeroglassSkyRef.current = null;
-      skyweaveSkyRef.current?.dispose();
-      skyweaveSkyRef.current = null;
-      canyonSkyRef.current?.dispose();
-      canyonSkyRef.current = null;
-      astralSkyRef.current?.dispose();
-      astralSkyRef.current = null;
-      aetherSkyRef.current?.dispose();
-      aetherSkyRef.current = null;
-      duskSkyRef.current?.dispose();
-      duskSkyRef.current = null;
+      scene.background = null;
+      scene.environment = null;
+      activeSkyRef.current?.texture.dispose();
+      activeSkyRef.current = null;
       aoRef.current = null;
       bloom.dispose();
       output.dispose();
@@ -2358,6 +2407,12 @@ export function TerrainLabPage() {
       dirLight.shadow.map?.dispose();
       composerRef.current = null;
       bloomRef.current = null;
+      bboxMeshRef.current = null;
+      terrainGroupRef.current = null;
+      controlsRef.current = null;
+      cameraRef.current = null;
+      sceneRef.current = null;
+      rendererRef.current = null;
       renderer.dispose();
     };
   }, []);
@@ -2482,8 +2537,11 @@ export function TerrainLabPage() {
       }
       if (cameraRef.current && containerRef.current) {
         const { clientWidth: w, clientHeight: h } = containerRef.current;
-        if (composed && panelsVisibleRef.current) cameraRef.current.setViewOffset(w, h, -Math.min(130, w * 0.1), 0, w, h);
-        else cameraRef.current.clearViewOffset();
+        if (w > 0 && h > 0) {
+          if (composed && panelsVisibleRef.current) cameraRef.current.setViewOffset(w, h, -Math.min(130, w * 0.1), 0, w, h);
+          else cameraRef.current.clearViewOffset();
+          cameraRef.current.updateProjectionMatrix();
+        }
       }
       const hemi = sceneRef.current.getObjectByName('terrain-hemi') as THREE.HemisphereLight;
       const key = sceneRef.current.getObjectByName('terrain-key') as THREE.DirectionalLight;
@@ -2557,49 +2615,34 @@ export function TerrainLabPage() {
       const grid = sceneRef.current.getObjectByName('terrain-grid');
       if (grid) grid.visible = !composed;
       sceneRef.current.environment = null;
-      if (isSkyweave) {
-        skyweaveSkyRef.current ??= createSkyweaveSky();
-        sceneRef.current.background = skyweaveSkyRef.current;
-        sceneRef.current.environment = skyweaveSkyRef.current;
-        sceneRef.current.fog = new THREE.FogExp2(0xc9e0f0, 0.00062);
-      } else if (isAeroglass) {
-        aeroglassSkyRef.current ??= createAeroglassSky();
-        sceneRef.current.background = aeroglassSkyRef.current;
-        sceneRef.current.environment = aeroglassSkyRef.current;
-        sceneRef.current.fog = new THREE.FogExp2(0xc8dff0, 0.00072);
-      } else if (isConduit) {
-        conduitSkyRef.current ??= createConduitSky();
-        sceneRef.current.background = conduitSkyRef.current;
-        sceneRef.current.environment = conduitSkyRef.current;
-        sceneRef.current.fog = new THREE.FogExp2(0x6a5a74, 0.0013);
-      } else if (isHyperloop) {
-        hyperloopSkyRef.current ??= createHyperloopSky();
-        sceneRef.current.background = hyperloopSkyRef.current;
-        sceneRef.current.environment = hyperloopSkyRef.current;
-        sceneRef.current.fog = new THREE.FogExp2(0x4f4362, 0.00112);
-      } else if (isHarbor) {
-        harborSkyRef.current ??= createHarborSky();
-        sceneRef.current.background = harborSkyRef.current;
-        sceneRef.current.environment = harborSkyRef.current;
-        sceneRef.current.fog = new THREE.FogExp2(0x7f8584, 0.00145);
-      } else if (isCanyon) {
-        canyonSkyRef.current ??= createCanyonSky();
-        sceneRef.current.background = canyonSkyRef.current;
-        sceneRef.current.environment = canyonSkyRef.current;
-        sceneRef.current.fog = new THREE.FogExp2(0x6c7989, 0.0036);
-      } else if (isFoundry) {
-        astralSkyRef.current ??= createAstralSky();
-        sceneRef.current.background = astralSkyRef.current;
-        sceneRef.current.environment = astralSkyRef.current;
-        sceneRef.current.fog = new THREE.FogExp2(0x62748c, 0.0022);
-      } else if (isAether) {
-        aetherSkyRef.current ??= createAetherSky();
-        sceneRef.current.background = aetherSkyRef.current;
-        sceneRef.current.fog = new THREE.FogExp2(0xb5a4b8, 0.0014);
-      } else if (isBrutal) {
-        duskSkyRef.current ??= createDuskSky();
-        sceneRef.current.background = duskSkyRef.current;
-        sceneRef.current.fog = new THREE.FogExp2(0x6a7487, 0.0018);
+      const skyConfig: { preset: string; create: () => THREE.CanvasTexture; env: boolean; fogColor: number; fogDensity: number } | null =
+        isSkyweave ? { preset: 'skyweave_interchange', create: createSkyweaveSky, env: true, fogColor: 0xc9e0f0, fogDensity: 0.00062 }
+        : isAeroglass ? { preset: 'aeroglass_valley', create: createAeroglassSky, env: true, fogColor: 0xc8dff0, fogDensity: 0.00072 }
+        : isConduit ? { preset: 'sunset_conduit', create: createConduitSky, env: true, fogColor: 0x6a5a74, fogDensity: 0.0013 }
+        : isHyperloop ? { preset: 'verdant_hyperloop', create: createHyperloopSky, env: true, fogColor: 0x4f4362, fogDensity: 0.00112 }
+        : isHarbor ? { preset: 'colossus_harbor', create: createHarborSky, env: true, fogColor: 0x7f8584, fogDensity: 0.00145 }
+        : isCanyon ? { preset: 'titan_canyon', create: createCanyonSky, env: true, fogColor: 0x6c7989, fogDensity: 0.0036 }
+        : isFoundry ? { preset: 'astral_foundry', create: createAstralSky, env: true, fogColor: 0x62748c, fogDensity: 0.0022 }
+        : isAether ? { preset: 'aether_archipelago', create: createAetherSky, env: false, fogColor: 0xb5a4b8, fogDensity: 0.0014 }
+        : isBrutal ? { preset: 'brutalist_dusk', create: createDuskSky, env: false, fogColor: 0x6a7487, fogDensity: 0.0018 }
+        : null;
+
+      if (activeSkyRef.current && activeSkyRef.current.preset !== skyConfig?.preset) {
+        sceneRef.current.background = null;
+        sceneRef.current.environment = null;
+        activeSkyRef.current.texture.dispose();
+        activeSkyRef.current = null;
+      }
+
+      if (skyConfig) {
+        if (!activeSkyRef.current) {
+          activeSkyRef.current = { preset: skyConfig.preset, texture: skyConfig.create() };
+        }
+        sceneRef.current.background = activeSkyRef.current.texture;
+        if (skyConfig.env) {
+          sceneRef.current.environment = activeSkyRef.current.texture;
+        }
+        sceneRef.current.fog = new THREE.FogExp2(skyConfig.fogColor, skyConfig.fogDensity);
       } else if (isRain) {
         sceneRef.current.background = new THREE.Color(0x07122c);
         sceneRef.current.fog = new THREE.FogExp2(0x123969, 0.0038);
@@ -2936,6 +2979,7 @@ export function TerrainLabPage() {
     const camera = cameraRef.current, container = containerRef.current;
     if (!camera || !container) return;
     const { clientWidth: w, clientHeight: h } = container;
+    if (w <= 0 || h <= 0) return;
     if (cinematicRef.current && panelsVisible) camera.setViewOffset(w, h, -Math.min(130, w * 0.1), 0, w, h);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
@@ -4903,8 +4947,8 @@ def sample_height(self, world_x: int, world_z: int) -> int:
                     <label className="text-[10px] text-white/50">JavaScript Height Expression:</label>
                     <textarea
                       rows={5}
-                      value={config.customCode}
-                      onChange={e => setConfig(c => ({ ...c, customCode: e.target.value }))}
+                      value={customCodeDraft}
+                      onChange={e => setCustomCodeDraftState({ base: config.customCode, value: e.target.value })}
                       className="w-full bg-black/60 border border-white/20 rounded p-2 text-green-300 font-mono text-[11px] focus:outline-none"
                     />
                   </div>

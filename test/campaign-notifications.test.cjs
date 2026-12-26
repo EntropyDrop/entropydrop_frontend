@@ -21,7 +21,7 @@ const compiled = build({
     } }],
 }).then(result => result.outputFiles[0].text);
 
-async function fixture(check, notifications = [], history = []) {
+async function fixture(check, notifications = [], history = [], options = {}) {
     const dom = new JSDOM('<div id="root"></div>', { url: 'https://entropydrop.test/' });
     const { window } = dom;
     const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
@@ -29,7 +29,8 @@ async function fixture(check, notifications = [], history = []) {
     global.document = window.document;
     global.IS_REACT_ACT_ENVIRONMENT = true;
     const requests = [], navigations = [];
-    const user = { id: 'user-1', username: 'CampaignUser', credits: 10 };
+    let revokes = 0;
+    const user = { id: 'user-1', username: 'CampaignUser', credits: 10, is_admin: options.isAdmin !== false };
     const navigate = url => navigations.push(url);
     const setUser = () => {};
     const api = {
@@ -63,7 +64,7 @@ async function fixture(check, notifications = [], history = []) {
     };
     const module = { exports: {} };
     vm.runInNewContext(await compiled, {
-        module, exports: module.exports, window, document: window.document, URL, URLSearchParams, AbortController, console,
+        module, exports: module.exports, window, document: window.document, URL, URLSearchParams, AbortController, Event: window.Event, console,
         setInterval: () => 1, clearInterval: () => {}, setTimeout, clearTimeout,
         require(name) {
             if (name === 'recharts') return new Proxy({}, { get: () => () => null });
@@ -78,7 +79,13 @@ async function fixture(check, notifications = [], history = []) {
                 motion: { div: ({ children, initial, animate, exit, transition, ...props }) => React.createElement('div', props, children) },
             };
             if (name === './api' || /\/utils\/(api|httpClient)$/.test(name)) return api;
-            if (/\/utils\/(authClient|creatorReferral|skinPreview)$/.test(name)) return {};
+            if (/\/utils\/authClient$/.test(name)) return {
+                revokeAuthSession: async () => {
+                    revokes++;
+                    if (options.onRevoke) await options.onRevoke();
+                },
+            };
+            if (/\/utils\/(creatorReferral|skinPreview)$/.test(name)) return {};
             if (name.endsWith('/hooks/useCurrentUser')) return { useCurrentUser: () => ({ user, setUser }) };
             if (name.endsWith('/hooks/useAuthSession')) return { useAuthSession: () => 'test-session' };
             if (name.endsWith('/hooks/usePaymentStatus')) return { usePaymentStatus: () => ({ status: 'disabled', isPaymentEnabled: false, isFigurePaymentEnabled: false }) };
@@ -97,7 +104,7 @@ async function fixture(check, notifications = [], history = []) {
     const render = component => React.act(() => root.render(React.createElement(module.exports[component], {
         current, lang: 'en', setLang: () => {}, isAuto: false, setIsAuto: () => {},
     })));
-    try { await check({ render, click, button, change, requests, navigations }); }
+    try { await check({ render, click, button, change, requests, navigations, revokes: () => revokes }); }
     finally {
         await React.act(() => root.unmount());
         global.window = previous.window;
@@ -245,4 +252,30 @@ test('credit direction filters before pagination and resets the page', async () 
         const latest = requests.filter(r => r.url.startsWith('/api/users/me/credits/history?')).at(-1);
         assert.match(latest.url, /page=1&.*direction=income/);
     }, [], history);
+});
+
+test('forum notification click navigates to /figure/discussions?postId=... and logout guards double clicks', async () => {
+    let finishRevoke;
+    const notifications = [
+        { id: 'n1', type: 'comment', senderName: 'Builder', postId: 'post/42', postTitle: 'Check this', createdAt: 'Just now', isRead: false },
+    ];
+    await fixture(async ({ render, click, button, navigations, revokes }) => {
+        await render('UserMenu');
+        await click(document.querySelector('[data-icon="pixelarticons:mail"]').closest('button'));
+        await click([...document.querySelectorAll('p')].find(node => node.textContent.includes('@Builder')));
+        assert.deepEqual(navigations, ['/figure/discussions?postId=post%2F42']);
+
+        await click(document.querySelector('button[aria-label="CampaignUser"]'));
+        const logoutBtn = [...document.querySelectorAll('button')].find(node => node.textContent.includes('Logout'));
+        assert.ok(logoutBtn);
+        await React.act(async () => {
+            logoutBtn.click();
+            logoutBtn.click();
+        });
+        assert.equal(revokes(), 1);
+        assert.equal(logoutBtn.disabled, true);
+        await React.act(async () => { finishRevoke(); });
+    }, notifications, [], {
+        onRevoke: () => new Promise(resolve => { finishRevoke = resolve; }),
+    });
 });

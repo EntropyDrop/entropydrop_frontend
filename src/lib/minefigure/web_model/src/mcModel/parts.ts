@@ -4,6 +4,16 @@ import { TokenRegistry, CUT_TOKEN, CUTTER_COLORS, WHITE } from './tokens.js';
 import { boxAt, cylinderZ, sphere, createBeveledBox } from './primitives.js';
 import { createSolidBlock, createDecorCubes } from './skinBlocks.js';
 import { buildPartGeometry, type CutterWithToken } from './csg.js';
+import { yieldToEventLoop } from './manifoldCsg.js';
+
+function disposeCutterList(cutters: Array<{ geometry?: THREE.BufferGeometry; visual?: THREE.BufferGeometry }>): void {
+  const seen = new Set<THREE.BufferGeometry>();
+  for (const cutter of cutters) {
+    if (cutter.geometry) seen.add(cutter.geometry);
+    if (cutter.visual) seen.add(cutter.visual);
+  }
+  for (const geometry of seen) geometry.dispose();
+}
 import { CUTE_HEIGHT } from '../../../shared/characterProportions.js';
 import { shapeCuteGeometry } from './cute.js';
 import { ASSEMBLY_JOINTS, DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, MODEL_MM_PER_UNIT, normalizeAssemblySettings } from '../../../shared/assemblySettings.js';
@@ -47,33 +57,40 @@ export function buildHead(
     reg
   );
 
-  const decorGeoms = includeDecor
-    ? createDecorCubes(
-      [0, 0, headHeight],
-      [8, 8, 8],
-      [
-        [8, 8],
-        [16, 8],
-        [0, 8],
-        [8, 0],
-        [16, 0],
-        [24, 8],
-      ],
-      [9 / 8, 9 / 8, 9 / 8],
-      [32, 0],
-      pixels,
-      width,
-      reg
-    )
-    : [];
+  const decorGeoms: THREE.BufferGeometry[] = [];
+  try {
+    if (includeDecor) {
+      decorGeoms.push(...createDecorCubes(
+        [0, 0, headHeight],
+        [8, 8, 8],
+        [
+          [8, 8],
+          [16, 8],
+          [0, 8],
+          [8, 0],
+          [16, 0],
+          [24, 8],
+        ],
+        [9 / 8, 9 / 8, 9 / 8],
+        [32, 0],
+        pixels,
+        width,
+        reg
+      ));
+    }
 
-  // All callers use the sticker's circular socket, including callers without
-  // explicit assembly settings. Zero diameter leaves the bottom closed.
-  const scale = opts.modelScale ?? 1;
-  if (scale !== 1) for (const geometry of [block, ...decorGeoms]) {
-    geometry.translate(0, 0, -headHeight).scale(scale, scale, scale).translate(0, 0, headHeight);
+    // All callers use the sticker's circular socket, including callers without
+    // explicit assembly settings. Zero diameter leaves the bottom closed.
+    const scale = opts.modelScale ?? 1;
+    if (scale !== 1) for (const geometry of [block, ...decorGeoms]) {
+      geometry.translate(0, 0, -headHeight).scale(scale, scale, scale).translate(0, 0, headHeight);
+    }
+    return { block, decorGeoms, cutters: assemblyCutters(0, [0, 0, headHeight], opts) };
+  } catch (error) {
+    block.dispose();
+    for (const geometry of decorGeoms) geometry.dispose();
+    throw error;
   }
-  return { block, decorGeoms, cutters: assemblyCutters(0, [0, 0, headHeight], opts) };
 }
 
 export interface TorsoBuildResult {
@@ -108,31 +125,38 @@ export function buildTorso(
     reg
   );
 
-  const decorGeoms = includeDecor
-    ? createDecorCubes(
-      position,
-      size,
-      [
-        [20, 20],
-        [28, 20],
-        [16, 20],
-        [20, 16],
-        [28, 16],
-        [32, 20],
-      ],
-      [4.5 / 4, 8.5 / 8, (size[2] + 0.5) / size[2]],
-      [0, 16],
-      pixels,
-      width,
-      reg
-    )
-    : [];
+  const decorGeoms: THREE.BufferGeometry[] = [];
+  try {
+    if (includeDecor) {
+      decorGeoms.push(...createDecorCubes(
+        position,
+        size,
+        [
+          [20, 20],
+          [28, 20],
+          [16, 20],
+          [20, 16],
+          [28, 16],
+          [32, 20],
+        ],
+        [4.5 / 4, 8.5 / 8, (size[2] + 0.5) / size[2]],
+        [0, 16],
+        pixels,
+        width,
+        reg
+      ));
+    }
 
-  if (cute) {
-    shapeCuteGeometry(block, true, false, opts.modelScale);
-    for (const geometry of decorGeoms) shapeCuteGeometry(geometry, true, true, opts.modelScale);
+    if (cute) {
+      shapeCuteGeometry(block, true, false, opts.modelScale);
+      for (const geometry of decorGeoms) shapeCuteGeometry(geometry, true, true, opts.modelScale);
+    }
+    return { block, decorGeoms, cutters: assemblyCutters(1, position, opts) };
+  } catch (error) {
+    block.dispose();
+    for (const geometry of decorGeoms) geometry.dispose();
+    throw error;
   }
-  return { block, decorGeoms, cutters: assemblyCutters(1, position, opts) };
 }
 
 // port of _limb_specs
@@ -267,83 +291,104 @@ export async function buildLimb(
   const settings = normalizeAssemblySettings(opts.assemblySettings, cute, modelScale);
   const split = isArm ? settings.splitArms : settings.splitLegs;
 
-  // Center the gap on the middle voxel seam. Moving it into either row
-  // leaves a thin strip of that row on the other half.
-  const upperSplit: CutterWithToken & { label: string; color: string } = {
-    geometry: boxAt([lx, ly, lz - 50], [100, 100, 100 + splitGap], 0),
-    visual: boxAt([lx, ly, lz], [18 * modelScale, 18 * modelScale, 2 * splitGap], 0),
-    token: CUT_TOKEN,
-    label: '拆分平面（上半）',
-    color: CUTTER_COLORS.split,
-  };
-  const lowerSplit: CutterWithToken & { label: string; color: string } = {
-    geometry: boxAt([lx, ly, lz + 50], [100, 100, 100 + splitGap], 0),
-    visual: boxAt([lx, ly, lz], [18 * modelScale, 18 * modelScale, 2 * splitGap], 0),
-    token: CUT_TOKEN,
-    label: '拆分平面（下半）',
-    color: CUTTER_COLORS.split,
-  };
+  const createdCutters: Array<CutterWithToken & { label: string; color: string }> = [];
+  let allDecor: THREE.BufferGeometry[] = [];
+  let upperGeom: THREE.BufferGeometry | null = null;
+  let lowerGeom: THREE.BufferGeometry | null = null;
+  let wholeGeom: THREE.BufferGeometry | null = null;
 
-  const partIndex = isArm ? (spec.isLeft ? 2 : 3) : (spec.isLeft ? 4 : 5);
-  const joint = ASSEMBLY_JOINTS.find(item => item.partIndex === partIndex)!;
-  const depth = settings.holeDepths[joint.id] / MODEL_MM_PER_UNIT;
-  const jointRadius = DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM / MODEL_MM_PER_UNIT / 2;
-  // Measure the same requested depth from each actual split face; do not count
-  // the cutter's outside extension or the scaled split gap as hole depth.
-  const makeJoint = (upper: boolean): CutterWithToken & { label: string; color: string } => {
-    const side = upper ? 1 : -1;
-    const surfaceZ = lz + side * splitGap / 2;
-    const outside = 0.3;
-    return {
-      geometry: cylinderZ([lx, ly, surfaceZ + side * (depth - outside) / 2], jointRadius, depth + outside),
-      token: CUT_TOKEN,
-      label: `${joint.label.replace(' · 每侧', '')}（${upper ? '上半' : '下半'}）`,
-      color: CUTTER_COLORS.joint,
-    };
-  };
-  const upperJoint = makeJoint(true);
-  const lowerJoint = makeJoint(false);
-  const connectorCutters = assemblyCutters(partIndex, spec.position, { ...opts, assemblySettings: settings });
-  const upperCutters = [upperSplit, upperJoint, ...connectorCutters];
-  // An adjustable shoulder socket can cross the split or move into the lower
-  // half. Apply the same finite cutters to both halves so the opening matches
-  // the sticker at every allowed position.
-  const lowerCutters = [lowerSplit, lowerJoint, ...(isArm ? connectorCutters : [])];
-
-  const allDecor = includeDecor
-    ? createDecorCubes(spec.position, spec.entitySize, spec.faceOffsets, spec.decorScale, spec.decorOffset, pixels, width, reg)
-    : [];
-  if (cute) for (const geometry of allDecor) shapeCuteGeometry(geometry, false, true, modelScale);
-
-  const build = async (cutters: CutterWithToken[]) => {
-    const block = createSolidBlock(spec.position, spec.entitySize, spec.faceOffsets, pixels, width, reg);
-    if (cute) shapeCuteGeometry(block, false, false, modelScale);
-    try {
-      // Both halves start from the complete outer solid. Filtering cubes by
-      // their centre drops portions of voxels that cross the split plane.
-      return await buildPartGeometry(block, allDecor, reg.tokens, cutters, settings.stickerAssemblyClearanceMm / MODEL_MM_PER_UNIT);
-    } finally {
-      block.dispose();
-    }
-  };
   try {
-    if (!split) {
-      for (const cutter of [upperSplit, lowerSplit, upperJoint, lowerJoint]) {
-        cutter.geometry.dispose();
-        cutter.visual?.dispose();
-      }
+    opts.signal?.throwIfAborted();
+    // Center the gap on the middle voxel seam. Moving it into either row
+    // leaves a thin strip of that row on the other half.
+    const upperSplit: CutterWithToken & { label: string; color: string } = {
+      geometry: boxAt([lx, ly, lz - 50], [100, 100, 100 + splitGap], 0),
+      visual: boxAt([lx, ly, lz], [18 * modelScale, 18 * modelScale, 2 * splitGap], 0),
+      token: CUT_TOKEN,
+      label: '拆分平面（上半）',
+      color: CUTTER_COLORS.split,
+    };
+    createdCutters.push(upperSplit);
+    const lowerSplit: CutterWithToken & { label: string; color: string } = {
+      geometry: boxAt([lx, ly, lz + 50], [100, 100, 100 + splitGap], 0),
+      visual: boxAt([lx, ly, lz], [18 * modelScale, 18 * modelScale, 2 * splitGap], 0),
+      token: CUT_TOKEN,
+      label: '拆分平面（下半）',
+      color: CUTTER_COLORS.split,
+    };
+    createdCutters.push(lowerSplit);
+
+    const partIndex = isArm ? (spec.isLeft ? 2 : 3) : (spec.isLeft ? 4 : 5);
+    const joint = ASSEMBLY_JOINTS.find(item => item.partIndex === partIndex)!;
+    const depth = settings.holeDepths[joint.id] / MODEL_MM_PER_UNIT;
+    const jointRadius = DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM / MODEL_MM_PER_UNIT / 2;
+    // Measure the same requested depth from each actual split face; do not count
+    // the cutter's outside extension or the scaled split gap as hole depth.
+    const makeJoint = (upper: boolean): CutterWithToken & { label: string; color: string } => {
+      const side = upper ? 1 : -1;
+      const surfaceZ = lz + side * splitGap / 2;
+      const outside = 0.3;
       return {
-        halves: [{ name: spec.name, geometry: await build(connectorCutters) }],
+        geometry: cylinderZ([lx, ly, surfaceZ + side * (depth - outside) / 2], jointRadius, depth + outside),
+        token: CUT_TOKEN,
+        label: `${joint.label.replace(' · 每侧', '')}（${upper ? '上半' : '下半'}）`,
+        color: CUTTER_COLORS.joint,
+      };
+    };
+    const upperJoint = makeJoint(true);
+    createdCutters.push(upperJoint);
+    const lowerJoint = makeJoint(false);
+    createdCutters.push(lowerJoint);
+    const connectorCutters = assemblyCutters(partIndex, spec.position, { ...opts, assemblySettings: settings });
+    createdCutters.push(...connectorCutters);
+    const upperCutters = [upperSplit, upperJoint, ...connectorCutters];
+    // An adjustable shoulder socket can cross the split or move into the lower
+    // half. Apply the same finite cutters to both halves so the opening matches
+    // the sticker at every allowed position.
+    const lowerCutters = [lowerSplit, lowerJoint, ...(isArm ? connectorCutters : [])];
+
+    allDecor = includeDecor
+      ? createDecorCubes(spec.position, spec.entitySize, spec.faceOffsets, spec.decorScale, spec.decorOffset, pixels, width, reg)
+      : [];
+    if (cute) for (const geometry of allDecor) shapeCuteGeometry(geometry, false, true, modelScale);
+
+    const build = async (cutters: CutterWithToken[]) => {
+      opts.signal?.throwIfAborted();
+      const block = createSolidBlock(spec.position, spec.entitySize, spec.faceOffsets, pixels, width, reg);
+      if (cute) shapeCuteGeometry(block, false, false, modelScale);
+      try {
+        // Both halves start from the complete outer solid. Filtering cubes by
+        // their centre drops portions of voxels that cross the split plane.
+        return await buildPartGeometry(block, allDecor, reg.tokens, cutters, settings.stickerAssemblyClearanceMm / MODEL_MM_PER_UNIT, opts.signal);
+      } finally {
+        block.dispose();
+      }
+    };
+
+    if (!split) {
+      disposeCutterList([upperSplit, lowerSplit, upperJoint, lowerJoint]);
+      wholeGeom = await build(connectorCutters);
+      return {
+        halves: [{ name: spec.name, geometry: wholeGeom }],
         cutters: connectorCutters,
       };
     }
+    upperGeom = await build(upperCutters);
+    await yieldToEventLoop(opts.signal);
+    lowerGeom = await build(lowerCutters);
     return {
       halves: [
-        { name: spec.name + '_upper', geometry: await build(upperCutters) },
-        { name: spec.name + '_lower', geometry: await build(lowerCutters) },
+        { name: spec.name + '_upper', geometry: upperGeom },
+        { name: spec.name + '_lower', geometry: lowerGeom },
       ],
       cutters: [upperSplit, lowerSplit, upperJoint, lowerJoint, ...connectorCutters],
     };
+  } catch (error) {
+    wholeGeom?.dispose();
+    upperGeom?.dispose();
+    lowerGeom?.dispose();
+    disposeCutterList(createdCutters);
+    throw error;
   } finally {
     for (const geometry of allDecor) geometry.dispose();
   }
@@ -357,7 +402,8 @@ export interface ConnectorBuildResult {
 /**
  * Port of mc_model.create_connector: builds short/long connector clip.
  */
-export async function buildConnector(short = true, location: Vec3 = [0, 0, 0]): Promise<ConnectorBuildResult> {
+export async function buildConnector(short = true, location: Vec3 = [0, 0, 0], signal?: AbortSignal): Promise<ConnectorBuildResult> {
+  signal?.throwIfAborted();
   const sphereOffset = 1.0;
   const sphereRadius = 1.33;
   const rectangleWidth = 1.25;
@@ -366,6 +412,7 @@ export async function buildConnector(short = true, location: Vec3 = [0, 0, 0]): 
   // Connectors have no matching sticker faces.
   const tokens = [{ color: WHITE, opacity: 1, stickerCovered: false }];
   const buildHalfMesh = async (halfLoc: Vec3) => {
+    signal?.throwIfAborted();
     const boxGeom = boxAt(halfLoc, [rectangleWidth, rectangleHeight, rectangleWidth], 0);
     const sphereGeom = sphere(
       [halfLoc[0], halfLoc[1] - sphereOffset, halfLoc[2]],
@@ -391,9 +438,12 @@ export async function buildConnector(short = true, location: Vec3 = [0, 0, 0]): 
     ];
 
     try {
-      const geometry = await buildPartGeometry(boxGeom, [sphereGeom], tokens, halfCutters);
+      const geometry = await buildPartGeometry(boxGeom, [sphereGeom], tokens, halfCutters, 0, signal);
       if (!geometry) throw new Error('连接件布尔结果为空');
       return { geometry, cutters: halfCutters };
+    } catch (error) {
+      disposeCutterList(halfCutters);
+      throw error;
     } finally {
       boxGeom.dispose();
       sphereGeom.dispose();
@@ -412,7 +462,15 @@ export async function buildConnector(short = true, location: Vec3 = [0, 0, 0]): 
   ];
 
   const right = await buildHalfMesh(rightHalfLoc);
-  const left = await buildHalfMesh(leftHalfLoc);
+  let left: Awaited<ReturnType<typeof buildHalfMesh>>;
+  try {
+    await yieldToEventLoop(signal);
+    left = await buildHalfMesh(leftHalfLoc);
+  } catch (error) {
+    right.geometry.dispose();
+    disposeCutterList(right.cutters);
+    throw error;
+  }
 
   const angle = (145 * Math.PI) / 180;
   left.geometry.rotateZ(angle);
@@ -422,8 +480,12 @@ export async function buildConnector(short = true, location: Vec3 = [0, 0, 0]): 
 
   let finalGeom: THREE.BufferGeometry | null;
   try {
-    finalGeom = await buildPartGeometry(right.geometry, [left.geometry], tokens, []);
+    await yieldToEventLoop(signal);
+    finalGeom = await buildPartGeometry(right.geometry, [left.geometry], tokens, [], 0, signal);
     if (!finalGeom) throw new Error('连接件合并结果为空');
+  } catch (error) {
+    disposeCutterList([...right.cutters, ...left.cutters]);
+    throw error;
   } finally {
     right.geometry.dispose();
     left.geometry.dispose();

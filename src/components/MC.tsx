@@ -9,6 +9,9 @@ import { EditorLighting } from './EditorLighting';
 import { createVoxelGeometry } from '../utils/voxelGeometry';
 import { computeStandardWalkPose, STANDARD_SHOULDER_PIVOT_OFFSET } from '../utils/mcWalkPose';
 import { useCanvasContextHandlers } from '../hooks/useCanvasContextHandlers';
+import { drawNormalizedSkinToCanvas, isLegacySkinDimensions } from '../utils/skin64';
+
+const activeTextureUrlCounts = new Map<string, number>();
 
 const CUTE_BODY_WIDTH = 8;
 const CUTE_BODY_HEIGHT = 8;
@@ -71,13 +74,17 @@ function uvTo3d(imageData: ImageData | null, pos: Pos, targetBoxHeight?: number)
                 const readX = x_flip ? faceWidth - 1 - x : x;
                 const readY = y_flip ? faceHeight - 1 - sampledY : sampledY;
 
-                const index = ((startY + readY) * width + (startX + readX)) * 4;
+                const px = startX + readX;
+                const py = startY + readY;
+                if (px < 0 || px >= width || py < 0 || py >= imageData.height) continue;
+
+                const index = (py * width + px) * 4;
                 const r = data[index];
                 const g = data[index + 1];
                 const b = data[index + 2];
                 const a = data[index + 3];
 
-                if (a < 255) continue;
+                if (a === undefined || a < 255) continue;
 
                 pixels.push({
                     ...(face === 'front' ? { z: box_depth / 2, x: x - box_width / 2 + 1, y: box_height / 2 - y }
@@ -474,8 +481,7 @@ type RayHitLike = {
 
 const SKIN_ALPHA_TEST_CUTOFF = 128;
 
-function readSourceRgbaData(texture: THREE.Texture): { data: Uint8ClampedArray; width: number; height: number } | null {
-    const img = texture.image as SkinTextureSource | undefined;
+function readImageRgbaData(img: SkinTextureSource | undefined): { data: Uint8ClampedArray; width: number; height: number } | null {
     if (!img) return null;
     if (typeof img.getContext === 'function') {
         const width = img.width || 64;
@@ -496,6 +502,55 @@ function readSourceRgbaData(texture: THREE.Texture): { data: Uint8ClampedArray; 
     return null;
 }
 
+function createNormalizedSkinTexture(texture: THREE.Texture): THREE.Texture {
+    const img = texture.image as (SkinImageSource & { complete?: boolean }) | undefined;
+    if (img && img.complete !== false && isLegacySkinDimensions(img.width, img.height)) {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.width;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+            drawNormalizedSkinToCanvas(ctx, img, img.width);
+            const upgraded = new THREE.CanvasTexture(canvas);
+            upgraded.magFilter = THREE.NearestFilter;
+            upgraded.minFilter = THREE.NearestFilter;
+            upgraded.colorSpace = THREE.SRGBColorSpace;
+            upgraded.needsUpdate = true;
+            return upgraded;
+        }
+    }
+    const copy = texture.clone();
+    copy.magFilter = THREE.NearestFilter;
+    copy.minFilter = THREE.NearestFilter;
+    copy.colorSpace = THREE.SRGBColorSpace;
+    copy.needsUpdate = true;
+    return copy;
+}
+
+function readSkinImageData(img: (SkinImageSource & { complete?: boolean }) | undefined, applyVoxelConsistency: boolean): ImageData | null {
+    if (!img || img.complete === false || img.width <= 0) return null;
+    if (!applyVoxelConsistency) {
+        const direct = readImageRgbaData(img as SkinTextureSource);
+        if (direct && direct.width === 64 && direct.height === 64) {
+            return { data: direct.data, width: direct.width, height: direct.height } as ImageData;
+        }
+    }
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = 64;
+    tempCanvas.height = 64;
+    const ctx = tempCanvas.getContext('2d');
+    if (!ctx) return null;
+    if (img.width === 64 && img.height === 64) {
+        ctx.drawImage(img, 0, 0);
+    } else {
+        drawNormalizedSkinToCanvas(ctx, img, 64);
+    }
+    if (applyVoxelConsistency) {
+        ensureSkinVoxelModeConsistency(tempCanvas);
+    }
+    return ctx.getImageData(0, 0, 64, 64);
+}
+
 function isObjectVisibleInTree(object: THREE.Object3D | null | undefined, stopAt: THREE.Object3D | null): boolean {
     let current: THREE.Object3D | null | undefined = object;
     while (current) {
@@ -506,23 +561,41 @@ function isObjectVisibleInTree(object: THREE.Object3D | null | undefined, stopAt
     return true;
 }
 
-export function MinecraftCharacter({ textureUrl, texture, mode = 'voxel', action = 'idle', fbxUrl, visibleParts = {}, showOverlay = true, updateTrigger = 0, showEdges = false, litMaterials = false, unifiedArms = false, onPaint, onHover, onHoverEnd, onPick, onPickHover }: { textureUrl?: string, texture?: THREE.Texture, mode?: 'voxel' | 'plane' | 'cute', action?: 'idle' | 'walk' | 'walking' | 'dance', fbxUrl?: string, visibleParts?: VisibleParts, showOverlay?: boolean, updateTrigger?: number, showEdges?: boolean, litMaterials?: boolean, unifiedArms?: boolean, onPaint?: (x: number, y: number) => void, onHover?: (x: number, y: number) => void, onHoverEnd?: () => void, onPick?: (x: number, y: number, isOverlay: boolean) => void, onPickHover?: (x: number, y: number, isOverlay: boolean) => void }) {
+export function MinecraftCharacter({ textureUrl, texture, mode = 'voxel', action = 'idle', fbxUrl, visibleParts = {}, showOverlay = true, updateTrigger = 0, showEdges = false, litMaterials = false, unifiedArms = false, modelType, onPaint, onHover, onHoverEnd, onPick, onPickHover }: { textureUrl?: string, texture?: THREE.Texture, mode?: 'voxel' | 'plane' | 'cute', action?: 'idle' | 'walk' | 'walking' | 'dance', fbxUrl?: string, visibleParts?: VisibleParts, showOverlay?: boolean, updateTrigger?: number, showEdges?: boolean, litMaterials?: boolean, unifiedArms?: boolean, modelType?: 'steve' | 'alex', onPaint?: (x: number, y: number) => void, onHover?: (x: number, y: number) => void, onHoverEnd?: () => void, onPick?: (x: number, y: number, isOverlay: boolean) => void, onPickHover?: (x: number, y: number, isOverlay: boolean) => void }) {
     if (texture) {
-        return <MinecraftCharacterInner texture={texture} mode={mode} action={action} fbxUrl={fbxUrl} visibleParts={visibleParts} showOverlay={showOverlay} updateTrigger={updateTrigger} showEdges={showEdges} litMaterials={litMaterials} unifiedArms={unifiedArms} onPaint={onPaint} onHover={onHover} onHoverEnd={onHoverEnd} onPick={onPick} onPickHover={onPickHover} />
+        return <MinecraftCharacterInner texture={texture} mode={mode} action={action} fbxUrl={fbxUrl} visibleParts={visibleParts} showOverlay={showOverlay} updateTrigger={updateTrigger} showEdges={showEdges} litMaterials={litMaterials} unifiedArms={unifiedArms} modelType={modelType} onPaint={onPaint} onHover={onHover} onHoverEnd={onHoverEnd} onPick={onPick} onPickHover={onPickHover} />
     }
     if (!textureUrl) return null
-    return <MinecraftCharacterWithUrl textureUrl={textureUrl} mode={mode} action={action} fbxUrl={fbxUrl} visibleParts={visibleParts} showOverlay={showOverlay} showEdges={showEdges} litMaterials={litMaterials} unifiedArms={unifiedArms} onPaint={onPaint} onHover={onHover} onHoverEnd={onHoverEnd} onPick={onPick} onPickHover={onPickHover} />
+    return <MinecraftCharacterWithUrl textureUrl={textureUrl} mode={mode} action={action} fbxUrl={fbxUrl} visibleParts={visibleParts} showOverlay={showOverlay} showEdges={showEdges} litMaterials={litMaterials} unifiedArms={unifiedArms} modelType={modelType} onPaint={onPaint} onHover={onHover} onHoverEnd={onHoverEnd} onPick={onPick} onPickHover={onPickHover} />
 }
 
-function MinecraftCharacterWithUrl({ textureUrl, mode, action, fbxUrl, visibleParts, showOverlay = true, showEdges = false, litMaterials = false, unifiedArms = false, onPaint, onHover, onHoverEnd, onPick, onPickHover }: { textureUrl: string, mode: 'voxel' | 'plane' | 'cute', action: 'idle' | 'walk' | 'walking' | 'dance', fbxUrl?: string, visibleParts: VisibleParts, showOverlay?: boolean, showEdges?: boolean, litMaterials?: boolean, unifiedArms?: boolean, onPaint?: (x: number, y: number) => void, onHover?: (x: number, y: number) => void, onHoverEnd?: () => void, onPick?: (x: number, y: number, isOverlay: boolean) => void, onPickHover?: (x: number, y: number, isOverlay: boolean) => void }) {
+function MinecraftCharacterWithUrl({ textureUrl, mode, action, fbxUrl, visibleParts, showOverlay = true, showEdges = false, litMaterials = false, unifiedArms = false, modelType, onPaint, onHover, onHoverEnd, onPick, onPickHover }: { textureUrl: string, mode: 'voxel' | 'plane' | 'cute', action: 'idle' | 'walk' | 'walking' | 'dance', fbxUrl?: string, visibleParts: VisibleParts, showOverlay?: boolean, showEdges?: boolean, litMaterials?: boolean, unifiedArms?: boolean, modelType?: 'steve' | 'alex', onPaint?: (x: number, y: number) => void, onHover?: (x: number, y: number) => void, onHoverEnd?: () => void, onPick?: (x: number, y: number, isOverlay: boolean) => void, onPickHover?: (x: number, y: number, isOverlay: boolean) => void }) {
     const loadedTexture = useTexture(textureUrl);
-    return <MinecraftCharacterInner texture={loadedTexture} mode={mode} action={action} fbxUrl={fbxUrl} visibleParts={visibleParts} showOverlay={showOverlay} showEdges={showEdges} litMaterials={litMaterials} unifiedArms={unifiedArms} onPaint={onPaint} onHover={onHover} onHoverEnd={onHoverEnd} onPick={onPick} onPickHover={onPickHover} />
+    useEffect(() => {
+        activeTextureUrlCounts.set(textureUrl, (activeTextureUrlCounts.get(textureUrl) ?? 0) + 1);
+        return () => {
+            const remaining = (activeTextureUrlCounts.get(textureUrl) ?? 1) - 1;
+            if (remaining <= 0) {
+                activeTextureUrlCounts.delete(textureUrl);
+                if (typeof useTexture.clear === 'function') {
+                    useTexture.clear(textureUrl);
+                }
+            } else {
+                activeTextureUrlCounts.set(textureUrl, remaining);
+            }
+        };
+    }, [textureUrl]);
+    return <MinecraftCharacterInner texture={loadedTexture} mode={mode} action={action} fbxUrl={fbxUrl} visibleParts={visibleParts} showOverlay={showOverlay} showEdges={showEdges} litMaterials={litMaterials} unifiedArms={unifiedArms} modelType={modelType} onPaint={onPaint} onHover={onHover} onHoverEnd={onHoverEnd} onPick={onPick} onPickHover={onPickHover} />
 }
 
-export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idle', fbxUrl, visibleParts = {}, showOverlay = true, updateTrigger = 0, showEdges = false, litMaterials = false, unifiedArms = false, onPaint, onHover, onHoverEnd, onPick, onPickHover }: { texture: THREE.Texture, mode?: 'voxel' | 'plane' | 'cute', action?: 'idle' | 'walk' | 'walking' | 'dance', fbxUrl?: string, visibleParts?: VisibleParts, showOverlay?: boolean, updateTrigger?: number, showEdges?: boolean, litMaterials?: boolean, unifiedArms?: boolean, onPaint?: (x: number, y: number) => void, onHover?: (x: number, y: number) => void, onHoverEnd?: () => void, onPick?: (x: number, y: number, isOverlay: boolean) => void, onPickHover?: (x: number, y: number, isOverlay: boolean) => void }) {
+export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idle', fbxUrl, visibleParts = {}, showOverlay = true, updateTrigger = 0, showEdges = false, litMaterials = false, unifiedArms = false, modelType, onPaint, onHover, onHoverEnd, onPick, onPickHover }: { texture: THREE.Texture, mode?: 'voxel' | 'plane' | 'cute', action?: 'idle' | 'walk' | 'walking' | 'dance', fbxUrl?: string, visibleParts?: VisibleParts, showOverlay?: boolean, updateTrigger?: number, showEdges?: boolean, litMaterials?: boolean, unifiedArms?: boolean, modelType?: 'steve' | 'alex', onPaint?: (x: number, y: number) => void, onHover?: (x: number, y: number) => void, onHoverEnd?: () => void, onPick?: (x: number, y: number, isOverlay: boolean) => void, onPickHover?: (x: number, y: number, isOverlay: boolean) => void }) {
     const isCute = mode === 'cute';
     const useUnifiedArms = unifiedArms && mode === 'plane' && action !== 'dance';
     const armSegmentHeight = useUnifiedArms ? 12 : isCute ? 4 : 6;
+
+    // 2. 纹理处理 (normalize legacy 64x32 skins and configure crisp nearest-neighbor sampling)
+    const processedTexture = useMemo(() => createNormalizedSkinTexture(texture), [texture]);
+    useEffect(() => () => processedTexture.dispose(), [processedTexture]);
 
     // Refs
     const characterRef = useRef<THREE.Group>(null);
@@ -615,7 +688,8 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
             hits = [e];
         }
 
-        const source = readSourceRgbaData(texture);
+        const source = readImageRgbaData(processedTexture.image as SkinTextureSource | undefined)
+            ?? readImageRgbaData(texture.image as SkinTextureSource | undefined);
 
         for (const hit of hits) {
             const meta = hit.object?.userData as { skinPart?: CharacterPart; isOverlay?: boolean; cell?: unknown } | undefined;
@@ -716,22 +790,15 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
         } : {}),
     });
 
-    // 2. 纹理和身型处理 (Steve or Alex)
-    const processedTexture = useMemo(() => {
-        const copy = texture.clone();
-        copy.magFilter = THREE.NearestFilter;
-        copy.minFilter = THREE.NearestFilter;
-        copy.colorSpace = THREE.SRGBColorSpace;
-        copy.needsUpdate = true;
-        return copy;
-    }, [texture]);
-    useEffect(() => () => processedTexture.dispose(), [processedTexture]);
+    // 身型处理 (Steve or Alex)
+    const nonPlaneUpdateTrigger = mode === 'plane' ? 0 : updateTrigger;
 
     const isAlex = useMemo(() => {
-        // The editor mutates the canvas pixels in place, so its revision is an input.
-        void updateTrigger;
-        return texture.image ? isSlim(texture.image as SkinImageSource) : true;
-    }, [texture, updateTrigger]);
+        if (modelType !== undefined) return modelType === 'alex';
+        // In plane mode, skip repeated isSlim canvas readbacks on hover/paint ticks.
+        void nonPlaneUpdateTrigger;
+        return processedTexture.image ? isSlim(processedTexture.image as SkinImageSource) : true;
+    }, [modelType, processedTexture, nonPlaneUpdateTrigger]);
 
     const slimDanceArms = isAlex && action === 'dance';
 
@@ -777,19 +844,16 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
     }, [armConfig, useUnifiedArms]);
 
     const rawImageData = useMemo(() => {
+        if (mode === 'plane') return null;
         // Re-read pixels when the editor updates the existing canvas.
-        void updateTrigger;
-        const img = processedTexture.image as SkinImageSource & { complete?: boolean };
-        if (!img || img.complete === false || img.width <= 0) return null;
-        const tempCanvas = document.createElement('canvas');
-        tempCanvas.width = img.width;
-        tempCanvas.height = img.height;
-        const ctx = tempCanvas.getContext('2d');
-        if (!ctx) return null;
-        ctx.drawImage(img, 0, 0);
-        ensureSkinVoxelModeConsistency(tempCanvas);
-        return ctx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
-    }, [processedTexture, updateTrigger]);
+        void nonPlaneUpdateTrigger;
+        return readSkinImageData(processedTexture.image as (SkinImageSource & { complete?: boolean }) | undefined, true);
+    }, [mode, processedTexture, nonPlaneUpdateTrigger]);
+
+    const planeCapImageData = useMemo(() => {
+        if (mode !== 'plane') return null;
+        return readSkinImageData(processedTexture.image as (SkinImageSource & { complete?: boolean }) | undefined, false);
+    }, [mode, processedTexture]);
 
     const mats = useMemo(() => {
         const createMat = (map: Pos, missing?: Partial<Record<FaceName, number>>) => {
@@ -798,10 +862,11 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
             }
             return createFaceMaterials(processedTexture, 64, map, missing, litMaterials);
         };
-        const leftArmSection = sampleLimbSectionColor(rawImageData, uvMaps.leftArm, uvMaps.leftArmLow);
-        const rightArmSection = sampleLimbSectionColor(rawImageData, uvMaps.rightArm, uvMaps.rightArmLow);
-        const leftLegSection = sampleLimbSectionColor(rawImageData, uvMaps.leftLeg, uvMaps.leftLegLow);
-        const rightLegSection = sampleLimbSectionColor(rawImageData, uvMaps.rightLeg, uvMaps.rightLegLow);
+        const sectionImageData = mode === 'plane' ? planeCapImageData : rawImageData;
+        const leftArmSection = sampleLimbSectionColor(sectionImageData, uvMaps.leftArm, uvMaps.leftArmLow);
+        const rightArmSection = sampleLimbSectionColor(sectionImageData, uvMaps.rightArm, uvMaps.rightArmLow);
+        const leftLegSection = sampleLimbSectionColor(sectionImageData, uvMaps.leftLeg, uvMaps.leftLegLow);
+        const rightLegSection = sampleLimbSectionColor(sectionImageData, uvMaps.rightLeg, uvMaps.rightLegLow);
 
         return {
             head: createMat(uvMaps.head),
@@ -826,7 +891,7 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
             rightLegOverlay: createMat(shiftpos(uvMaps.rightLeg, 0, 16)),
             rightLegLowOverlay: createMat(shiftpos(uvMaps.rightLegLow, 0, 16))
         };
-    }, [processedTexture, rawImageData, uvMaps, isCute, litMaterials]);
+    }, [mode, processedTexture, rawImageData, planeCapImageData, uvMaps, isCute, litMaterials]);
 
     const voxels = useMemo(() => {
         // Plane mode does not render voxel groups. Creating hundreds of meshes and
@@ -1348,7 +1413,7 @@ export function MinecraftCharacterInner({ texture, mode = 'voxel', action = 'idl
     );
 }
 
-export function MC({ textureUrl, texture, mode = 'voxel', action = 'idle', visibleParts = {}, showOverlay = true, updateTrigger = 0, showEdges = false, litMaterials = false, unifiedArms = false, onPaint, onPaintEnd, onHover, onHoverEnd, onPick, onPickHover, flatLighting = false }: { textureUrl?: string, texture?: THREE.Texture, mode?: 'voxel' | 'plane' | 'cute', action?: 'idle' | 'walk' | 'walking' | 'dance', visibleParts?: VisibleParts, showOverlay?: boolean, updateTrigger?: number, showEdges?: boolean, litMaterials?: boolean, unifiedArms?: boolean, onPaint?: (x: number, y: number) => void, onPaintEnd?: () => void, onHover?: (x: number, y: number) => void, onHoverEnd?: () => void, onPick?: (x: number, y: number, isOverlay: boolean) => void, onPickHover?: (x: number, y: number, isOverlay: boolean) => void, flatLighting?: boolean }) {
+export function MC({ textureUrl, texture, mode = 'voxel', action = 'idle', visibleParts = {}, showOverlay = true, updateTrigger = 0, showEdges = false, litMaterials = false, unifiedArms = false, modelType, onPaint, onPaintEnd, onHover, onHoverEnd, onPick, onPickHover, flatLighting = false }: { textureUrl?: string, texture?: THREE.Texture, mode?: 'voxel' | 'plane' | 'cute', action?: 'idle' | 'walk' | 'walking' | 'dance', visibleParts?: VisibleParts, showOverlay?: boolean, updateTrigger?: number, showEdges?: boolean, litMaterials?: boolean, unifiedArms?: boolean, modelType?: 'steve' | 'alex', onPaint?: (x: number, y: number) => void, onPaintEnd?: () => void, onHover?: (x: number, y: number) => void, onHoverEnd?: () => void, onPick?: (x: number, y: number, isOverlay: boolean) => void, onPickHover?: (x: number, y: number, isOverlay: boolean) => void, flatLighting?: boolean }) {
     const isPaintingRef = useRef(false);
     const controlsRef = useRef<OrbitControlsInstance>(null);
     const handleCanvasCreated = useCanvasContextHandlers();
@@ -1398,6 +1463,7 @@ export function MC({ textureUrl, texture, mode = 'voxel', action = 'idle', visib
                         showEdges={showEdges}
                         litMaterials={litMaterials}
                         unifiedArms={unifiedArms}
+                        modelType={modelType}
                         onPaint={onPaint ? (x, y) => {
                             if (!isPaintingRef.current) {
                                 isPaintingRef.current = true;

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Icon } from '@iconify/react'
 import type { ForumComment } from './types'
 import type { LangData } from '../../constants/lang'
@@ -7,19 +7,31 @@ import { SkinAvatarImage } from '../../components/SkinAvatarImage'
 interface CommentNodeProps {
     comment: ForumComment
     current: LangData
-    onReply: (parentCommentId: string, replyText: string) => void
+    onReply: (parentCommentId: string, replyText: string) => Promise<boolean>
 }
 
 export function CommentNode({ comment, current, onReply }: CommentNodeProps) {
     const [isReplying, setIsReplying] = useState(false)
     const [replyValue, setReplyValue] = useState('')
+    const [isSubmitting, setIsSubmitting] = useState(false)
+    const submittingRef = useRef(false)
 
-    const handleSubmitReply = (e: React.FormEvent) => {
+    const handleSubmitReply = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!replyValue.trim()) return
-        onReply(comment.id, replyValue.trim())
-        setReplyValue('')
-        setIsReplying(false)
+        const trimmed = replyValue.trim()
+        if (comment.canReply === false || !trimmed || submittingRef.current) return
+        submittingRef.current = true
+        setIsSubmitting(true)
+        try {
+            const ok = await onReply(comment.id, trimmed)
+            if (ok) {
+                setReplyValue('')
+                setIsReplying(false)
+            }
+        } finally {
+            submittingRef.current = false
+            setIsSubmitting(false)
+        }
     }
 
     return (
@@ -55,37 +67,44 @@ export function CommentNode({ comment, current, onReply }: CommentNodeProps) {
                     </p>
 
                     {/* Actions */}
-                    <div className="flex items-center gap-4 mt-1">
+                    {comment.canReply === false ? (
+                        <p className={`mt-1 text-[11px] text-white/70 ${current.fontClass}`}>{current.figureForum.replyLimit}</p>
+                    ) : (
                         <button
+                            type="button"
                             onClick={() => setIsReplying(!isReplying)}
-                            className={`text-[10px] text-white/40 hover:text-[#5cff5c] transition-colors border-none bg-transparent cursor-pointer flex items-center gap-1 ${current.fontClass}`}
+                            className={`mt-1 self-start text-[10px] text-white/40 hover:text-[#5cff5c] transition-colors border-none bg-transparent cursor-pointer flex items-center gap-1 ${current.fontClass}`}
                         >
                             <Icon icon="pixelarticons:reply" className="text-xs" />
                             <span>Reply</span>
                         </button>
-                    </div>
+                    )}
 
                     {/* Inline Reply Form */}
-                    {isReplying && (
+                    {comment.canReply !== false && isReplying && (
                         <form onSubmit={handleSubmitReply} className="flex gap-2 mt-2 max-w-md animate-in fade-in duration-200">
                             <input
                                 type="text"
                                 placeholder="Write a reply..."
-                                className={`bg-black/60 border border-white/15 p-1.5 text-xs text-white focus:outline-none focus:border-[#3c8527] flex-1 ${current.fontClass}`}
+                                maxLength={2000}
+                                disabled={isSubmitting}
+                                className={`bg-black/60 border border-white/15 p-1.5 text-xs text-white focus:outline-none focus:border-[#3c8527] flex-1 disabled:opacity-50 ${current.fontClass}`}
                                 value={replyValue}
                                 onChange={e => setReplyValue(e.target.value)}
                                 autoFocus
                             />
                             <button
                                 type="submit"
-                                className={`px-3 py-1 bg-[#3c8527] hover:bg-[#4ea632] text-white border-none text-[10px] font-semibold cursor-pointer ${current.fontClass}`}
+                                disabled={isSubmitting || !replyValue.trim()}
+                                className={`px-3 py-1 bg-[#3c8527] hover:bg-[#4ea632] disabled:opacity-50 text-white border-none text-[10px] font-semibold cursor-pointer ${current.fontClass}`}
                             >
                                 Reply
                             </button>
                             <button
                                 type="button"
+                                disabled={isSubmitting}
                                 onClick={() => setIsReplying(false)}
-                                className={`px-2 py-1 bg-white/5 hover:bg-white/10 text-white/60 hover:text-white border border-white/10 text-[10px] font-semibold cursor-pointer ${current.fontClass}`}
+                                className={`px-2 py-1 bg-white/5 hover:bg-white/10 disabled:opacity-50 text-white/60 hover:text-white border border-white/10 text-[10px] font-semibold cursor-pointer ${current.fontClass}`}
                             >
                                 Cancel
                             </button>

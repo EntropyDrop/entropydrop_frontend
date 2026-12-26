@@ -60,7 +60,21 @@ async function withPage(options, check) {
     const generation = deferred();
     const ids = ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg', 'shortConnector', 'longConnector'];
     let session = options.guest ? null : 'account-a';
+    let userLoading = options.userLoading === true;
+    let termsAgreed = options.termsAgreed ?? true;
     const listeners = new Set();
+    const userListeners = new Set();
+    const getUserSnapshot = () => {
+        if (!session || userLoading) return null;
+        return { id: session, is_pro: options.isPro === true, terms_agreed: termsAgreed };
+    };
+    let cachedUserSnapshot = getUserSnapshot();
+    let cachedStateSnapshot = { user: cachedUserSnapshot, isLoading: userLoading };
+    const notifyUser = () => {
+        cachedUserSnapshot = getUserSnapshot();
+        cachedStateSnapshot = { user: cachedUserSnapshot, isLoading: userLoading };
+        userListeners.forEach(listener => listener());
+    };
     const server = { stockStatus: 200, stock: [{ model_type: 'Cute DIY Kit', price: 40 }], ...options.server };
     const defaultSource = { id: 'fixture-skin', name: 'Fixture skin', publisher: 'Maker', publisherId: 'maker-1', parentId: '', publicLicense: 'CC BY-NC 4.0', isPublic: true };
     const location = { search: options.search || '', state: options.empty ? null : { textureUrl: 'data:image/png;base64,test', source: options.source === undefined ? defaultSource : options.source } };
@@ -117,7 +131,7 @@ async function withPage(options, check) {
             if (name.endsWith('/utils/authClient')) return { waitForAuthReady: async () => {} };
             if (name.endsWith('/utils/authSession')) return { getAuthSessionKey: () => session };
             if (name.endsWith('/hooks/useAuthSession')) return { useAuthSession: () => React.useSyncExternalStore(listener => { listeners.add(listener); return () => listeners.delete(listener); }, () => session) };
-            if (name.endsWith('/hooks/useCurrentUser')) return { useCurrentUser: () => ({ user: options.guest ? null : { id: session, is_pro: options.isPro === true } }) };
+            if (name.endsWith('/hooks/useCurrentUser')) return { useCurrentUser: () => React.useSyncExternalStore(listener => { userListeners.add(listener); return () => userListeners.delete(listener); }, () => cachedStateSnapshot) };
             if (name.endsWith('/utils/api')) return {
                 apiResponseJson: response => response.json(),
                 apiFetch: async (url, init = {}) => {
@@ -173,7 +187,12 @@ async function withPage(options, check) {
             finish: () => React.act(async () => generation.resolve()), resolve: pending => React.act(async () => pending.resolve()),
             cancel: () => click(button(current.modal.cancel)),
             confirmDownload: () => click(button(current.figurePrint.continueDownload)),
-            switchAccount: account => React.act(async () => { session = account; listeners.forEach(listener => listener()); }),
+            switchAccount: account => React.act(async () => { session = account; notifyUser(); listeners.forEach(listener => listener()); }),
+            setUserState: ({ loading, terms }) => React.act(async () => {
+                if (loading !== undefined) userLoading = loading;
+                if (terms !== undefined) termsAgreed = terms;
+                notifyUser();
+            }),
             replaceSource: async () => { location.state = { textureUrl: 'data:image/png;base64,replacement', source: { ...defaultSource, id: 'replacement-skin' } }; await render(); },
             navigate: async (search, state = null) => { location.search = search; location.state = state; await render(); },
             remount: async () => { await React.act(() => root.unmount()); root = createRoot(node); await render(); },
@@ -657,7 +676,7 @@ for (const lang of ['zh', 'en']) {
             await env.confirmDownload();
             assert.equal(env.modal(), null);
             assert.equal(env.downloads.length, 2);
-            assert.deepEqual(env.stored, [[env.noticeDismissedKey, env.tosVersion]]);
+            assert.deepEqual(env.stored, [[`${env.noticeDismissedKey}:account-a`, env.tosVersion]]);
 
             // Remaining formats (STL, PNG, SVG) download immediately with no dialog.
             for (const button of buttons.slice(2)) {
@@ -679,6 +698,49 @@ for (const lang of ['zh', 'en']) {
         });
     });
 }
+test('FE-STU-1: download notice dismissal is scoped per account and downloads wait for confirmed terms_agreed === true', async () => {
+    // 1) Account A dismissing the notice does not bypass the notice for Account B on the same browser.
+    await withPage({}, async env => {
+        await env.finish();
+        const buttons = downloadButtons(env.node);
+        await env.click(buttons[0]);
+        const dialogA = env.modal();
+        assert.ok(dialogA);
+        await env.click(dialogA.querySelector('input[type="checkbox"]'));
+        await env.confirmDownload();
+        assert.equal(env.downloads.length, 1);
+        assert.deepEqual(env.stored, [[`${env.noticeDismissedKey}:account-a`, env.tosVersion]]);
+
+        await env.switchAccount('account-b');
+        await env.click(buttons[1]);
+        const dialogB = env.modal();
+        assert.ok(dialogB, 'Account B must still see the non-commercial notice after Account A dismissed it');
+        assert.equal(env.downloads.length, 1);
+        await env.confirmDownload();
+        assert.equal(env.downloads.length, 2);
+    });
+
+    // 2) While user profile is loading, download waits; if terms_agreed is false, download is blocked even if dismissed.
+    await withPage({ userLoading: true, termsAgreed: false }, async env => {
+        window.localStorage.setItem(`${env.noticeDismissedKey}:account-a`, env.tosVersion);
+        await env.finish();
+        const buttons = downloadButtons(env.node);
+        await env.click(buttons[0]);
+        assert.equal(env.downloads.length, 0, 'download waits while user profile is still loading');
+        assert.equal(env.modal(), null);
+
+        // User loads with terms_agreed: false -> download must remain blocked and dialog closes.
+        await env.setUserState({ loading: false, terms: false });
+        assert.equal(env.downloads.length, 0, 'download must not proceed when terms_agreed is false');
+        assert.equal(env.modal(), null);
+
+        // Once terms_agreed becomes true, clicking download proceeds cleanly.
+        await env.setUserState({ loading: false, terms: true });
+        await env.click(buttons[0]);
+        assert.equal(env.downloads.length, 1, 'download proceeds once terms_agreed === true is confirmed');
+    });
+});
+
 test('guests can preview but must sign in before downloading; the notice has no agreement checkbox', async () => {
     await withPage({ guest: true }, async env => {
         await env.finish(); await env.click(downloadButtons(env.node)[0]);

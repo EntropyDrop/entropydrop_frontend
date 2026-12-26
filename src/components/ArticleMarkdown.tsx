@@ -2,6 +2,7 @@ import React from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeRaw from 'rehype-raw'
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 
 interface ArticleMarkdownProps {
     content: string
@@ -155,7 +156,7 @@ export function ArticleMarkdown({ content, allowRawHtml = false }: ArticleMarkdo
                 tr: (props) => <tr className="hover:bg-white/[0.02] transition-colors" {...stripNode(props)} />,
             }}
             remarkPlugins={[remarkGfm]}
-            rehypePlugins={allowRawHtml ? [rehypeRaw] : []}
+            rehypePlugins={allowRawHtml ? [rehypeRaw, [rehypeSanitize, defaultSchema]] : []}
         >
             {content}
         </ReactMarkdown>

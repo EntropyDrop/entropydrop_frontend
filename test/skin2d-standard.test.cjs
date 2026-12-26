@@ -202,15 +202,25 @@ test('semi-transparent overlays composite cleanly and back overlays stay culled 
     }
 });
 
-test('legacy 64x32 mirroring and HD 128x128 textures preserve standard preview pixels', () => {
+test('legacy 64x32 per-face mirroring and HD 128x128 textures preserve standard preview pixels', () => {
     const legacy = baseSkin(false, true);
-    paint(legacy, 44, 20, 4, 12, [200, 100, 50, 255]);
+    paint(legacy, 44, 20, 4, 12, [200, 100, 50, 255]); // right arm front -> left arm front
+    paint(legacy, 40, 20, 4, 12, [30, 180, 90, 255]);  // right arm right (outer) -> left arm left (outer)
     const modern = new PixelCanvas(64, 64);
     modern.data.set(legacy.data);
     for (const [sx, sy, dx, dy] of [[40, 16, 32, 48], [0, 16, 16, 48]]) {
-        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-            const from = ((sy + y) * 64 + sx + 15 - x) * 4;
-            modern.data.set(legacy.data.slice(from, from + 4), ((dy + y) * 64 + dx + x) * 4);
+        for (const [ox, oy, w, h, tx, ty] of [
+            [4, 0, 4, 4, 4, 0],
+            [8, 0, 4, 4, 8, 0],
+            [4, 4, 4, 12, 4, 4],
+            [12, 4, 4, 12, 12, 4],
+            [0, 4, 4, 12, 8, 4],
+            [8, 4, 4, 12, 0, 4],
+        ]) {
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+                const from = ((sy + oy + y) * 64 + sx + ox + (w - 1 - x)) * 4;
+                modern.data.set(legacy.data.slice(from, from + 4), ((dy + ty + y) * 64 + dx + tx + x) * 4);
+            }
         }
     }
     assert.deepEqual(render(legacy, { scale: 6 }).data, render(modern, { scale: 6 }).data);

@@ -1,12 +1,13 @@
 import { getAuthSessionKey } from '../utils/authSession'
 import { useSkinLicensePolicy } from '../hooks/useSkinLicensePolicy'
 import { useCollectionMoveTargets } from '../hooks/useCollectionMoveTargets'
+import { useLatestRequest } from '../hooks/useLatestRequest'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { PageContainer } from '../components/PageContainer';
 import { Footer } from '../components/Footer';
 import { Icon } from '@iconify/react'
-import { useState, useEffect, useRef, useCallback, useEffectEvent } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useEffectEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
 import { type LangData } from '../constants/lang'
@@ -17,6 +18,8 @@ import { lazyPreview } from '../components/lazyPreview'
 import { showError } from '../utils/alert'
 import { LoadingPlaceholder } from '../components/LoadingPlaceholder'
 import { apiFetch, apiResponseJson } from '../utils/api'
+import { extractApiErrorMessage } from '../utils/apiError'
+import { drawNormalizedSkinToCanvas } from '../utils/skin64'
 import { CollectionUploadPicker } from '../components/CollectionUploadPicker'
 import { SkinAvatarImage } from '../components/SkinAvatarImage'
 
@@ -50,7 +53,7 @@ interface CollectionConfirmDialogProps {
     message: string
     dismissKey?: string
     isUploadConfirmation: boolean
-    uploadPolicy: { ready: boolean; code: string }
+    uploadPolicy: { ready: boolean; code: string; reload: () => void }
     current: LangData
     onClose: () => void
     onConfirm: () => void
@@ -97,14 +100,25 @@ function CollectionConfirmDialog({
                 </p>
 
                 {isUploadConfirmation && !uploadPolicy.ready && (
-                    <p
-                        role={uploadPolicy.code === 'unavailable' ? 'alert' : 'status'}
-                        className={`m-0 text-xs text-white/55 ${current.fontClass}`}
-                    >
-                        {uploadPolicy.code === 'unavailable'
-                            ? current.skinLicense.unavailableDescription
-                            : current.skinLicense.loading}
-                    </p>
+                    <div className="flex flex-col gap-2">
+                        <p
+                            role={uploadPolicy.code === 'unavailable' ? 'alert' : 'status'}
+                            className={`m-0 text-xs text-white/55 ${current.fontClass}`}
+                        >
+                            {uploadPolicy.code === 'unavailable'
+                                ? current.skinLicense.unavailableDescription
+                                : current.skinLicense.loading}
+                        </p>
+                        {uploadPolicy.code === 'unavailable' && (
+                            <button
+                                type="button"
+                                onClick={uploadPolicy.reload}
+                                className={`self-start px-3 py-1 border border-orange-400/40 bg-orange-500/10 hover:bg-orange-500/20 text-orange-200 text-xs cursor-pointer transition-colors ${current.fontClass}`}
+                            >
+                                {current.collection.retry}
+                            </button>
+                        )}
+                    </div>
                 )}
 
                 {dismissKey && (
@@ -290,6 +304,36 @@ export function CollectionPage({ current }: CollectionPageProps) {
     const [searchInput, setSearchInput] = useState('')
     const [modeInput, setModeInput] = useState('')
 
+    // Request scoping & in-flight mutation locks
+    const itemsRequests = useLatestRequest()
+    const publicColRequests = useLatestRequest()
+    const privateColRequests = useLatestRequest()
+    const creatingCollectionRef = useRef(false)
+    const [isCreatingCollection, setIsCreatingCollection] = useState(false)
+    const renamingCollectionRef = useRef(false)
+    const [isRenamingCollection, setIsRenamingCollection] = useState(false)
+    const movingItemRef = useRef(false)
+    const [isMovingItem, setIsMovingItem] = useState(false)
+    const deletingCollectionIdsRef = useRef(new Set<string>())
+    const deletingItemIdsRef = useRef(new Set<string>())
+
+    const routeViewKey = JSON.stringify([authSession ?? null, userId ?? null, pathCollectionId ?? null, sharedId ?? null])
+    const [prevRouteViewKey, setPrevRouteViewKey] = useState(routeViewKey)
+    if (prevRouteViewKey !== routeViewKey) {
+        setPrevRouteViewKey(routeViewKey)
+        setSelectedItem(null)
+        setFilterName('')
+        setFilterMode('')
+        setSearchInput('')
+        setModeInput('')
+        setItemPage(1)
+    }
+
+    const activeRouteKeyRef = useRef(routeViewKey)
+    useLayoutEffect(() => {
+        activeRouteKeyRef.current = routeViewKey
+    }, [routeViewKey])
+
     useEffect(() => {
         if (!authSession || !myUserId || !userId || userId === myUserId) return
         const controller = new AbortController()
@@ -309,78 +353,114 @@ export function CollectionPage({ current }: CollectionPageProps) {
         return () => controller.abort()
     }, [authSession, myUserId, userId])
 
-    const fetchCollections = useCallback(async (page: number = 1, targetUserId?: string, isPublic?: boolean, signal?: AbortSignal) => {
+    const fetchCollections = useCallback(async (page: number = 1, targetUserId?: string, isPublic?: boolean) => {
         const isMe = !targetUserId || targetUserId === myUserId;
-        // If we don't specify isPublic, we might be fetching for someone else or initial load
-        // But for "independent" UI, we should specify.
+        const scope = isPublic === false ? privateColRequests : publicColRequests;
+        const ticket = scope.begin();
 
-        setLoadingCount(count => count + 1)
-        try {
-            let url = isMe ? `/api/collections?page=${page}&page_size=12` : `/api/users/${targetUserId}/collections?page=${page}&page_size=12`;
+        const buildUrl = (requestedPage: number) => {
+            let url = isMe ? `/api/collections?page=${requestedPage}&page_size=12` : `/api/users/${encodeURIComponent(targetUserId)}/collections?page=${requestedPage}&page_size=12`;
             if (isPublic !== undefined) {
                 url += `&is_public=${isPublic}`
             }
-            const response = await apiFetch(url, { signal });
-            if (response.ok) {
-                const data = await apiResponseJson(response)
-                if (signal?.aborted) return
-                if (isPublic === true) {
-                    setPublicCollections(data.items)
-                    setPublicColTotalPages(data.total_pages)
-                    setPublicColPage(data.page)
-                } else if (isPublic === false) {
-                    setPrivateCollections(data.items)
-                    setPrivateColTotalPages(data.total_pages)
-                    setPrivateColPage(data.page)
-                } else {
-                    // Fallback: split them if we didn't specify filter
-                    setPublicCollections(data.items.filter((c: Collection) => c.is_public))
-                    setPrivateCollections(data.items.filter((c: Collection) => !c.is_public))
-                    // This fallback isn't ideal for total pages, but isMe fetch usually specifies isPublic now.
-                }
+            return url;
+        };
 
-                // Later custom pages omit the default collections.
-                if (page === 1 && data.original_items) {
-                    setOriginalCollections(data.original_items)
+        setLoadingCount(count => count + 1)
+        try {
+            let response = await apiFetch(buildUrl(page), { signal: ticket.signal });
+            if (!response.ok || !ticket.isCurrent()) return;
+            let data = await apiResponseJson(response);
+            if (!ticket.isCurrent()) return;
+
+            if (Array.isArray(data.items) && data.items.length === 0 && page > 1) {
+                const clampedPage = Math.max(1, Math.min(page - 1, data.total_pages || 1));
+                if (clampedPage !== page) {
+                    response = await apiFetch(buildUrl(clampedPage), { signal: ticket.signal });
+                    if (!response.ok || !ticket.isCurrent()) return;
+                    data = await apiResponseJson(response);
+                    if (!ticket.isCurrent()) return;
                 }
             }
-        } catch (e) {
-            if (!signal?.aborted) console.error('Failed to fetch collections', e)
-        } finally {
-            setLoadingCount(count => count - 1)
-        }
-    }, [myUserId])
 
-    const fetchItems = useCallback(async (collectionId: number | string, page: number = 1, targetUserId?: string, signal?: AbortSignal) => {
+            if (isPublic === true) {
+                setPublicCollections(data.items)
+                setPublicColTotalPages(data.total_pages)
+                setPublicColPage(data.page)
+            } else if (isPublic === false) {
+                setPrivateCollections(data.items)
+                setPrivateColTotalPages(data.total_pages)
+                setPrivateColPage(data.page)
+            } else {
+                setPublicCollections(data.items.filter((c: Collection) => c.is_public))
+                setPrivateCollections(data.items.filter((c: Collection) => !c.is_public))
+            }
+
+            // Later custom pages omit the default collections.
+            if (data.page === 1 && data.original_items) {
+                setOriginalCollections(data.original_items)
+            }
+        } catch (e) {
+            if (!ticket.signal.aborted) console.error('Failed to fetch collections', e)
+        } finally {
+            setLoadingCount(count => Math.max(0, count - 1))
+        }
+    }, [myUserId, publicColRequests, privateColRequests])
+
+    const fetchItems = useCallback(async (collectionId: number | string, page: number = 1, targetUserId?: string) => {
+        const ticket = itemsRequests.begin()
         setLoadingCount(count => count + 1)
 
-        try {
-            const uid = targetUserId || (collectionId === 'liked' || collectionId === 'creations_private' ? myUserId : userId);
-            let url = `/api/collections/items?collection_id=${collectionId}&user_id=${uid}&page=${page}&page_size=24`
-            if (filterName) url += `&name=${encodeURIComponent(filterName)}`
-            if (filterMode) url += `&mode=${filterMode}`
-            const response = await apiFetch(url, { signal })
-            if (response.ok) {
-                const data = await apiResponseJson(response)
-                if (signal?.aborted) return
-                setItems(data.items)
-                setItemTotalPages(data.total_pages)
-                setItemPage(data.page)
-                setTotalItems(data.total)
-            }
-        } catch (e) {
-            if (!signal?.aborted) console.error('Failed to fetch items', e)
-        } finally {
-            setLoadingCount(count => count - 1)
+        const uid = targetUserId ?? (collectionId === 'liked' || collectionId === 'creations_private' ? myUserId : userId);
+        const buildUrl = (requestedPage: number) => {
+            const params = new URLSearchParams({
+                collection_id: String(collectionId),
+                page: String(requestedPage),
+                page_size: '24',
+            })
+            if (uid != null && uid !== '') params.set('user_id', String(uid))
+            if (filterName) params.set('name', filterName)
+            if (filterMode) params.set('mode', filterMode)
+            return `/api/collections/items?${params.toString()}`
         }
-    }, [myUserId, userId, filterName, filterMode])
+
+        try {
+            let response = await apiFetch(buildUrl(page), { signal: ticket.signal })
+            if (!response.ok || !ticket.isCurrent()) return
+            let data = await apiResponseJson(response)
+            if (!ticket.isCurrent()) return
+
+            if (Array.isArray(data.items) && data.items.length === 0 && page > 1) {
+                const clampedPage = Math.max(1, Math.min(page - 1, data.total_pages || 1))
+                if (clampedPage !== page) {
+                    response = await apiFetch(buildUrl(clampedPage), { signal: ticket.signal })
+                    if (!response.ok || !ticket.isCurrent()) return
+                    data = await apiResponseJson(response)
+                    if (!ticket.isCurrent()) return
+                }
+            }
+
+            setItems(data.items)
+            setItemTotalPages(data.total_pages)
+            setItemPage(data.page)
+            setTotalItems(data.total)
+        } catch (e) {
+            if (!ticket.signal.aborted) console.error('Failed to fetch items', e)
+        } finally {
+            setLoadingCount(count => Math.max(0, count - 1))
+        }
+    }, [myUserId, userId, filterName, filterMode, itemsRequests])
 
     useEffect(() => {
+        itemsRequests.cancel()
+        publicColRequests.cancel()
+        privateColRequests.cancel()
         setPublicCollections([])
         setPrivateCollections([])
         setOriginalCollections([])
         setItems([])
         setCurrentCollection(null)
+        setSelectedItem(null)
         setPublicColPage(1)
         setPrivateColPage(1)
         setItemPage(1)
@@ -388,7 +468,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
         setIsRenameModalOpen(false)
         setIsUploadPickerOpen(false)
         setConfirmModal({ isOpen: false, title: '', message: '', onConfirm: () => {} })
-    }, [authSession, userId])
+    }, [authSession, userId, itemsRequests, publicColRequests, privateColRequests])
 
     useEffect(() => {
         if (!isUploadPickerOpen) return
@@ -438,8 +518,8 @@ export function CollectionPage({ current }: CollectionPageProps) {
         // overwrite the owner's liked and private collections.
         if (!authSession || !myUserId) return;
 
-        // 2. Handle automatic redirect to /skin/collection/{myUserId}
-        if (!userId && myUserId) {
+        // 2. Handle automatic redirect to /skin/collection/{myUserId} (preserve shared ?id= links)
+        if (!userId && !sharedId && myUserId) {
             navigate(`/skin/collection/${myUserId}`, { replace: true });
             return;
         }
@@ -496,29 +576,32 @@ export function CollectionPage({ current }: CollectionPageProps) {
                         }
                     }
                 }
-                fetchItems(pathCollectionId, itemPage, userId, controller.signal);
+                void fetchItems(pathCollectionId, itemPage, userId);
             } else {
                 // List view
                 setCurrentCollection(null);
                 if (userId === myUserId) {
-                    fetchCollections(publicColPage, userId, true, controller.signal);
-                    fetchCollections(privateColPage, userId, false, controller.signal);
+                    void fetchCollections(publicColPage, userId, true);
+                    void fetchCollections(privateColPage, userId, false);
                 } else {
-                    fetchCollections(publicColPage, userId, true, controller.signal);
+                    void fetchCollections(publicColPage, userId, true);
                 }
             }
         }
-        return () => controller.abort()
-    }, [authSession, userId, pathCollectionId, myUserId, publicColPage, privateColPage, itemPage, fetchItems, fetchCollections, navigate, current.collection.myLikes, publicCreationsName, current.collection.creationsPrivate]);
+        return () => {
+            controller.abort()
+            itemsRequests.cancel()
+            publicColRequests.cancel()
+            privateColRequests.cancel()
+        }
+    }, [authSession, userId, pathCollectionId, sharedId, myUserId, publicColPage, privateColPage, itemPage, fetchItems, fetchCollections, itemsRequests, publicColRequests, privateColRequests, navigate, current.collection.myLikes, publicCreationsName, current.collection.creationsPrivate]);
 
     useEffect(() => {
-        const controller = new AbortController()
-        if (sharedId && authSession) {
-            setCurrentCollection({ id: sharedId, name: current.collection.publicCollection, is_public: true, item_count: 0, original_creation: false });
-            fetchItems(sharedId, 1, undefined, controller.signal);
-        }
-        return () => controller.abort()
-    }, [authSession, sharedId, current.collection.publicCollection, fetchItems]);
+        if (!sharedId || !authSession) return
+        setCurrentCollection({ id: sharedId, name: current.collection.publicCollection, is_public: true, item_count: 0, original_creation: false });
+        void fetchItems(sharedId, itemPage, undefined);
+        return () => itemsRequests.cancel()
+    }, [authSession, sharedId, itemPage, current.collection.publicCollection, fetchItems, itemsRequests]);
 
     const renderPreviewStack = (previews?: Pick<CollectionItem, 'id' | 'data'>[]) => {
         if (!previews || previews.length === 0) return null;
@@ -618,18 +701,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
                         canvas.height = 64;
                         const ctx = canvas.getContext('2d');
                         if (ctx) {
-                            ctx.drawImage(img, 0, 0);
-                            const tempCanvas = document.createElement('canvas');
-                            tempCanvas.width = 64;
-                            tempCanvas.height = 32;
-                            const tempCtx = tempCanvas.getContext('2d');
-                            if (tempCtx) {
-                                tempCtx.drawImage(img, 0, 0);
-                                const armData = tempCtx.getImageData(40, 16, 16, 16);
-                                ctx.putImageData(armData, 32, 48);
-                                const legData = tempCtx.getImageData(0, 16, 16, 16);
-                                ctx.putImageData(legData, 16, 48);
-                            }
+                            drawNormalizedSkinToCanvas(ctx, img, 64);
                             canvas.toBlob((blob) => {
                                 if (blob) resolve(blob);
                                 else resolve(file);
@@ -760,36 +832,46 @@ export function CollectionPage({ current }: CollectionPageProps) {
     }
 
     const handleMoveItem = async (targetCollectionId: string | number) => {
-        if (!itemToMove || !canMoveItem || moveCollections.status !== 'ready' ||
+        if (movingItemRef.current || !itemToMove || !canMoveItem || moveCollections.status !== 'ready' ||
             !moveCollections.targets.some(collection => String(collection.id) === String(targetCollectionId))) return;
+        const routeKeyAtStart = activeRouteKeyRef.current;
+        const sourceColId = currentCollection?.id;
+        movingItemRef.current = true;
+        setIsMovingItem(true);
         try {
-            const response = await apiFetch(`/api/collections/items/${itemToMove.id}/move`, {
+            const response = await apiFetch(`/api/collections/items/${encodeURIComponent(String(itemToMove.id))}/move`, {
                 method: 'POST',
+                skipGlobalError: true,
                 body: JSON.stringify({ target_collection_id: String(targetCollectionId) })
             });
             if (response.ok) {
                 setIsMoveModalOpen(false);
                 setItemToMove(null);
-                if (currentCollection) {
-                    const pageToFetch = (items.length - 1 === 0 && itemPage > 1) ? itemPage - 1 : itemPage;
-                    fetchItems(currentCollection.id, pageToFetch);
+                if (sourceColId != null && activeRouteKeyRef.current === routeKeyAtStart) {
+                    void fetchItems(sourceColId, itemPage);
                 }
             } else {
-                const errorData = await apiResponseJson(response);
-                showError(errorData.detail || current.collection.moveFailed);
+                const errorData = await apiResponseJson(response).catch(() => null);
+                showError(extractApiErrorMessage(errorData?.detail, current.collection.moveFailed));
             }
         } catch (e) {
-
             console.error('Failed to move item', e);
+            showError(current.collection.moveFailed);
+        } finally {
+            movingItemRef.current = false;
+            setIsMovingItem(false);
         }
     };
 
     const handleRenameCollection = async () => {
-        if (!collectionToRename || !renameCollectionName.trim()) return
-
+        if (renamingCollectionRef.current || !collectionToRename || !renameCollectionName.trim()) return
+        const routeKeyAtStart = activeRouteKeyRef.current
+        renamingCollectionRef.current = true
+        setIsRenamingCollection(true)
         try {
-            const response = await apiFetch(`/api/collections/${collectionToRename.id}`, {
+            const response = await apiFetch(`/api/collections/${encodeURIComponent(String(collectionToRename.id))}`, {
                 method: 'PUT',
+                skipGlobalError: true,
                 body: JSON.stringify({
                     name: renameCollectionName
                 })
@@ -798,23 +880,32 @@ export function CollectionPage({ current }: CollectionPageProps) {
                 setIsRenameModalOpen(false)
                 setCollectionToRename(null)
                 setRenameCollectionName('')
-                fetchCollections(publicColPage, myUserId || undefined, true)
-                fetchCollections(privateColPage, myUserId || undefined, false)
+                if (activeRouteKeyRef.current === routeKeyAtStart) {
+                    void fetchCollections(publicColPage, myUserId || undefined, true)
+                    void fetchCollections(privateColPage, myUserId || undefined, false)
+                }
             } else {
-                showError(current.collection.renameFailed)
+                const errData = await apiResponseJson(response).catch(() => null)
+                showError(extractApiErrorMessage(errData?.detail, current.collection.renameFailed))
             }
         } catch (e) {
-
             console.error('Failed to rename collection', e)
+            showError(current.collection.renameFailed)
+        } finally {
+            renamingCollectionRef.current = false
+            setIsRenamingCollection(false)
         }
     }
 
     const handleCreateCollection = async () => {
-        if (!newCollectionName.trim()) return
-
+        if (creatingCollectionRef.current || !newCollectionName.trim()) return
+        const routeKeyAtStart = activeRouteKeyRef.current
+        creatingCollectionRef.current = true
+        setIsCreatingCollection(true)
         try {
             const response = await apiFetch('/api/collections', {
                 method: 'POST',
+                skipGlobalError: true,
                 body: JSON.stringify({
                     name: newCollectionName,
                     is_public: isNewCollectionPublic
@@ -823,32 +914,55 @@ export function CollectionPage({ current }: CollectionPageProps) {
             if (response.ok) {
                 setIsCreateModalOpen(false)
                 setNewCollectionName('')
-                fetchCollections(1, myUserId || undefined, true)
-                fetchCollections(1, myUserId || undefined, false)
+                if (activeRouteKeyRef.current === routeKeyAtStart) {
+                    void fetchCollections(1, myUserId || undefined, true)
+                    void fetchCollections(1, myUserId || undefined, false)
+                }
+            } else {
+                const errData = await apiResponseJson(response).catch(() => null)
+                showError(extractApiErrorMessage(errData?.detail, current.common.requestFailed))
             }
         } catch (e) {
             console.error('Failed to create collection', e)
+            showError(current.common.requestFailed)
+        } finally {
+            creatingCollectionRef.current = false
+            setIsCreatingCollection(false)
         }
     }
 
     const handleDeleteCollection = async (e: React.MouseEvent, id: number | string) => {
         e.stopPropagation()
+        const lockKey = String(id)
+        if (deletingCollectionIdsRef.current.has(lockKey)) return
+        const routeKeyAtStart = activeRouteKeyRef.current
         const msg = current.collection.confirmDelete
         setConfirmModal({
             isOpen: true,
             title: current.collection.confirmDeleteTitle,
             message: msg,
             onConfirm: async () => {
+                if (deletingCollectionIdsRef.current.has(lockKey)) return
+                deletingCollectionIdsRef.current.add(lockKey)
                 try {
-                    const response = await apiFetch(`/api/collections/${id}`, {
-                        method: 'DELETE'
+                    const response = await apiFetch(`/api/collections/${encodeURIComponent(lockKey)}`, {
+                        method: 'DELETE',
+                        skipGlobalError: true,
                     })
                     if (response.ok) {
-                        fetchCollections(publicColPage, myUserId || undefined, true)
-                        fetchCollections(privateColPage, myUserId || undefined, false)
+                        if (activeRouteKeyRef.current === routeKeyAtStart) {
+                            void fetchCollections(publicColPage, myUserId || undefined, true)
+                            void fetchCollections(privateColPage, myUserId || undefined, false)
+                        }
+                    } else {
+                        const errData = await apiResponseJson(response).catch(() => null)
+                        showError(extractApiErrorMessage(errData?.detail, current.common.requestFailed))
                     }
                 } catch (e) {
                     console.error('Failed to delete collection', e)
+                    showError(current.common.requestFailed)
+                } finally {
+                    deletingCollectionIdsRef.current.delete(lockKey)
                 }
             }
         })
@@ -856,20 +970,35 @@ export function CollectionPage({ current }: CollectionPageProps) {
 
     const handleDeleteItem = async (e: React.MouseEvent, id: CollectionItem['id']) => {
         e.stopPropagation()
+        const lockKey = String(id)
+        if (deletingItemIdsRef.current.has(lockKey)) return
 
-        const pageToFetch = (items.length - 1 === 0 && itemPage > 1) ? itemPage - 1 : itemPage;
+        const routeKeyAtStart = activeRouteKeyRef.current
+        const targetCollectionId = currentCollection?.id
+        const currentItemPage = itemPage
 
-        if (currentCollection?.id === 'liked') {
+        if (targetCollectionId === 'liked') {
             const removeLikedItem = async () => {
+                if (deletingItemIdsRef.current.has(lockKey)) return
+                deletingItemIdsRef.current.add(lockKey)
                 try {
-                    const response = await apiFetch(`/api/like/${id}`, {
-                        method: 'POST'
+                    const response = await apiFetch(`/api/like/${encodeURIComponent(lockKey)}`, {
+                        method: 'POST',
+                        skipGlobalError: true,
                     })
                     if (response.ok) {
-                        fetchItems('liked', pageToFetch)
+                        if (activeRouteKeyRef.current === routeKeyAtStart) {
+                            void fetchItems('liked', currentItemPage)
+                        }
+                    } else {
+                        const err = await apiResponseJson(response).catch(() => null)
+                        showError(extractApiErrorMessage(err?.detail, current.common.requestFailed))
                     }
                 } catch (e) {
                     console.error('Failed to delete liked item', e)
+                    showError(current.common.requestFailed)
+                } finally {
+                    deletingItemIdsRef.current.delete(lockKey)
                 }
             }
             if (isCollectionPromptDismissed(REMOVE_LIKED_SKIN_DISMISSED_KEY)) {
@@ -887,50 +1016,54 @@ export function CollectionPage({ current }: CollectionPageProps) {
             return
         }
 
-        if (currentCollection?.id === 'creations_public' || currentCollection?.id === 'creations_private') {
+        if (targetCollectionId === 'creations_public' || targetCollectionId === 'creations_private') {
             const permanentlyDeleteSkin = async () => {
+                if (deletingItemIdsRef.current.has(lockKey)) return
+                deletingItemIdsRef.current.add(lockKey)
                 try {
-                    const response = await apiFetch(`/api/logs/${id}`, {
-                        method: 'DELETE'
+                    const response = await apiFetch(`/api/logs/${encodeURIComponent(lockKey)}`, {
+                        method: 'DELETE',
+                        skipGlobalError: true,
                     })
                     if (!response.ok) {
+                        const err = await apiResponseJson(response).catch(() => null);
                         if (response.status === 403) {
-                            setTimeout(() => {
-                                setConfirmModal({
-                                    isOpen: true,
-                                    title: current.collection.deleteQuotaExceededTitle,
-                                    message: current.collection.deleteQuotaExceeded,
-                                    onConfirm: () => {
-                                        navigate('/pro');
-                                    }
-                                });
-                            }, 200);
+                            const detailObj = err?.detail && typeof err.detail === 'object' ? err.detail as { code?: unknown } : null
+                            if (detailObj?.code === 'account_deletion_pending') {
+                                showError(extractApiErrorMessage(err?.detail, current.common.requestFailed))
+                                return
+                            }
+                            setConfirmModal({
+                                isOpen: true,
+                                title: current.collection.deleteQuotaExceededTitle,
+                                message: current.collection.deleteQuotaExceeded,
+                                onConfirm: () => {
+                                    navigate('/pro');
+                                }
+                            });
                             return;
                         }
-                        const err = await apiResponseJson(response).catch(() => ({}));
-                        const isCdnPending = typeof err?.detail === 'string' && (
-                            err.detail.includes('CDN withdrawal is pending') ||
-                            err.detail.toLowerCase().includes('cdn')
-                        );
+                        const detailText = typeof err?.detail === 'string' ? err.detail : '';
+                        const isCdnPending = detailText.includes('CDN withdrawal is pending') || detailText.toLowerCase().includes('cdn');
                         if (isCdnPending) {
                             window.dispatchEvent(new Event('user-updated'));
-                            if (currentCollection) {
-                                fetchItems(currentCollection.id, pageToFetch);
+                            if (activeRouteKeyRef.current === routeKeyAtStart) {
+                                void fetchItems(targetCollectionId, currentItemPage);
                             }
                             return;
                         }
-                        alert(err.detail || err.error || current.common.requestFailed);
+                        showError(extractApiErrorMessage(err?.detail ?? err?.error, current.common.requestFailed));
                         return;
                     }
-                    if (response.ok) {
-                        window.dispatchEvent(new Event('user-updated'));
-                        if (currentCollection) {
-                            fetchItems(currentCollection.id, pageToFetch);
-                        }
+                    window.dispatchEvent(new Event('user-updated'));
+                    if (activeRouteKeyRef.current === routeKeyAtStart) {
+                        void fetchItems(targetCollectionId, currentItemPage);
                     }
                 } catch (e) {
                     console.error('Failed to delete creation', e)
-                    alert(current.common.requestFailed)
+                    showError(current.common.requestFailed)
+                } finally {
+                    deletingItemIdsRef.current.delete(lockKey)
                 }
             }
             if (isCollectionPromptDismissed(DELETE_SKIN_PERMANENT_DISMISSED_KEY)) {
@@ -952,17 +1085,26 @@ export function CollectionPage({ current }: CollectionPageProps) {
 
         // Normal Collection Item deletion
         const removeShortcutItem = async () => {
+            if (deletingItemIdsRef.current.has(lockKey)) return
+            deletingItemIdsRef.current.add(lockKey)
             try {
-                const response = await apiFetch(`/api/collections/items/${id}`, {
-                    method: 'DELETE'
+                const response = await apiFetch(`/api/collections/items/${encodeURIComponent(lockKey)}`, {
+                    method: 'DELETE',
+                    skipGlobalError: true,
                 })
                 if (response.ok) {
-                    if (currentCollection) {
-                        fetchItems(currentCollection.id, pageToFetch)
+                    if (targetCollectionId != null && activeRouteKeyRef.current === routeKeyAtStart) {
+                        void fetchItems(targetCollectionId, currentItemPage)
                     }
+                } else {
+                    const err = await apiResponseJson(response).catch(() => null)
+                    showError(extractApiErrorMessage(err?.detail, current.common.requestFailed))
                 }
             } catch (e) {
                 console.error('Failed to delete item', e)
+                showError(current.common.requestFailed)
+            } finally {
+                deletingItemIdsRef.current.delete(lockKey)
             }
         }
         if (isCollectionPromptDismissed(REMOVE_SKIN_SHORTCUT_DISMISSED_KEY)) {
@@ -1820,7 +1962,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
                                 </button>
                                 <button
                                     onClick={handleCreateCollection}
-                                    disabled={!newCollectionName.trim()}
+                                    disabled={!newCollectionName.trim() || isCreatingCollection}
                                     className={`px-6 py-2 bg-[#3c8527] hover:bg-[#4ea632] disabled:opacity-30 disabled:hover:bg-[#3c8527] text-white border-2 border-black cursor-pointer text-xs transition-all active:translate-y-0.5 ${current.fontClass}`}
                                 >
                                     {current.collection.btnCreate}
@@ -1866,7 +2008,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
                                 </button>
                                 <button
                                     onClick={handleRenameCollection}
-                                    disabled={!renameCollectionName.trim()}
+                                    disabled={!renameCollectionName.trim() || isRenamingCollection}
                                     className={`px-6 py-2 bg-[#3c8527] hover:bg-[#4ea632] disabled:opacity-30 disabled:hover:bg-[#3c8527] text-white border-2 border-black cursor-pointer text-xs transition-all active:translate-y-0.5 ${current.fontClass}`}
                                 >
                                     {current.collection.btnRename}
@@ -1896,7 +2038,12 @@ export function CollectionPage({ current }: CollectionPageProps) {
                             }}
                             current={current}
                             textureUrl={selectedItem.data.result || selectedItem.data.url || ''}
-                            closeModal={() => setSelectedItem(null)}
+                            closeModal={() => {
+                                setSelectedItem(null)
+                                if (currentCollection) {
+                                    void fetchItems(currentCollection.id, itemPage, sharedId ? undefined : userId)
+                                }
+                            }}
                             onEdit={(texUrl, logId, isPublic, name) => navigate('/skin/edit', { state: { textureUrl: texUrl, passedLogId: logId, isPublic, name } })}
 
                             onAiEdit={(source: string, id: string, isPublic: boolean) => navigate('/skin/generate', { state: { sourceImage: source, sourceId: id, mode: 'aigc_image_edit_to_skin', isPublic } })}
@@ -1927,8 +2074,9 @@ export function CollectionPage({ current }: CollectionPageProps) {
                                 {moveCollections.targets.map(col => (
                                     <button
                                         key={col.id}
+                                        disabled={isMovingItem}
                                         onClick={() => handleMoveItem(col.id)}
-                                        className="flex items-center gap-3 p-3 bg-white/5 hover:bg-white/10 border border-white/10 text-white text-sm cursor-pointer transition-colors"
+                                        className="flex items-center gap-3 p-3 bg-white/5 hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed border border-white/10 text-white text-sm cursor-pointer transition-colors"
                                     >
                                         <Icon icon="pixelarticons:folder" className="text-lg text-white/40" />
                                         <span className="flex-1 text-left">{col.name}</span>

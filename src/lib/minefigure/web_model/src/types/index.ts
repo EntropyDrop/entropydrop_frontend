@@ -54,6 +54,7 @@ export interface BuildOptions {
   /** Fill missing base texels from neighbours; false leaves an untextured white surface. */
   fillTransparentBase?: boolean;
   assemblySettings?: AssemblySettings;
+  signal?: AbortSignal;
 }
 
 export interface CutterSpec {

@@ -1,4 +1,5 @@
 export { Skin2D, SkinAvatar, isSlim } from '../utils/skinPreview'
+import { isLegacySkinDimensions, mirrorLegacyLimbsOnCanvas } from '../utils/skin64'
 
 /**
  * In plane mode, the decorative layer (overlay) does not necessarily appear on another adjacent face.
@@ -9,6 +10,15 @@ export { Skin2D, SkinAvatar, isSlim } from '../utils/skinPreview'
  */
 export function ensureSkinVoxelModeConsistency(canvas: HTMLCanvasElement) {
     const ctx = canvas.getContext('2d')!;
+    if (isLegacySkinDimensions(canvas.width, canvas.height)) {
+        const legacyWidth = canvas.width;
+        const legacyHeight = canvas.height;
+        const topHalf = ctx.getImageData(0, 0, legacyWidth, legacyHeight);
+        canvas.height = legacyWidth;
+        ctx.clearRect(0, 0, legacyWidth, legacyWidth);
+        ctx.putImageData(topHalf, 0, 0);
+        mirrorLegacyLimbsOnCanvas(ctx, legacyWidth);
+    }
     const { width, height } = canvas;
     const imgData = ctx.getImageData(0, 0, width, height);
     const pixels = imgData.data;
@@ -25,11 +35,13 @@ export function ensureSkinVoxelModeConsistency(canvas: HTMLCanvasElement) {
 
     // --- Helper Utility Functions ---
     const getPixel = (x: number, y: number): Rgba => {
+        if (x < 0 || x >= width || y < 0 || y >= height) return [0, 0, 0, 0];
         const i = (y * width + x) * 4;
         return [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]];
     };
 
     const setPixel = (x: number, y: number, rgba: Rgba) => {
+        if (x < 0 || x >= width || y < 0 || y >= height) return;
         const i = (y * width + x) * 4;
         pixels[i] = rgba[0];
         pixels[i + 1] = rgba[1];

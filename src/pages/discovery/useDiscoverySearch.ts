@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiFetch, apiJson, apiResponseJson } from '../../utils/api'
 import { useLatestRequest } from '../../hooks/useLatestRequest'
 import { useAuthSession } from '../../hooks/useAuthSession'
@@ -24,10 +24,16 @@ export function useDiscoverySearch(view: 'list' | '3d', current: LangData) {
     const [total, setTotal] = useState(0)
     const [isLoading, setIsLoading] = useState(false)
     const [openSession, setOpenSession] = useState<string | null>(null)
+    const [prevView, setPrevView] = useState(view)
+    if (prevView !== view) {
+        setPrevView(view)
+        if (openSession !== null) setOpenSession(null)
+    }
     const [resultKey, setResultKey] = useState<string | null>(null)
     const [settledKey, setSettledKey] = useState<string | null>(null)
     const requests = useLatestRequest()
     const metadata = useLatestRequest()
+    const likingIdsRef = useRef(new Set<string>())
     const authSession = useAuthSession()
     const isOpen = openSession !== null && openSession === authSession
     const active = view === 'list' || isOpen
@@ -69,15 +75,20 @@ export function useDiscoverySearch(view: 'list' | '3d', current: LangData) {
         return () => scope.cancel()
     }, [active, criteria, sortBy, modelSeries, authSession, requests, messages, current.common, key])
 
-    const handleSearch = (page: number) => {
+    const handleSearch = (page = 1) => {
         const trimmed = query.trim()
         if (!trimmed && view === '3d') return
         if (trimmed && trimmed.length < (/[\u4e00-\u9fa5]/.test(trimmed) ? 1 : 3)) {
             window.dispatchEvent(new CustomEvent('global-error', { detail: { title: current.generate.notice, message: messages.searchMinLengthWarning } }))
             return
         }
-        setOpenSession(authSession)
+        if (view === '3d') setOpenSession(authSession)
         setCriteria(previous => ({ query: trimmed, page, revision: previous.revision + 1 }))
+    }
+    const goToPage = (page: number) => {
+        const nextPage = Math.max(1, page)
+        if (view === '3d' && !criteria.query) return
+        setCriteria(previous => ({ ...previous, page: nextPage, revision: previous.revision + 1 }))
     }
     const setSortBy = (value: typeof sortBy) => { setSortByState(value); setCriteria(previous => ({ ...previous, page: 1 })) }
     const setModelSeries = (value: ModelSeries) => { setModelSeriesState(value); setCriteria(previous => ({ ...previous, page: 1 })) }
@@ -94,17 +105,20 @@ export function useDiscoverySearch(view: 'list' | '3d', current: LangData) {
             window.dispatchEvent(new CustomEvent('global-error', { detail: { title: current.generate.notice, message: current.common.authRequired } }))
             return
         }
+        if (likingIdsRef.current.has(item.id)) return
+        likingIdsRef.current.add(item.id)
         try {
             const data = await apiJson<{ action: string; likes_count: number }>(`/api/like/${item.id}`, { method: 'POST' })
             setItems(previous => previous.map(result => result.id === item.id ? { ...result, is_liked: data.action === 'liked', likes_count: data.likes_count } : result))
         } catch (error) { console.error('Failed to like skin', error) }
+        finally { likingIdsRef.current.delete(item.id) }
     }
     return {
         query, setQuery, submittedQuery: criteria.query,
         items: resultKey === key ? items : [], total: resultKey === key ? total : 0,
         page: criteria.page, totalPages: Math.ceil((resultKey === key ? total : 0) / pageSize),
         isLoading: active && (isLoading || settledKey !== key), isOpen: isOpen && view === '3d',
-        closeSearch, handleSearch, sortBy, setSortBy, modelSeries, setModelSeries, refreshItem, handleLike,
+        closeSearch, handleSearch, goToPage, sortBy, setSortBy, modelSeries, setModelSeries, refreshItem, handleLike,
     }
 }
 export type DiscoverySearchController = ReturnType<typeof useDiscoverySearch>

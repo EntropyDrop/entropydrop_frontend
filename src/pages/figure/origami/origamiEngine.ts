@@ -100,6 +100,27 @@ export interface GenerateOrigamiOptions {
     includeOverlay?: boolean
     showGuideLines?: boolean
     sheetLabels?: OrigamiSheetLabels
+    generateSvg?: boolean
+}
+
+async function yieldToPage(signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted()
+    if (typeof MessageChannel !== 'undefined') {
+        await new Promise<void>(resolve => {
+            const channel = new MessageChannel()
+            channel.port1.onmessage = () => {
+                channel.port1.close()
+                channel.port2.close()
+                resolve()
+            }
+            channel.port2.postMessage(null)
+        })
+    } else if (typeof setTimeout === 'function') {
+        await new Promise<void>(resolve => setTimeout(resolve, 0))
+    } else {
+        await Promise.resolve()
+    }
+    signal?.throwIfAborted()
 }
 
 function cleanText(value: string) {
@@ -261,6 +282,7 @@ function drawFaceArtwork(
     face: OrigamiFaceSpec,
     faceCanvas: HTMLCanvasElement,
     s: number,
+    cachedPixels?: Uint8ClampedArray | null,
 ) {
     if (isAxisAlignedRectQuad(face.quad)) {
         const x = Math.round(face.rect.x * s)
@@ -271,7 +293,7 @@ function drawFaceArtwork(
         return
     }
 
-    const pixels = faceCanvas.getContext('2d')?.getImageData(0, 0, face.gridW, face.gridH).data
+    const pixels = cachedPixels ?? faceCanvas.getContext('2d')?.getImageData(0, 0, face.gridW, face.gridH).data
     if (!pixels) return
     ctx.save()
     ctx.lineWidth = 0.6
@@ -366,15 +388,16 @@ function drawBaseSupportMarker(
     ctx: CanvasRenderingContext2D,
     anchor: SupportAnchor,
     face: OrigamiFaceSpec,
-    faceCanvas: HTMLCanvasElement,
+    faceWidth: number,
+    faceHeight: number,
+    faceData: Uint8ClampedArray | undefined,
     s: number,
 ) {
-    const faceData = faceCanvas.getContext('2d')?.getImageData(0, 0, faceCanvas.width, faceCanvas.height).data
     let lum = 200
-    if (faceData) {
-        const px = Math.min(faceCanvas.width - 1, Math.max(0, Math.floor(anchor.baseU * faceCanvas.width)))
-        const py = Math.min(faceCanvas.height - 1, Math.max(0, Math.floor(anchor.baseV * faceCanvas.height)))
-        const idx = (py * faceCanvas.width + px) * 4
+    if (faceData && faceWidth > 0 && faceHeight > 0) {
+        const px = Math.min(faceWidth - 1, Math.max(0, Math.floor(anchor.baseU * faceWidth)))
+        const py = Math.min(faceHeight - 1, Math.max(0, Math.floor(anchor.baseV * faceHeight)))
+        const idx = (py * faceWidth + px) * 4
         lum = 0.299 * faceData[idx] + 0.587 * faceData[idx + 1] + 0.114 * faceData[idx + 2]
     }
 
@@ -513,12 +536,16 @@ export function renderOrigamiBasePage(
         ctx.imageSmoothingEnabled = false
         for (const face of part.faces) {
             const faceCanvas = faceCanvases[part.id][face.name]
-            drawFaceArtwork(ctx, face, faceCanvas, s)
-
             const faceAnchors = anchorsByFace.get(`${part.id}:${face.name}`)
+            const needsPixelRead = Boolean((faceAnchors && faceAnchors.length > 0) || !isAxisAlignedRectQuad(face.quad))
+            const facePixels = needsPixelRead
+                ? faceCanvas.getContext('2d')?.getImageData(0, 0, faceCanvas.width, faceCanvas.height).data
+                : undefined
+            drawFaceArtwork(ctx, face, faceCanvas, s, facePixels)
+
             if (faceAnchors) {
                 for (const anchor of faceAnchors) {
-                    drawBaseSupportMarker(ctx, anchor, face, faceCanvas, s)
+                    drawBaseSupportMarker(ctx, anchor, face, faceCanvas.width, faceCanvas.height, facePixels, s)
                 }
             }
         }
@@ -788,6 +815,7 @@ export async function generateOrigami(
     const isDual = layerMode === 'dual'
     const includeOverlay = isDual ? false : (options.includeOverlay ?? true)
     const showGuideLines = options.showGuideLines ?? true
+    const generateSvg = options.generateSvg ?? true
     const sheetLabels = options.sheetLabels ?? DEFAULT_SHEET_LABELS
     const report = (percent: number) => {
         if (!signal.aborted) onProgress(percent)
@@ -797,7 +825,7 @@ export async function generateOrigami(
     const skin = processSkin(source, 0.5)
     const skinData = new Uint8ClampedArray(skin.data)
     skin.canvas.width = skin.canvas.height = 1
-    signal.throwIfAborted()
+    await yieldToPage(signal)
 
     report(25)
     const layout = buildOrigamiLayout(skin.isSlim, modelId)
@@ -806,8 +834,9 @@ export async function generateOrigami(
     // Until the output is returned, no caller can dispose a partially rendered sheet.
     const urls: string[] = []
     try {
+        await yieldToPage(signal)
         const dualPlan = isDual ? buildDualLayerPlan(layout, skinData) : undefined
-        signal.throwIfAborted()
+        await yieldToPage(signal)
 
         const layerTag = layerMode.toUpperCase()
         const modelLabel = `${layout.modelName} · ${layerTag}`
@@ -821,20 +850,28 @@ export async function generateOrigami(
         report(50)
         signal.throwIfAborted()
         for (const basePage of layout.basePages) {
+            await yieldToPage(signal)
             const pageCanvas = renderOrigamiBasePage(basePage, layout, faceCanvases, PREVIEW_PX_PER_MM, resolvedInfo, sheetLabels, {
                 pageSuffix: totalPages > 1 ? `P${basePage.pageNumber}/${totalPages}` : undefined,
                 supportAnchors: dualPlan?.supports,
                 showGuideLines,
             })
-            const previewUrl = await canvasToBlobUrl(pageCanvas)
-            urls.push(previewUrl)
-            pageCanvas.width = pageCanvas.height = 1
+            let previewUrl: string
+            try {
+                previewUrl = await canvasToBlobUrl(pageCanvas)
+                urls.push(previewUrl)
+            } finally {
+                pageCanvas.width = pageCanvas.height = 1
+            }
             signal.throwIfAborted()
 
-            const svgUrl = URL.createObjectURL(
-                new Blob([generateOrigamiBasePageSvg(basePage)], { type: 'image/svg+xml;charset=utf-8' }),
-            )
-            urls.push(svgUrl)
+            let svgUrl = ''
+            if (generateSvg) {
+                svgUrl = URL.createObjectURL(
+                    new Blob([generateOrigamiBasePageSvg(basePage)], { type: 'image/svg+xml;charset=utf-8' }),
+                )
+                urls.push(svgUrl)
+            }
             const roleTag = basePage.role === 'headTorso'
                 ? 'head_torso'
                 : basePage.role === 'head'
@@ -861,6 +898,7 @@ export async function generateOrigami(
             report(78)
             signal.throwIfAborted()
             for (const overlayPage of dualPlan.overlayPages) {
+                await yieldToPage(signal)
                 const ovCanvas = renderDualLayerOverlaySheet(
                     overlayPage,
                     totalPages,
@@ -871,15 +909,22 @@ export async function generateOrigami(
                     sheetLabels,
                     { showGuideLines },
                 )
-                const ovPreviewUrl = await canvasToBlobUrl(ovCanvas)
-                urls.push(ovPreviewUrl)
-                ovCanvas.width = ovCanvas.height = 1
+                let ovPreviewUrl: string
+                try {
+                    ovPreviewUrl = await canvasToBlobUrl(ovCanvas)
+                    urls.push(ovPreviewUrl)
+                } finally {
+                    ovCanvas.width = ovCanvas.height = 1
+                }
                 signal.throwIfAborted()
 
-                const ovSvgUrl = URL.createObjectURL(
-                    new Blob([generateOverlayPageSvg(overlayPage)], { type: 'image/svg+xml;charset=utf-8' }),
-                )
-                urls.push(ovSvgUrl)
+                let ovSvgUrl = ''
+                if (generateSvg) {
+                    ovSvgUrl = URL.createObjectURL(
+                        new Blob([generateOverlayPageSvg(overlayPage)], { type: 'image/svg+xml;charset=utf-8' }),
+                    )
+                    urls.push(ovSvgUrl)
+                }
                 sheets.push({
                     pageNumber: overlayPage.pageNumber,
                     kind: 'overlay',
@@ -920,6 +965,28 @@ export async function generateOrigami(
     }
 }
 
+/** Lazily generates and caches the A4 cut/fold SVG Blob URL for a sheet on demand. */
+export function ensureOrigamiSheetSvgUrl(output: OrigamiOutput, pageIndex = 0): string {
+    const targetSheet = output.sheets[pageIndex] ?? output.sheets[0]
+    if (!targetSheet) return ''
+    if (targetSheet.svgUrl) return targetSheet.svgUrl
+    const baseCount = output.layout.basePages.length
+    let svgText: string
+    if (targetSheet.kind === 'overlay' && output.dualPlan) {
+        const overlayPage = output.dualPlan.overlayPages[pageIndex - baseCount]
+        if (!overlayPage) return ''
+        svgText = generateOverlayPageSvg(overlayPage)
+    } else {
+        const basePage = output.layout.basePages[pageIndex] ?? output.layout.basePages[0]
+        if (!basePage) return ''
+        svgText = generateOrigamiBasePageSvg(basePage)
+    }
+    const svgUrl = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }))
+    targetSheet.svgUrl = svgUrl
+    if (pageIndex === 0) output.svgUrl = svgUrl
+    return svgUrl
+}
+
 export async function generateFullOrigamiAssets(
     output: OrigamiOutput,
     signal: AbortSignal,
@@ -930,46 +997,51 @@ export async function generateFullOrigamiAssets(
     const targetSheet = output.sheets[pageIndex] ?? output.sheets[0]
     if (targetSheet.fullSheetUrl) {
         onProgress(100)
-        return { sheetUrl: targetSheet.fullSheetUrl, svgUrl: targetSheet.svgUrl }
+        return { sheetUrl: targetSheet.fullSheetUrl, svgUrl: ensureOrigamiSheetSvgUrl(output, pageIndex) }
     }
     const report = (percent: number) => {
         if (!signal.aborted) onProgress(percent)
     }
     report(20)
     await loadStickerFont(output.info)
-    signal.throwIfAborted()
+    await yieldToPage(signal)
     report(55)
 
     const baseCount = output.layout.basePages.length
-    let fullCanvas: HTMLCanvasElement
-    if (targetSheet.kind === 'overlay' && output.dualPlan && output.skinData) {
-        const overlayPage = output.dualPlan.overlayPages[pageIndex - baseCount]
-        fullCanvas = renderDualLayerOverlaySheet(
-            overlayPage,
-            output.sheets.length,
-            output.layout,
-            output.skinData,
-            FULL_PX_PER_MM,
-            output.info,
-            output.sheetLabels,
-            { showGuideLines: output.showGuideLines },
-        )
-    } else {
-        const basePage = output.layout.basePages[pageIndex] ?? output.layout.basePages[0]
-        fullCanvas = renderOrigamiBasePage(basePage, output.layout, output.faceCanvases, FULL_PX_PER_MM, output.info, output.sheetLabels, {
-            pageSuffix: output.sheets.length > 1 ? `P${basePage.pageNumber}/${output.sheets.length}` : undefined,
-            supportAnchors: output.dualPlan?.supports,
-            showGuideLines: output.showGuideLines,
-        })
-    }
+    let fullCanvas: HTMLCanvasElement | null = null
+    let fullSheetUrl: string
+    try {
+        if (targetSheet.kind === 'overlay' && output.dualPlan && output.skinData) {
+            const overlayPage = output.dualPlan.overlayPages[pageIndex - baseCount]
+            fullCanvas = renderDualLayerOverlaySheet(
+                overlayPage,
+                output.sheets.length,
+                output.layout,
+                output.skinData,
+                FULL_PX_PER_MM,
+                output.info,
+                output.sheetLabels,
+                { showGuideLines: output.showGuideLines },
+            )
+        } else {
+            const basePage = output.layout.basePages[pageIndex] ?? output.layout.basePages[0]
+            fullCanvas = renderOrigamiBasePage(basePage, output.layout, output.faceCanvases, FULL_PX_PER_MM, output.info, output.sheetLabels, {
+                pageSuffix: output.sheets.length > 1 ? `P${basePage.pageNumber}/${output.sheets.length}` : undefined,
+                supportAnchors: output.dualPlan?.supports,
+                showGuideLines: output.showGuideLines,
+            })
+        }
 
-    signal.throwIfAborted()
-    const fullSheetUrl = await canvasToBlobUrl(fullCanvas)
-    fullCanvas.width = fullCanvas.height = 1
+        await yieldToPage(signal)
+        fullSheetUrl = await canvasToBlobUrl(fullCanvas)
+    } finally {
+        if (fullCanvas) fullCanvas.width = fullCanvas.height = 1
+    }
     if (signal.aborted) {
         URL.revokeObjectURL(fullSheetUrl)
         signal.throwIfAborted()
     }
+    const svgUrl = ensureOrigamiSheetSvgUrl(output, pageIndex)
     targetSheet.fullSheetUrl = fullSheetUrl
     targetSheet.sheetUrl = fullSheetUrl
     targetSheet.isPreviewSheet = false
@@ -979,7 +1051,7 @@ export async function generateFullOrigamiAssets(
         output.isPreviewSheet = false
     }
     report(100)
-    return { sheetUrl: fullSheetUrl, svgUrl: targetSheet.svgUrl }
+    return { sheetUrl: fullSheetUrl, svgUrl }
 }
 
 export function disposeOrigami(output: OrigamiOutput) {

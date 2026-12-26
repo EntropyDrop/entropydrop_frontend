@@ -18,7 +18,7 @@ const compiled = build({
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
     external: ['react', 'react/jsx-runtime', 'react-router-dom'],
     plugins: [{ name: 'ledger-boundaries', setup(build) {
-        build.onResolve({ filter: /^(?:@iconify\/react|framer-motion|recharts)$|\/components\/(PageContainer|Footer)$|\/utils\/api$/ },
+        build.onResolve({ filter: /^(?:@iconify\/react|framer-motion|recharts)$|\/components\/(PageContainer|Footer)$|(?:\/utils|^\.)\/api$/ },
             args => ({ path: args.path, external: true }));
     } }],
 }).then(result => result.outputFiles[0].text);
@@ -57,10 +57,11 @@ async function renderPage(payload, check, component = 'LedgerPage', language = '
     global.IS_REACT_ACT_ENVIRONMENT = true;
     const requests = [];
     const module = { exports: {} };
-    vm.runInNewContext(await compiled, { module, exports: module.exports, console,
+    vm.runInNewContext(await compiled, { module, exports: module.exports, console, AbortController, URLSearchParams,
         require(name) {
-            if (name.endsWith('/utils/api')) return { apiFetch: async (url, options) => {
-                requests.push({ url, options }); return { ok: true, json: async () => payload };
+            if (name === './api' || name.endsWith('/utils/api')) return { apiFetch: async (url, options) => {
+                requests.push({ url, options });
+                return { ok: true, json: async () => typeof payload === 'function' ? payload(url) : payload };
             } };
             if (name.endsWith('/components/PageContainer')) return { PageContainer: ({ children }) => React.createElement('div', null, children) };
             if (name.endsWith('/components/Footer')) return { Footer: () => null };
@@ -83,7 +84,7 @@ async function renderPage(payload, check, component = 'LedgerPage', language = '
         assert.equal(requests[0].url, '/api/public/ledger');
         assert.equal(requests[0].options.cache, 'no-store');
         assert.equal(requests[0].options.auth, 'none');
-        await check(node, dom.window);
+        await check(node, dom.window, requests);
     } finally {
         await React.act(() => root.unmount());
         global.window = previous.window;
@@ -94,6 +95,51 @@ async function renderPage(payload, check, component = 'LedgerPage', language = '
 }
 
 const netCard = page => page.querySelector('.grid.grid-cols-1').firstElementChild;
+
+function paginatedLedger(url) {
+    const params = new URL(url, 'https://example.test').searchParams;
+    const summaries = {
+        all: { count: 3, by_currency: { USD: { total_value: 500 }, EUR: { total_value: 20 } } },
+        aws: { count: 1, by_currency: { USD: { total_value: -500 } } },
+        stripe: { count: 2, by_currency: { USD: { total_value: 1000 }, EUR: { total_value: 20 } } },
+    };
+    const entries = [aws(-500), stripeEntry(1000), stripeEntry(20, 'EUR')]
+        .filter(row => !params.has('provider') || row.provider === params.get('provider'));
+    const offset = Number(params.get('offset')) || 0;
+    return { summaries, entries: entries.slice(offset, offset + 1) };
+}
+
+test('global ledger totals survive pagination and filtering to a provider absent from page one', async () => {
+    await renderPage(paginatedLedger, async (page, window, requests) => {
+        const click = text => React.act(async () => [...page.querySelectorAll('button')].find(b => b.textContent === text).click());
+        assert.match(netCard(page).textContent, /\+USD 500\.00/);
+        assert.match(netCard(page).textContent, /\+EUR 20\.00/);
+        assert.doesNotMatch(page.textContent, /Stripe Checkout Settlement/);
+        await click('Next page');
+        assert.equal(requests.at(-1).url, '/api/public/ledger?offset=1');
+        assert.match(page.textContent, /Stripe Checkout Settlement/);
+        await click('Previous page');
+        assert.match(page.textContent, /AWS Cloud Services/);
+        await click('Stripe2');
+        assert.equal(requests.at(-1).url, '/api/public/ledger?provider=stripe');
+        await click('Next page');
+        assert.equal(requests.at(-1).url, '/api/public/ledger?provider=stripe&offset=1');
+        assert.match(page.textContent, /2–2 \/ 2/);
+        assert.match(netCard(page).textContent, /\+USD 500\.00/);
+        assert.doesNotMatch(page.textContent, /AWS Cloud Services/);
+    });
+});
+
+test('financial breakdowns include pages after the initial ledger response', async () => {
+    await renderPage(paginatedLedger, (page, window, requests) => {
+        assert.equal(requests.length, 3);
+        assert.match(page.querySelector('.grid.grid-cols-2').children[0].textContent, /USD 500\.00/);
+        assert.deepEqual(JSON.parse(page.querySelector('[data-trend]').dataset.trend), [
+            { name: '2026-09', revenue: 0, expenditure: 500 },
+            { name: '2026-10', revenue: 1000, expenditure: 0 },
+        ]);
+    }, 'FinancialsPage');
+});
 
 test('public ledger renders AWS and Stripe entries and keeps totals separated by currency', async () => {
     await renderPage({ entries: [stripeEntry(24.03, 'USD'), stripeEntry(100, 'EUR'), aws(-4.03)] }, async (page, window) => {

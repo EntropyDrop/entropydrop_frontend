@@ -67,21 +67,27 @@ test('explicit refresh rejection expires the session once', async () => {
     env.dom.window.close();
 });
 
+function jwt(sub, exp = 9999999999) {
+    return `header.${Buffer.from(JSON.stringify({ sub, exp })).toString('base64url')}.signature`;
+}
+
 test('concurrent 401 requests share refresh and retain POST bodies', async () => {
     let refreshes = 0;
     const retriedBodies = [];
+    const oldToken = jwt('user-a', 1);
+    const newToken = jwt('user-a', 2);
     const env = environment(async (input, init) => {
         const url = input instanceof Request ? input.url : String(input);
         if (url.includes('/auth/refresh')) {
             refreshes++;
             await new Promise(resolve => setTimeout(resolve, 10));
-            return json({ access_token: 'new-token' });
+            return json({ access_token: newToken });
         }
         const headers = input instanceof Request ? input.headers : new Headers(init.headers);
-        if (headers.get('Authorization') !== 'Bearer new-token') return json({}, 401);
+        if (headers.get('Authorization') !== `Bearer ${newToken}`) return json({}, 401);
         retriedBodies.push(input instanceof Request ? await input.text() : init.body);
         return json({ ok: true });
-    });
+    }, oldToken);
     env.request = env.load('src/utils/httpClient.ts').request;
     const url = 'https://api.example.test/skin/api/submit';
     const results = await Promise.all([
@@ -91,6 +97,73 @@ test('concurrent 401 requests share refresh and retain POST bodies', async () =>
     assert.deepEqual(results.map(r => r.status), [200, 200]);
     assert.equal(refreshes, 1);
     assert.deepEqual(retriedBodies.sort(), ['first', 'second']);
+    env.dom.window.close();
+});
+
+test('401 refresh returning a different JWT sub aborts before replaying mutations or reads', async () => {
+    const retried = [];
+    const env = environment(async (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url.includes('/auth/refresh')) {
+            return json({ access_token: jwt('user-b', 2) });
+        }
+        const headers = input instanceof Request ? input.headers : new Headers(init?.headers);
+        if (headers.get('Authorization') === `Bearer ${jwt('user-b', 2)}`) {
+            retried.push({ url, method: init?.method || 'GET' });
+            return json({ committed: true });
+        }
+        return json({}, 401);
+    }, jwt('user-a', 1));
+    const { request } = env.load('src/utils/httpClient.ts');
+    await assert.rejects(
+        request('https://api.example.test/skin/api/orders', { method: 'POST', body: '{"item":1}' }),
+        { name: 'AbortError' },
+    );
+    assert.deepEqual(retried, [], 'mutation must never replay under another account');
+    assert.equal(env.events.includes('global-error'), false);
+    env.dom.window.close();
+});
+
+test('401 refresh from anonymous session aborts before replaying mutating methods', async () => {
+    const retried = [];
+    const env = environment(async (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        if (url.includes('/auth/refresh')) {
+            return json({ access_token: jwt('user-a', 2) });
+        }
+        const headers = input instanceof Request ? input.headers : new Headers(init?.headers);
+        if (headers.get('Authorization') === `Bearer ${jwt('user-a', 2)}`) {
+            retried.push(init?.method || 'GET');
+            return json({ ok: true });
+        }
+        return json({}, 401);
+    }, null);
+    const { request } = env.load('src/utils/httpClient.ts');
+    await assert.rejects(
+        request('https://api.example.test/skin/api/orders', { method: 'POST', body: '{}' }),
+        { name: 'AbortError' },
+    );
+    assert.deepEqual(retried, []);
+    env.window.localStorage.removeItem('token');
+    const getRes = await request('https://api.example.test/skin/api/users/me', { method: 'GET' });
+    assert.equal(getRes.status, 200);
+    assert.deepEqual(retried, ['GET']);
+    env.dom.window.close();
+});
+
+test('revokeAuthSession times out hung logout requests and clears local token', async () => {
+    let aborted = false;
+    const env = environment(async (_url, init) => new Promise((_resolve, reject) => {
+        init.signal.addEventListener('abort', () => {
+            aborted = true;
+            reject(new DOMException('Aborted', 'AbortError'));
+        });
+    }), jwt('user-a', 1));
+    const { revokeAuthSession } = env.load('src/utils/authClient.ts');
+    await revokeAuthSession(30);
+    assert.equal(aborted, true);
+    assert.equal(env.window.localStorage.getItem('token'), null);
+    assert.equal(env.events.includes('auth-token-updated'), true);
     env.dom.window.close();
 });
 

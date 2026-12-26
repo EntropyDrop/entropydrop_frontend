@@ -38,6 +38,7 @@ export async function apiFetch(path: string, options: ApiRequestOptions = {}): P
     }
     const { cacheTtlMs, ...requestOptions } = options
     const isGet = !options.method || options.method.toUpperCase() === 'GET'
+    const isReadOnly = isGet || options.method?.toUpperCase() === 'HEAD'
     const ttl = options.cache === 'no-store' ? 0 : cacheTtlMs ?? (path === '/api/users/me' ? 15_000 : 0)
     if (!isGet || ttl <= 0) {
         const expectedSession = getAuthSessionKey()
@@ -47,7 +48,7 @@ export async function apiFetch(path: string, options: ApiRequestOptions = {}): P
         if (options.auth !== 'none' && !sessionControl && expectedSession !== getAuthSessionKey()) {
             throw new DOMException('Session changed', 'AbortError')
         }
-        if (!isGet && response.ok) invalidateApiQueries()
+        if (!isReadOnly && response.ok) invalidateApiQueries()
         return trackResponse(response, options)
     }
     const expectedSession = getAuthSessionKey()

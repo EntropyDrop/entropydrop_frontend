@@ -175,6 +175,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
         controls.maxDistance = 320
 
         let currentRulerOpacity = assemblyDemoActiveRef.current ? 0 : 1
+        let contextIsLost = false
         const liveBounds = new THREE.Box3()
 
         const applyBuildProgress = (progress: number) => {
@@ -192,6 +193,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
         }
 
         const render = () => {
+            if (contextIsLost) return
             if (assembly.guides.visible) assembly.updateGuides()
             lightRig.position.copy(cameraCenter)
             lightRig.quaternion.copy(camera.quaternion)
@@ -290,7 +292,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
 
         const tick = (nowMs: number) => {
             rafId = null
-            if (!assemblyDemoActiveRef.current || isDocumentHidden()) {
+            if (contextIsLost || !assemblyDemoActiveRef.current || isDocumentHidden()) {
                 lastFrameMs = null
                 return
             }
@@ -300,15 +302,18 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
             lastFrameMs = nowMs
             applyDemoFrame(elapsedMs, reducedMotion)
             render()
-            rafId = window.requestAnimationFrame(tick)
+            if (!contextIsLost) {
+                rafId = window.requestAnimationFrame(tick)
+            }
         }
 
         const startLoop = (resetElapsed: boolean) => {
             cancelLoop()
+            if (contextIsLost) return
             if (resetElapsed) elapsedMs = 0
             applyDemoFrame(elapsedMs, reducedMotion)
             render()
-            if (!isDocumentHidden()) {
+            if (!contextIsLost && !isDocumentHidden()) {
                 rafId = window.requestAnimationFrame(tick)
             }
         }
@@ -321,7 +326,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
                 transform.dragging = false
                 controls.enabled = true
                 setSelected(null)
-                startLoop(true)
+                if (!contextIsLost) startLoop(true)
             } else {
                 cancelLoop()
                 applyBuildProgress(1)
@@ -330,7 +335,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
         }
 
         const handleVisibilityChange = () => {
-            if (!assemblyDemoActiveRef.current) return
+            if (contextIsLost || !assemblyDemoActiveRef.current) return
             if (isDocumentHidden()) {
                 cancelLoop()
             } else if (rafId === null) {
@@ -394,6 +399,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
         renderer.domElement.addEventListener('keydown', keyDown)
 
         const resize = () => {
+            if (contextIsLost) return
             const { width, height } = container.getBoundingClientRect()
             if (!width || !height) return
             camera.aspect = width / height
@@ -409,8 +415,23 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
             startLoop(true)
         }
 
-        const contextLost = (event: Event) => { event.preventDefault(); onError() }
+        const contextLost = (event: Event) => {
+            event.preventDefault()
+            contextIsLost = true
+            cancelLoop()
+            onError()
+        }
+        const contextRestored = () => {
+            contextIsLost = false
+            resize()
+            if (assemblyDemoActiveRef.current) {
+                startLoop(false)
+            } else {
+                render()
+            }
+        }
         renderer.domElement.addEventListener('webglcontextlost', contextLost)
+        renderer.domElement.addEventListener('webglcontextrestored', contextRestored)
 
         return () => {
             cancelLoop()
@@ -436,6 +457,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
             grid.geometry.dispose()
             ;(Array.isArray(grid.material) ? grid.material : [grid.material]).forEach(material => material.dispose())
             renderer.domElement.removeEventListener('webglcontextlost', contextLost)
+            renderer.domElement.removeEventListener('webglcontextrestored', contextRestored)
             renderer.dispose()
             renderer.forceContextLoss()
             renderer.domElement.remove()

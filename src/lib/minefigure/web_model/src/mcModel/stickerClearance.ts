@@ -81,12 +81,21 @@ export function buildStickerClearanceTool(
 ): Manifold | null {
   const owned = new Set<{ delete(): void }>();
   const keep = <T extends { delete(): void }>(value: T): T => { owned.add(value); return value; };
+  const release = (value: { delete(): void }): void => {
+    if (owned.delete(value)) value.delete();
+  };
   const supportedDistance = (region: CrossSection) => {
-    if (keep(region.offset(-clearance - SUPPORT_RADIUS, 'Miter', 2)).area() > EPSILON) return clearance;
+    const fullOffset = keep(region.offset(-clearance - SUPPORT_RADIUS, 'Miter', 2));
+    const fullArea = fullOffset.area();
+    release(fullOffset);
+    if (fullArea > EPSILON) return clearance;
     let low = 0, high = clearance + SUPPORT_RADIUS;
     for (let i = 0; i < 10; i++) {
       const middle = (low + high) / 2;
-      if (keep(region.offset(-middle, 'Miter', 2)).area() > EPSILON) low = middle;
+      const stepOffset = keep(region.offset(-middle, 'Miter', 2));
+      const area = stepOffset.area();
+      release(stepOffset);
+      if (area > EPSILON) low = middle;
       else high = middle;
     }
     return Math.min(clearance, Math.max(0, low - SUPPORT_RADIUS));
@@ -113,12 +122,17 @@ export function buildStickerClearanceTool(
       const exposedContours = exposed.toPolygons();
       const onCore = keep(footprint.intersect(face));
       const fullComponents = footprint.decompose().map(keep);
-      for (const component of onCore.decompose()) {
-        keep(component);
+      const onCoreComponents = onCore.decompose().map(keep);
+      for (const component of onCoreComponents) {
         // A wrapping voxel may touch each face in a very narrow strip. Along
         // the shared core edge its support continues onto the adjacent face;
         // across that edge we must still preserve the small attachment strip.
-        const support = fullComponents.find(full => keep(full.intersect(component)).area() > EPSILON) ?? component;
+        const support = fullComponents.find(full => {
+          const overlap = keep(full.intersect(component));
+          const area = overlap.area();
+          release(overlap);
+          return area > EPSILON;
+        }) ?? component;
         const faceDistance = supportedDistance(component), wrappingDistance = supportedDistance(support);
         if (Math.max(faceDistance, wrappingDistance) < EPSILON) continue;
         for (const contour of component.toPolygons()) {

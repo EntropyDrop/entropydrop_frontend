@@ -33,6 +33,7 @@ export interface CheckoutResult {
 
 export type Confirmation =
     | { phase: 'success'; result: CheckoutResult }
+    | { phase: 'review'; status: 'refunded' | 'partially_refunded' | 'refund_pending' | 'disputed' }
     | { phase: 'pending' | 'failed' }
 
 function delay(ms: number, signal: AbortSignal) {
@@ -66,6 +67,10 @@ export async function confirmCheckout(
         const data = await apiResponseJson(response)
         signal.throwIfAborted()
         if (response.ok) {
+            if (product === 'order' && orderId && data?.id === orderId &&
+                ['refunded', 'partially_refunded', 'refund_pending', 'disputed'].includes(data.status)) {
+                return { phase: 'review', status: data.status }
+            }
             const confirmed = product === 'credits'
                 ? Number.isInteger(data?.credits_awarded) && data.credits_awarded > 0 && Number.isFinite(data?.new_balance)
                 : product === 'pro' ? data?.status === 'success' && data?.session_id === sessionId

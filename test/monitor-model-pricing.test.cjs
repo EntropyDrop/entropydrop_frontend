@@ -6,7 +6,7 @@ const { build } = require('esbuild');
 const { JSDOM } = require('jsdom');
 const React = require('react');
 
-async function withMonitor(audits, check, reviews = []) {
+async function withMonitor(audits, check, reviews = [], options = {}) {
     const compiled = await build({
         stdin: {
             contents: `export { MonitorPage } from './src/pages/MonitorPage';
@@ -14,10 +14,11 @@ async function withMonitor(audits, check, reviews = []) {
             resolveDir: path.resolve(__dirname, '..'), loader: 'tsx',
         },
         bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
-        external: ['react', 'react-dom', 'react/jsx-runtime', 'monitor-visuals', 'monitor-api'],
+        external: ['react', 'react-dom', 'react/jsx-runtime', 'monitor-visuals', 'monitor-api', 'monitor-auth'],
         plugins: [{ name: 'monitor-boundaries', setup(build) {
             build.onResolve({ filter: /^(?:@iconify\/react|recharts)$/ }, () => ({ path: 'monitor-visuals', external: true }));
             build.onResolve({ filter: /\/utils\/(?:api|httpClient)$/ }, () => ({ path: 'monitor-api', external: true }));
+            build.onResolve({ filter: /\/hooks\/(?:useCurrentUser|useAuthSession)$/ }, () => ({ path: 'monitor-auth', external: true }));
         } }],
     });
     const dom = new JSDOM('<div id="root"></div>');
@@ -28,7 +29,21 @@ async function withMonitor(audits, check, reviews = []) {
         z_image: { credits: 0, free_credits: 0, pricing_tiers: [], is_pro: false, under_maintenance: false },
     };
     const writes = [];
+    const requests = [];
+    const authState = {
+        session: options.session !== undefined ? options.session : 'admin-session',
+        user: options.user !== undefined ? options.user : { id: 'admin-1', is_admin: true },
+    };
+    const auth = {
+        useAuthSession: () => authState.session,
+        useCurrentUser: () => ({ user: authState.user, isLoading: false, profileUnavailable: false, refresh: async () => {} }),
+    };
     const api = { apiFetch: async (url, init = {}) => {
+        requests.push({ url, ...init });
+        if (options.onRequest) {
+            const custom = await options.onRequest(url, init);
+            if (custom !== undefined) return custom;
+        }
         let data;
         if (url === '/api/monitor/model_prices') {
             if (init.method === 'POST') {
@@ -72,7 +87,7 @@ async function withMonitor(audits, check, reviews = []) {
     const context = vm.createContext({
         window, document: window.document, AbortController, setInterval, clearInterval, setTimeout, clearTimeout, console,
         module, exports: module.exports,
-        require: name => name === 'monitor-api' ? api : name === 'monitor-visuals' ? visuals : require(name),
+        require: name => name === 'monitor-api' ? api : name === 'monitor-visuals' ? visuals : name === 'monitor-auth' ? auth : require(name),
     });
     vm.runInContext(compiled.outputFiles[0].text, context);
     const { MonitorPage, current } = module.exports;
@@ -84,7 +99,7 @@ async function withMonitor(audits, check, reviews = []) {
     const root = require('react-dom/client').createRoot(node);
     try {
         await React.act(() => root.render(React.createElement(MonitorPage, { current })));
-        await check({ node, root, window, prices, writes, MonitorPage, current });
+        await check({ node, root, window, prices, writes, requests, authState, MonitorPage, current });
     } finally {
         await React.act(() => root.unmount());
         global.window = previous.window;
@@ -197,4 +212,80 @@ test('Digital review requires evidence and confirmation, closes once and refresh
         stripe_checkout_session_id: 'cs_test_1', reason: 'refund_or_dispute',
         created_at: '2026-12-20T00:00:00Z', review_history: [],
     }]);
+});
+
+test('Monitor gates requests on admin auth, passes auth:required & skipGlobalError, halts on 403, encodes purge IDs, and renders 422 arrays safely', async () => {
+    // 1. Guest fires zero monitor requests
+    await withMonitor([], async ({ node, requests, current }) => {
+        assert.equal(requests.length, 0);
+        assert.ok(node.textContent.includes(current.common.authRequired));
+    }, [], { session: null, user: null });
+
+    // 2. Non-admin fires zero monitor requests
+    await withMonitor([], async ({ node, requests, current }) => {
+        assert.equal(requests.length, 0);
+        assert.ok(node.textContent.includes(current.monitor.adminAccessRequired));
+    }, [], { session: 'user-session', user: { id: 'u1', is_admin: false } });
+
+    // 3. Admin gets 403 -> all calls used auth:'required' & skipGlobalError:true, polling stops,
+    //    and logout -> same-admin re-login recovers cleanly without hanging on spinner
+    let denyRequests = true;
+    await withMonitor([], async ({ node, root, requests, authState, MonitorPage, current }) => {
+        assert.ok(requests.length > 0);
+        for (const req of requests) {
+            assert.equal(req.auth, 'required');
+            assert.equal(req.skipGlobalError, true);
+        }
+        assert.ok(node.textContent.includes(current.monitor.adminAccessRequired));
+
+        // Logout clears state and auth block
+        authState.session = null;
+        authState.user = null;
+        await React.act(() => root.render(React.createElement(MonitorPage, { current })));
+        assert.ok(node.textContent.includes(current.common.authRequired));
+        const countWhileLoggedOut = requests.length;
+
+        // Same admin logs back in with valid session -> resumes fetching and renders dashboard
+        denyRequests = false;
+        authState.session = 'admin-session';
+        authState.user = { id: 'admin-1', is_admin: true };
+        await React.act(() => root.render(React.createElement(MonitorPage, { current })));
+        assert.ok(requests.length > countWhileLoggedOut, 're-login resumes monitor requests');
+        assert.match(node.textContent, /Monitoring Center/);
+        assert.match(node.textContent, /Model Pricing & Order/);
+    }, [], {
+        onRequest: async () => denyRequests ? new Response(JSON.stringify({ detail: 'Forbidden' }), { status: 403 }) : undefined,
+    });
+
+    // 4. Structured 422 array error on model save does not crash React, and purge encodes slashes/query chars
+    await withMonitor([], async ({ node, window, requests }) => {
+        const save = [...node.querySelectorAll('button')].find(b => b.textContent === 'SAVE');
+        await React.act(() => save.click());
+        assert.match(node.textContent, /credits: Input should be greater than or equal to 0/);
+
+        const purgeInput = node.querySelector('input[placeholder="Enter Log ID..."]');
+        await React.act(() => {
+            Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(purgeInput, '../bad/id?x=1');
+            purgeInput.dispatchEvent(new window.Event('input', { bubbles: true }));
+        });
+        const purgeBtn = [...node.querySelectorAll('button')].find(b => b.textContent.includes('PURGE'));
+        await React.act(() => purgeBtn.click());
+        const confirmPurge = [...window.document.body.querySelectorAll('button')].find(b => b.textContent.includes('CONFIRM PURGE'));
+        await React.act(() => confirmPurge.click());
+        const delReq = requests.find(r => r.method === 'DELETE');
+        assert.equal(delReq.url, '/api/monitor/logs/..%2Fbad%2Fid%3Fx%3D1');
+        assert.equal(delReq.auth, 'required');
+        assert.equal(delReq.skipGlobalError, true);
+    }, [], {
+        onRequest: async (url, init) => {
+            if (url === '/api/monitor/model_prices' && init.method === 'POST') {
+                return new Response(JSON.stringify({
+                    detail: [{ loc: ['body', 'credits'], msg: 'Input should be greater than or equal to 0' }],
+                }), { status: 422 });
+            }
+            if (init.method === 'DELETE' && url.startsWith('/api/monitor/logs/')) {
+                return new Response(JSON.stringify({ ok: true }), { status: 200 });
+            }
+        },
+    });
 });

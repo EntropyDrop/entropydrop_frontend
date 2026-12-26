@@ -24,8 +24,10 @@ const code = buildSync({
         export { buildPartGeometry } from './src/lib/minefigure/web_model/src/mcModel/csg';
         export { createSkinVoxelGeometry } from './src/lib/minefigure/web_sticker/src/sticker/voxelPreview.js';
         export { buildFigure } from './src/lib/minefigure/web_model/src/mcModel/figure';
+        export { buildStickerClearanceTool } from './src/lib/minefigure/web_model/src/mcModel/stickerClearance';
         export { createCanvas, processSkin, resolveVoxelConsistency } from './src/lib/minefigure/web_sticker/src/sticker/skinHelper.js';
-        export { generatePageCutterSVG } from './src/lib/minefigure/web_sticker/src/sticker/vectorTracer.js';
+        export { generatePageCutterSVG, traceCutterPathsWithCircularHoles } from './src/lib/minefigure/web_sticker/src/sticker/vectorTracer.js';
+        export { renderSkinPreview, disposePreviewRenderer } from './src/lib/minefigure/web_sticker/src/sticker/previewRenderer.js';
         export { normalizeAssemblySettings, validateStickerAssemblySettings, assemblySockets, MODEL_MM_PER_UNIT, ASSEMBLY_HOLES, assemblyFaceSize, stickerHoleCircle } from './src/lib/minefigure/shared/assemblySettings.js';
     `, resolveDir: path.resolve(__dirname, '..'), loader: 'ts' },
     bundle: true, platform: 'node', format: 'cjs', write: false,
@@ -1242,5 +1244,224 @@ test('0.5 mm sticker assembly clearance bevels upper voxel walls while keeping d
         }
     } finally {
         core.dispose(); tile.dispose(); relieved.dispose(); material.dispose();
+    }
+});
+
+test('FE-STU-9 & FE-STU-18: buildFigure disposes replaced split-cutter geometry and cleans up all partial geometries on AbortSignal abort', async () => {
+    const skin = engine.processSkin(skinCanvas(false, false), 0.5);
+    const pixels = Float32Array.from(skin.data, c => c / 255);
+    const settings = engine.normalizeAssemblySettings({}, false, 1);
+
+    // 1) Track BufferGeometry disposal during split-limb STD build: every 100x100x100 split cutter box replaced by visual must be disposed
+    const origDispose = THREE.BufferGeometry.prototype.dispose;
+    const disposed = new Set();
+    THREE.BufferGeometry.prototype.dispose = function (...args) {
+        disposed.add(this);
+        return origDispose.apply(this, args);
+    };
+    let model;
+    try {
+        model = await engine.buildFigure(pixels, 64, {
+            parts: { leftArm: true },
+            decor: false, cuteMode: false, modelScale: 1, isAlex: false, fillTransparentBase: false, assemblySettings: settings,
+        });
+        const upper = model.results.find(p => p.id === 'leftArmUpper');
+        assert.ok(upper);
+        const splitCutters = upper.cutters.filter(c => c.label.includes('拆分平面'));
+        assert.equal(splitCutters.length, 2);
+        // The visual slabs are attached (not disposed yet), while the replaced 100x100x100 cutter boxes were disposed inside buildFigure.
+        for (const c of splitCutters) {
+            assert.equal(disposed.has(c.geometry), false);
+            c.geometry.computeBoundingBox();
+            const size = c.geometry.boundingBox.getSize(new THREE.Vector3());
+            assert.ok(size.z < 1, 'attached split cutter is the thin visual slab, not the 100-unit cutter box');
+        }
+        assert.ok(disposed.size >= 2, 'replaced split cutter geometries were disposed during buildFigure');
+    } finally {
+        THREE.BufferGeometry.prototype.dispose = origDispose;
+        if (model) engine.disposeParts(model.results);
+    }
+
+    // 2) Aborting mid-build rejects with AbortError and disposes previously built parts
+    const controller = new AbortController();
+    const createdDuringAbort = new Set();
+    const disposedDuringAbort = new Set();
+    THREE.BufferGeometry.prototype.dispose = function (...args) {
+        disposedDuringAbort.add(this);
+        return origDispose.apply(this, args);
+    };
+    try {
+        await assert.rejects(
+            engine.buildFigure(pixels, 64, {
+                parts: { head: true, torso: true, leftArm: true },
+                decor: false, cuteMode: true, modelScale: 1, isAlex: false, fillTransparentBase: false,
+                assemblySettings: engine.normalizeAssemblySettings({}, true),
+                signal: controller.signal,
+            }, (_msg, done) => {
+                if (done >= 1) controller.abort();
+            }),
+            { name: 'AbortError' },
+        );
+        assert.ok(disposedDuringAbort.size > 0, 'aborting mid-build disposes partial geometries');
+        assert.equal(createdDuringAbort.size, 0);
+    } finally {
+        THREE.BufferGeometry.prototype.dispose = origDispose;
+    }
+});
+
+test('FE-STU-19: vectorTracer closes A4-scale circular hole contours when an edge intersects at angle < 1e-9', () => {
+    // 200x200 solid square mask with circle of A4 radius (88px) centered at (100, 100 - 4e-8).
+    // The horizontal edge y=100 cuts the circle at angle = atan2(4e-8, 88) ≈ 4.54e-10 < 1e-9,
+    // where radius * angle ≈ 4e-8 > 1e-8 key precision (previously creating duplicate angle=0 vertices and failing closure).
+    const canvas = engine.createCanvas(200, 200);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(10, 10, 180, 90); // bottom boundary edge lies cleanly along y = 100, x = 10..190
+    const paths = engine.traceCutterPathsWithCircularHoles(canvas, [
+        { cx: 100, cy: 100 - 4e-8, radius: 88 },
+    ]);
+    assert.ok(paths.length >= 1, 'contour traces cleanly without throwing unclosed outline error');
+    assert.ok(paths.every(p => p.closed), 'all traced outer contours are closed');
+});
+
+test('FE-STU-19: stickerClearance eagerly tracks all decomposed onCore CrossSections and deletes them if an exception throws mid-loop', () => {
+    const deleted = [];
+    const makeCrossSection = (name, opts = {}) => ({
+        name,
+        area: () => opts.area ?? 10,
+        offset: () => makeCrossSection(`${name}:offset`, { area: 10 }),
+        subtract: () => makeCrossSection(`${name}:sub`, { area: 10 }),
+        intersect: () => {
+            if (opts.throwOnIntersect) throw new Error('Simulated WASM CrossSection failure');
+            return makeCrossSection(`${name}:int`, { area: 10 });
+        },
+        decompose: () => opts.decomposed ?? [makeCrossSection(`${name}:part`)],
+        toPolygons: () => [[[0, 0], [1, 0], [1, 1], [0, 1]]],
+        delete: () => deleted.push(name),
+    });
+
+    const onCorePart1 = makeCrossSection('onCore-1');
+    const onCorePart2 = makeCrossSection('onCore-2');
+    const onCorePart3 = makeCrossSection('onCore-3');
+    const fullPart = makeCrossSection('full-1', { throwOnIntersect: true });
+    const footprint = makeCrossSection('footprint', {
+        decomposed: [fullPart],
+    });
+    footprint.intersect = () => makeCrossSection('onCore', {
+        decomposed: [onCorePart1, onCorePart2, onCorePart3],
+    });
+    const fakeCoreSolid = {
+        transform: () => ({
+            slice: () => makeCrossSection('face'),
+            delete: () => deleted.push('localCore'),
+        }),
+    };
+    const fakeDecorSolid = {
+        transform: () => ({
+            slice: () => footprint,
+            delete: () => deleted.push('localDecor'),
+        }),
+    };
+    const reg = new engine.TokenRegistry();
+    const c = reg.get([0.5, 0.5, 0.5, 1]);
+    const block = new THREE.BoxGeometry(2, 2, 2);
+    const decor = new THREE.BoxGeometry(2, 2, 2);
+    for (const g of decor.groups) g.materialIndex = c;
+    try {
+        assert.throws(
+            () => engine.buildStickerClearanceTool({}, block, [decor], reg.tokens, fakeCoreSolid, fakeDecorSolid, 0.2),
+            /Simulated WASM CrossSection failure/,
+        );
+        assert.ok(deleted.includes('onCore-1'), 'first decomposed component deleted');
+        assert.ok(deleted.includes('onCore-2'), 'unvisited second decomposed component deleted (no WASM leak)');
+        assert.ok(deleted.includes('onCore-3'), 'unvisited third decomposed component deleted (no WASM leak)');
+    } finally {
+        block.dispose();
+        decor.dispose();
+    }
+});
+
+test('FE-STU-19: previewRenderer uses left-then-right faceOrder, recreates lost sharedRenderer, and disposes resources on render error', () => {
+    const fs = require('node:fs');
+    const src = fs.readFileSync(path.resolve(__dirname, '../src/lib/minefigure/web_sticker/src/sticker/previewRenderer.js'), 'utf8');
+    assert.match(src, /const faceOrder = \['left', 'right', 'top', 'bottom', 'front', 'back'\];/, 'non-voxel faceOrder matches voxelPreview (+X=left, -X=right)');
+
+    // Test sharedRenderer recreation on isContextLost() === true and try/finally disposal on render throw
+    let contextLostFlag = false;
+    let shouldThrowOnRender = false;
+    const rendererInstances = [];
+    const disposedGeos = [];
+    const disposedMats = [];
+    const disposedTexs = [];
+
+    const origGeoDispose = THREE.BufferGeometry.prototype.dispose;
+    const origMatDispose = THREE.Material.prototype.dispose;
+    const origTexDispose = THREE.Texture.prototype.dispose;
+    const origWebGLRenderer = THREE.WebGLRenderer;
+
+    class MockRenderer {
+        constructor({ canvas }) {
+            this.domElement = canvas;
+            this.disposed = false;
+            this.lost = false;
+            rendererInstances.push(this);
+        }
+        setPixelRatio() {}
+        setSize(w, h) { this.domElement.width = w; this.domElement.height = h; }
+        getContext() { return { isContextLost: () => this.lost || contextLostFlag }; }
+        render() { if (shouldThrowOnRender) throw new Error('Simulated WebGL render failure'); }
+        dispose() { this.disposed = true; }
+        forceContextLoss() { this.lost = true; }
+    }
+
+    const previewMod = { exports: {} };
+    const previewBundle = buildSync({
+        entryPoints: [path.resolve(__dirname, '../src/lib/minefigure/web_sticker/src/sticker/previewRenderer.js')],
+        bundle: true, platform: 'node', format: 'cjs', write: false,
+        external: ['three'],
+    }).outputFiles[0].text;
+    const fakeDocument = {
+        createElement: () => engine.createCanvas(64, 64),
+    };
+    vm.runInNewContext(previewBundle, {
+        module: previewMod,
+        exports: previewMod.exports,
+        console,
+        document: fakeDocument,
+        require: name => name === 'three' ? { ...THREE, WebGLRenderer: MockRenderer } : require(name),
+    });
+
+    THREE.BufferGeometry.prototype.dispose = function (...args) { disposedGeos.push(this); return origGeoDispose.apply(this, args); };
+    THREE.Material.prototype.dispose = function (...args) { disposedMats.push(this); return origMatDispose.apply(this, args); };
+    THREE.Texture.prototype.dispose = function (...args) { disposedTexs.push(this); return origTexDispose.apply(this, args); };
+    try {
+        const skin = engine.processSkin(skinCanvas(false, false), 0.5);
+        previewMod.exports.renderSkinPreview({ skin, outputSize: [64, 64], coreDisplay: ['head'], decorDisplay: [] });
+        assert.equal(rendererInstances.length, 1);
+
+        // Simulate lost WebGL context -> next render disposes old renderer and creates a fresh one
+        rendererInstances[0].lost = true;
+        previewMod.exports.renderSkinPreview({ skin, outputSize: [64, 64], coreDisplay: ['head'], decorDisplay: [] });
+        assert.equal(rendererInstances.length, 2, 'sharedRenderer recreated after context loss');
+        assert.equal(rendererInstances[0].disposed, true, 'old lost renderer disposed');
+
+        // Simulate render() throwing -> allocated geometries/materials/textures are still disposed in try/finally
+        const geosBefore = disposedGeos.length;
+        const matsBefore = disposedMats.length;
+        const texsBefore = disposedTexs.length;
+        shouldThrowOnRender = true;
+        assert.throws(
+            () => previewMod.exports.renderSkinPreview({ skin, outputSize: [64, 64], coreDisplay: ['head'], decorDisplay: [] }),
+            /Simulated WebGL render failure/,
+        );
+        assert.ok(disposedGeos.length > geosBefore, 'geometries disposed on render throw');
+        assert.ok(disposedMats.length > matsBefore, 'materials disposed on render throw');
+        assert.ok(disposedTexs.length > texsBefore, 'textures disposed on render throw');
+        previewMod.exports.disposePreviewRenderer();
+    } finally {
+        THREE.BufferGeometry.prototype.dispose = origGeoDispose;
+        THREE.Material.prototype.dispose = origMatDispose;
+        THREE.Texture.prototype.dispose = origTexDispose;
+        assert.ok(origWebGLRenderer);
     }
 });

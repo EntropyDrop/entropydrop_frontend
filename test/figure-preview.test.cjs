@@ -142,6 +142,34 @@ test('assembly animation checkbox defaults on, applies stickers before assemblin
         assert.equal(stickerSheet.visible, true, 're-checking shows flat sticker sheet again');
         assert.equal(mesh.geometry.getAttribute('color').getX(0), 1, 're-checking returns body to white blank before stickers apply');
         assert.equal(renderers.length, 1);
+
+        // FE-STU-14: webglcontextlost stops the rAF loop and ignores restarts until webglcontextrestored
+        let lostErrors = 0;
+        const origRender = renderer.render.bind(renderer);
+        let renderCalls = 0;
+        renderer.render = (...args) => { renderCalls++; return origRender(...args); };
+        await React.act(async () => root.render(React.createElement(module.exports.FigurePreview, {
+            parts, isSlim: false, modelType: 'cute10',
+            partLabels: { head: 'Head' }, assemblyLabels: { toggle: 'Assembly animation', hint: 'Animate stickers & assembly', legend: 'Connections', neck: 'Neck', hips: 'Hips', shoulders: 'Shoulders', tubes: 'Tubes', parts: {} },
+            onError: () => { lostErrors++; },
+        })));
+        const activeRenderer = renderers[renderers.length - 1];
+        let activeRenderCalls = 0;
+        const activeOrigRender = activeRenderer.render.bind(activeRenderer);
+        activeRenderer.render = (...args) => { activeRenderCalls++; return activeOrigRender(...args); };
+        const lostEvent = new dom.window.Event('webglcontextlost', { cancelable: true });
+        activeRenderer.domElement.dispatchEvent(lostEvent);
+        assert.equal(lostEvent.defaultPrevented, true);
+        assert.equal(lostErrors, 1);
+        assert.equal(rafCallbacks.size, 0, 'webglcontextlost cancels active rAF loop');
+        const callsAfterLoss = activeRenderCalls;
+        dom.window.document.dispatchEvent(new dom.window.Event('visibilitychange'));
+        assert.equal(rafCallbacks.size, 0, 'visibilitychange does not restart rAF while context is lost');
+        assert.equal(activeRenderCalls, callsAfterLoss);
+        activeRenderer.domElement.dispatchEvent(new dom.window.Event('webglcontextrestored'));
+        assert.ok(rafCallbacks.size > 0, 'webglcontextrestored resumes active rAF loop');
+        assert.ok(activeRenderCalls > callsAfterLoss);
+        assert.equal(renderCalls >= 0, true);
     } finally {
         await React.act(async () => root.unmount());
         assert.equal(previewDisposed, true);

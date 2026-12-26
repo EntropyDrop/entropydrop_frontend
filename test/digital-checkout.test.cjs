@@ -63,8 +63,9 @@ async function fixture(options, check) {
     const product = options.product ?? 'credits';
     function Screen() {
         const payment = usePaymentStatus();
-        const checkout = useCheckoutReturn(product, auth, data => successes.push(data));
-        const start = useCheckoutStart(product, auth, payment.isPaymentEnabled && !checkout.blocked);
+        const checkout = useCheckoutReturn(product, auth, data => successes.push(data), options.onReview);
+        const start = useCheckoutStart(product, auth, payment.isPaymentEnabled && !checkout.blocked,
+            options.onQuoteChanged ? { onQuoteChanged: options.onQuoteChanged } : undefined);
         latest = { payment, checkout, start, location: useLocation(), navigate: useNavigate() };
         return React.createElement(React.Fragment, null,
             React.createElement(PaymentNotice, { payment, message: en.checkout.paused, current: en }),
@@ -93,6 +94,36 @@ async function fixture(options, check) {
         global.IS_REACT_ACT_ENVIRONMENT = before.act;
     }
 }
+
+test('verified order reversals refresh orders and clear only checkout params without reporting success', async () => {
+    for (const status of ['partially_refunded', 'refunded', 'refund_pending', 'disputed']) {
+        let reviews = 0;
+        await fixture({
+            product: 'order', query: '?order_id=o&session_id=cs_1&payment_redirect=1&sort=recent',
+            onReview: () => reviews++, reply: () => ok({ id: 'o', status }),
+        }, async e => {
+            const { checkout, location } = e.current();
+            assert.equal(checkout.state.phase, 'review');
+            assert.equal(checkout.state.status, status);
+            assert.equal(checkout.blocked, false);
+            assert.equal(location.search, '?sort=recent');
+            assert.equal(reviews, 1);
+            assert.equal(e.updates(), 0);
+            assert.equal(e.successes.length, 0);
+            assert.equal(e.posts().length, 1);
+            assert.ok(e.text().includes(status === 'partially_refunded' ? e.en.orders.partiallyRefunded
+                : status === 'disputed' ? e.en.orders.statuses.disputed : e.en.figureManagement.statuses[status]));
+            assert.ok(!e.text().includes(e.en.modal.paySuccess));
+        });
+    }
+    for (const order of [{ id: 'other', status: 'refunded' }, { id: 'o', status: 'unknown' }]) {
+        await fixture({ product: 'order', query: '?order_id=o&session_id=cs_1', reply: () => ok(order) }, async e => {
+            assert.equal(e.current().checkout.state.phase, 'pending');
+            assert.equal(e.current().checkout.blocked, true);
+            assert.ok(e.current().location.search.includes('session_id=cs_1'));
+        });
+    }
+});
 
 for (const product of ['credits', 'pro']) {
     test(`${product} waits for the original account and confirms once after a delayed login`, async () => {
@@ -265,3 +296,62 @@ for (const product of ['credits', 'pro']) {
         });
     });
 }
+
+test('Pro upgrade binds expected_amount_cents and expected_credits, blocks redirect on 409 quote_changed or response drift', async () => {
+    const quoteChanges = [];
+    await fixture({
+        product: 'pro',
+        query: '',
+        onQuoteChanged: msg => quoteChanges.push(msg),
+        reply: () => Response.json(
+            { detail: { code: 'quote_changed', message: 'Upgrade quote changed. Please refresh and try again.' } },
+            { status: 409 },
+        ),
+    }, async e => {
+        await React.act(async () => e.current().start.begin({
+            tier: 'pro_max', duration_days: 31, action: 'upgrade', expected_amount_cents: 1200, expected_credits: 190,
+        }));
+        assert.deepEqual(JSON.parse(e.posts()[0].body), {
+            tier: 'pro_max', duration_days: 31, action: 'upgrade', expected_amount_cents: 1200, expected_credits: 190,
+            return_url: 'https://shop.test/pro',
+        });
+        assert.deepEqual(e.redirects, []);
+        assert.equal(e.current().start.busy, false);
+        assert.deepEqual(quoteChanges, ['Upgrade quote changed. Please refresh and try again.']);
+    });
+
+    const driftChanges = [];
+    await fixture({
+        product: 'pro',
+        query: '',
+        onQuoteChanged: msg => driftChanges.push(msg),
+        reply: () => ok({
+            session_id: 'cs_drift',
+            checkout_url: 'https://checkout.stripe.com/c/pay/cs_drift',
+            amount_cents: 1300,
+            credits: 190,
+        }),
+    }, async e => {
+        await React.act(async () => e.current().start.begin({
+            tier: 'pro_max', duration_days: 31, action: 'upgrade', expected_amount_cents: 1200, expected_credits: 190,
+        }));
+        assert.deepEqual(e.redirects, [], 'mismatched amount_cents must block redirect');
+        assert.equal(driftChanges.length, 1);
+    });
+
+    await fixture({
+        product: 'pro',
+        query: '',
+        reply: () => ok({
+            session_id: 'cs_match',
+            checkout_url: 'https://checkout.stripe.com/c/pay/cs_match',
+            amount_cents: 1200,
+            credits: 190,
+        }),
+    }, async e => {
+        await React.act(async () => e.current().start.begin({
+            tier: 'pro_max', duration_days: 31, action: 'upgrade', expected_amount_cents: 1200, expected_credits: 190,
+        }));
+        assert.deepEqual(e.redirects, ['https://checkout.stripe.com/c/pay/cs_match']);
+    });
+});

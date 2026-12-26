@@ -51,6 +51,7 @@ async function fixture(check, options = {}) {
                 if (url.endsWith('/payment-status')) return { ok: !options.verifyError, json: async () => options.verified };
                 if (url.endsWith('/create-checkout-session')) {
                     if (options.createDeferred) return options.createDeferred;
+                    if (options.createResponse) return options.createResponse;
                     return { ok: !options.createError, status: options.createError ? 500 : 200, json: async () => options.createError ? { detail: 'Checkout unavailable' } : { id: 'cs_test_order_1', status: options.stripeStatus || 'open', checkout_url: options.url ?? 'https://checkout.stripe.com/c/pay/cs_test_order_1' } };
                 }
                 if (url.endsWith('/pay')) {
@@ -65,6 +66,7 @@ async function fixture(check, options = {}) {
                     return { ok: false, status: 409, json: async () => ({}) };
                 }
                 if (init.method === 'DELETE') {
+                    if (options.deleteResponse) return options.deleteResponse;
                     order.items = order.items.filter(item => item.id !== url.split('/').at(-1)); order.price -= 40; order.total_price -= 40;
                 }
                 return { ok: true, json: async () => ({ items: [order], total_pages: 1 }) };
@@ -432,3 +434,54 @@ test('cancel conflict refreshes server state without retrying the mutation', asy
     assert.ok(document.body.textContent.includes(e.en.checkout.unconfirmed));
     assert.equal(e.button(e.en.orders.cancelOrder), undefined);
 }, { cancelConflict: true }));
+
+test('useOrderPayment distinguishes 409 payment_pending from insufficient_stock, invalid_shipping_address, and non-JSON 409', async () => {
+    await fixture(async e => {
+        await e.click(e.button(e.en.orders.payNow));
+        assert.ok(document.body.textContent.includes(e.en.checkout.pending));
+    }, { createResponse: { ok: false, status: 409, json: async () => ({ detail: { code: 'payment_pending', message: 'Pending confirmation' } }) } });
+
+    await fixture(async e => {
+        await e.click(e.button(e.en.orders.payNow));
+        assert.ok(document.body.textContent.includes('Cute DIY Kit is currently out of stock'));
+        assert.equal(document.body.textContent.includes(e.en.checkout.pending), false);
+    }, { createResponse: { ok: false, status: 409, json: async () => ({ detail: { code: 'insufficient_stock', message: 'Cute DIY Kit is currently out of stock' } }) } });
+
+    await fixture(async e => {
+        await e.click(e.button(e.en.orders.payNow));
+        assert.ok(document.body.textContent.includes('US shipping address required'));
+        assert.equal(document.body.textContent.includes(e.en.checkout.pending), false);
+    }, { createResponse: { ok: false, status: 409, json: async () => ({ detail: { code: 'invalid_shipping_address', message: 'US shipping address required' } }) } });
+
+    await fixture(async e => {
+        await e.click(e.button(e.en.orders.payNow));
+        assert.ok(document.body.textContent.includes(e.en.checkout.startFailed));
+        assert.equal(document.body.textContent.includes(e.en.checkout.pending), false);
+    }, { createResponse: { ok: false, status: 409, json: async () => { throw new SyntaxError('Unexpected token <'); } } });
+});
+
+test('OrdersPage gates figure-paused copy on available status and handles structured delete errors safely', async () => {
+    // When status endpoint fails ('unavailable'), do not show "Physical orders are paused"
+    await fixture(async e => {
+        assert.equal(document.body.textContent.includes(e.en.checkout.figuresPaused), false);
+    }, { statusFail: true });
+
+    // When payment is available but figure orders are paused, show figuresPaused copy
+    await fixture(async e => {
+        assert.equal(document.body.textContent.includes(e.en.checkout.figuresPaused), true);
+    }, { payment: { payment_enabled: true, figure_orders_enabled: false } });
+
+    // Delete order encodes orderId, passes skipGlobalError:true, and renders 422 array detail without crashing
+    await fixture(async e => {
+        await e.click(e.button(e.en.orders.deleteOrder));
+        await e.click(e.button(e.en.modal.confirm));
+        const delReq = e.requests.find(r => r.method === 'DELETE');
+        assert.equal(delReq.url, '/api/orders/order%2Fspecial%3F1');
+        assert.equal(delReq.skipGlobalError, true);
+        assert.equal(delReq.auth, 'required');
+        assert.ok(document.body.textContent.includes('order_id: Cannot delete'));
+    }, {
+        order: { id: 'order/special?1', status: 'cancelled' },
+        deleteResponse: { ok: false, status: 422, json: async () => ({ detail: [{ loc: ['path', 'order_id'], msg: 'Cannot delete' }] }) },
+    });
+});

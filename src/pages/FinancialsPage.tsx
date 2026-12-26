@@ -5,8 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { type LangData } from '../constants/lang'
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts'
-import { apiFetch } from '../utils/api'
-import { formatLedgerMoney, ledgerFlows, normalizePublicLedger, type LedgerEntry } from '../utils/publicLedger'
+import { fetchLedgerPage, formatLedgerMoney, ledgerFlows, type LedgerEntry } from '../utils/publicLedger'
 
 interface FinancialsPageProps {
     current: LangData
@@ -35,30 +34,44 @@ export function FinancialsPage({ current }: FinancialsPageProps) {
     const formatMoney = (value: number) => formatLedgerMoney(value, currency, false)
     const [lastUpdate, setLastUpdate] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(true)
+    const [failed, setFailed] = useState(false)
+    const [retry, setRetry] = useState(0)
 
     useEffect(() => {
-        let active = true
+        const controller = new AbortController()
+        const { signal } = controller
         async function fetchLedger() {
             try {
-                const response = await apiFetch('/api/public/ledger', { auth: 'none', cache: 'no-store' })
-                if (!response.ok) return
-                const data = normalizePublicLedger(await response.json())
-                if (!active) return
-                setEntries(data.entries)
+                const data = await fetchLedgerPage(signal)
+                // Monthly trends and provider breakdowns need the same period as the net total.
+                const entries = [...data.entries]
+                const count = data.summaries?.all?.count ?? entries.length
+                while (!signal.aborted && entries.length < count) {
+                    const page = await fetchLedgerPage(signal, entries.length)
+                    if (!page.entries.length || page.summaries?.all?.count !== count) {
+                        throw new Error('Ledger changed during pagination')
+                    }
+                    entries.push(...page.entries)
+                }
+                if (signal.aborted) return
+                if (data.summaries && (count !== entries.length || new Set(entries.map(e => e.id)).size !== count)) {
+                    throw new Error('Incomplete ledger')
+                }
+                setEntries(entries)
                 setLastUpdate(
                     data.sync?.aws?.last_synced_at
                     || data.sync?.generated_at
                     || null
                 )
-            } catch (err) {
-                console.error('Failed to load financial ledger:', err)
+            } catch {
+                if (!signal.aborted) setFailed(true)
             } finally {
-                if (active) setIsLoading(false)
+                if (!signal.aborted) setIsLoading(false)
             }
         }
         fetchLedger()
-        return () => { active = false }
-    }, [])
+        return () => controller.abort()
+    }, [retry])
 
     const financials = useMemo(() => {
         const trendMap = new Map<string, { name: string; revenue: number; expenditure: number }>()
@@ -171,6 +184,17 @@ export function FinancialsPage({ current }: FinancialsPageProps) {
                     {isLoading ? (
                         <div className="h-full flex items-center justify-center text-xs font-mono text-green-500/80 uppercase animate-pulse">
                             Loading verified ledger...
+                        </div>
+                    ) : failed ? (
+                        <div className="h-full flex flex-col items-center justify-center gap-3 text-sm">
+                            <p role="alert">{current.common.requestFailed}</p>
+                            <button type="button" className="p-2 underline cursor-pointer" onClick={() => {
+                                setFailed(false)
+                                setIsLoading(true)
+                                setRetry(n => n + 1)
+                            }}>
+                                {current.collection.retry}
+                            </button>
                         </div>
                     ) : !hasEntries ? (
                         <div className="h-full flex flex-col items-center justify-center gap-3 text-white/35">

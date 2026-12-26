@@ -67,6 +67,12 @@ export function CheckoutNotice({ current, checkout, error, product }: {
     const message = error === 'login' ? current.common.authRequired
         : error ? c.startFailed
         : phase === 'success' ? successText()
+        : state.phase === 'review' ? {
+            refunded: current.figureManagement.statuses.refunded,
+            partially_refunded: current.orders.partiallyRefunded,
+            refund_pending: current.figureManagement.statuses.refund_pending,
+            disputed: current.orders.statuses.disputed,
+        }[state.status]
         : phase === 'login' ? c.loginToConfirm
         : phase === 'cancelled' ? c.cancelled
         : phase === 'confirming' ? c.confirming

@@ -46,8 +46,21 @@ export function ProPage({ current }: ProPageProps) {
     const payment = usePaymentStatus()
     const { isPaymentUnderMaintenance } = payment
     const checkout = useCheckoutReturn('pro', authSession)
+    const [quoteRetry, setQuoteRetry] = useState(0)
+    const [quote, setQuote] = useState<{ key: string; result: UpgradeQuote | null } | null>(null)
+    const [quoteDrift, setQuoteDrift] = useState<{ auth: string | null; message: string } | null>(null)
     const awaitingProfile = Boolean(authSession && (isLoading || profileUnavailable))
-    const start = useCheckoutStart('pro', authSession, payment.isPaymentEnabled && !checkout.blocked && !awaitingProfile)
+    const start = useCheckoutStart(
+        'pro',
+        authSession,
+        payment.isPaymentEnabled && !checkout.blocked && !awaitingProfile,
+        {
+            onQuoteChanged: (message) => {
+                setQuoteRetry(v => v + 1)
+                setQuoteDrift({ auth: authSession, message: message || current.checkout.quoteFailed })
+            },
+        },
+    )
     const isProcessing = start.busy || checkout.blocked
     const [selectedDurationByTier, setSelectedDurationByTier] = useState<
         Record<'pro_plus' | 'pro_max', DurationDays>
@@ -55,8 +68,6 @@ export function ProPage({ current }: ProPageProps) {
         pro_plus: 31,
         pro_max: 31,
     })
-    const [quoteRetry, setQuoteRetry] = useState(0)
-    const [quote, setQuote] = useState<{ key: string; result: UpgradeQuote | null } | null>(null)
 
     const isActiveProPlus = Boolean(userProfile?.is_pro && userProfile?.pro_level === 'pro-plus')
     const isActiveProMax = Boolean(userProfile?.is_pro && userProfile?.pro_level === 'pro-max')
@@ -102,8 +113,23 @@ export function ProPage({ current }: ProPageProps) {
             if (!confirm(msg)) return
         }
 
+        const payload: Record<string, string | number> = {
+            tier: tierKey,
+            duration_days: selectedDurationByTier[tierKey],
+            action,
+        }
+        if (action === 'upgrade' && upgradeQuote?.eligible) {
+            if (typeof upgradeQuote.amount_cents === 'number') {
+                payload.expected_amount_cents = upgradeQuote.amount_cents
+            }
+            if (typeof upgradeQuote.immediate_bonus_credits === 'number') {
+                payload.expected_credits = upgradeQuote.immediate_bonus_credits
+            }
+        }
+
+        setQuoteDrift(null)
         checkout.dismiss()
-        await start.begin({ tier: tierKey, duration_days: selectedDurationByTier[tierKey], action })
+        await start.begin(payload)
     }
 
     const activeExpiryLabel =
@@ -150,6 +176,21 @@ export function ProPage({ current }: ProPageProps) {
             </div>
 
             <CheckoutNotice current={current} checkout={checkout} error={start.error} product="pro" />
+            {quoteDrift && quoteDrift.auth === authSession && !start.error && (
+                <div role="alert" className="shrink-0 flex flex-wrap items-center justify-between gap-2 border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-200 leading-relaxed [overflow-wrap:anywhere]">
+                    <span>{quoteDrift.message}</span>
+                    <button
+                        type="button"
+                        className="min-h-9 px-3 border border-current cursor-pointer font-bold focus-visible:outline-2 focus-visible:outline-offset-2"
+                        onClick={() => {
+                            setQuoteDrift(null)
+                            setQuoteRetry(v => v + 1)
+                        }}
+                    >
+                        {current.figurePrint.retry}
+                    </button>
+                </div>
+            )}
 
             {activeExpiryLabel && checkout.state.phase !== 'success' && (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 my-4 border border-white/15 bg-white/5 text-xs text-white/80">

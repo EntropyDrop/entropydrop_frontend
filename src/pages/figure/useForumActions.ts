@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { NavigateFunction } from 'react-router-dom'
 import { apiFetch, apiResponseJson } from '../../utils/api'
+import { extractApiErrorMessage } from '../../utils/apiError'
 import type { LangData } from '../../constants/lang'
 import type { CurrentUser } from '../../hooks/useCurrentUser'
 import { extractFirstImageUrl } from './helpers'
@@ -26,6 +27,20 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
     // Comment input state
     const [commentText, setCommentText] = useState('')
     const commentRequest = useRef<AbortController | null>(null)
+    const createPostInFlight = useRef(false)
+    const createVideoInFlight = useRef(false)
+    const deleteVideoInFlight = useRef<Set<string>>(new Set())
+    const deletePostInFlight = useRef<Set<string>>(new Set())
+    const updateCategoryInFlight = useRef(false)
+    const updateTitleInFlight = useRef(false)
+    const likeInFlight = useRef<Set<string>>(new Set())
+    const replyInFlight = useRef<Set<string>>(new Set())
+    const selectedPostIdRef = useRef<string | null>(selectedPost?.id ?? null)
+    const activeCategoryRef = useRef(activeCategory)
+    useEffect(() => {
+        selectedPostIdRef.current = selectedPost?.id ?? null
+        activeCategoryRef.current = activeCategory
+    }, [selectedPost?.id, activeCategory])
     useEffect(() => {
         setCommentText('')
         return () => {
@@ -39,7 +54,8 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
 
     const handleCreateVideo = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!newVideoUrl.trim()) return
+        if (!newVideoUrl.trim() || createVideoInFlight.current) return
+        createVideoInFlight.current = true
 
         try {
             const res = await apiFetch('/api/forum/videos', {
@@ -56,20 +72,24 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
                 setNewVideoUrl('')
                 triggerToast('Video added successfully!')
             } else {
-                const err = await apiResponseJson(res).catch(() => ({}))
-                triggerToast(err.detail || 'Failed to add video')
+                const err = await apiResponseJson(res).catch(() => null)
+                triggerToast(extractApiErrorMessage(err?.detail, 'Failed to add video'))
             }
         } catch (err) {
             console.error(err)
             triggerToast('Network error, please try again')
+        } finally {
+            createVideoInFlight.current = false
         }
     }
 
     const handleDeleteVideo = async (videoId: string) => {
+        if (deleteVideoInFlight.current.has(videoId)) return
         if (!confirm(current.figureForum.confirmDeleteVideo)) return
+        deleteVideoInFlight.current.add(videoId)
 
         try {
-            const res = await apiFetch(`/api/forum/videos/${videoId}`, {
+            const res = await apiFetch(`/api/forum/videos/${encodeURIComponent(videoId)}`, {
                 method: 'DELETE'
             })
 
@@ -77,78 +97,108 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
                 setYoutubeVideos(prev => prev.filter(v => v.id !== videoId))
                 triggerToast('Video deleted successfully!')
             } else {
-                const err = await apiResponseJson(res).catch(() => ({}))
-                triggerToast(err.detail || 'Failed to delete video')
+                const err = await apiResponseJson(res).catch(() => null)
+                triggerToast(extractApiErrorMessage(err?.detail, 'Failed to delete video'))
             }
         } catch (err) {
             console.error(err)
             triggerToast('Network error, please try again')
+        } finally {
+            deleteVideoInFlight.current.delete(videoId)
         }
     }
 
     const handleDeletePost = async (postId: string) => {
+        if (deletePostInFlight.current.has(postId)) return
         if (!confirm(current.figureForum.confirmDeletePost)) return
+        deletePostInFlight.current.add(postId)
 
         try {
-            const res = await apiFetch(`/api/forum/posts/${postId}`, {
+            const res = await apiFetch(`/api/forum/posts/${encodeURIComponent(postId)}`, {
                 method: 'DELETE'
             })
 
             if (res.ok) {
                 setPosts(prev => prev.filter(p => p.id !== postId))
                 triggerToast('Post deleted successfully!')
-                navigate(`/figure/${activeCategory}`)
+                navigate(`/figure/${activeCategoryRef.current}`)
             } else {
-                const err = await apiResponseJson(res).catch(() => ({}))
-                triggerToast(err.detail || 'Failed to delete post')
+                const err = await apiResponseJson(res).catch(() => null)
+                triggerToast(extractApiErrorMessage(err?.detail, 'Failed to delete post'))
             }
         } catch (err) {
             console.error(err)
             triggerToast('Network error, please try again')
+        } finally {
+            deletePostInFlight.current.delete(postId)
         }
     }
 
-    const handleUpdatePostCategory = async (postId: string, newCat: 'discussions' | 'showcase') => {
+    const handleUpdatePostCategory = async (postId: string, newCat: 'discussions' | 'showcase'): Promise<boolean> => {
+        if (updateCategoryInFlight.current) return false
+        updateCategoryInFlight.current = true
         try {
-            const res = await apiFetch(`/api/forum/posts/${postId}`, {
+            const res = await apiFetch(`/api/forum/posts/${encodeURIComponent(postId)}`, {
                 method: 'PATCH',
                 body: JSON.stringify({ category: newCat })
             })
 
             if (res.ok) {
                 const updatedPost = await apiResponseJson(res)
-                setSelectedPost(updatedPost)
-                setPosts(prev => prev.map(p => p.id === postId ? updatedPost : p))
+                if (selectedPostIdRef.current === postId) {
+                    setSelectedPost(updatedPost)
+                }
+                setPosts(prev => {
+                    if (updatedPost.category !== activeCategoryRef.current) {
+                        return prev.filter(p => p.id !== postId)
+                    }
+                    const exists = prev.some(p => p.id === postId)
+                    return exists ? prev.map(p => p.id === postId ? updatedPost : p) : [updatedPost, ...prev]
+                })
                 triggerToast('Post category updated successfully!')
+                return true
             } else {
-                const err = await apiResponseJson(res).catch(() => ({}))
-                triggerToast(err.detail || 'Failed to update category')
+                const err = await apiResponseJson(res).catch(() => null)
+                triggerToast(extractApiErrorMessage(err?.detail, 'Failed to update category'))
+                return false
             }
         } catch (err) {
             console.error(err)
             triggerToast('Network error, please try again')
+            return false
+        } finally {
+            updateCategoryInFlight.current = false
         }
     }
 
-    const handleUpdatePostTitle = async (postId: string, title: string) => {
+    const handleUpdatePostTitle = async (postId: string, title: string): Promise<boolean> => {
+        if (!title.trim() || updateTitleInFlight.current) return false
+        updateTitleInFlight.current = true
         try {
-            const res = await apiFetch(`/api/forum/posts/${postId}`, {
+            const res = await apiFetch(`/api/forum/posts/${encodeURIComponent(postId)}`, {
                 method: 'PATCH',
-                body: JSON.stringify({ title })
+                body: JSON.stringify({ title: title.trim() })
             })
 
             if (res.ok) {
                 const updatedPost = await apiResponseJson(res)
-                setSelectedPost(updatedPost)
+                if (selectedPostIdRef.current === postId) {
+                    setSelectedPost(updatedPost)
+                }
                 setPosts(prev => prev.map(p => p.id === postId ? updatedPost : p))
                 triggerToast('Post title updated successfully!')
+                return true
             } else {
-                const err = await apiResponseJson(res).catch(() => ({}))
-                triggerToast(err.detail || 'Failed to update title')
+                const err = await apiResponseJson(res).catch(() => null)
+                triggerToast(extractApiErrorMessage(err?.detail, 'Failed to update title'))
+                return false
             }
         } catch (err) {
             console.error(err)
             triggerToast('Network error, please try again')
+            return false
+        } finally {
+            updateTitleInFlight.current = false
         }
     }
 
@@ -169,9 +219,11 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
             triggerToast(current.common.authRequired + '!')
             return
         }
+        if (likeInFlight.current.has(postId)) return
+        likeInFlight.current.add(postId)
 
         try {
-            const res = await apiFetch(`/api/forum/posts/${postId}/like`, {
+            const res = await apiFetch(`/api/forum/posts/${encodeURIComponent(postId)}/like`, {
                 method: 'POST'
             })
             if (res.ok) {
@@ -183,9 +235,14 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
                     return p
                 }))
                 setSelectedPost(prev => prev?.id === postId ? { ...prev, isLiked, likes } : prev)
+            } else {
+                const err = await apiResponseJson(res).catch(() => null)
+                triggerToast(extractApiErrorMessage(err?.detail, 'Failed to update like'))
             }
         } catch (err) {
             console.error("Failed to like post", err)
+        } finally {
+            likeInFlight.current.delete(postId)
         }
     }
 
@@ -200,25 +257,27 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
         }
 
         if (selectedPost && !commentRequest.current) {
+            const postId = selectedPost.id
+            const submittedText = commentText
             const controller = new AbortController()
             commentRequest.current = controller
             try {
-                const res = await apiFetch(`/api/forum/posts/${selectedPost.id}/comments`, {
+                const res = await apiFetch(`/api/forum/posts/${encodeURIComponent(postId)}/comments`, {
                     signal: controller.signal,
                     method: 'POST',
                     body: JSON.stringify({
-                        content: commentText.trim()
+                        content: submittedText.trim()
                     })
                 })
                 if (res.ok) {
-                    await fetchPostDetails(selectedPost.id)
+                    await fetchPostDetails(postId)
                     if (controller.signal.aborted) return
-                    fetchComments(selectedPost.id, commentPage)
-                    setCommentText(text => text === commentText ? '' : text)
+                    fetchComments(postId, commentPage)
+                    setCommentText(text => text === submittedText ? '' : text)
                     triggerToast('Comment posted successfully!')
                 } else {
-                    const err = await apiResponseJson(res).catch(() => ({}))
-                    triggerToast(err.detail || 'Failed to post comment')
+                    const err = await apiResponseJson(res).catch(() => null)
+                    triggerToast(extractApiErrorMessage(err?.detail, 'Failed to post comment'))
                 }
             } catch (err) {
                 if (controller.signal.aborted) return
@@ -231,41 +290,52 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
     }
 
     // Add nested comment reply handler
-    const handleCommentReply = async (parentCommentId: string, replyText: string) => {
-        if (!replyText.trim()) return
+    const handleCommentReply = async (parentCommentId: string, replyText: string): Promise<boolean> => {
+        if (!replyText.trim()) return false
 
         if (!currentUser) {
             triggerToast(current.common.authRequired + '!')
-            return
+            return false
         }
 
-        if (selectedPost) {
-            try {
-                const res = await apiFetch(`/api/forum/posts/${selectedPost.id}/comments`, {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        content: replyText.trim(),
-                        parent_id: parentCommentId
-                    })
+        if (!selectedPost || replyInFlight.current.has(parentCommentId)) return false
+        const postId = selectedPost.id
+        replyInFlight.current.add(parentCommentId)
+        try {
+            const res = await apiFetch(`/api/forum/posts/${encodeURIComponent(postId)}/comments`, {
+                method: 'POST',
+                body: JSON.stringify({
+                    content: replyText.trim(),
+                    parent_id: parentCommentId
                 })
-                if (res.ok) {
-                    await fetchPostDetails(selectedPost.id)
-                    fetchComments(selectedPost.id, commentPage)
-                    triggerToast('Reply posted successfully!')
-                } else {
-                    const err = await apiResponseJson(res).catch(() => ({}))
-                    triggerToast(err.detail || 'Failed to reply')
+            })
+            if (res.ok) {
+                if (selectedPostIdRef.current === postId) {
+                    await fetchPostDetails(postId)
+                    if (selectedPostIdRef.current === postId) {
+                        fetchComments(postId, commentPage)
+                    }
                 }
-            } catch (err) {
-                console.error(err)
-                triggerToast('Network error')
+                triggerToast('Reply posted successfully!')
+                return true
+            } else {
+                const err = await apiResponseJson(res).catch(() => null)
+                triggerToast(extractApiErrorMessage(err?.detail, 'Failed to reply'))
+                return false
             }
+        } catch (err) {
+            console.error(err)
+            triggerToast('Network error')
+            return false
+        } finally {
+            replyInFlight.current.delete(parentCommentId)
         }
     }
 
     // Create post handler
     const handleCreatePost = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (createPostInFlight.current) return
         if (!newTitle.trim() || !newContent.trim()) {
             triggerToast('Title and content are required!')
             return
@@ -277,6 +347,7 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
             return
         }
 
+        createPostInFlight.current = true
         try {
             const res = await apiFetch('/api/forum/posts', {
                 method: 'POST',
@@ -292,7 +363,9 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
 
             if (res.ok) {
                 const createdPost = await apiResponseJson(res)
-                setPosts(prev => [createdPost, ...prev])
+                if (createdPost.category === activeCategoryRef.current) {
+                    setPosts(prev => [createdPost, ...prev])
+                }
                 setIsCreateFormOpen(false)
                 // Reset form
                 setNewTitle('')
@@ -303,12 +376,14 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
 
                 triggerToast('Post published successfully!')
             } else {
-                const err = await apiResponseJson(res).catch(() => ({}))
-                triggerToast(err.detail || 'Failed to publish post')
+                const err = await apiResponseJson(res).catch(() => null)
+                triggerToast(extractApiErrorMessage(err?.detail, 'Failed to publish post'))
             }
         } catch (err) {
             console.error(err)
             triggerToast('Network error, please try again')
+        } finally {
+            createPostInFlight.current = false
         }
     }
 

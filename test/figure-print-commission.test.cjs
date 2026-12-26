@@ -67,7 +67,10 @@ async function withDialog(options, check) {
                     return { ok: true, status: 200, json: async () => server.addresses };
                 }
                 const status = post ? server.postStatus : server.status;
-                return { ok: status === 200, status, json: async () => url.includes('model-stock') ? server.stock : server.postError ? { detail: server.postError } : { id: 'order-a' } };
+                return { ok: status === 200, status, json: async () => {
+                    if (post && server.nonJsonPostError) throw new SyntaxError('Unexpected token < in JSON');
+                    return url.includes('model-stock') ? server.stock : server.postError ? { detail: server.postError } : { id: 'order-a' };
+                } };
             } };
             if (name === '@iconify/react') return { Icon: () => null };
             if (name.endsWith('/components/GoogleSignInButton')) return { GoogleSignInButton: ({ onSuccess, onError }) => React.createElement('button', { type: 'button', onClick: () => options.googleError ? onError?.() : onSuccess?.({ credential: options.googleCredential ?? 'google-jwt-1' }) }, 'Google sign in') };
@@ -543,3 +546,27 @@ test('a changed shipping fee refreshes both the shipping line and total before r
     const requests = e.requests.filter(r => r.url === '/api/orders' && r.method === 'POST').map(r => JSON.parse(r.body));
     assert.deepEqual(requests.map(r => r.expected_shipping_fee), [10, 12.9]);
 }));
+
+test('FE-STU-16 & CONTRACT-4: handles non-JSON 502 responses and structured invalid_shipping_address 409 details', async () => {
+    await withDialog({ server: { postStatus: 502, nonJsonPostError: true } }, async e => {
+        await e.click(e.submit());
+        const alert = document.querySelector('[role="alert"]').textContent;
+        assert.ok(alert.includes(e.en.figurePrint.commissionOrder.createFailed));
+        assert.equal(alert.includes('SyntaxError'), false);
+    });
+
+    await withDialog({ server: { postStatus: 409, postError: { code: 'invalid_shipping_address', fields: { country: 'country_unsupported' } } } }, async e => {
+        await e.click(e.submit());
+        assert.ok(document.querySelector('[role="alert"]').textContent.includes(e.en.address.validation.country_unsupported));
+    });
+
+    await withDialog({ server: { postStatus: 409, postError: { code: 'invalid_shipping_address', fields: { recipient_name: 'required' } } } }, async e => {
+        await e.click(e.submit());
+        assert.ok(document.querySelector('[role="alert"]').textContent.includes(e.en.address.completeAddress));
+    });
+
+    await withDialog({ server: { postStatus: 422, postError: [{ loc: ['body', 'quantity'], msg: 'must be <= 10' }] } }, async e => {
+        await e.click(e.submit());
+        assert.ok(document.querySelector('[role="alert"]').textContent.includes('quantity: must be <= 10'));
+    });
+});

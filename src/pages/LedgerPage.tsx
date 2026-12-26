@@ -5,42 +5,38 @@ import { useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { type LangData } from '../constants/lang'
 import { motion } from 'framer-motion'
-import { apiFetch } from '../utils/api'
-import { formatLedgerMoney, normalizePublicLedger, summarizeLedger } from '../utils/publicLedger'
+import { fetchLedgerPage, formatLedgerMoney, type LedgerProvider, summarizeLedger } from '../utils/publicLedger'
 
 interface LedgerPageProps {
     current: LangData
 }
 
-type LedgerProvider = 'all' | 'aws' | 'stripe'
-
 export function LedgerPage({ current }: LedgerPageProps) {
     const navigate = useNavigate()
     const pageData = current.public_page.assets_pages.ledger
-    const [ledger, setLedger] = useState<ReturnType<typeof normalizePublicLedger>>({ entries: [] })
+    const [ledger, setLedger] = useState<Awaited<ReturnType<typeof fetchLedgerPage>>>({ entries: [] })
     const [selectedProvider, setSelectedProvider] = useState<LedgerProvider>('all')
-    const [isLoading, setIsLoading] = useState(true)
+    const [offsets, setOffsets] = useState([0])
+    const [response, setResponse] = useState<{ key: string; failed: boolean } | null>(null)
+    const [retry, setRetry] = useState(0)
+    const offset = offsets[offsets.length - 1]
+    // Unpaginated legacy responses have no summaries. Filter those locally.
+    const provider = ledger.summaries ? selectedProvider : 'all'
+    const key = `${provider}:${offset}:${retry}`
+    const isLoading = response?.key !== key
+    const failed = response?.failed
 
     useEffect(() => {
-        let active = true
-        async function fetchLedger() {
-            try {
-                const response = await apiFetch('/api/public/ledger', { auth: 'none', cache: 'no-store' })
-                if (response.ok && active) {
-                    const data = await response.json()
-                    setLedger(normalizePublicLedger(data))
-                }
-            } catch (err) {
-                console.error('Failed to load live ledger:', err)
-            } finally {
-                if (active) setIsLoading(false)
-            }
-        }
-        void fetchLedger()
-        return () => {
-            active = false
-        }
-    }, [])
+        const controller = new AbortController()
+        void fetchLedgerPage(controller.signal, offset, provider).then(page => {
+            if (controller.signal.aborted) return
+            setLedger(page)
+            setResponse({ key, failed: false })
+        }).catch(() => {
+            if (!controller.signal.aborted) setResponse({ key, failed: true })
+        })
+        return () => controller.abort()
+    }, [offset, provider, key])
 
     const providerStyles = (provider?: string, type?: string) => {
         if (provider === 'stripe')
@@ -80,10 +76,12 @@ export function LedgerPage({ current }: LedgerPageProps) {
         ledger.sync?.aws?.last_synced_at || ledger.sync?.generated_at || pageData.sync.empty
 
     const summaries = {
-        all: summarizeLedger(entries),
-        aws: summarizeLedger(entries, 'aws'),
-        stripe: summarizeLedger(entries, 'stripe'),
+        all: ledger.summaries?.all ?? summarizeLedger(entries),
+        aws: ledger.summaries?.aws ?? summarizeLedger(entries, 'aws'),
+        stripe: ledger.summaries?.stripe ?? summarizeLedger(entries, 'stripe'),
     }
+    const count = summaries[selectedProvider].count
+    const end = offset + visibleEntries.length
 
     const filters: { id: LedgerProvider; label: string; count: number }[] = [
         { id: 'all', label: pageData.filters.all, count: summaries.all.count },
@@ -200,7 +198,11 @@ export function LedgerPage({ current }: LedgerPageProps) {
                         <button
                             key={filter.id}
                             type="button"
-                            onClick={() => setSelectedProvider(filter.id)}
+                            aria-pressed={active}
+                            onClick={() => {
+                                setSelectedProvider(filter.id)
+                                setOffsets([0])
+                            }}
                             className={`h-9 px-3 border text-[10px] uppercase tracking-widest transition-colors flex items-center gap-2 cursor-pointer ${
                                 active
                                     ? 'border-green-500/50 bg-green-500/10 text-green-500'
@@ -223,11 +225,18 @@ export function LedgerPage({ current }: LedgerPageProps) {
                 </div>
 
                 {isLoading ? (
-                    <div className="flex-1 flex flex-col justify-center items-center gap-3 min-h-[400px]">
+                    <div role="status" className="flex-1 flex flex-col justify-center items-center gap-3 min-h-[400px]">
                         <Icon icon="pixelarticons:script" className="text-4xl text-green-500 animate-pulse" />
                         <span className="text-xs tracking-widest text-green-500/80 animate-pulse uppercase">
                             Connecting to ledger stream...
                         </span>
+                    </div>
+                ) : failed ? (
+                    <div className="flex-1 flex flex-col items-center justify-center gap-3 text-sm">
+                        <p role="alert">{current.common.requestFailed}</p>
+                        <button type="button" className="p-2 underline cursor-pointer" onClick={() => setRetry(n => n + 1)}>
+                            {current.collection.retry}
+                        </button>
                     </div>
                 ) : visibleEntries.length === 0 ? (
                     <div className="flex-1 flex flex-col justify-center items-center gap-3 min-h-[400px] text-white/35">
@@ -243,7 +252,7 @@ export function LedgerPage({ current }: LedgerPageProps) {
                                     key={tx.id}
                                     initial={{ opacity: 0, y: 10 }}
                                     animate={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: i * 0.02 }}
+                                    transition={{ delay: Math.min(i, 10) * 0.02 }}
                                     className="grid grid-cols-12 gap-3 p-4 border-b border-white/5 hover:bg-white/5 transition-colors items-center group"
                                 >
                                     <div className="col-span-3 flex flex-col min-w-0">
@@ -282,9 +291,27 @@ export function LedgerPage({ current }: LedgerPageProps) {
                 )}
             </div>
 
+            {(offset > 0 || count > visibleEntries.length) && (
+                <div className="flex flex-wrap gap-4 justify-center items-center text-xs">
+                    <button type="button" className="border border-white/30 p-3 cursor-pointer disabled:opacity-40"
+                        disabled={isLoading || !offset}
+                        onClick={() => setOffsets(prev => prev.slice(0, -1))}>
+                        {current.collection.previousPage}
+                    </button>
+                    <span role="status" className="tabular-nums">
+                        {!isLoading && !failed && visibleEntries.length > 0 ? `${offset + 1}–${end} / ${count}` : '—'}
+                    </span>
+                    <button type="button" className="border border-white/30 p-3 cursor-pointer disabled:opacity-40"
+                        disabled={isLoading || failed || !visibleEntries.length || end >= count}
+                        onClick={() => setOffsets(prev => [...prev, end])}>
+                        {current.collection.nextPage}
+                    </button>
+                </div>
+            )}
+
             <div className="text-[10px] text-white/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <span>
-                    {pageData.sync.records}: <span className="tabular-nums">{entries.length}</span>
+                    {pageData.sync.records}: <span className="tabular-nums">{count}</span>
                 </span>
                 <span>FILTER: {selectedProvider.toUpperCase()}</span>
                 <span>LAST_UPDATE: {syncLastUpdate || '-'}</span>

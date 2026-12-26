@@ -45,8 +45,9 @@ export async function buildPartGeometry(
   tokens: MaterialToken[],
   cutters: CutterWithToken[],
   stickerAssemblyClearance = 0,
+  signal?: AbortSignal,
 ): Promise<THREE.BufferGeometry | null> {
-  return buildClosedPartGeometry(block, decorGeoms, tokens, cutters, stickerAssemblyClearance);
+  return buildClosedPartGeometry(block, decorGeoms, tokens, cutters, stickerAssemblyClearance, signal);
 }
 
 /**

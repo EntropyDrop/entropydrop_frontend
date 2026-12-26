@@ -8,6 +8,7 @@ export interface PrintSettings {
 
 export interface ForumComment {
     id: string
+    canReply?: boolean
     author: string
     avatarUrl?: string
     skinUrl?: string

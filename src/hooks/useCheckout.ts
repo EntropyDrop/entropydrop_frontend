@@ -1,13 +1,19 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { apiFetch, apiResponseJson } from '../utils/api'
+import { extractApiErrorMessage } from '../utils/apiError'
 import { confirmCheckout, isTrustedStripeUrl, type CheckoutResult, type Confirmation, type Product } from '../utils/checkout'
 
 type Attempt = { key: string; retry: number; outcome: Confirmation }
 type ReturnState = Confirmation | { phase: 'idle' | 'login' | 'confirming' | 'cancelled' }
 
 /** Scope a return to the payment and account, independent of tab, language and pagination. */
-export function useCheckoutReturn(product: Product, auth: string | null, onSuccess?: (data: CheckoutResult) => void) {
+export function useCheckoutReturn(
+    product: Product,
+    auth: string | null,
+    onSuccess?: (data: CheckoutResult) => void,
+    onReview?: () => void,
+) {
     const [params, setParams] = useSearchParams()
     const id = params.get('session_id')
     const orderId = product === 'order' ? params.get('order_id') : null
@@ -21,6 +27,8 @@ export function useCheckoutReturn(product: Product, auth: string | null, onSucce
         if (state.phase === 'success') {
             window.dispatchEvent(new Event('user-updated'))
             onSuccess?.(state.result)
+        } else if (state.phase === 'review') {
+            onReview?.()
         }
         setLast({ auth, state })
         setParams(prev => {
@@ -55,7 +63,7 @@ export function useCheckoutReturn(product: Product, auth: string | null, onSucce
                 window.clearTimeout(timeout)
             }
             if (!active || controller.signal.aborted) return
-            if (outcome.phase === 'success') finish(outcome)
+            if (outcome.phase === 'success' || outcome.phase === 'review') finish(outcome)
             else setAttempt({ key, retry, outcome })
         })
         return () => {
@@ -80,8 +88,19 @@ export function useCheckoutReturn(product: Product, auth: string | null, onSucce
 
 type StartError = 'login' | 'failed'
 
-export function useCheckoutStart(product: 'credits' | 'pro', auth: string | null, enabled: boolean) {
+export interface CheckoutStartOptions {
+    onQuoteChanged?: (message: string) => void
+}
+
+export function useCheckoutStart(
+    product: 'credits' | 'pro',
+    auth: string | null,
+    enabled: boolean,
+    options?: CheckoutStartOptions,
+) {
     const active = useRef<AbortController | null>(null)
+    const onQuoteChangedRef = useRef(options?.onQuoteChanged)
+    onQuoteChangedRef.current = options?.onQuoteChanged
     const [state, setState] = useState<{ auth: string | null; busy: boolean; error?: StartError } | null>(null)
 
     useLayoutEffect(() => {
@@ -121,12 +140,52 @@ export function useCheckoutStart(product: 'credits' | 'pro', auth: string | null
                 method: 'POST', auth: 'required', skipGlobalError: true, signal: controller.signal,
                 body: JSON.stringify({ ...values, return_url: window.location.origin + '/' + product }),
             })
-            const data = await apiResponseJson(response)
+            const data = await apiResponseJson(response).catch(() => null)
             if (active.current !== controller) return
+            const detail = data?.detail
+            const detailCode = detail && typeof detail === 'object' && !Array.isArray(detail)
+                ? (detail as { code?: unknown }).code
+                : undefined
+            if (response.status === 409 && (detailCode === 'quote_changed' || values.action === 'upgrade')) {
+                active.current = null
+                const message = extractApiErrorMessage(detail, '')
+                if (onQuoteChangedRef.current) {
+                    setState({ auth, busy: false })
+                    onQuoteChangedRef.current(message)
+                } else {
+                    setState({ auth, busy: false, error: 'failed' })
+                }
+                return
+            }
             const url = isTrustedStripeUrl(data?.checkout_url)
             if (!response.ok || !data?.session_id || !url) {
                 active.current = null
                 setState({ auth, busy: false, error: 'failed' })
+                return
+            }
+            const expectedAmountCents = typeof values.expected_amount_cents === 'number' ? values.expected_amount_cents : null
+            const expectedCredits = typeof values.expected_credits === 'number' ? values.expected_credits : null
+            const returnedAmountCents = typeof data.amount_cents === 'number'
+                ? data.amount_cents
+                : typeof data.amount_usd === 'number'
+                    ? Math.round(data.amount_usd * 100)
+                    : null
+            const returnedCredits = typeof data.credits === 'number'
+                ? data.credits
+                : typeof data.immediate_bonus_credits === 'number'
+                    ? data.immediate_bonus_credits
+                    : null
+            const quoteDrifted =
+                (expectedAmountCents !== null && returnedAmountCents !== null && returnedAmountCents !== expectedAmountCents)
+                || (expectedCredits !== null && returnedCredits !== null && returnedCredits !== expectedCredits)
+            if (quoteDrifted) {
+                active.current = null
+                if (onQuoteChangedRef.current) {
+                    setState({ auth, busy: false })
+                    onQuoteChangedRef.current('')
+                } else {
+                    setState({ auth, busy: false, error: 'failed' })
+                }
                 return
             }
             window.location.assign(url)

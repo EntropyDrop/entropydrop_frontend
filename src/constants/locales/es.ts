@@ -458,6 +458,7 @@ export default {
         videos: 'Videos'
     },
     figureForum: {
+        replyLimit: 'Se alcanzó el límite de respuestas anidadas. Escribe un comentario nuevo.',
         title: 'Foro de figuras 3D',
         subtitle: 'Comparte, debate y exhibe figuras estilo píxel impresas en 3D.',
         publishPost: 'Publicar entrada',
@@ -1774,7 +1775,8 @@ Correo electrónico: support@entropydrop.com`
         "retry": "Reintentar",
         "manage": "Gestionar agentes conectados y claves",
         "back": "Volver a Space",
-        "manual": "Introduce el código de vinculación mostrado por tu agente."
+        "manual": "Introduce el código de vinculación mostrado por tu agente.",
+        "changeCode": "Cambiar código"
 },
     space_api_keys: {
         "title": "Claves API de Space",

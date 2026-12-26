@@ -76,7 +76,10 @@ async function fixture(options, check) {
                     return { ok: status === 200, status, json: async () => status === 200 ? structuredClone(result) : { detail: 'Rejected by server' } };
                 }
                 if (init.method === 'POST' && server.pending) await server.pending;
-                return { ok: server.status === 200, status: server.status, json: async () => init.method === 'POST' ? { detail: 'Rejected by server' } : { items: [order], total: 1, total_pages: 1 } };
+                if (server.nonJsonError) {
+                    return { ok: false, status: server.status, json: async () => { throw new SyntaxError('Unexpected token < in JSON'); } };
+                }
+                return { ok: server.status === 200, status: server.status, json: async () => init.method === 'POST' ? { detail: server.errorDetail ?? 'Rejected by server' } : { items: [order], total: 1, total_pages: 1 } };
             } };
             if (name.endsWith('/components/Skin2DImg')) return { Skin2DImg: () => null };
             if (name.endsWith('/components/Skin3DModal')) return { Skin3DModal: () => null };
@@ -105,6 +108,7 @@ async function fixture(options, check) {
                 el.dispatchEvent(new dom.window.Event('input', { bubbles: true }));
             }),
             logout: () => React.act(async () => { session = null; listeners.forEach(l => l()); }),
+            rerenderLang: nextLang => React.act(async () => root.render(React.createElement(FigureManagePage, { current: module.exports[nextLang] }))),
             renderNotice: n => React.act(async () => root.render(React.createElement(FigureOrderNotification, { current: en, notification: n }))),
         });
     } finally {
@@ -223,6 +227,19 @@ test('rejected orders only offer refund sync and mailbox text contains the reaso
     assert.ok(document.body.textContent.includes('Missing source permission'));
 }));
 
+
+for (const status of ['refund_pending', 'partially_refunded', 'shipping']) {
+    test(`approved order with a refund hold (${status}) allows sync without advancing fulfillment`, async () => fixture({
+        order: { status, figure_review_status: 'approved', goods_status: 'printing', refund_status: 'manual_review' },
+    }, async e => {
+        assert.equal(e.button(e.t.start), undefined);
+        assert.equal(e.button(e.t.ship), undefined);
+        assert.equal(e.button(e.t.complete), undefined);
+        await e.click(e.button(e.t.sync));
+        await e.click(e.button(e.t.confirm));
+        assert.ok(e.requests.find(r => r.method === 'POST').url.endsWith('/refund/sync'));
+    }));
+}
 
 const savedSticker = require('./fixtures/order-sticker.json');
 for (const complete of [true, false]) test(`approved orders ${complete ? 'open a durable production link' : 'block production when sticker fields are missing'}`, async () => fixture({
@@ -393,3 +410,98 @@ test('shipping double submits are ignored and logout cancels a pending save', as
     await React.act(async () => resolve());
     assert.equal(document.body.textContent.includes(e.shipping.saved), false);
 }));
+
+test('CONTRACT-1: unallocated approved preparing orders show Approve/Reject and hide Start production and Open 3D Printing until allocated', async () => {
+    await fixture({
+        order: {
+            status: 'paid',
+            figure_review_status: 'approved',
+            goods_status: 'preparing',
+            inventory_consumed: false,
+            items: [{ id: 'kit-a', model_type: 'Cute DIY Kit', skin_url: '/private-order-copy.png', sticker_snapshot: { ...savedSticker, missing_fields: [] } }],
+        },
+    }, async e => {
+        assert.ok(e.button(e.t.approve), 'Approve button shown to allocate stock');
+        assert.ok(e.button(e.t.reject), 'Reject button shown to refund unallocated order');
+        assert.equal(e.button(e.t.start), undefined, 'Start production hidden while inventory_consumed is false');
+        const link = Array.from(document.querySelectorAll('a')).find(a => a.getAttribute('href') === '/figure/3dprint?order=order-test&item=kit-a');
+        assert.equal(link, undefined, 'Open 3D Printing hidden while inventory_consumed is false');
+
+        await e.click(e.button(e.t.approve));
+        await e.click(document.querySelector('input[type=checkbox]'));
+        await e.click(e.button(e.t.confirm));
+        const post = e.requests.find(r => r.method === 'POST');
+        assert.ok(post && post.url.endsWith('/review'));
+        assert.deepEqual(JSON.parse(post.body), { decision: 'approve', reason: '' });
+    });
+
+    await fixture({
+        order: {
+            status: 'paid',
+            figure_review_status: 'approved',
+            goods_status: 'preparing',
+            inventory_consumed: true,
+            items: [{ id: 'kit-a', model_type: 'Cute DIY Kit', skin_url: '/private-order-copy.png', sticker_snapshot: { ...savedSticker, missing_fields: [] } }],
+        },
+    }, async e => {
+        assert.equal(e.button(e.t.approve), undefined);
+        assert.equal(e.button(e.t.reject), undefined);
+        assert.ok(e.button(e.t.start), 'Start production enabled when inventory_consumed is true');
+        const link = Array.from(document.querySelectorAll('a')).find(a => a.getAttribute('href') === '/figure/3dprint?order=order-test&item=kit-a');
+        assert.ok(link, 'Open 3D Printing enabled when inventory_consumed is true');
+    });
+});
+
+test('FE-STU-15: changing UI language mid-PATCH on discount or shipping settings does not abort PATCH or deadlock controls', async () => {
+    await fixture({ lang: 'en' }, async e => {
+        let resolve; e.server.pending = new Promise(done => { resolve = done; });
+        await e.click(e.button(e.discount.title));
+        await e.edit('global-discount', '25');
+        await React.act(async () => { e.button(e.t.models.save).click(); });
+        const patch = e.requests.find(r => r.method === 'PATCH');
+        assert.ok(patch);
+        await e.rerenderLang('zh');
+        assert.equal(patch.signal.aborted, false, 'discount PATCH must not abort on language change');
+        await React.act(async () => resolve());
+        const refreshBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent === '刷新' && !b.closest('[hidden]'));
+        assert.ok(refreshBtn && refreshBtn.disabled === false, 'discount Refresh button is not deadlocked');
+    });
+
+    await fixture({ lang: 'en' }, async e => {
+        let resolve; e.server.pending = new Promise(done => { resolve = done; });
+        await e.click(e.button(e.shipping.title));
+        await e.edit('shipping-fee', '16');
+        await React.act(async () => { e.button(e.t.models.save).click(); });
+        const patch = e.requests.find(r => r.method === 'PATCH');
+        assert.ok(patch);
+        await e.rerenderLang('zh');
+        assert.equal(patch.signal.aborted, false, 'shipping PATCH must not abort on language change');
+        await React.act(async () => resolve());
+        const refreshBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent === '刷新' && !b.closest('[hidden]'));
+        assert.ok(refreshBtn && refreshBtn.disabled === false, 'shipping Refresh button is not deadlocked');
+    });
+});
+
+test('FE-STU-16: non-JSON 503/502 error responses map cleanly without rendering raw SyntaxError', async () => {
+    await fixture({ order: cart }, async e => {
+        await e.click(e.button(e.t.cartPrices.edit));
+        await e.edit('price-kit-a', '5');
+        e.server.status = 503;
+        e.server.nonJsonError = true;
+        await e.click(e.button(e.t.models.save));
+        const alert = document.querySelector('dialog [role=alert]').textContent;
+        assert.equal(alert, e.t.cartPrices.checkoutBusy);
+        assert.equal(alert.includes('SyntaxError'), false);
+    });
+
+    await fixture({}, async e => {
+        await e.click(e.button(e.t.approve));
+        await e.click(document.querySelector('input[type=checkbox]'));
+        e.server.status = 502;
+        e.server.nonJsonError = true;
+        await e.click(e.button(e.t.confirm));
+        const alert = document.querySelector('dialog [role=alert]').textContent;
+        assert.equal(alert, e.t.actionFailed);
+        assert.equal(alert.includes('SyntaxError'), false);
+    });
+});

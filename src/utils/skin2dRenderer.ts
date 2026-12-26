@@ -1,4 +1,5 @@
 import { renderCuteSkin } from './cuteSkin2dRenderer'
+import { isLegacySkinDimensions, mirrorLegacyLimbsOnCanvas } from './skin64'
 
 export type Skin2DRenderOptions = {
     scale: number
@@ -115,38 +116,10 @@ function getPixelatedContext(canvas: HTMLCanvasElement) {
     return context
 }
 
-function mirrorLegacyRegion(
-    context: CanvasRenderingContext2D,
-    texture: HTMLCanvasElement,
-    textureScale: number,
-    sourceX: number,
-    sourceY: number,
-    targetX: number,
-    targetY: number,
-) {
-    const regionSize = 16 * textureScale
-
-    context.save()
-    context.translate(targetX * textureScale + regionSize, targetY * textureScale)
-    context.scale(-1, 1)
-    context.drawImage(
-        texture,
-        sourceX * textureScale,
-        sourceY * textureScale,
-        regionSize,
-        regionSize,
-        0,
-        0,
-        regionSize,
-        regionSize,
-    )
-    context.restore()
-}
-
 function createTextureCanvas(source: SkinImageSource) {
     const width = Number(source.width)
     const height = Number(source.height)
-    const isLegacy = width === height * 2
+    const isLegacy = isLegacySkinDimensions(width, height)
     const isModern = width === height
     const textureScale = width / 64
 
@@ -168,10 +141,9 @@ function createTextureCanvas(source: SkinImageSource) {
     context.drawImage(source, 0, 0, width, height)
 
     if (isLegacy) {
-        // Legacy skins only contain the right arm and leg. Match Minecraft's
-        // modern layout by mirroring their complete 16x16 regions once.
-        mirrorLegacyRegion(context, texture, textureScale, 40, 16, 32, 48)
-        mirrorLegacyRegion(context, texture, textureScale, 0, 16, 16, 48)
+        // Legacy 2:1 skins only contain the right arm and leg. Upgrade to the
+        // modern layout using Minecraft's per-face horizontal mirror rules.
+        mirrorLegacyLimbsOnCanvas(context, texture.width)
     }
 
     return { texture, context, textureScale }

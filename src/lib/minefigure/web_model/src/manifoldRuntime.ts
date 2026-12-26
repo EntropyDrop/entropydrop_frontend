@@ -7,7 +7,7 @@ export function getManifold(): Promise<Awaited<ReturnType<typeof Module>>> {
   if (!runtime) {
     runtime = (async () => {
       let options: Parameters<typeof Module>[0];
-      if (typeof window !== 'undefined') {
+      if (typeof self !== 'undefined') {
         const wasm = await import('manifold-3d/manifold.wasm?url');
         options = { locateFile: () => wasm.default };
       }

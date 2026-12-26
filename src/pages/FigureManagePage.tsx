@@ -9,6 +9,7 @@ import { lazyPreview } from '../components/lazyPreview'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { apiFetch, apiResponseJson } from '../utils/api'
+import { extractApiErrorMessage } from '../utils/apiError'
 import { getAuthSessionKey } from '../utils/authSession'
 import { OrderKitDetails } from './figure/print/KitSpecificationsDetails'
 import type { OrderStickerRecord } from './figure/print/orderSticker'
@@ -47,6 +48,7 @@ interface FigureOrder extends FigureOrderProgress {
     payment_method: 'usd' | 'credits'
     credits_charged: number
     can_edit_cart_prices: boolean
+    inventory_consumed?: boolean
     shipping_fee: number
     global_discount_bps: number
     total_price: number
@@ -368,6 +370,9 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                                                 )}
                                             {order.figure_review_status === 'approved' &&
                                                 ['paid', 'shipping', 'completed'].includes(order.status) &&
+                                                !order.refund_status &&
+                                                order.inventory_consumed !== false &&
+                                                !(order.status === 'paid' && order.goods_status === 'preparing' && order.inventory_consumed !== true) &&
                                                 item.skin_url &&
                                                 sticker &&
                                                 !sticker.missing_fields.length &&
@@ -433,7 +438,11 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                             )}
                             <div className="flex flex-wrap gap-2">
                                 {order.status === 'paid' &&
-                                    (!order.figure_review_status || order.figure_review_status === 'pending') && (
+                                    (!order.figure_review_status ||
+                                        order.figure_review_status === 'pending' ||
+                                        (order.figure_review_status === 'approved' &&
+                                            order.goods_status === 'preparing' &&
+                                            order.inventory_consumed === false)) && (
                                         <>
                                             <button
                                                 type="button"
@@ -453,7 +462,8 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                                     )}
                                 {order.status === 'paid' &&
                                     order.figure_review_status === 'approved' &&
-                                    order.goods_status === 'preparing' && (
+                                    order.goods_status === 'preparing' &&
+                                    order.inventory_consumed === true && (
                                         <button
                                             type="button"
                                             className={button}
@@ -473,7 +483,7 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                                             {t.ship}
                                         </button>
                                     )}
-                                {order.status === 'shipping' && order.figure_review_status === 'approved' && (
+                                {order.status === 'shipping' && order.figure_review_status === 'approved' && !order.refund_status && (
                                     <button
                                         type="button"
                                         className={button}
@@ -482,7 +492,8 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                                         {t.complete}
                                     </button>
                                 )}
-                                {order.status === 'refund_pending' && (
+                                {(['refund_pending', 'partially_refunded'].includes(order.status) ||
+                                    (['shipping', 'completed'].includes(order.status) && !!order.refund_status)) && (
                                     <button type="button" className={button} onClick={() => select(order, 'sync')}>
                                         {t.sync}
                                     </button>
@@ -632,13 +643,13 @@ function OrderActionDialog({
                 signal: controller.signal,
                 skipGlobalError: true,
             })
-            const result = await apiResponseJson(response)
+            const result = await apiResponseJson(response).catch(() => null)
             if (action === 'prices' && !response.ok) {
                 if (response.status === 409 || response.status === 404) throw new Error(t.cartPrices.changed)
                 if (response.status === 503) throw new Error(t.cartPrices.checkoutBusy)
                 if (response.status === 422) throw new Error(t.models.invalidPrice)
             }
-            if (!response.ok) throw new Error(typeof result.detail === 'string' ? result.detail : t.actionFailed)
+            if (!response.ok) throw new Error(extractApiErrorMessage(result?.detail, t.actionFailed))
             if (!controller.signal.aborted && session === getAuthSessionKey()) onSaved()
         } catch (err) {
             if (!controller.signal.aborted && session === getAuthSessionKey())

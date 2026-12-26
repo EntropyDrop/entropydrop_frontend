@@ -458,6 +458,7 @@ export default {
         videos: 'Videos'
     },
     figureForum: {
+        replyLimit: 'Die maximale Antworttiefe ist erreicht. Schreibe einen neuen Kommentar.',
         title: '3D-Figuren-Forum',
         subtitle: 'Teilen, diskutieren und präsentieren Sie 3D-gedruckte Figuren im Pixel-Stil.',
         publishPost: 'Beitrag veröffentlichen',
@@ -1774,7 +1775,8 @@ E-Mail: support@entropydrop.com`
         "retry": "Erneut versuchen",
         "manage": "Verbundene Agenten und Schlüssel verwalten",
         "back": "Zurück zu Space",
-        "manual": "Geben Sie den von Ihrem Agenten angezeigten Kopplungscode ein."
+        "manual": "Geben Sie den von Ihrem Agenten angezeigten Kopplungscode ein.",
+        "changeCode": "Code ändern"
 },
     space_api_keys: {
         "title": "Space API-Schlüssel",

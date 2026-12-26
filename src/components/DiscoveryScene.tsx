@@ -38,7 +38,7 @@ export function DiscoveryScene({ items, selected, onSelect, onLoading, paused = 
             style={{ touchAction: 'none' }}
             onCreated={handleCanvasCreated}
         >
-            <Discovery items={items} selected={selected} onSelect={onSelect} onLoading={onLoading} reducedMotion={reducedMotion} />
+            <Discovery items={items} selected={selected} onSelect={onSelect} onLoading={onLoading} reducedMotion={reducedMotion} paused={paused || !visible} />
             <Stars radius={100} depth={50} count={5000} factor={4} saturation={0} fade speed={reducedMotion ? 0 : 1} />
         </Canvas>
     )

@@ -63,6 +63,7 @@ export function CreatePostForm({
                         <input
                             type="text"
                             placeholder="e.g. Slicing micro figurines instructions"
+                            maxLength={100}
                             className={`bg-black/50 border border-white/10 p-2.5 text-xs text-white focus:outline-none focus:border-[#3c8527] ${current.fontClass}`}
                             value={newTitle}
                             onChange={e => setNewTitle(e.target.value)}

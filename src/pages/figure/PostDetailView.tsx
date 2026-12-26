@@ -22,12 +22,12 @@ interface PostDetailViewProps {
     totalComments: number
     commentPageSize: number
     handleLikePost: (postId: string, e: React.MouseEvent) => void
-    handleCommentReply: (parentCommentId: string, replyText: string) => void
+    handleCommentReply: (parentCommentId: string, replyText: string) => Promise<boolean>
     current: LangData
     currentUser: CurrentUser | null
     handleDeletePost: (postId: string) => void
-    handleUpdatePostCategory: (postId: string, newCategory: 'discussions' | 'showcase') => void
-    handleUpdatePostTitle: (postId: string, newTitle: string) => void
+    handleUpdatePostCategory: (postId: string, newCategory: 'discussions' | 'showcase') => Promise<boolean> | void
+    handleUpdatePostTitle: (postId: string, newTitle: string) => Promise<boolean>
 }
 
 export function PostDetailView({
@@ -58,11 +58,12 @@ export function PostDetailView({
     const [isSavingTitle, setIsSavingTitle] = useState(false)
 
     const handleSaveTitle = async () => {
-        if (!editedTitle.trim()) return
+        const trimmed = editedTitle.trim()
+        if (!trimmed || isSavingTitle) return
         setIsSavingTitle(true)
         try {
-            await handleUpdatePostTitle(selectedPost.id, editedTitle.trim())
-            setIsEditingTitle(false)
+            const ok = await handleUpdatePostTitle(selectedPost.id, trimmed)
+            if (ok) setIsEditingTitle(false)
         } catch (e) {
             console.error(e)
         } finally {
@@ -246,6 +247,7 @@ export function PostDetailView({
                         <input
                             type="text"
                             placeholder={current.figureForum.writeComment}
+                            maxLength={2000}
                             className={`bg-black/50 border border-white/10 p-2.5 text-xs text-white focus:outline-none focus:border-[#3c8527] flex-1 ${current.fontClass}`}
                             value={commentText}
                             onChange={e => setCommentText(e.target.value)}

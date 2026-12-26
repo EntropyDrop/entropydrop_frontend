@@ -458,6 +458,7 @@ export default {
         videos: '동영상'
     },
     figureForum: {
+        replyLimit: '답글을 더 이상 달 수 없습니다. 새 댓글을 작성해 주세요.',
         title: '3D 피규어 포럼',
         subtitle: '3D 프린팅 픽셀 스타일 피규어를 공유하고, 이야기하고, 자랑해 보세요.',
         publishPost: '글 작성',
@@ -1774,7 +1775,8 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
         "retry": "다시 시도",
         "manage": "연결된 에이전트 및 키 관리",
         "back": "Space로 돌아가기",
-        "manual": "에이전트가 표시한 페어링 코드를 입력하세요."
+        "manual": "에이전트가 표시한 페어링 코드를 입력하세요.",
+        "changeCode": "코드 변경"
 },
     space_api_keys: {
         "title": "Space API 키",

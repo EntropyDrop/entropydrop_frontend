@@ -1,3 +1,5 @@
+import { apiFetch } from './api'
+
 export interface LedgerEntry {
     id: string
     date: string
@@ -41,8 +43,31 @@ export function ledgerFlows(entry: LedgerEntry) {
     }
 }
 
-export function normalizePublicLedger(payload: unknown): { entries: LedgerEntry[]; sync?: LedgerSync } {
-    const data = payload && typeof payload === 'object' ? (payload as { entries?: unknown; sync?: LedgerSync }) : {}
+export type LedgerProvider = 'all' | 'aws' | 'stripe'
+interface PublicLedger {
+    entries: LedgerEntry[]
+    sync?: LedgerSync
+    summaries?: Partial<Record<LedgerProvider, ReturnType<typeof summarizeLedger>>>
+}
+
+function readSummary(value: unknown) {
+    if (!value || typeof value !== 'object') return
+    const { count, by_currency } = value as { count?: number; by_currency?: Record<string, { total_value?: number }> }
+    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0 ||
+        !by_currency || typeof by_currency !== 'object') return
+    const totals = []
+    for (const currency of Object.keys(by_currency).sort()) {
+        const amount = by_currency[currency]?.total_value
+        if (!/^[A-Z]{3}$/.test(currency) || typeof amount !== 'number' || !Number.isFinite(amount)) return
+        totals.push({ currency, value: amount })
+    }
+    if (count && !totals.length) return
+    return { count, totals }
+}
+
+export function normalizePublicLedger(payload: unknown): PublicLedger {
+    const data = payload && typeof payload === 'object'
+        ? (payload as { entries?: unknown; sync?: LedgerSync; summaries?: Record<string, unknown> }) : {}
     const rawEntries = Array.isArray(payload) ? payload : Array.isArray(data.entries) ? data.entries : []
     const entries: LedgerEntry[] = []
     for (const value of rawEntries) {
@@ -63,7 +88,23 @@ export function normalizePublicLedger(payload: unknown): { entries: LedgerEntry[
             amount: formatLedgerMoney(amount, currency),
         })
     }
-    return { entries, sync: data.sync }
+    const all = readSummary(data.summaries?.all)
+    const summaries = all && {
+        all,
+        aws: readSummary(data.summaries?.aws),
+        stripe: readSummary(data.summaries?.stripe),
+    }
+    return { entries, sync: data.sync, summaries }
+}
+
+export async function fetchLedgerPage(signal: AbortSignal, offset = 0, provider: LedgerProvider = 'all') {
+    const params = new URLSearchParams()
+    if (provider !== 'all') params.set('provider', provider)
+    if (offset) params.set('offset', String(offset))
+    const url = '/api/public/ledger' + (params.size ? '?' + params : '')
+    const response = await apiFetch(url, { auth: 'none', cache: 'no-store', signal, skipGlobalError: true })
+    if (!response.ok) throw new Error('Ledger request failed')
+    return normalizePublicLedger(await response.json())
 }
 
 export function summarizeLedger(entries: LedgerEntry[], provider?: string) {

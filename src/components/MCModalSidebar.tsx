@@ -22,6 +22,7 @@ interface MCModalSidebarProps {
     onLoadMore: () => void;
     itemsPageByCol: { [id: string]: number };
     itemsTotalPagesByCol: { [id: string]: number };
+    loadingColItems?: Record<string, boolean>;
     onLoadMoreItems: (colId: string) => void;
     current: LangData;
 }
@@ -43,6 +44,7 @@ export function MCModalSidebar({
     onLoadMore,
     itemsPageByCol,
     itemsTotalPagesByCol,
+    loadingColItems,
     onLoadMoreItems,
     current
 }: MCModalSidebarProps) {
@@ -152,10 +154,14 @@ export function MCModalSidebar({
 
                                             {(itemsPageByCol[col.id] || 1) < (itemsTotalPagesByCol[col.id] || 1) && (
                                                 <button
+                                                    type="button"
+                                                    disabled={Boolean(loadingColItems?.[col.id])}
                                                     onClick={() => onLoadMoreItems(col.id)}
-                                                    className="text-[9px] text-[#4ea632] hover:underline cursor-pointer py-1 text-center font-pixel-hans mt-1 self-center"
+                                                    className="text-[9px] text-[#4ea632] hover:underline disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer py-1 text-center font-pixel-hans mt-1 self-center"
                                                 >
-                                                    {current.orders?.loadMore || '加载更多'}...
+                                                    {loadingColItems?.[col.id]
+                                                        ? (current.mcmodal?.loading || '加载中...')
+                                                        : `${current.orders?.loadMore || '加载更多'}...`}
                                                 </button>
                                             )}
                                         </motion.div>
@@ -166,8 +172,10 @@ export function MCModalSidebar({
 
                         {colPage < colTotalPages && (
                             <button
+                                type="button"
+                                disabled={isLoadingNav}
                                 onClick={onLoadMore}
-                                className="w-full text-center text-white/40 hover:text-white text-[10px] font-pixel-hans py-2 bg-white/3 hover:bg-white/5 cursor-pointer mt-1 border border-white/5 rounded"
+                                className="w-full text-center text-white/40 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed text-[10px] font-pixel-hans py-2 bg-white/3 hover:bg-white/5 cursor-pointer mt-1 border border-white/5 rounded"
                             >
                                 {isLoadingNav ? (current.mcmodal?.loading || "加载中...") : (current.orders?.loadMore || "加载更多")}
                             </button>

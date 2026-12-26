@@ -21,6 +21,7 @@ import {
 } from './figure/origami/origamiModels'
 import {
     disposeOrigami,
+    ensureOrigamiSheetSvgUrl,
     generateFullOrigamiAssets,
     generateOrigami,
     type OrigamiOutput,
@@ -269,6 +270,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                     includeOverlay,
                     showGuideLines,
                     sheetLabels: t.sheetLabels,
+                    generateSvg: false,
                 })
                 if (controller.signal.aborted) {
                     disposeOrigami(result)
@@ -311,8 +313,9 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
         const suffix = targetSheet.filenameSuffix || 'origami'
         try {
             if (target === 'svg') {
-                if (!targetSheet.svgUrl) return
-                downloadUrl(targetSheet.svgUrl, `${model.name}_${suffix}_cut_fold_A4.svg`)
+                const svgUrl = targetSheet.svgUrl || (typeof ensureOrigamiSheetSvgUrl === 'function' ? ensureOrigamiSheetSvgUrl(activeOutput, pageIndex) : '')
+                if (!svgUrl) return
+                downloadUrl(svgUrl, `${model.name}_${suffix}_cut_fold_A4.svg`)
             } else {
                 let sheetUrl = targetSheet.fullSheetUrl
                 if ((!sheetUrl || targetSheet.isPreviewSheet) && typeof generateFullOrigamiAssets === 'function') {

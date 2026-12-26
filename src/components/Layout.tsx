@@ -42,7 +42,8 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
                 ? PUBLIC_NAV_ITEMS
                 : []
 
-    const pageOwnsGoogleSignIn = location.pathname === '/space/login' || location.pathname === '/space/authorize'
+    const normalizedPath = location.pathname.replace(/\/+$/, '') || '/'
+    const pageOwnsGoogleSignIn = normalizedPath === '/space/login' || normalizedPath === '/space/authorize'
 
     // Keep <html lang> in sync with the current language
     useEffect(() => {

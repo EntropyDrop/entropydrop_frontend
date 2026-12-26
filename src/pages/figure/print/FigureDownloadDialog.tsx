@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { getGoogleSignInLocale, type LangData } from '../../../constants/lang'
 import { FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, FIGURE_PRINT_TERMS, TERMS_OF_SERVICE_VERSION } from '../../../constants/figurePrintTerms'
 import { useAuthSession } from '../../../hooks/useAuthSession'
+import { useCurrentUser } from '../../../hooks/useCurrentUser'
 import { apiFetch, apiResponseJson } from '../../../utils/api'
 import { getAuthSessionKey } from '../../../utils/authSession'
 import { waitForAuthReady } from '../../../utils/authClient'
@@ -15,18 +16,22 @@ const primaryButtonClass = 'border border-black bg-[#3c8527] px-4 py-2 text-sm t
 interface Props { current: LangData; onClose: () => void; onDownload: () => void }
 type Phase = 'checking' | 'notice' | 'guest' | 'loggingIn' | 'loginFailed'
 
-function isNonCommercialNoticeDismissed(): boolean {
+function nonCommercialNoticeDismissedKey(session: string): string {
+    return `${FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY}:${session}`
+}
+
+function isNonCommercialNoticeDismissed(session: string): boolean {
     try {
-        return typeof localStorage !== 'undefined' && localStorage.getItem(FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY) === TERMS_OF_SERVICE_VERSION
+        return typeof localStorage !== 'undefined' && localStorage.getItem(nonCommercialNoticeDismissedKey(session)) === TERMS_OF_SERVICE_VERSION
     } catch {
         return false
     }
 }
 
-function dismissNonCommercialNotice(): void {
+function dismissNonCommercialNotice(session: string): void {
     try {
         if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, TERMS_OF_SERVICE_VERSION)
+            localStorage.setItem(nonCommercialNoticeDismissedKey(session), TERMS_OF_SERVICE_VERSION)
         }
     } catch {
         // Ignore storage write errors (e.g. private browsing restrictions).
@@ -49,8 +54,10 @@ export function FigureDownloadDialog(props: Props) {
 // unless they opted out via "Don't show this again"; guests must sign in first.
 function DownloadSession({ current, onClose, onDownload, session }: Props & { session: string | null }) {
     const t = current.figurePrint
+    const { user, isLoading: userLoading } = useCurrentUser()
     const dialog = useRef<HTMLDialogElement>(null)
     const pending = useRef<AbortController | null>(null)
+    const downloadedRef = useRef(false)
     const [phase, setPhase] = useState<Phase>('checking')
     const [dontShowAgain, setDontShowAgain] = useState(false)
     const open = phase !== 'checking'
@@ -68,20 +75,34 @@ function DownloadSession({ current, onClose, onDownload, session }: Props & { se
         async function start() {
             await waitForAuthReady()
             if (controller.signal.aborted || getAuthSessionKey() !== session) return
-            if (!session) setPhase('guest')
-            else if (isNonCommercialNoticeDismissed()) onDownload()
-            else setPhase('notice')
+            if (!session) {
+                setPhase('guest')
+                return
+            }
+            if (userLoading) return
+            if (user?.terms_agreed !== true) {
+                onClose()
+                return
+            }
+            if (isNonCommercialNoticeDismissed(session)) {
+                if (!downloadedRef.current) {
+                    downloadedRef.current = true
+                    onDownload()
+                }
+            } else {
+                setPhase('notice')
+            }
         }
         void start()
         return () => { controller.abort(); pending.current?.abort() }
-    }, [session, onDownload])
+    }, [session, userLoading, user?.terms_agreed, onDownload, onClose])
 
     function confirmNoticeDownload() {
-        if (getAuthSessionKey() !== session) {
+        if (!session || getAuthSessionKey() !== session || user?.terms_agreed !== true) {
             onClose()
             return
         }
-        if (dontShowAgain) dismissNonCommercialNotice()
+        if (dontShowAgain) dismissNonCommercialNotice(session)
         onDownload()
     }
 

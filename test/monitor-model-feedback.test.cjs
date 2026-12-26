@@ -21,7 +21,7 @@ test('MonitorModelFeedbackChart renders approval rate chart, ratio breakdown tab
         platform: 'node',
         format: 'cjs',
         jsx: 'automatic',
-        external: ['react', 'react-dom', 'react/jsx-runtime', 'feedback-visuals', 'feedback-api'],
+        external: ['react', 'react-dom', 'react/jsx-runtime', 'feedback-visuals', 'feedback-api', 'feedback-auth'],
         plugins: [{
             name: 'feedback-boundaries',
             setup(b) {
@@ -31,6 +31,10 @@ test('MonitorModelFeedbackChart renders approval rate chart, ratio breakdown tab
                 }));
                 b.onResolve({ filter: /\/utils\/api$/ }, () => ({
                     path: 'feedback-api',
+                    external: true,
+                }));
+                b.onResolve({ filter: /\/hooks\/(useCurrentUser|useAuthSession)$/ }, () => ({
+                    path: 'feedback-auth',
                     external: true,
                 }));
             },
@@ -118,9 +122,15 @@ test('MonitorModelFeedbackChart renders approval rate chart, ratio breakdown tab
         ],
     };
 
+    let denyRequests = false;
     const api = {
-        async apiFetch(url) {
+        async apiFetch(url, init = {}) {
             requests.push(url);
+            if (denyRequests) {
+                assert.equal(init.auth, 'required');
+                assert.equal(init.skipGlobalError, true);
+                return new Response(JSON.stringify({ detail: 'Forbidden' }), { status: 403 });
+            }
             if (url === '/api/monitor/model-feedback-stats') {
                 return new Response(JSON.stringify(allPayload), { status: 200 });
             }
@@ -161,6 +171,12 @@ test('MonitorModelFeedbackChart renders approval rate chart, ratio breakdown tab
         get: (target, prop) => (prop in target ? target[prop] : () => null),
     });
 
+    const authState = { session: 'admin-session', user: { id: 'admin-1', is_admin: true } };
+    const auth = {
+        useAuthSession: () => authState.session,
+        useCurrentUser: () => ({ user: authState.user, isLoading: false, profileUnavailable: false, refresh: async () => {} }),
+    };
+
     const module = { exports: {} };
     vm.runInNewContext(compiled.outputFiles[0].text, {
         module,
@@ -178,7 +194,9 @@ test('MonitorModelFeedbackChart renders approval rate chart, ratio breakdown tab
                 ? api
                 : name === 'feedback-visuals'
                   ? visuals
-                  : require(name),
+                  : name === 'feedback-auth'
+                    ? auth
+                    : require(name),
     });
 
     const { MonitorModelFeedbackChart, zhCurrent } = module.exports;
@@ -259,6 +277,29 @@ test('MonitorModelFeedbackChart renders approval rate chart, ratio breakdown tab
         });
         assert.equal(requests.at(-1), '/api/monitor/model-feedback-stats?days=30');
         assert.match(node.textContent, /所选时间范围内暂无用户质量反馈记录/);
+
+        // 403 -> logout -> same-admin re-login clears authBlockedSession and recovers cleanly
+        denyRequests = true;
+        const allBtn = [...node.querySelectorAll('button')].find(b => b.textContent === '全部');
+        await React.act(async () => {
+            allBtn.click();
+        });
+        assert.match(node.textContent, /无法加载模型好评率数据/);
+
+        authState.session = null;
+        authState.user = null;
+        await React.act(async () => {
+            root.render(React.createElement(MonitorModelFeedbackChart, { current: zhCurrent, isZh: true }));
+        });
+        assert.equal(node.textContent, '');
+
+        denyRequests = false;
+        authState.session = 'admin-session';
+        authState.user = { id: 'admin-1', is_admin: true };
+        await React.act(async () => {
+            root.render(React.createElement(MonitorModelFeedbackChart, { current: zhCurrent, isZh: true }));
+        });
+        assert.match(node.textContent, /78\.0%/);
     } finally {
         await React.act(async () => {
             root.unmount();

@@ -206,15 +206,26 @@ export function UserMenu({ current }: UserMenuProps) {
         }
     }
 
+    const [isLoggingOut, setIsLoggingOut] = useState(false)
+    const loggingOutRef = useRef(false)
+
     const handleLogout = async () => {
-        import('@react-oauth/google')
-            .then(({ googleLogout }) => googleLogout())
-            .catch(() => undefined)
-        await revokeAuthSession()
-        setUser(null)
-        setIsOpen(false)
-        window.dispatchEvent(new Event('logout'))
-        navigate('/skin/') // Redirect to / (Discovery) on logout
+        if (loggingOutRef.current) return
+        loggingOutRef.current = true
+        setIsLoggingOut(true)
+        try {
+            import('@react-oauth/google')
+                .then(({ googleLogout }) => googleLogout())
+                .catch(() => undefined)
+            await revokeAuthSession()
+            setUser(null)
+            setIsOpen(false)
+            window.dispatchEvent(new Event('logout'))
+            navigate('/skin/') // Redirect to / (Discovery) on logout
+        } finally {
+            loggingOutRef.current = false
+            setIsLoggingOut(false)
+        }
     }
 
     const handleAgreeTerms = async () => {
@@ -330,7 +341,7 @@ export function UserMenu({ current }: UserMenuProps) {
                                                     } else if (isCreditNotification(n.type)) {
                                                         navigate('/credits');
                                                     } else if (n.postId) {
-                                                        navigate(`/figure?postId=${n.postId}`);
+                                                        navigate(`/figure/discussions?postId=${encodeURIComponent(String(n.postId))}`);
                                                     }
                                                     await markNotificationRead(n);
                                                 }}
@@ -561,7 +572,7 @@ export function UserMenu({ current }: UserMenuProps) {
                                     <div className="h-0.5 bg-black/20" />
                                 </>
                             )}
-                            <button onClick={handleLogout} className="w-full px-4 py-2.5 text-left text-red-400 hover:bg-red-500/20 transition-colors text-xs border-none cursor-pointer flex items-center gap-3">
+                            <button type="button" onClick={handleLogout} disabled={isLoggingOut} className="w-full px-4 py-2.5 text-left text-red-400 hover:bg-red-500/20 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-xs border-none cursor-pointer flex items-center gap-3">
                                 <Icon icon="pixelarticons:logout" /> {current.user.logout}
                             </button>
                         </>
@@ -598,8 +609,10 @@ export function UserMenu({ current }: UserMenuProps) {
 
                         <div className="flex gap-3">
                             <button
+                                type="button"
                                 onClick={handleLogout}
-                                className={`flex-1 py-2 bg-transparent border border-white/10 hover:bg-white/5 text-white/50 hover:text-white text-xs transition-colors cursor-pointer border-none ${current.fontClass}`}
+                                disabled={isLoggingOut}
+                                className={`flex-1 py-2 bg-transparent border border-white/10 hover:bg-white/5 disabled:opacity-50 disabled:cursor-not-allowed text-white/50 hover:text-white text-xs transition-colors cursor-pointer border-none ${current.fontClass}`}
                             >
                                 {current.terms.decline}
                             </button>

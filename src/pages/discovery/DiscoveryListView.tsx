@@ -12,7 +12,7 @@ export function DiscoveryListView({ current, search, selectedItem, onSelect, onV
     current: LangData; search: DiscoverySearchController; selectedItem: GenerationLogItemBrief | null
     onSelect: (item: GenerationLogItemBrief) => void; onView3D: () => void
 }) {
-    const { query: searchQuery, setQuery: setSearchQuery, submittedQuery, items, sortBy, setSortBy, modelSeries, setModelSeries, page, totalPages, isLoading, handleSearch, handleLike } = search
+    const { query: searchQuery, setQuery: setSearchQuery, submittedQuery, items, sortBy, setSortBy, modelSeries, setModelSeries, page, totalPages, isLoading, handleSearch, goToPage, handleLike } = search
     const workspaceRef = useRef<HTMLDivElement>(null)
 
     useEffect(() => {
@@ -158,7 +158,7 @@ export function DiscoveryListView({ current, search, selectedItem, onSelect, onV
                 <div className={`pt-4 border-t border-white/10 flex items-center justify-between text-white/70 shrink-0 ${current.fontClass}`}>
                     <button
                         disabled={page <= 1 || isLoading}
-                        onClick={() => handleSearch(page - 1)}
+                        onClick={() => goToPage(page - 1)}
                         className="px-4 py-2 bg-black/60 border border-white/20 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/10 cursor-pointer transition-colors text-xs flex items-center gap-2 "
                     >
                         <Icon icon="pixelarticons:chevron-left" />
@@ -171,7 +171,7 @@ export function DiscoveryListView({ current, search, selectedItem, onSelect, onV
 
                     <button
                         disabled={page >= totalPages || isLoading}
-                        onClick={() => handleSearch(page + 1)}
+                        onClick={() => goToPage(page + 1)}
                         className="px-4 py-2 bg-black/60 border border-white/20 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/10 cursor-pointer transition-colors text-xs flex items-center gap-2"
                     >
                         <span className="hidden sm:inline">{current.discovery.next}</span>

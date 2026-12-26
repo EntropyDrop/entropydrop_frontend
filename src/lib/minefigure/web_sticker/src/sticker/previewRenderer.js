@@ -9,17 +9,38 @@ import { createSkinFaceCanvas, getCutePartPose, taperCuteTorso } from './charact
 import { createSkinVoxelGeometry } from './voxelPreview.js';
 
 let sharedRenderer = null;
+function isRendererContextLost(renderer) {
+  try {
+    const gl = renderer?.getContext?.();
+    return Boolean(gl?.isContextLost?.());
+  } catch {
+    return true;
+  }
+}
+
 function getSharedRenderer(width, height) {
+  if (sharedRenderer && isRendererContextLost(sharedRenderer)) {
+    try {
+      sharedRenderer.dispose();
+    } catch {
+      // Ignore errors when disposing a lost WebGL context.
+    }
+    sharedRenderer = null;
+  }
   if (!sharedRenderer) {
     const canvas = document.createElement('canvas');
-    sharedRenderer = new THREE.WebGLRenderer({
+    const renderer = new THREE.WebGLRenderer({
       canvas,
       alpha: true,
       antialias: true,
       preserveDrawingBuffer: true,
     });
-    sharedRenderer.setPixelRatio(1);
-    sharedRenderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setPixelRatio(1);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    canvas.addEventListener?.('webglcontextlost', () => {
+      if (sharedRenderer === renderer) sharedRenderer = null;
+    });
+    sharedRenderer = renderer;
   }
   sharedRenderer.setSize(width, height, false);
   return sharedRenderer;
@@ -27,7 +48,7 @@ function getSharedRenderer(width, height) {
 
 /**
  * Creates skin UV face materials for a box.
- * Box face order in Three.js: +X (Right), -X (Left), +Y (Top), -Y (Bottom), +Z (Front), -Z (Back)
+ * Box face order in Three.js: +X (Left), -X (Right), +Y (Top), -Y (Bottom), +Z (Front), -Z (Back)
  */
 function createBoxMaterials(
   skinCanvas,
@@ -40,7 +61,7 @@ function createBoxMaterials(
 ) {
   const materials = [];
   const Material = unlit ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial;
-  const faceOrder = ['right', 'left', 'top', 'bottom', 'front', 'back'];
+  const faceOrder = ['left', 'right', 'top', 'bottom', 'front', 'back'];
 
   for (const face of faceOrder) {
     const uv = uvs[face];
@@ -264,6 +285,8 @@ export function renderSkinPreview({
 
   // Build Parts
   const partsGroup = new THREE.Group();
+  const allocatedGeometries = [];
+  const allocatedMaterials = [];
 
   const addBox = (name, size, pos, uvKey, isDecor = false) => {
     const isVisible = isDecor
@@ -276,6 +299,7 @@ export function renderSkinPreview({
     const geom = voxelMode
       ? createSkinVoxelGeometry(skin, uvs[uvKey], size, { cuteMode, partIndex, isDecor })
       : new THREE.BoxGeometry(size[0], height, size[2], 1, cuteMode && partIndex === 1 ? 8 : 1, 1);
+    allocatedGeometries.push(geom);
     if (!voxelMode && cuteMode && partIndex === 1) taperCuteTorso(geom);
     const Material = unlit ? THREE.MeshBasicMaterial : THREE.MeshLambertMaterial;
     const mats = voxelMode ? [new Material({
@@ -291,6 +315,7 @@ export function renderSkinPreview({
       unlit,
       cuteMode
     );
+    allocatedMaterials.push(...mats);
     if (cuteMode) {
       // Cute joints touch. Resolve coplanar outer faces consistently so the
       // legs and waist do not show flickering lines where the layers overlap.
@@ -310,74 +335,68 @@ export function renderSkinPreview({
     partsGroup.add(mesh);
   };
 
-  // Base Layers
-  addBox('head', [8, 8, 8], [0, 28, 0], 'head', false);
-  addBox('body', [8, 12, 4], [0, 18, 0], 'body', false);
-  addBox('right_arm', [armW, 12, 4], [-armOffset, 17, 0], 'rightArm', false);
-  addBox('left_arm', [armW, 12, 4], [armOffset, 17, 0], 'leftArm', false);
-  addBox('right_leg', [4, 12, 4], [-legOffset, 6, 0], 'rightLeg', false);
-  addBox('left_leg', [4, 12, 4], [legOffset, 6, 0], 'leftLeg', false);
+  let outCanvas;
+  try {
+    // Base Layers
+    addBox('head', [8, 8, 8], [0, 28, 0], 'head', false);
+    addBox('body', [8, 12, 4], [0, 18, 0], 'body', false);
+    addBox('right_arm', [armW, 12, 4], [-armOffset, 17, 0], 'rightArm', false);
+    addBox('left_arm', [armW, 12, 4], [armOffset, 17, 0], 'leftArm', false);
+    addBox('right_leg', [4, 12, 4], [-legOffset, 6, 0], 'rightLeg', false);
+    addBox('left_leg', [4, 12, 4], [legOffset, 6, 0], 'leftLeg', false);
 
-  // Decor Layers
-  const decorExtra = 0.5;
-  addBox('head', [9, 9, 9], [0, 28, 0], 'hat', true);
-  addBox('body', [8 + decorExtra, 12 + decorExtra, 4 + decorExtra], [0, 18, 0], 'jacket', true);
-  addBox('right_arm', [armW + decorExtra, 12 + decorExtra, 4 + decorExtra], [-armOffset, 17, 0], 'rightSleeve', true);
-  addBox('left_arm', [armW + decorExtra, 12 + decorExtra, 4 + decorExtra], [armOffset, 17, 0], 'leftSleeve', true);
-  addBox('right_leg', [4 + decorExtra, 12 + decorExtra, 4 + decorExtra], [-legOffset, 6, 0], 'rightPants', true);
-  addBox('left_leg', [4 + decorExtra, 12 + decorExtra, 4 + decorExtra], [legOffset, 6, 0], 'leftPants', true);
+    // Decor Layers
+    const decorExtra = 0.5;
+    addBox('head', [9, 9, 9], [0, 28, 0], 'hat', true);
+    addBox('body', [8 + decorExtra, 12 + decorExtra, 4 + decorExtra], [0, 18, 0], 'jacket', true);
+    addBox('right_arm', [armW + decorExtra, 12 + decorExtra, 4 + decorExtra], [-armOffset, 17, 0], 'rightSleeve', true);
+    addBox('left_arm', [armW + decorExtra, 12 + decorExtra, 4 + decorExtra], [armOffset, 17, 0], 'leftSleeve', true);
+    addBox('right_leg', [4 + decorExtra, 12 + decorExtra, 4 + decorExtra], [-legOffset, 6, 0], 'rightPants', true);
+    addBox('left_leg', [4 + decorExtra, 12 + decorExtra, 4 + decorExtra], [legOffset, 6, 0], 'leftPants', true);
 
-  scene.add(partsGroup);
-  if (fitToBounds) {
-    const bounds = new THREE.Box3().setFromObject(partsGroup);
-    const center = bounds.getCenter(new THREE.Vector3());
-    const direction = new THREE.Vector3(...camFront).normalize();
-    camera.position.copy(center).addScaledVector(direction, 80);
-    camera.lookAt(center);
-    camera.updateMatrixWorld(true);
+    scene.add(partsGroup);
+    if (fitToBounds) {
+      const bounds = new THREE.Box3().setFromObject(partsGroup);
+      const center = bounds.getCenter(new THREE.Vector3());
+      const direction = new THREE.Vector3(...camFront).normalize();
+      camera.position.copy(center).addScaledVector(direction, 80);
+      camera.lookAt(center);
+      camera.updateMatrixWorld(true);
 
-    // Fit all eight box corners in camera space so front/back guides include
-    // every limb and outer layer at the same scale, for classic and slim skins.
-    let halfWidth = 0;
-    let halfHeight = 0;
-    for (const x of [bounds.min.x, bounds.max.x]) {
-      for (const y of [bounds.min.y, bounds.max.y]) {
-        for (const z of [bounds.min.z, bounds.max.z]) {
-          const point = new THREE.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse);
-          halfWidth = Math.max(halfWidth, Math.abs(point.x));
-          halfHeight = Math.max(halfHeight, Math.abs(point.y));
+      // Fit all eight box corners in camera space so front/back guides include
+      // every limb and outer layer at the same scale, for classic and slim skins.
+      let halfWidth = 0;
+      let halfHeight = 0;
+      for (const x of [bounds.min.x, bounds.max.x]) {
+        for (const y of [bounds.min.y, bounds.max.y]) {
+          for (const z of [bounds.min.z, bounds.max.z]) {
+            const point = new THREE.Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+            halfWidth = Math.max(halfWidth, Math.abs(point.x));
+            halfHeight = Math.max(halfHeight, Math.abs(point.y));
+          }
         }
       }
+      const extent = Math.max(halfHeight, halfWidth / aspect) * 1.08;
+      camera.left = -extent * aspect;
+      camera.right = extent * aspect;
+      camera.top = extent;
+      camera.bottom = -extent;
+      camera.updateProjectionMatrix();
     }
-    const extent = Math.max(halfHeight, halfWidth / aspect) * 1.08;
-    camera.left = -extent * aspect;
-    camera.right = extent * aspect;
-    camera.top = extent;
-    camera.bottom = -extent;
-    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+
+    // Copy rendered image to an offscreen canvas
+    outCanvas = createCanvas(targetW, targetH);
+    const outCtx = outCanvas.getContext('2d');
+    outCtx.drawImage(renderer.domElement, 0, 0);
+  } finally {
+    // Clean up geometries, materials and textures even if rendering throws
+    for (const geom of allocatedGeometries) geom.dispose();
+    for (const mat of allocatedMaterials) {
+      if (mat.map) mat.map.dispose();
+      mat.dispose();
+    }
   }
-  renderer.render(scene, camera);
-
-  // Copy rendered image to an offscreen canvas
-  const outCanvas = createCanvas(targetW, targetH);
-  const outCtx = outCanvas.getContext('2d');
-  outCtx.drawImage(renderer.domElement, 0, 0);
-
-  // Clean up geometries and textures
-  partsGroup.traverse((obj) => {
-    if (obj.geometry) obj.geometry.dispose();
-    if (obj.material) {
-      if (Array.isArray(obj.material)) {
-        obj.material.forEach((m) => {
-          if (m.map) m.map.dispose();
-          m.dispose();
-        });
-      } else {
-        if (obj.material.map) obj.material.map.dispose();
-        obj.material.dispose();
-      }
-    }
-  });
 
   if (vertical) {
     // Pillow's Image.rotate(90, expand=True) is counter-clockwise.

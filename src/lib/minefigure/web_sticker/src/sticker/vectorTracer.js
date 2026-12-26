@@ -328,7 +328,7 @@ function circularHoleGraph(source, circles, tolerance, sizeCompensationPixels) {
     const a = sourcePoint(edge.a), b = sourcePoint(edge.b);
     const dx = b[0] - a[0], dy = b[1] - a[1];
     const at = (t) => [a[0] + t * dx, a[1] + t * dy];
-    const parameters = [0, 1];
+    let stops = null;
     for (const [index, circle] of circles.entries()) {
       const ox = a[0] - circle.cx, oy = a[1] - circle.cy;
       const aa = dx * dx + dy * dy, bb = 2 * (ox * dx + oy * dy);
@@ -339,19 +339,48 @@ function circularHoleGraph(source, circles, tolerance, sizeCompensationPixels) {
       for (let t of [(-bb - root) / (2 * aa), (-bb + root) / (2 * aa)]) {
         if (t < -epsilon || t > 1 + epsilon) continue;
         t = t < epsilon ? 0 : t > 1 - epsilon ? 1 : t;
-        parameters.push(t);
-        const point = at(t);
+        let point = at(t);
         let angle = Math.atan2(point[1] - circle.cy, point[0] - circle.cx);
         if (angle < 0) angle += tau;
-        if (angle < epsilon || tau - angle < epsilon) angle = 0;
+        let snapped = false;
+        if (angle < epsilon || tau - angle < epsilon) {
+          angle = 0;
+          point = [circle.cx + circle.radius, circle.cy];
+          snapped = true;
+        }
+        if (!stops) {
+          stops = [
+            { t: 0, point: a, snapped: false },
+            { t: 1, point: b, snapped: false },
+          ];
+        }
+        stops.push({ t, point, snapped });
         cuts[index].set(key(point), { angle, point });
       }
     }
-    parameters.sort((a, b) => a - b);
-    for (let i = 1; i < parameters.length; i++) {
-      const start = parameters[i - 1], end = parameters[i];
-      if (end <= start || circles.some((circle) => inside(at((start + end) / 2), circle))) continue;
-      connect(at(start), at(end), edge.outline);
+    if (!stops) {
+      if (!circles.some((circle) => inside(at(0.5), circle))) {
+        connect(a, b, edge.outline);
+      }
+      continue;
+    }
+    stops.sort((left, right) => left.t - right.t);
+    const mergedStops = [];
+    for (const stop of stops) {
+      const previous = mergedStops[mergedStops.length - 1];
+      if (previous && Math.abs(stop.t - previous.t) <= epsilon) {
+        if (stop.snapped && !previous.snapped) {
+          previous.point = stop.point;
+          previous.snapped = true;
+        }
+      } else {
+        mergedStops.push({ ...stop });
+      }
+    }
+    for (let i = 1; i < mergedStops.length; i++) {
+      const start = mergedStops[i - 1], end = mergedStops[i];
+      if (end.t <= start.t || circles.some((circle) => inside(at((start.t + end.t) / 2), circle))) continue;
+      connect(start.point, end.point, edge.outline);
     }
   }
 

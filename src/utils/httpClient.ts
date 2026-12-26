@@ -1,7 +1,8 @@
 import { readLocal } from './browserStorage';
 import { API_BASE_URL } from './apiConfig';
 import { getAuthSessionKey } from './authSession';
-import { refreshAuthSession, expireLocalSession, waitForAuthReady, getCurrentLocale } from './authClient';
+import { decodeSessionKeyFromToken, refreshAuthSession, expireLocalSession, waitForAuthReady, getCurrentLocale } from './authClient';
+import { extractApiErrorMessage } from './apiError';
 const originalFetch: typeof fetch = (...args) => fetch(...args);
 
 export interface RequestOptions extends RequestInit {
@@ -29,6 +30,11 @@ function isBackendApiRequest(url: URL | null): boolean {
 
 function isSessionControlRequest(url: URL | null): boolean {
     return !!url && /\/api\/auth\/(?:google|refresh|logout|config)\/?$/.test(url.pathname);
+}
+
+function getRequestMethod(input: RequestInfo | URL, init?: RequestInit): string {
+    const method = init?.method ?? (typeof Request !== 'undefined' && input instanceof Request ? input.method : 'GET');
+    return (method || 'GET').toUpperCase();
 }
 
 function prepareRequest(
@@ -88,7 +94,13 @@ export const request = async (input: RequestInfo | URL, init?: RequestOptions) =
             requestSignal?.throwIfAborted();
             if (refreshed.token) {
                 if (readLocal('token') !== refreshed.token) throw new DOMException('Session changed during refresh', 'AbortError');
-                session = getAuthSessionKey();
+                const nextSession = decodeSessionKeyFromToken(refreshed.token);
+                const method = getRequestMethod(prepared.retryInput, prepared.retryInit);
+                const isMutating = method !== 'GET' && method !== 'HEAD';
+                if ((session !== null && nextSession !== session) || (session === null && isMutating)) {
+                    throw new DOMException('Session changed during refresh', 'AbortError');
+                }
+                session = nextSession;
                 const retryHeaders = new Headers(typeof Request !== 'undefined' && prepared.retryInput instanceof Request ? prepared.retryInput.headers : prepared.retryInit?.headers);
                 retryHeaders.set('Authorization', `Bearer ${refreshed.token}`);
                 const retry = prepareRequest(prepared.retryInput, { ...prepared.retryInit, headers: retryHeaders }, refreshed.token);
@@ -114,14 +126,12 @@ export const request = async (input: RequestInfo | URL, init?: RequestOptions) =
             if (response.status !== 401) {
                 const locale = await getCurrentLocale();
                 checkCurrent();
-                let data: { detail?: string | { message?: string; code?: string } } | null = null;
+                let data: { detail?: unknown } | null = null;
                 try {
                     data = await response.clone().json();
                 } catch { /* Responses without JSON still get a localized status message. */ }
                 checkCurrent();
-                const detail = data?.detail;
-                const message = typeof detail === 'string' ? detail
-                    : detail?.message || detail?.code || `${locale.common.requestFailed} (${response.status})`;
+                const message = extractApiErrorMessage(data?.detail, `${locale.common.requestFailed} (${response.status})`);
                 window.dispatchEvent(new CustomEvent('global-error', {
                     detail: { message, title: locale.common.requestError }
                 }));
@@ -129,8 +139,12 @@ export const request = async (input: RequestInfo | URL, init?: RequestOptions) =
         }
         return response;
     } catch (error: unknown) {
-        const errorName = error instanceof Error ? error.name : '';
-        const errorMessage = error instanceof Error ? error.message : '';
+        const errorName = error && typeof error === 'object' && 'name' in error && typeof (error as { name?: unknown }).name === 'string'
+            ? (error as { name: string }).name
+            : '';
+        const errorMessage = error && typeof error === 'object' && 'message' in error && typeof (error as { message?: unknown }).message === 'string'
+            ? (error as { message: string }).message
+            : '';
         const requestWasAborted = requestSignal?.aborted || errorName === 'AbortError';
         if (isApiRequest && !skipGlobalError && !requestWasAborted) {
             const locale = await getCurrentLocale();

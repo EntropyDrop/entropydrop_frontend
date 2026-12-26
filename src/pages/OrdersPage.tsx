@@ -20,6 +20,7 @@ import { countries, getCountryName } from '../constants/countries'
 import { Skin2DImg } from '../components/Skin2DImg'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { apiFetch, apiResponseJson } from '../utils/api'
+import { extractApiErrorMessage } from '../utils/apiError'
 import { lazyPreview } from '../components/lazyPreview'
 import { checkDigitalPayment, type DigitalPayment } from '../utils/digitalPayment'
 import { formatDate } from '../utils/date'
@@ -210,7 +211,8 @@ export function OrdersPage({ current }: OrdersPageProps) {
         }
     }, [authSession, linkedOrder, closePreview, fetchOrders, ordersRequests])
 
-    const checkout = useCheckoutReturn('order', authSession, () => { void fetchOrders() })
+    const refreshOrders = () => { void fetchOrders() }
+    const checkout = useCheckoutReturn('order', authSession, refreshOrders, refreshOrders)
 
     useEffect(() => {
         setReceiptAction(null)
@@ -351,8 +353,9 @@ export function OrdersPage({ current }: OrdersPageProps) {
 
     const executeCancelOrder = async (orderId: string) => {
         try {
-            const response = await apiFetch(`/api/orders/${orderId}/cancel`, {
+            const response = await apiFetch(`/api/orders/${encodeURIComponent(orderId)}/cancel`, {
                 method: 'PUT',
+                auth: 'required',
                 skipGlobalError: true,
             })
             if (response.status === 409) {
@@ -404,8 +407,10 @@ export function OrdersPage({ current }: OrdersPageProps) {
 
     const executeDeleteOrderItem = async (itemId: string) => {
         try {
-            const response = await apiFetch(`/api/orders/items/${itemId}`, {
+            const response = await apiFetch(`/api/orders/items/${encodeURIComponent(itemId)}`, {
                 method: 'DELETE',
+                auth: 'required',
+                skipGlobalError: true,
             })
             if (response.ok) {
                 window.dispatchEvent(new Event('user-updated'))
@@ -446,8 +451,10 @@ export function OrdersPage({ current }: OrdersPageProps) {
 
     const executeDeleteOrder = async (orderId: string) => {
         try {
-            const response = await apiFetch(`/api/orders/${orderId}`, {
+            const response = await apiFetch(`/api/orders/${encodeURIComponent(orderId)}`, {
                 method: 'DELETE',
+                auth: 'required',
+                skipGlobalError: true,
             })
             if (response.ok) {
                 window.dispatchEvent(new Event('user-updated'))
@@ -459,11 +466,11 @@ export function OrdersPage({ current }: OrdersPageProps) {
                 })
                 void fetchOrders()
             } else {
-                const data = await response.json()
+                const data = await response.json().catch(() => ({}))
                 setModalConfig({
                     isOpen: true,
                     title: current.orders.deleteFailed,
-                    message: data.detail || current.orders.operationFailed,
+                    message: extractApiErrorMessage(data?.detail, current.orders.operationFailed),
                     type: 'error',
                 })
             }
@@ -890,7 +897,7 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                                 </p>
                                             )}
                                             <div className="flex flex-wrap items-center justify-end gap-2">
-                                                {isPhysical && !payment.figureOrdersEnabled ? (
+                                                {isPhysical && payment.status === 'available' && !payment.figureOrdersEnabled ? (
                                                     <span className="mr-auto text-xs text-amber-200">{current.checkout.figuresPaused}</span>
                                                 ) : !checkoutClosed && <span className="mr-auto text-xs text-white/75">Stripe Checkout</span>}
                                                 <button

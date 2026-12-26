@@ -63,7 +63,9 @@ function isDiscoveryPath(pathname: string) {
 
 function FigureRedirect() {
   const location = useLocation()
-  const target = `/figure/3dprint${location.search}${location.hash}`
+  const params = new URLSearchParams(location.search)
+  const basePath = params.has('postId') ? '/figure/discussions' : '/figure/3dprint'
+  const target = `${basePath}${location.search}${location.hash}`
   return <Navigate to={target} replace />
 }
 
@@ -130,8 +132,9 @@ function AppContent({ currentLangData: preferredLangData, lang, setLang, isAuto,
   setIsAuto: (a: boolean) => void
 }) {
   const location = useLocation()
-  const isPolicyPage = ['/skin/privacy', '/skin/tos', '/skin/refund-policy', FIGURE_PRINT_TERMS.legacyPath].includes(location.pathname.replace(/\/$/, ''))
-  const isSpaceLandingPage = ['/space', '/space/intro', '/space/login'].includes(location.pathname)
+  const normalizedPath = location.pathname.replace(/\/+$/, '') || '/'
+  const isPolicyPage = ['/skin/privacy', '/skin/tos', '/skin/refund-policy', FIGURE_PRINT_TERMS.legacyPath].includes(normalizedPath)
+  const isSpaceLandingPage = ['/space', '/space/intro', '/space/login'].includes(normalizedPath)
   const currentLangData = isSpaceLandingPage ? english : preferredLangData
 
   // Keep <html lang> in sync across all routes, including standalone policy pages that bypass Layout.
@@ -189,7 +192,7 @@ function AppContent({ currentLangData: preferredLangData, lang, setLang, isAuto,
     </RouteTransition>
   )
 
-  const isStandaloneLab = Boolean(import.meta.env.DEV && (location.pathname === '/space/terrain-lab' || location.pathname === '/terrain-lab'))
+  const isStandaloneLab = Boolean(import.meta.env.DEV && (normalizedPath === '/space/terrain-lab' || normalizedPath === '/terrain-lab'))
   if (isPolicyPage || isStandaloneLab) {
     return routes
   }

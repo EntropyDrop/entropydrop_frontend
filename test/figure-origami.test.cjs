@@ -1028,7 +1028,7 @@ async function withOrigamiPage(options, check) {
                 };
             }
             if (name.endsWith('/hooks/useCurrentUser')) {
-                return { useCurrentUser: () => ({ user: options.guest ? null : { id: session, is_pro: options.isPro === true } }) };
+                return { useCurrentUser: () => ({ user: !session ? null : { id: session, is_pro: options.isPro === true, terms_agreed: options.termsAgreed ?? true }, isLoading: false }) };
             }
             if (name.endsWith('/utils/api')) {
                 return {
@@ -1758,6 +1758,64 @@ test('OrigamiPreview defaults folding demo checkbox to checked, omits exploded b
         assert.equal(rafCallbacks.size, 1, 're-checking resumes animation loop');
         assert.ok(Math.abs(headTopHinge.rotation.x) < 1e-6, 'restarts cleanly from flat cutout state');
         assert.equal(renderers.length, 1);
+
+        // 6) FE-STU-3: support materials/geometries are shared and support material.version never bumps during 60Hz ticks
+        const supportMatSet = new Set();
+        const supportGeoSet = new Set();
+        let supportMeshCount = 0;
+        renderer.scene.traverse(obj => {
+            if (obj.isMesh && obj.material && obj.material.isMeshLambertMaterial && !obj.material.map && obj.material.color.getHex() !== 0xebe8e0 && obj.material.color.getHex() !== 0xdfdcd2) {
+                supportMeshCount++;
+                supportMatSet.add(obj.material);
+                supportGeoSet.add(obj.geometry);
+            }
+        });
+        assert.ok(supportMeshCount >= 5, 'dual preview renders support prism meshes');
+        assert.ok(supportMatSet.size < supportMeshCount, `support materials are shared (${supportMatSet.size} < ${supportMeshCount})`);
+        assert.ok(supportGeoSet.size < supportMeshCount, `support geometries are shared (${supportGeoSet.size} < ${supportMeshCount})`);
+        const versionsBeforeTick = new Map([...supportMatSet].map(m => [m, m.version]));
+        for (let t = 10100; t <= 10600; t += 100) {
+            await stepRaf(t);
+        }
+        for (const [mat, ver] of versionsBeforeTick) {
+            assert.equal(mat.version, ver, 'support material needsUpdate must not fire during per-frame fold ticks');
+        }
+        const xrayBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent === 'X-ray supports');
+        await React.act(async () => { xrayBtn.click(); });
+        for (const [mat, ver] of versionsBeforeTick) {
+            assert.ok(mat.version > ver, 'toggling X-ray updates shared support material once');
+        }
+
+        // 7) FE-STU-14: webglcontextlost stops rAF loop and webglcontextrestored resumes cleanly
+        const lostEvt = new dom.window.Event('webglcontextlost', { cancelable: true });
+        let contextErrors = 0;
+        await React.act(async () => {
+            root.render(React.createElement(previewModule.exports.OrigamiPreview, {
+                layout,
+                faceCanvases,
+                overlayFaceCanvases,
+                dualPlan,
+                includeOverlay: false,
+                onToggleOverlay: () => {},
+                partLabels: { head: 'Head', torso: 'Torso', leftArm: 'Left arm', rightArm: 'Right arm', leftLeg: 'Left leg', rightLeg: 'Right leg' },
+                foldDemoLabel: 'Fold animation',
+                foldDemoHint: 'Animate folding',
+                overlayLabel: 'Outer layer',
+                overlayHint: 'Merge outer layer',
+                xrayLabel: 'X-ray supports',
+                xrayHint: 'Inspect supports',
+                onError: () => { contextErrors++; },
+            }));
+        });
+        const latestRenderer = renderers[renderers.length - 1];
+        latestRenderer.domElement.dispatchEvent(lostEvt);
+        assert.equal(lostEvt.defaultPrevented, true);
+        assert.equal(contextErrors, 1);
+        assert.equal(rafCallbacks.size, 0, 'webglcontextlost cancels active rAF loop');
+        dom.window.document.dispatchEvent(new dom.window.Event('visibilitychange'));
+        assert.equal(rafCallbacks.size, 0, 'visibilitychange does not restart rAF while context is lost');
+        latestRenderer.domElement.dispatchEvent(new dom.window.Event('webglcontextrestored'));
+        assert.equal(rafCallbacks.size, 1, 'webglcontextrestored resumes active rAF loop');
     } finally {
         await React.act(async () => root.unmount());
         assert.equal(renderers[0].disposed, true);
@@ -2247,4 +2305,67 @@ test('review | cancelling between the base and overlay sheets releases all parti
     } finally {
         for (const url of engineBlobs.keys()) if (!before.has(url)) engineContext.URL.revokeObjectURL(url);
     }
+});
+
+test('FE-STU-18: origamiEngine defers SVG blobs when generateSvg is false, caches face getImageData per face, and shrinks fullCanvas in try/finally', async () => {
+    const controller = new AbortController();
+    const beforeBlobs = new Set(engineBlobs.keys());
+    const output = await engine.generateOrigami(
+        makeSkinCanvas({ fillAllOverlay: true }),
+        controller.signal,
+        () => {},
+        undefined,
+        { modelId: 'paper-std-10cm', layerMode: 'dual', generateSvg: false },
+    );
+    try {
+        assert.equal(output.svgUrl, '', 'SVG blob generation is deferred when generateSvg is false');
+        assert.ok(output.sheets.every(sheet => sheet.svgUrl === ''));
+        const lazySvgUrl = engine.ensureOrigamiSheetSvgUrl(output, 0);
+        assert.ok(lazySvgUrl, 'ensureOrigamiSheetSvgUrl generates SVG lazily on demand');
+        assert.equal(engine.ensureOrigamiSheetSvgUrl(output, 0), lazySvgUrl, 'subsequent calls reuse cached SVG URL');
+        assert.ok(engineBlobs.has(lazySvgUrl));
+
+        // Verify per-face ImageData caching: adding 5 anchors on head.front does not increase getImageData calls vs 1 anchor.
+        const headFront = output.faceCanvases.head.front;
+        const headFrontCtx = headFront.getContext('2d');
+        const origGetImageData = headFrontCtx.getImageData.bind(headFrontCtx);
+        let getImageDataCalls = 0;
+        headFrontCtx.getImageData = (...args) => { getImageDataCalls++; return origGetImageData(...args); };
+        headFront.getContext = () => headFrontCtx;
+        const makeAnchor = index => ({ index, partId: 'head', faceName: 'front', islandId: `H${index}`, baseU: 0.25, baseV: 0.25, sideMm: 4, color: [100, 100, 100], faceOffsetXMm: 0, faceOffsetYMm: 0 });
+        const sheetOne = engine.renderOrigamiBasePage(output.layout.basePages[0], output.layout, output.faceCanvases, 2, undefined, undefined, { supportAnchors: [makeAnchor(1)] });
+        sheetOne.width = sheetOne.height = 1;
+        const callsForOneAnchor = getImageDataCalls;
+        getImageDataCalls = 0;
+        const sheetFive = engine.renderOrigamiBasePage(output.layout.basePages[0], output.layout, output.faceCanvases, 2, undefined, undefined, { supportAnchors: [1, 2, 3, 4, 5].map(makeAnchor) });
+        sheetFive.width = sheetFive.height = 1;
+        assert.equal(getImageDataCalls, callsForOneAnchor, 'renderOrigamiBasePage caches face ImageData once per face regardless of anchor count');
+
+        // Verify fullCanvas shrinks to 1x1 even if toBlob throws
+        const createdFullCanvases = [];
+        engineContext.OffscreenCanvas = function (w, h) {
+            delete engineContext.OffscreenCanvas;
+            const c = engine.createCanvas(w, h);
+            engineContext.OffscreenCanvas = arguments.callee;
+            if (w >= 3000) {
+                c.toBlob = () => { throw new Error('Simulated PNG encode failure'); };
+                createdFullCanvases.push(c);
+            }
+            return c;
+        };
+        try {
+            await assert.rejects(
+                engine.generateFullOrigamiAssets(output, controller.signal, () => {}, 0),
+                /Simulated PNG encode failure/,
+            );
+            assert.equal(createdFullCanvases.length, 1);
+            assert.equal(createdFullCanvases[0].width, 1, 'fullCanvas width shrunk to 1 in try/finally on error');
+            assert.equal(createdFullCanvases[0].height, 1, 'fullCanvas height shrunk to 1 in try/finally on error');
+        } finally {
+            delete engineContext.OffscreenCanvas;
+        }
+    } finally {
+        engine.disposeOrigami(output);
+    }
+    assert.deepEqual([...engineBlobs.keys()].filter(key => !beforeBlobs.has(key)), [], 'disposeOrigami revokes lazy SVG URL too');
 });

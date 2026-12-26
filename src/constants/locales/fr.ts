@@ -458,6 +458,7 @@ export default {
         videos: 'Vidéos'
     },
     figureForum: {
+        replyLimit: 'La limite des réponses imbriquées est atteinte. Publiez un nouveau commentaire.',
         title: 'Forum Figurines 3D',
         subtitle: 'Partagez, discutez et présentez vos figurines pixel imprimées en 3D.',
         publishPost: 'Publier un sujet',
@@ -1774,7 +1775,8 @@ E-mail : support@entropydrop.com`
         "retry": "Réessayer",
         "manage": "Gérer les agents connectés et les clés",
         "back": "Retour à Space",
-        "manual": "Saisissez le code d’appairage affiché par votre agent."
+        "manual": "Saisissez le code d’appairage affiché par votre agent.",
+        "changeCode": "Changer de code"
 },
     space_api_keys: {
         "title": "Clés API Space",

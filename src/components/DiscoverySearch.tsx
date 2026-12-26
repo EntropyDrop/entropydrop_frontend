@@ -9,7 +9,7 @@ export function DiscoverySearch({ current, onSelect, selectedItem, search }: {
     current: LangData; onSelect: (item: GenerationLogItemBrief) => void
     selectedItem?: GenerationLogItemBrief | null; search: DiscoverySearchController
 }) {
-    const { query, setQuery, submittedQuery, isLoading: isSearching, items: results, isOpen, closeSearch, page, total, totalPages, handleSearch } = search
+    const { query, setQuery, submittedQuery, isLoading: isSearching, items: results, isOpen, closeSearch, page, total, totalPages, handleSearch, goToPage } = search
     return (
         <>
             <div className={`flex items-center gap-1 sm:gap-2 mr-2 ${current.fontClass}`}>
@@ -91,7 +91,7 @@ export function DiscoverySearch({ current, onSelect, selectedItem, search }: {
                             <div className={`p-4 bg-black/40 border-t border-white/10 flex items-center justify-between text-white/70 ${current.fontClass}`}>
                                 <button
                                     disabled={page <= 1 || isSearching}
-                                    onClick={() => handleSearch(page - 1)}
+                                    onClick={() => goToPage(page - 1)}
                                     className="px-4 py-2 bg-black border border-white/20 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/10 cursor-pointer transition-colors text-xs flex items-center gap-2"
                                 >
                                     <Icon icon="pixelarticons:chevron-left" />
@@ -104,7 +104,7 @@ export function DiscoverySearch({ current, onSelect, selectedItem, search }: {
 
                                 <button
                                     disabled={page >= totalPages || isSearching}
-                                    onClick={() => handleSearch(page + 1)}
+                                    onClick={() => goToPage(page + 1)}
                                     className="px-4 py-2 bg-black border border-white/20 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-white/10 cursor-pointer transition-colors text-xs flex items-center gap-2"
                                 >
                                     <span className="hidden sm:inline">{current.discovery.next}</span>

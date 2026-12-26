@@ -13,6 +13,7 @@ export function ProfileSetup({ current }: { current: LangData }) {
 
 function ProfileSetupDialog({ user, current, onSaved }: { user: CurrentUser; current: LangData; onSaved: (user: CurrentUser) => void }) {
     const dialogRef = useRef<HTMLDialogElement>(null)
+    const signingOutRef = useRef(false)
     const titleId = useId()
     const descriptionId = useId()
     const t = current.user.profileDialog
@@ -33,8 +34,14 @@ function ProfileSetupDialog({ user, current, onSaved }: { user: CurrentUser; cur
             </header>
             <div className="mb-3 sm:mb-4"><GoogleAccountDetails user={user} current={current} /></div>
             <ProfileForm user={user} current={current} onSaved={onSaved} onSignOut={async () => {
-                await revokeAuthSession()
-                window.dispatchEvent(new Event('logout'))
+                if (signingOutRef.current) return
+                signingOutRef.current = true
+                try {
+                    await revokeAuthSession()
+                    window.dispatchEvent(new Event('logout'))
+                } finally {
+                    signingOutRef.current = false
+                }
             }} />
         </dialog>
     )

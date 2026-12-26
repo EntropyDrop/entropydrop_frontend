@@ -27,8 +27,8 @@ interface FloatingOverlayRef {
     hoverOffsetZ: number
 }
 
-interface SupportMeshRef {
-    mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>
+interface SupportMaterialEntry {
+    material: THREE.MeshLambertMaterial
     baseColor: THREE.Color
 }
 
@@ -328,7 +328,9 @@ export function OrigamiPreview({
         const disposableGeometries = new Set<THREE.BufferGeometry>()
         const disposableMaterials = new Set<THREE.Material>()
         const allOverlays: FloatingOverlayRef[] = []
-        const allSupports: SupportMeshRef[] = []
+        const supportMaterials = new Map<string, SupportMaterialEntry>()
+        const sharedSupportWallGeometries = new Map<string, THREE.BufferGeometry>()
+        const sharedSupportCapGeometries = new Map<string, THREE.BufferGeometry>()
         const animatedSupports: AnimatedSupportRef[] = []
         const items: OrigamiPreviewItem[] = []
         const byId = new Map<OrigamiPartId, OrigamiPreviewItem>()
@@ -876,66 +878,79 @@ export function OrigamiPreview({
                             anchor.color[2] / 255,
                         ).lerp(new THREE.Color('#d8dee6'), 0.35)
 
-                        const makeSupportMesh = (geo: THREE.BufferGeometry, doubleSide = false) => {
-                            const sMat = new THREE.MeshLambertMaterial({
+                        const getSupportMaterial = (doubleSide: boolean) => {
+                            const matKey = `${baseColor.getHexString()}:${doubleSide ? 'd' : 's'}`
+                            const existing = supportMaterials.get(matKey)
+                            if (existing) return existing.material
+                            const material = new THREE.MeshLambertMaterial({
                                 color: baseColor.clone(),
                                 ...(doubleSide ? { side: THREE.DoubleSide } : {}),
                             })
-                            disposableGeometries.add(geo)
-                            disposableMaterials.add(sMat)
-                            const sMesh = new THREE.Mesh(geo, sMat)
-                            allSupports.push({ mesh: sMesh, baseColor: baseColor.clone() })
-                            return sMesh
+                            disposableMaterials.add(material)
+                            supportMaterials.set(matKey, { material, baseColor: baseColor.clone() })
+                            return material
                         }
+                        const wallMat = getSupportMaterial(false)
+                        const capMat = getSupportMaterial(true)
 
                         const hTri = side * (Math.sqrt(3) / 2)
                         const mitered = buildMiteredPrismWallPositions(side, paperThick, prismH)
-                        const makeMiteredWallGeo = () => {
-                            const geo = new THREE.BufferGeometry()
-                            geo.setAttribute('position', new THREE.Float32BufferAttribute(mitered.positions, 3))
-                            geo.computeVertexNormals()
-                            return geo
+                        const wallGeoKey = `${side.toFixed(4)}:${paperThick.toFixed(4)}:${prismH.toFixed(4)}`
+                        let wallGeo = sharedSupportWallGeometries.get(wallGeoKey)
+                        if (!wallGeo) {
+                            wallGeo = new THREE.BufferGeometry()
+                            wallGeo.setAttribute('position', new THREE.Float32BufferAttribute(mitered.positions, 3))
+                            wallGeo.computeVertexNormals()
+                            disposableGeometries.add(wallGeo)
+                            sharedSupportWallGeometries.set(wallGeoKey, wallGeo)
                         }
 
                         const supportRoot = new THREE.Group()
                         supportRoot.position.set(lx, ly, 0)
                         faceGroup.add(supportRoot)
 
-                        const centerWall = makeSupportMesh(makeMiteredWallGeo())
+                        const centerWall = new THREE.Mesh(wallGeo, wallMat)
                         centerWall.position.set(0, -hTri / 2, zMid)
                         supportRoot.add(centerWall)
 
                         const rightWingPivot = new THREE.Group()
                         rightWingPivot.position.set(side / 2, -hTri / 2, zMid)
                         supportRoot.add(rightWingPivot)
-                        const rightWall = makeSupportMesh(makeMiteredWallGeo())
+                        const rightWall = new THREE.Mesh(wallGeo, wallMat)
                         rightWall.position.set(side / 2, 0, 0)
                         rightWingPivot.add(rightWall)
 
                         const leftWingPivot = new THREE.Group()
                         leftWingPivot.position.set(-side / 2, -hTri / 2, zMid)
                         supportRoot.add(leftWingPivot)
-                        const leftWall = makeSupportMesh(makeMiteredWallGeo())
+                        const leftWall = new THREE.Mesh(wallGeo, wallMat)
                         leftWall.position.set(-side / 2, 0, 0)
                         leftWingPivot.add(leftWall)
 
                         const innerSide = Math.max(1e-4, mitered.innerWidth)
                         const innerH = innerSide * (Math.sqrt(3) / 2)
-                        const capShape = new THREE.Shape()
-                        capShape.moveTo(-innerSide / 2, 0)
-                        capShape.lineTo(innerSide / 2, 0)
-                        capShape.lineTo(0, innerH)
-                        capShape.closePath()
+                        const capGeoKey = innerSide.toFixed(4)
+                        let capGeo = sharedSupportCapGeometries.get(capGeoKey)
+                        if (!capGeo) {
+                            const capShape = new THREE.Shape()
+                            capShape.moveTo(-innerSide / 2, 0)
+                            capShape.lineTo(innerSide / 2, 0)
+                            capShape.lineTo(0, innerH)
+                            capShape.closePath()
+                            capGeo = new THREE.ShapeGeometry(capShape)
+                            disposableGeometries.add(capGeo)
+                            sharedSupportCapGeometries.set(capGeoKey, capGeo)
+                        }
 
                         const capInsetZ = Math.min(mitered.thickness * 0.35, prismH * 0.12)
                         const topCapPivot = new THREE.Group()
                         topCapPivot.position.set(0, -hTri / 2 + mitered.thickness, zTop - capInsetZ)
-                        topCapPivot.add(makeSupportMesh(new THREE.ShapeGeometry(capShape), true))
+                        topCapPivot.add(new THREE.Mesh(capGeo, capMat))
                         supportRoot.add(topCapPivot)
 
                         const bottomCapPivot = new THREE.Group()
                         bottomCapPivot.position.set(0, -hTri / 2 + mitered.thickness, zBot + capInsetZ)
-                        bottomCapPivot.add(makeSupportMesh(new THREE.ShapeGeometry(capShape), true))
+                        bottomCapPivot.add(new THREE.Mesh(capGeo, capMat))
                         supportRoot.add(bottomCapPivot)
 
                         animatedSupports.push({
@@ -1005,6 +1020,26 @@ export function OrigamiPreview({
 
         let currentProgress = 1
         let currentRulerOpacity = 1
+        let contextIsLost = false
+
+        const syncSupportMaterials = () => {
+            const xray = xrayActiveRef.current
+            for (const { material, baseColor } of supportMaterials.values()) {
+                if (xray) {
+                    material.color.set('#4ade80')
+                    material.transparent = true
+                    material.opacity = 0.58
+                    material.depthWrite = false
+                } else {
+                    material.color.copy(baseColor)
+                    material.transparent = false
+                    material.opacity = 1
+                    material.depthWrite = true
+                }
+                material.needsUpdate = true
+            }
+        }
+        syncSupportMaterials()
 
         const syncOverlayMaterials = (overlayDrop: number) => {
             const xray = xrayActiveRef.current
@@ -1018,20 +1053,6 @@ export function OrigamiPreview({
                 ov.mesh.material.opacity = targetOpacity * overlayDrop
                 ov.mesh.material.alphaTest = fading ? 0.08 : 0.5
                 ov.mesh.material.depthWrite = !fading
-            }
-            for (const sup of allSupports) {
-                if (xray) {
-                    sup.mesh.material.color.set('#4ade80')
-                    sup.mesh.material.transparent = true
-                    sup.mesh.material.opacity = 0.58
-                    sup.mesh.material.depthWrite = false
-                } else {
-                    sup.mesh.material.color.copy(sup.baseColor)
-                    sup.mesh.material.transparent = false
-                    sup.mesh.material.opacity = 1
-                    sup.mesh.material.depthWrite = true
-                }
-                sup.mesh.material.needsUpdate = true
             }
         }
 
@@ -1208,6 +1229,7 @@ export function OrigamiPreview({
         const rulerLabels = Array.from(rulerElement.querySelectorAll('text'))
 
         const render = () => {
+            if (contextIsLost) return
             updateGuides()
             lightRig.position.copy(cameraCenter)
             lightRig.quaternion.copy(camera.quaternion)
@@ -1233,6 +1255,7 @@ export function OrigamiPreview({
 
         applyXray.current = (active: boolean) => {
             xrayActiveRef.current = active
+            syncSupportMaterials()
             const globalStage = evaluateOrigamiGlobalStage(currentProgress, hasDualElements)
             syncOverlayMaterials(globalStage.overlayDrop)
             render()
@@ -1296,7 +1319,7 @@ export function OrigamiPreview({
 
         const tick = (nowMs: number) => {
             rafId = null
-            if (!foldDemoActiveRef.current || isDocumentHidden()) {
+            if (contextIsLost || !foldDemoActiveRef.current || isDocumentHidden()) {
                 lastFrameMs = null
                 return
             }
@@ -1308,15 +1331,18 @@ export function OrigamiPreview({
             const p = sampleOrigamiDemoProgress(elapsedMs, reducedMotion)
             applyBuildProgress(p)
             render()
-            rafId = window.requestAnimationFrame(tick)
+            if (!contextIsLost) {
+                rafId = window.requestAnimationFrame(tick)
+            }
         }
 
         const startLoop = (resetElapsed: boolean) => {
             cancelLoop()
+            if (contextIsLost) return
             if (resetElapsed) elapsedMs = 0
             applyBuildProgress(sampleOrigamiDemoProgress(elapsedMs, reducedMotion))
             render()
-            if (!isDocumentHidden()) {
+            if (!contextIsLost && !isDocumentHidden()) {
                 rafId = window.requestAnimationFrame(tick)
             }
         }
@@ -1329,7 +1355,7 @@ export function OrigamiPreview({
                 transform.dragging = false
                 controls.enabled = true
                 setSelected(null)
-                startLoop(true)
+                if (!contextIsLost) startLoop(true)
             } else {
                 cancelLoop()
                 applyBuildProgress(1)
@@ -1338,7 +1364,7 @@ export function OrigamiPreview({
         }
 
         const handleVisibilityChange = () => {
-            if (!foldDemoActiveRef.current) return
+            if (contextIsLost || !foldDemoActiveRef.current) return
             if (isDocumentHidden()) {
                 cancelLoop()
             } else if (rafId === null) {
@@ -1416,6 +1442,7 @@ export function OrigamiPreview({
         renderer.domElement.addEventListener('keydown', keyDown)
 
         const resize = () => {
+            if (contextIsLost) return
             const { width, height } = container.getBoundingClientRect()
             if (!width || !height) return
             camera.aspect = width / height
@@ -1433,9 +1460,21 @@ export function OrigamiPreview({
 
         const contextLost = (event: Event) => {
             event.preventDefault()
+            contextIsLost = true
+            cancelLoop()
             onError()
         }
+        const contextRestored = () => {
+            contextIsLost = false
+            resize()
+            if (foldDemoActiveRef.current) {
+                startLoop(false)
+            } else {
+                render()
+            }
+        }
         renderer.domElement.addEventListener('webglcontextlost', contextLost)
+        renderer.domElement.addEventListener('webglcontextrestored', contextRestored)
 
         return () => {
             cancelLoop()
@@ -1451,6 +1490,7 @@ export function OrigamiPreview({
             renderer.domElement.removeEventListener('lostpointercapture', cancelPointer)
             renderer.domElement.removeEventListener('keydown', keyDown)
             renderer.domElement.removeEventListener('webglcontextlost', contextLost)
+            renderer.domElement.removeEventListener('webglcontextrestored', contextRestored)
             transform.removeEventListener('change', render)
             transform.dispose()
             controls.dispose()

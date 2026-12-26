@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiFetch } from '../utils/api'
+import { extractApiErrorMessage } from '../utils/apiError'
+import { useAuthSession } from '../hooks/useAuthSession'
+import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useLatestRequest } from '../hooks/useLatestRequest'
 
 type Checkout = {
@@ -19,19 +22,48 @@ const button = 'px-3 py-2 border border-white/15 hover:bg-white/10 disabled:opac
 const field = 'w-full border border-white/15 bg-black/40 px-3 py-2 text-white text-sm'
 
 export function MonitorDigitalCheckouts({ isZh, onResolved }: { isZh: boolean; onResolved: () => void }) {
+  const authSession = useAuthSession()
+  const { user } = useCurrentUser()
+  const isAdmin = Boolean(authSession && user?.is_admin)
   const requests = useLatestRequest()
   const [data, setData] = useState<ReviewPage | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [authBlockedSession, setAuthBlockedSession] = useState<string | null>(null)
   const failed = isZh ? '无法核对付款，请刷新后重试。' : 'Could not verify payment. Refresh and try again.'
+  const canLoad = isAdmin && authBlockedSession !== authSession
+
+  useEffect(() => {
+    requests.cancel()
+    setAuthBlockedSession(null)
+    setData(null)
+    setBusy(false)
+    setMessage('')
+    setError('')
+    return () => requests.cancel()
+  }, [authSession, isAdmin, requests])
 
   const load = useCallback(async (page: number) => {
+    if (!canLoad) return
     const ticket = requests.begin()
     try {
-      const res = await apiFetch(`/api/monitor/digital-checkouts?page=${page}&page_size=${pageSize}`, { signal: ticket.signal })
+      const res = await apiFetch(`/api/monitor/digital-checkouts?page=${page}&page_size=${pageSize}`, {
+        signal: ticket.signal,
+        auth: 'required',
+        skipGlobalError: true,
+      })
+      if (res.status === 401 || res.status === 403) {
+        if (ticket.isCurrent()) {
+          setAuthBlockedSession(authSession ?? '')
+          setData(null)
+          setError(failed)
+        }
+        return
+      }
       if (!res.ok) throw new Error()
-      const result: ReviewPage = await res.json()
+      const result = await res.json().catch(() => null) as ReviewPage | null
+      if (!result) throw new Error()
       if (ticket.isCurrent()) {
         setData(result)
         setError('')
@@ -39,11 +71,15 @@ export function MonitorDigitalCheckouts({ isZh, onResolved }: { isZh: boolean; o
     } catch {
       if (ticket.isCurrent()) setError(failed)
     }
-  }, [requests, failed])
+  }, [canLoad, requests, authSession, failed])
 
-  useEffect(() => { void load(1) }, [load])
+  useEffect(() => {
+    if (!canLoad) return
+    void load(1)
+  }, [canLoad, load])
 
   async function resolve(row: Checkout, action: string, note: string, sessionId: string) {
+    if (!canLoad) return
     const question = action === 'retry'
       ? (isZh ? '重新核对 Stripe 并按原订单发放权益？' : 'Recheck Stripe and fulfill the original purchase?')
       : action === 'no_session'
@@ -55,16 +91,24 @@ export function MonitorDigitalCheckouts({ isZh, onResolved }: { isZh: boolean; o
     setError('')
     setMessage('')
     try {
-      const res = await apiFetch(`/api/monitor/digital-checkouts/${row.purchase_id}/resolve`, {
+      const res = await apiFetch(`/api/monitor/digital-checkouts/${encodeURIComponent(row.purchase_id)}/resolve`, {
         method: 'POST',
+        auth: 'required',
+        skipGlobalError: true,
         body: JSON.stringify({ action, note, session_id: sessionId || undefined }),
       })
-      const result = await res.json()
-      if (!res.ok) {
-        setError(typeof result.detail === 'string' ? result.detail : failed)
+      const result = await res.json().catch(() => null)
+      if (res.status === 401 || res.status === 403) {
+        setAuthBlockedSession(authSession ?? '')
+        setData(null)
+        setError(extractApiErrorMessage(result?.detail, failed))
         return
       }
-      setMessage(`${row.purchase_id} · ${result.state}`)
+      if (!res.ok) {
+        setError(extractApiErrorMessage(result?.detail, failed))
+        return
+      }
+      setMessage(`${row.purchase_id} · ${result?.state ?? ''}`)
       onResolved()
       const page = data?.page ?? 1
       await load(data?.items.length === 1 && page > 1 ? page - 1 : page)
@@ -75,11 +119,13 @@ export function MonitorDigitalCheckouts({ isZh, onResolved }: { isZh: boolean; o
     }
   }
 
+  if (!isAdmin) return null
+
   return (
     <section className="bg-white/5 border border-white/10 p-4 sm:p-6 flex flex-col gap-3 text-white">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-bold">{isZh ? '数字订单人工复核' : 'Digital checkout reviews'} · {data?.total_count ?? '…'}</h2>
-        <button type="button" className={button} disabled={busy} onClick={() => load(data?.page ?? 1)}>
+        <button type="button" className={button} disabled={busy || !canLoad} onClick={() => load(data?.page ?? 1)}>
           {isZh ? '刷新复核列表' : 'Refresh reviews'}
         </button>
       </div>

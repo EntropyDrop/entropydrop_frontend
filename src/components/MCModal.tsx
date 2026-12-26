@@ -3,7 +3,7 @@ import { useSkinDetails } from './mcmodal/useSkinDetails'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { Icon } from '@iconify/react'
-import { useCallback, useState, useEffect, useRef } from 'react'
+import { useCallback, useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import type { GenerationLogItem, SkinModalItem } from '../types/log'
@@ -15,6 +15,9 @@ import { SkinAvatarImage } from './SkinAvatarImage'
 import { Skin2D, isSlim, convertSkinLayout } from './utils'
 import { showError } from '../utils/alert'
 import { apiFetch, apiResponseJson } from '../utils/api'
+import { extractApiErrorMessage } from '../utils/apiError'
+import { drawNormalizedSkinToCanvas } from '../utils/skin64'
+import { useLatestRequest } from '../hooks/useLatestRequest'
 import { formatDate } from '../utils/date'
 import { GoogleSignInButton } from './GoogleSignInButton'
 import { LoadingSpinner } from './LoadingPlaceholder'
@@ -139,19 +142,23 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
     const [likesCount, setLikesCount] = useState(0);
     useEffect(() => {
         if (textureUrl) {
+            let cancelled = false;
             const img = new Image();
             img.crossOrigin = "anonymous";
             img.src = textureUrl;
             img.onload = () => {
-                setModelType(isSlim(img) ? 'alex' : 'steve');
+                if (!cancelled) setModelType(isSlim(img) ? 'alex' : 'steve');
             };
-            return () => { img.onload = null; };
+            return () => { cancelled = true; img.onload = null; };
         }
     }, [textureUrl]);
     const [isFavorited, setIsFavorited] = useState(false);
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [myCollections, setMyCollections] = useState<Collection[]>([]);
     const [mySelectedIds, setMySelectedIds] = useState<string[]>([]);
+    const [membership, setMembership] = useState<{ ready: boolean; isCurrent: () => boolean } | null>(null);
+    const [membershipRetry, setMembershipRetry] = useState(0);
+    const [collectionListFailed, setCollectionListFailed] = useState(false);
     const [isLoadingMyCollections, setIsLoadingMyCollections] = useState(false);
     const [isSavingMyCollections, setIsSavingMyCollections] = useState(false);
     const [newCollectionName, setNewCollectionName] = useState('');
@@ -164,7 +171,8 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
     const [isReportSubmitted, setIsReportSubmitted] = useState(false);
 
     const { user: currentUser } = useCurrentUser();
-    const isLoggedIn = !!useAuthSession();
+    const authSession = useAuthSession();
+    const isLoggedIn = !!authSession;
     const isOwner = Boolean(
         currentUser && (
             (item.creator?.id != null && String(item.creator.id) === String(currentUser.id)) ||
@@ -186,28 +194,64 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
     const [skinError, setSkinError] = useState('');
     const [isLicenseExpanded, setIsLicenseExpanded] = useState(false);
 
+    const itemIdRef = useRef(item.id);
+    const activeTabRef = useRef(activeTab);
+    useLayoutEffect(() => {
+        itemIdRef.current = item.id;
+    }, [item.id]);
+    useLayoutEffect(() => {
+        activeTabRef.current = activeTab;
+    }, [activeTab]);
+
+    const myCollectionsAbortRef = useRef<AbortController | null>(null);
+    const myCollectionsPageBusyRef = useRef(false);
+    const mySelectionRequests = useLatestRequest();
+    const savingMyCollectionsRef = useRef(false);
+    const creatingCollectionRef = useRef(false);
+    const likingItemIdsRef = useRef(new Set<string>());
+    const loadingColItemsRef = useRef(new Set<string>());
+    const [loadingColItems, setLoadingColItems] = useState<Record<string, boolean>>({});
+    const loadingMoreColsRef = useRef(false);
+    const skinSuccessTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const convertSeqRef = useRef(0);
+
+    useEffect(() => {
+        return () => {
+            myCollectionsAbortRef.current?.abort();
+            mySelectionRequests.cancel();
+            if (skinSuccessTimerRef.current) clearTimeout(skinSuccessTimerRef.current);
+            convertSeqRef.current += 1;
+        };
+    }, [mySelectionRequests]);
+
     const handleUpdateName = async () => {
-        if (!editedName.trim()) return;
+        const targetId = item.id;
+        const trimmed = editedName.trim();
+        if (!targetId || !trimmed) return;
 
         try {
-            const res = await apiFetch(`/api/logs/${item.id}/name`, {
+            const res = await apiFetch(`/api/logs/${encodeURIComponent(targetId)}/name`, {
                 method: 'PATCH',
-                body: JSON.stringify({ name: editedName.trim() })
+                skipGlobalError: true,
+                body: JSON.stringify({ name: trimmed })
             });
+            if (itemIdRef.current !== targetId) return;
             if (res.ok) {
-                setItem(prev => prev.id === item.id ? { ...prev, name: editedName.trim() } : prev);
+                setItem(prev => prev.id === targetId ? { ...prev, name: trimmed } : prev);
                 setIsEditingName(false);
             } else {
-                showError('Failed to update name');
+                const errData = await apiResponseJson(res).catch(() => null);
+                if (itemIdRef.current !== targetId) return;
+                showError(extractApiErrorMessage(errData?.detail, 'Failed to update name'));
             }
         } catch (err) {
-
             console.error('Failed to update name', err);
         }
     };
 
     const handleSetMinecraftSkin = async () => {
-        if (!item?.result) return;
+        if (!item?.result || isSettingSkin) return;
+        const targetId = item.id;
         setIsSettingSkin(true);
         setSkinSuccess(false);
         setSkinError('');
@@ -215,6 +259,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
             const skinModel = modelType === 'alex' ? 'slim' : 'strong';
             const res = await apiFetch('/api/users/me/minecraft_skin', {
                 method: 'POST',
+                skipGlobalError: true,
                 headers: {
                     'Content-Type': 'application/json'
                 },
@@ -223,21 +268,31 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                     skin_type: skinModel
                 })
             });
+            if (itemIdRef.current !== targetId) return;
             if (res.ok) {
                 setSkinSuccess(true);
                 window.dispatchEvent(new Event('user-updated'));
-                setTimeout(() => {
-                    setSkinSuccess(false);
+                if (skinSuccessTimerRef.current) clearTimeout(skinSuccessTimerRef.current);
+                skinSuccessTimerRef.current = setTimeout(() => {
+                    if (itemIdRef.current === targetId) {
+                        setSkinSuccess(false);
+                    }
+                    skinSuccessTimerRef.current = null;
                 }, 2000);
             } else {
-                const errData = await apiResponseJson(res);
-                setSkinError(errData?.detail || current.mcmodal.setMyCharacterFailed);
+                const errData = await apiResponseJson(res).catch(() => null);
+                if (itemIdRef.current !== targetId) return;
+                setSkinError(extractApiErrorMessage(errData?.detail, current.mcmodal.setMyCharacterFailed));
             }
         } catch (err) {
             console.error('Failed to set Minecraft skin', err);
-            setSkinError(current.mcmodal.setMyCharacterNetworkError);
+            if (itemIdRef.current === targetId) {
+                setSkinError(current.mcmodal.setMyCharacterNetworkError);
+            }
         } finally {
-            setIsSettingSkin(false);
+            if (itemIdRef.current === targetId) {
+                setIsSettingSkin(false);
+            }
         }
     };
 
@@ -458,6 +513,9 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
             sidebarAbortRef.current?.abort();
             sidebarAbortRef.current = null;
             lastSidebarContext.current = null;
+            loadingMoreColsRef.current = false;
+            loadingColItemsRef.current.clear();
+            setLoadingColItems({});
             setIsLoadingNav(false);
         }
     }, [showSidebar]);
@@ -470,6 +528,15 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
     }, [item]);
 
     useEffect(() => {
+        convertSeqRef.current += 1;
+        if (skinSuccessTimerRef.current) {
+            clearTimeout(skinSuccessTimerRef.current);
+            skinSuccessTimerRef.current = null;
+        }
+        myCollectionsAbortRef.current?.abort();
+        myCollectionsAbortRef.current = null;
+        myCollectionsPageBusyRef.current = false;
+        mySelectionRequests.cancel();
         setIsDropdownOpen(false);
         setIsEditingName(false);
         setEditedName('');
@@ -477,34 +544,41 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
         setIsReportSubmitted(false);
         setShowShareToast(false);
         setShowModelTempNotice(false);
+        setIsSettingSkin(false);
         setSkinSuccess(false);
         setSkinError('');
         setIsLicenseExpanded(false);
-    }, [item.id]);
+    }, [item.id, authSession, mySelectionRequests]);
 
     useEffect(() => {
-        if (!isLoggedIn || !item.id) {
+        if (!authSession || !item.id) {
             setIsFavorited(false);
             return;
         }
-        let cancelled = false;
+        const controller = new AbortController();
+        const targetId = item.id;
         setIsFavorited(false);
         const fetchFavorited = async () => {
             try {
-                const res = await apiFetch(`/api/logs/${item.id}/collections`);
-                if (res.ok && !cancelled) {
-                    const data = await apiResponseJson(res);
-                    if (!cancelled) {
+                const res = await apiFetch(`/api/logs/${encodeURIComponent(targetId)}/collections`, {
+                    signal: controller.signal,
+                    skipGlobalError: true,
+                });
+                if (res.ok && !controller.signal.aborted) {
+                    const data = await apiResponseJson(res).catch(() => null);
+                    if (!controller.signal.aborted && itemIdRef.current === targetId && Array.isArray(data)) {
                         setIsFavorited(data.length > 0);
                     }
                 }
             } catch (e) {
-                console.error('Failed to fetch favorited status', e);
+                if (!controller.signal.aborted) {
+                    console.error('Failed to fetch favorited status', e);
+                }
             }
         };
-        fetchFavorited();
-        return () => { cancelled = true; };
-    }, [item.id, isLoggedIn]);
+        void fetchFavorited();
+        return () => { controller.abort(); };
+    }, [item.id, authSession]);
 
     const fetchCollections = useCallback(async (pageNum: number = 1) => {
         if (sidebarType === 'derived') {
@@ -570,6 +644,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
 
         const isSame = lastSidebarContext.current?.type === sidebarType && lastSidebarContext.current?.id === currentId;
         if (isSame && pageNum === 1) return;
+        if (pageNum > 1 && loadingMoreColsRef.current) return;
 
         let controller = sidebarAbortRef.current;
         if (pageNum === 1 || !controller || controller.signal.aborted) {
@@ -579,6 +654,13 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
         }
         const { signal } = controller;
 
+        if (pageNum > 1) {
+            loadingMoreColsRef.current = true;
+        } else {
+            loadingMoreColsRef.current = false;
+            loadingColItemsRef.current.clear();
+            setLoadingColItems({});
+        }
         setIsLoadingNav(true);
         if (pageNum === 1) {
             setCollections([]);
@@ -600,15 +682,16 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                 if (!signal.aborted && pageNum === 1) lastSidebarContext.current = null;
                 return;
             }
-            const data = await apiResponseJson(res);
-            if (signal.aborted) return;
+            const data = await apiResponseJson(res).catch(() => null);
+            if (signal.aborted || !data) return;
             const fetchedItems = data.items || [];
 
             setCollections(prev => {
                 if (pageNum === 1) {
                     return sidebarType === 'author' ? [...(data.original_items || []), ...fetchedItems] : fetchedItems;
                 } else {
-                    return [...prev, ...fetchedItems];
+                    const seen = new Set(prev.map(c => c.id));
+                    return [...prev, ...fetchedItems.filter((c: Collection) => !seen.has(c.id))];
                 }
             });
             setColTotalPages(data.total_pages || 1);
@@ -620,6 +703,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
             }
         } finally {
             if (!signal.aborted) {
+                if (pageNum > 1) loadingMoreColsRef.current = false;
                 setIsLoadingNav(false);
             }
         }
@@ -642,123 +726,235 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
 
     const fetchMyCollections = useCallback(async (pageNum: number = 1) => {
         const isInitial = pageNum === 1;
+        if (!isInitial && myCollectionsPageBusyRef.current) return;
+
+        let controller = myCollectionsAbortRef.current;
+        if (isInitial || !controller || controller.signal.aborted) {
+            myCollectionsAbortRef.current?.abort();
+            controller = new AbortController();
+            myCollectionsAbortRef.current = controller;
+        }
+        const { signal } = controller;
+        const tabAtStart = activeTab;
+        const targetId = itemIdRef.current;
+
+        myCollectionsPageBusyRef.current = true;
         if (isInitial) {
             setIsLoadingMyCollections(true);
+            setCollectionListFailed(false);
+            setMyCollections([]);
         }
         try {
-            const url = `/api/collections?page=${pageNum}&page_size=12&is_public=${activeTab === 'public'}&show_original_creation=${false}`;
-            const colRes = await apiFetch(url);
-            const colData = await colRes.json();
+            const url = `/api/collections?page=${pageNum}&page_size=12&is_public=${tabAtStart === 'public'}&show_original_creation=${false}`;
+            const colRes = await apiFetch(url, { signal, skipGlobalError: true });
+            const colData = colRes.ok ? await apiResponseJson(colRes) : null;
+            if (signal.aborted || tabAtStart !== activeTabRef.current || itemIdRef.current !== targetId) return;
+            if (!Array.isArray(colData?.items)) {
+                if (isInitial) setCollectionListFailed(true);
+                return;
+            }
 
+            const fetchedItems: Collection[] = colData.items;
             setMyCollections(prev => {
-                const items = colData.items || [];
-                return isInitial ? items : [...prev, ...items];
+                if (isInitial) return fetchedItems;
+                const seen = new Set(prev.map(c => c.id));
+                return [...prev, ...fetchedItems.filter(c => !seen.has(c.id))];
             });
             setMyColPage(pageNum);
             setMyColTotalPages(colData.total_pages || 1);
-
-            if (isInitial) {
-                const statusRes = await apiFetch(`/api/logs/${item.id}/collections`);
-                const statusData = await statusRes.json();
-                setMySelectedIds(statusData || []);
-            }
         } catch (err) {
-            console.error('Failed to fetch user collection data', err);
+            if (!signal.aborted) {
+                if (isInitial) setCollectionListFailed(true);
+                console.error('Failed to fetch user collection data', err);
+            }
         } finally {
-            if (isInitial) {
-                setIsLoadingMyCollections(false);
+            if (!signal.aborted) {
+                myCollectionsPageBusyRef.current = false;
+                if (isInitial) {
+                    setIsLoadingMyCollections(false);
+                }
             }
         }
-    }, [activeTab, item.id]);
+    }, [activeTab]);
+
+    // Load saved collection memberships once per dropdown open / item change so
+    // switching between Public and Private tabs does not wipe unsaved checkboxes.
+    useEffect(() => {
+        setMembership(null);
+        setMySelectedIds([]);
+        if (!isDropdownOpen || !item.id || !authSession) {
+            mySelectionRequests.cancel();
+            return;
+        }
+        const ticket = mySelectionRequests.begin();
+        const targetId = item.id;
+        void (async () => {
+            try {
+                const statusRes = await apiFetch(`/api/logs/${encodeURIComponent(targetId)}/collections`, {
+                    signal: ticket.signal,
+                    skipGlobalError: true,
+                });
+                const statusData = statusRes.ok ? await apiResponseJson(statusRes) : null;
+                if (!ticket.isCurrent() || itemIdRef.current !== targetId) return;
+                if (!Array.isArray(statusData) || !statusData.every(id => typeof id === 'string' && id.length > 0)) {
+                    setMembership({ ready: false, isCurrent: ticket.isCurrent });
+                    return;
+                }
+                setMySelectedIds(statusData.map(String));
+                setMembership({ ready: true, isCurrent: ticket.isCurrent });
+            } catch (err) {
+                if (ticket.isCurrent()) {
+                    setMembership({ ready: false, isCurrent: ticket.isCurrent });
+                    console.error('Failed to fetch item collection membership', err);
+                }
+            }
+        })();
+        return () => mySelectionRequests.cancel();
+    }, [isDropdownOpen, item.id, authSession, membershipRetry, mySelectionRequests]);
 
     useEffect(() => {
-        if (isDropdownOpen) {
-            fetchMyCollections(1);
+        if (!isDropdownOpen || !authSession) {
+            myCollectionsAbortRef.current?.abort();
+            myCollectionsAbortRef.current = null;
+            myCollectionsPageBusyRef.current = false;
+            setIsLoadingMyCollections(false);
+            return;
         }
-    }, [isDropdownOpen, item.id, activeTab, fetchMyCollections]);
+        void fetchMyCollections(1);
+        return () => {
+            myCollectionsAbortRef.current?.abort();
+            myCollectionsAbortRef.current = null;
+            myCollectionsPageBusyRef.current = false;
+        };
+    }, [isDropdownOpen, item.id, authSession, activeTab, fetchMyCollections]);
 
+    // Saving replaces every membership, including folders outside the current tab/page.
+    const canEditMembership = () => membership?.ready && membership.isCurrent()
+        && !collectionListFailed && !isLoadingMyCollections && !savingMyCollectionsRef.current;
     const handleToggleMyCollection = (id: string) => {
+        if (!canEditMembership()) return;
         setMySelectedIds(prev =>
             prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
         );
     };
 
     const handleSaveMyCollection = async () => {
+        const targetId = item.id;
+        if (!targetId || !canEditMembership() || creatingCollectionRef.current) return;
+        const selectedSnapshot = [...mySelectedIds];
+        savingMyCollectionsRef.current = true;
         setIsSavingMyCollections(true);
         try {
-            const res = await apiFetch(`/api/logs/${item.id}/collections`, {
+            const res = await apiFetch(`/api/logs/${encodeURIComponent(targetId)}/collections`, {
                 method: 'POST',
-                body: JSON.stringify(mySelectedIds)
+                skipGlobalError: true,
+                body: JSON.stringify(selectedSnapshot)
             });
+            if (!membership?.isCurrent() || itemIdRef.current !== targetId) return;
             if (res.ok) {
                 setIsDropdownOpen(false);
-                setIsFavorited(mySelectedIds.length > 0);
+                setIsFavorited(selectedSnapshot.length > 0);
 
                 // Re-fetch related collections count
-                apiFetch(`/api/logs/${item.id}/public_collections?page=1&page_size=1`)
-                    .then(res => res.ok ? res.json() : null)
+                apiFetch(`/api/logs/${encodeURIComponent(targetId)}/public_collections?page=1&page_size=1`, { skipGlobalError: true })
+                    .then(countRes => countRes.ok ? apiResponseJson(countRes).catch(() => null) : null)
                     .then(data => {
-                        if (data) {
+                        if (data && itemIdRef.current === targetId) {
                             setRelatedCollectionsCount(data.total ?? 0);
                         }
                     })
                     .catch(e => console.error("Failed to fetch related collections count", e));
+            } else {
+                const errData = await apiResponseJson(res).catch(() => null);
+                if (itemIdRef.current !== targetId) return;
+                showError(extractApiErrorMessage(errData?.detail, current.common.requestFailed));
             }
         } catch (err) {
             console.error('Failed to save collections', err);
         } finally {
+            savingMyCollectionsRef.current = false;
             setIsSavingMyCollections(false);
         }
     };
 
     const handleCreateCollection = async (e: React.MouseEvent) => {
         e.preventDefault();
-        if (!newCollectionName.trim()) return;
+        const nameToCreate = newCollectionName.trim();
+        if (!nameToCreate || !canEditMembership() || creatingCollectionRef.current) return;
+        const tabAtStart = activeTab;
+        creatingCollectionRef.current = true;
 
         try {
             const res = await apiFetch('/api/collections', {
                 method: 'POST',
-                body: JSON.stringify({ name: newCollectionName, is_public: activeTab === 'public' })
+                skipGlobalError: true,
+                body: JSON.stringify({ name: nameToCreate, is_public: tabAtStart === 'public' })
             });
             if (res.ok) {
-                const newCol = await apiResponseJson(res);
-                setMyCollections(prev => [...prev, newCol]);
-                setMySelectedIds(prev => [...prev, newCol.id]);
-                setNewCollectionName('');
+                const newCol = await apiResponseJson(res).catch(() => null);
+                if (membership?.isCurrent() && newCol && newCol.id != null) {
+                    if (activeTabRef.current === tabAtStart) {
+                        setMyCollections(prev => prev.some(c => c.id === newCol.id) ? prev : [...prev, newCol]);
+                    }
+                    setMySelectedIds(prev => prev.includes(String(newCol.id)) ? prev : [...prev, String(newCol.id)]);
+                    setNewCollectionName('');
+                }
+            } else {
+                const errData = await apiResponseJson(res).catch(() => null);
+                showError(extractApiErrorMessage(errData?.detail, current.common.requestFailed));
             }
         } catch (err) {
             console.error('Failed to create collection', err);
+        } finally {
+            creatingCollectionRef.current = false;
         }
     };
 
     const fetchCollectionItems = async (colId: string, pageNum: number = 1) => {
+        if (loadingColItemsRef.current.has(colId)) return;
         const signal = sidebarAbortRef.current?.signal;
+        const targetCol = collections.find(c => c.id === colId);
+        const userId = targetCol?.user_id != null ? String(targetCol.user_id) : (sidebarType === 'author' ? activeAuthorId : undefined);
+        const fallbackId = userId || (currentUser?.id != null ? String(currentUser.id) : undefined);
+
+        if (!fallbackId) {
+            console.error("user_id is missing for collection item fetch");
+            return;
+        }
+
+        loadingColItemsRef.current.add(colId);
+        setLoadingColItems(prev => ({ ...prev, [colId]: true }));
         try {
-            const targetCol = collections.find(c => c.id === colId);
-            const userId = targetCol?.user_id != null ? String(targetCol.user_id) : (sidebarType === 'author' ? activeAuthorId : undefined);
-            const fallbackId = userId || (currentUser?.id != null ? String(currentUser.id) : undefined);
-
-            if (!fallbackId) {
-                console.error("user_id is missing for collection item fetch");
-                return;
-            }
-
             const url = `/api/collections/items?collection_id=${encodeURIComponent(colId)}&user_id=${encodeURIComponent(fallbackId)}&page=${pageNum}&page_size=12`;
             const res = await apiFetch(url, { signal });
             if (!res.ok) return;
-            const data = await apiResponseJson(res);
-            if (signal?.aborted) return;
+            const data = await apiResponseJson(res).catch(() => null);
+            if (signal?.aborted || !data) return;
 
-            setItemsByCol(prev => ({
-                ...prev,
-                [colId]: pageNum === 1 ? (data.items || []) : [...(prev[colId] || []), ...(data.items || [])]
-            }));
+            const incoming: CollectionItem[] = Array.isArray(data.items) ? data.items : [];
+            setItemsByCol(prev => {
+                if (pageNum === 1) return { ...prev, [colId]: incoming };
+                const existing = prev[colId] || [];
+                const seen = new Set(existing.map(entry => entry.id));
+                return {
+                    ...prev,
+                    [colId]: [...existing, ...incoming.filter(entry => !seen.has(entry.id))]
+                };
+            });
             setItemsPageByCol(prev => ({ ...prev, [colId]: pageNum }));
             setItemsTotalPagesByCol(prev => ({ ...prev, [colId]: data.total_pages || 1 }));
         } catch (err) {
             if (!signal?.aborted) {
                 console.error('Failed to fetch collection items', err);
             }
+        } finally {
+            loadingColItemsRef.current.delete(colId);
+            setLoadingColItems(prev => {
+                if (!prev[colId]) return prev;
+                const next = { ...prev };
+                delete next[colId];
+                return next;
+            });
         }
     };
 
@@ -813,18 +1009,25 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
     };
 
     const handleLike = async () => {
+        const targetId = item.id;
+        if (!targetId || likingItemIdsRef.current.has(targetId)) return;
+        likingItemIdsRef.current.add(targetId);
         try {
-            const response = await apiFetch(`/api/like/${item.id}`, {
+            const response = await apiFetch(`/api/like/${encodeURIComponent(targetId)}`, {
                 method: 'POST'
             });
 
-            if (response.ok) {
-                const data = await apiResponseJson(response);
-                setIsLiked(data.action === 'liked');
-                setLikesCount(data.likes_count);
+            if (response.ok && itemIdRef.current === targetId) {
+                const data = await apiResponseJson(response).catch(() => null);
+                if (data && itemIdRef.current === targetId) {
+                    setIsLiked(data.action === 'liked');
+                    setLikesCount(data.likes_count);
+                }
             }
         } catch (e) {
             console.error('Failed to like', e);
+        } finally {
+            likingItemIdsRef.current.delete(targetId);
         }
     };
 
@@ -895,18 +1098,21 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
     const hasUserFeedback = hasFeedback || item.has_feedback === true;
 
     const convertModel = (target: 'steve' | 'alex') => {
-        if (modelType === target) return;
+        if (modelType === target || !textureUrl) return;
+        const targetId = item.id;
+        const seq = ++convertSeqRef.current;
 
         const img = new Image();
         img.crossOrigin = "anonymous";
         img.src = textureUrl;
         img.onload = () => {
+            if (itemIdRef.current !== targetId || convertSeqRef.current !== seq) return;
             const canvas = document.createElement('canvas');
             canvas.width = 64;
             canvas.height = 64;
             const ctx = canvas.getContext('2d');
             if (!ctx) return;
-            ctx.drawImage(img, 0, 0);
+            drawNormalizedSkinToCanvas(ctx, img, 64);
 
             convertSkinLayout(canvas, target);
 
@@ -1000,6 +1206,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                 onLoadMore={() => fetchCollections(colPage + 1)}
                                                 itemsPageByCol={itemsPageByCol}
                                                 itemsTotalPagesByCol={itemsTotalPagesByCol}
+                                                loadingColItems={loadingColItems}
                                                 onLoadMoreItems={(colId: string) => fetchCollectionItems(colId, (itemsPageByCol[colId] || 1) + 1)}
                                                 current={current}
                                             />
@@ -1516,7 +1723,12 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                             myCollections={myCollections}
                                                             mySelectedIds={mySelectedIds}
                                                             activeTab={activeTab}
-                                                            isLoadingMyCollections={isLoadingMyCollections}
+                                                            isLoadingMyCollections={isLoadingMyCollections || !membership?.ready}
+                                                            loadFailed={collectionListFailed || membership?.ready === false}
+                                                            onRetry={() => {
+                                                                if (collectionListFailed) void fetchMyCollections(1);
+                                                                if (membership?.ready === false) setMembershipRetry(value => value + 1);
+                                                            }}
                                                             isSavingMyCollections={isSavingMyCollections}
                                                             newCollectionName={newCollectionName}
                                                             setNewCollectionName={setNewCollectionName}

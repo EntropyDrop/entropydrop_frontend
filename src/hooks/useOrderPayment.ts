@@ -1,9 +1,22 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { LangData } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
+import { extractApiErrorMessage } from '../utils/apiError'
 import { isTrustedStripeUrl } from '../utils/checkout'
 import type { usePaymentStatus } from './usePaymentStatus'
 import { useNavigate } from 'react-router-dom'
+
+class OrderCheckoutUserError extends Error {}
+
+function isPendingPaymentConflictDetail(detail: unknown): boolean {
+    if (detail && typeof detail === 'object' && !Array.isArray(detail)) {
+        return (detail as { code?: unknown }).code === 'payment_pending'
+    }
+    if (typeof detail === 'string') {
+        return /payment\s+(confirmation\s+)?is\s+(still\s+)?pending|payment\s+pending/i.test(detail)
+    }
+    return false
+}
 
 export function useOrderPayment({ authSession, current, payment, onError, onCheckoutCreated }: {
     authSession: string | null
@@ -70,10 +83,17 @@ export function useOrderPayment({ authSession, current, payment, onError, onChec
                 skipGlobalError: true,
                 body: JSON.stringify({ return_url: returnUrl }),
             })
-            const data = await apiResponseJson(response)
+            const data = await apiResponseJson(response).catch(() => null)
             if (!isCurrent()) return
             if (!response.ok || typeof data?.id !== 'string' || !data.id) {
-                throw new Error(response.status === 409 ? current.checkout.pending : current.checkout.startFailed)
+                if (response.status === 409) {
+                    const detail = data?.detail
+                    const message = isPendingPaymentConflictDetail(detail)
+                        ? current.checkout.pending
+                        : extractApiErrorMessage(detail, current.checkout.startFailed)
+                    throw new OrderCheckoutUserError(message)
+                }
+                throw new Error(current.checkout.startFailed)
             }
             onCheckoutCreated?.(orderId, data.id)
             if (['PAID', 'CAPTURE_PENDING'].includes(data.status)) {
@@ -89,8 +109,14 @@ export function useOrderPayment({ authSession, current, payment, onError, onChec
             }
             window.location.assign(checkoutUrl)
         } catch (error) {
-            if (isCurrent()) onError(error instanceof Error && !orderId ? error.message
-                : error instanceof Error && error.message === current.checkout.pending ? current.checkout.pending : current.checkout.startFailed)
+            if (isCurrent()) {
+                const message = error instanceof OrderCheckoutUserError
+                    ? error.message
+                    : error instanceof Error && !orderId
+                        ? error.message
+                        : current.checkout.startFailed
+                onError(message)
+            }
             finish()
         } finally {
             window.clearTimeout(timer)

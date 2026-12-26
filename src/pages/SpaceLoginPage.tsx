@@ -65,6 +65,28 @@ export function SpaceLoginPage({ current }: SpaceLoginPageProps) {
   }, [destination, silent, reauthenticate])
 
   useEffect(() => {
+    if (reauthenticate) return
+    const syncExternalSession = () => {
+      const currentSession = getAuthSessionKey()
+      if (currentSession && isSpaceTokenValid(readLocal('token'))) {
+        setError('')
+        setChecking(false)
+        setHandoffSession(currentSession)
+      }
+    }
+    syncExternalSession()
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === 'token' || event.key === null) syncExternalSession()
+    }
+    window.addEventListener('auth-token-updated', syncExternalSession)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener('auth-token-updated', syncExternalSession)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [session, reauthenticate])
+
+  useEffect(() => {
     if (!handoffReady || checking || !user || user.profile_setup_completed === false) return
     const redirect = (token: string | null) => {
       window.location.replace(spaceDestinationWithToken(new URL(destination), token, window.location.origin))
@@ -96,8 +118,8 @@ export function SpaceLoginPage({ current }: SpaceLoginPageProps) {
         method: 'POST', credentials: 'include', body: JSON.stringify({ token: credential }), skipGlobalError: true,
       })
       if (!response.ok) throw new Error('Login failed')
-      const data = await response.json()
-      if (!isSpaceTokenValid(data.access_token)) throw new Error('Invalid login response')
+      const data = await response.json().catch(() => null)
+      if (!isSpaceTokenValid(data?.access_token)) throw new Error('Invalid login response')
       localStorage.setItem('token', data.access_token)
       window.dispatchEvent(new Event('auth-token-updated'))
       setHandoffSession(getAuthSessionKey())

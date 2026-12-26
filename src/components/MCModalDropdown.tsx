@@ -8,6 +8,8 @@ interface MCModalDropdownProps {
     mySelectedIds: string[];
     activeTab: 'public' | 'private';
     isLoadingMyCollections: boolean;
+    loadFailed: boolean;
+    onRetry: () => void;
     isSavingMyCollections: boolean;
     newCollectionName: string;
     setNewCollectionName: (s: string) => void;
@@ -26,6 +28,8 @@ export function MCModalDropdown({
     mySelectedIds,
     activeTab,
     isLoadingMyCollections,
+    loadFailed,
+    onRetry,
     isSavingMyCollections,
     newCollectionName,
     setNewCollectionName,
@@ -70,8 +74,15 @@ export function MCModalDropdown({
                 </div>
             </div>
 
-            {isLoadingMyCollections ? (
-                <div className="p-4 text-center text-white/30 text-[10px] font-pixel-hans">{current.mcmodal.loading}</div>
+            {loadFailed ? (
+                <div className="p-3 text-center text-white/80 text-xs font-pixel-hans">
+                    <p role="alert">{current.collection.moveCollectionsLoadFailed}</p>
+                    <button type="button" className="mt-2 px-3 py-2 underline cursor-pointer" onClick={onRetry}>
+                        {current.collection.retry}
+                    </button>
+                </div>
+            ) : isLoadingMyCollections ? (
+                <div role="status" className="p-4 text-center text-white/70 text-[10px] font-pixel-hans">{current.mcmodal.loading}</div>
             ) : (
                 <div className="flex flex-col flex-1 max-h-[300px]">
                     <div className="flex-1 overflow-y-auto custom-scrollbar p-1">
@@ -114,7 +125,7 @@ export function MCModalDropdown({
                             />
                             <button
                                 onClick={handleCreateCollection}
-                                disabled={!newCollectionName.trim()}
+                                disabled={isSavingMyCollections || !newCollectionName.trim()}
                                 className="px-2 bg-[#38598b] hover:bg-[#4a6bb4] text-[10px] font-pixel-hans text-white shrink-0"
                             >
                                 {current.collection.btnCreate}

@@ -10,7 +10,10 @@ import { MC } from '../components/MC'
 import { Skin2D, isSlim, convertSkinLayout } from '../components/utils'
 import * as THREE from 'three'
 import { showError } from '../utils/alert'
-import { apiFetch } from '../utils/api'
+import { apiFetch, apiResponseJson } from '../utils/api'
+import { extractApiErrorMessage } from '../utils/apiError'
+import { drawNormalizedSkinToCanvas } from '../utils/skin64'
+import { useAuthSession } from '../hooks/useAuthSession'
 import { analyzeBodyOuterSymmetry, type SymmetryScope } from '../utils/skinSymmetry'
 import { SymmetryFixModal } from './edit/SymmetryFixModal'
 import { SaveSuccessModal } from './edit/SaveSuccessModal'
@@ -218,12 +221,19 @@ export function EditPage({ current }: EditPageProps) {
     });
     const [showOverlay, setShowOverlay] = useState(true);
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+    const authSession = useAuthSession();
     const [savingTarget, setSavingTarget] = useState<'public' | 'private' | null>(null);
     const [savedSuccessMode, setSavedSuccessMode] = useState<'public' | 'private' | null>(null);
     const isSavingToCreation = savingTarget !== null;
+    const savingCreationRef = useRef(false);
+    const textureLoadVersionRef = useRef(0);
+    const loadErrorMessageRef = useRef(current.common.requestFailed);
+    useEffect(() => {
+        loadErrorMessageRef.current = current.common.requestFailed;
+    }, [current.common.requestFailed]);
     const importRequestRef = useRef(0);
     const [pendingImport, setPendingImport] = useState<{ image: HTMLImageElement; requestId: number; name: string } | null>(null);
-    const { saveLicensePreview, isProUser, parentIsPrivate } = useSaveLicensePreview(parentSkinId);
+    const { saveLicensePreview, isProUser, parentIsPrivate, reload: reloadSaveLicense } = useSaveLicensePreview(parentSkinId);
     const sourceIsPrivate = parentIsPrivate ?? isParentPrivate;
     const [isLocalImport, setIsLocalImport] = useState(false);
     const [isAdjustPanelOpen, setIsAdjustPanelOpen] = useState(false);
@@ -231,13 +241,23 @@ export function EditPage({ current }: EditPageProps) {
     const [symmetryModalState, setSymmetryModalState] = useState<{ pixels: Uint8ClampedArray; initialScope: SymmetryScope } | null>(null);
     const autoOpenedSymmetryRef = useRef<string | null>(null);
     const [hsb, setHsb] = useState({ h: 0, s: 0, b: 0, c: 0 });
+    const hsbRef = useRef({ h: 0, s: 0, b: 0, c: 0 });
+    const hsbDirtyRef = useRef(false);
     const originalImageDataRef = useRef<ImageData | null>(null);
     const startHsbRef = useRef({ h: 0, s: 0, b: 0, c: 0 });
 
-    const handleHSBStart = () => {
-        if (!ctx) return;
+    const ensureHSBSnapshot = () => {
+        if (!ctx || originalImageDataRef.current) return;
+        if (hoverRef.current) {
+            ctx.putImageData(hoverRef.current.savedData, hoverRef.current.x, hoverRef.current.y);
+            hoverRef.current = null;
+        }
         originalImageDataRef.current = ctx.getImageData(0, 0, 64, 64);
-        startHsbRef.current = { ...hsb };
+        startHsbRef.current = { ...hsbRef.current };
+    };
+
+    const handleHSBStart = () => {
+        ensureHSBSnapshot();
     };
 
     const applyHSB = (h: number, s: number, b: number, c: number) => {
@@ -330,23 +350,40 @@ export function EditPage({ current }: EditPageProps) {
     };
 
     const handleHSBChange = (type: 'h' | 's' | 'b' | 'c', val: number) => {
-        const newHsb = { ...hsb, [type]: val };
+        ensureHSBSnapshot();
+        const newHsb = { ...hsbRef.current, [type]: val };
+        hsbRef.current = newHsb;
         setHsb(newHsb);
+        hsbDirtyRef.current = true;
         applyHSB(newHsb.h, newHsb.s, newHsb.b, newHsb.c);
     };
 
     const handleHSBEnd = () => {
-        saveState(hsb);
+        if (!originalImageDataRef.current) return;
+        if (hsbDirtyRef.current) {
+            saveState(hsbRef.current);
+            hsbDirtyRef.current = false;
+        }
         originalImageDataRef.current = null;
     };
 
     const [kmeansK, setKmeansK] = useState(16);
+    const kmeansKRef = useRef(16);
+    const kmeansDirtyRef = useRef(false);
     const [kmeansPalette, setKmeansPalette] = useState<string[]>([]);
     const originalKMeansImageDataRef = useRef<ImageData | null>(null);
 
-    const handleKMeansStart = () => {
-        if (!ctx) return;
+    const ensureKMeansSnapshot = () => {
+        if (!ctx || originalKMeansImageDataRef.current) return;
+        if (hoverRef.current) {
+            ctx.putImageData(hoverRef.current.savedData, hoverRef.current.x, hoverRef.current.y);
+            hoverRef.current = null;
+        }
         originalKMeansImageDataRef.current = ctx.getImageData(0, 0, 64, 64);
+    };
+
+    const handleKMeansStart = () => {
+        ensureKMeansSnapshot();
     };
 
     const applyKMeans = (k: number) => {
@@ -361,14 +398,41 @@ export function EditPage({ current }: EditPageProps) {
     };
 
     const handleKMeansChange = (k: number) => {
+        ensureKMeansSnapshot();
+        kmeansKRef.current = k;
         setKmeansK(k);
+        kmeansDirtyRef.current = true;
         applyKMeans(k);
     };
 
     const handleKMeansEnd = () => {
-        saveState();
+        if (!originalKMeansImageDataRef.current) return;
+        if (kmeansDirtyRef.current) {
+            saveState(hsbRef.current, kmeansKRef.current);
+            kmeansDirtyRef.current = false;
+        }
         originalKMeansImageDataRef.current = null;
     };
+
+    const commitPendingAdjustmentsRef = useRef<() => void>(() => {});
+    useEffect(() => {
+        commitPendingAdjustmentsRef.current = () => {
+            handleHSBEnd();
+            handleKMeansEnd();
+        };
+    });
+
+    useEffect(() => {
+        const handleGlobalPointerEnd = () => {
+            commitPendingAdjustmentsRef.current();
+        };
+        window.addEventListener('pointerup', handleGlobalPointerEnd);
+        window.addEventListener('pointercancel', handleGlobalPointerEnd);
+        return () => {
+            window.removeEventListener('pointerup', handleGlobalPointerEnd);
+            window.removeEventListener('pointercancel', handleGlobalPointerEnd);
+        };
+    }, []);
 
     // Initialize K and palette when panel opens
     useEffect(() => {
@@ -378,6 +442,7 @@ export function EditPage({ current }: EditPageProps) {
             setKmeansPalette(initialPalette);
 
             const defaultK = Math.min(48, Math.max(2, initialPalette.length));
+            kmeansKRef.current = defaultK;
             setKmeansK(defaultK);
         }
     }, [isAdjustPanelOpen, ctx]);
@@ -393,11 +458,13 @@ export function EditPage({ current }: EditPageProps) {
 
     const handleSaveToCreation = async (isPublic: boolean) => {
         const canvas = canvasRef.current;
-        if (!canvas || !isSaveLicenseReady || (isPublic ? sourceIsPrivate : !isProUser)) return;
+        if (savingCreationRef.current || !authSession || !canvas || !isSaveLicenseReady || (isPublic ? sourceIsPrivate : !isProUser)) return;
 
+        savingCreationRef.current = true;
         setSavingTarget(isPublic ? 'public' : 'private');
         canvas.toBlob(async (blob) => {
             if (!blob) {
+                savingCreationRef.current = false;
                 setSavingTarget(null);
                 return;
             }
@@ -416,19 +483,21 @@ export function EditPage({ current }: EditPageProps) {
             try {
                 const res = await apiFetch(`/api/collections/${targetCol}/upload`, {
                     method: 'POST',
+                    skipGlobalError: true,
                     body: formData
                 });
                 if (res.ok) {
                     setSavedSuccessMode(isPublic ? 'public' : 'private');
                     setIsDropdownOpen(false);
                 } else {
-                    showError(isPublic ? current.edit.publishFailed : current.edit.saveFailed);
+                    const errData = await apiResponseJson(res).catch(() => null);
+                    showError(extractApiErrorMessage(errData?.detail, isPublic ? current.edit.publishFailed : current.edit.saveFailed));
                 }
             } catch (e) {
                 console.error(e);
                 showError(isPublic ? current.edit.publishFailed : current.edit.saveFailed);
             } finally {
-
+                savingCreationRef.current = false;
                 setSavingTarget(null);
             }
         }, 'image/png');
@@ -438,10 +507,20 @@ export function EditPage({ current }: EditPageProps) {
         setVisibleParts(prev => ({ ...prev, [part]: !prev[part] }));
     };
 
+    // Dispose CanvasTexture whenever it is replaced or when EditPage unmounts
+    useEffect(() => {
+        return () => {
+            texture?.dispose();
+        };
+    }, [texture]);
+
     // Initial setup
     useEffect(() => {
         const canvas = canvasRef.current;
         if (!canvas) return;
+
+        let cancelled = false;
+        const loadVersion = ++textureLoadVersionRef.current;
 
         canvas.width = 64;
         canvas.height = 64;
@@ -453,8 +532,17 @@ export function EditPage({ current }: EditPageProps) {
             setCtx(c);
             setIsEmptyModel(true);
             setModelType('steve');
+            const resetHsb = { h: 0, s: 0, b: 0, c: 0 };
+            hsbRef.current = resetHsb;
+            setHsb(resetHsb);
+            hsbDirtyRef.current = false;
+            originalImageDataRef.current = null;
+            kmeansDirtyRef.current = false;
+            originalKMeansImageDataRef.current = null;
             const initialData = c.getImageData(0, 0, 64, 64);
-            setHistory({ list: [{ data: initialData, modelType: 'steve', hsb: { h: 0, s: 0, b: 0, c: 0 }, kmeansK: Math.min(48, Math.max(2, getUniqueColors(initialData).length)) }], index: 0 });
+            const initialK = Math.min(48, Math.max(2, getUniqueColors(initialData).length));
+            kmeansKRef.current = initialK;
+            setHistory({ list: [{ data: initialData, modelType: 'steve', hsb: resetHsb, kmeansK: initialK }], index: 0 });
             const tex = new THREE.CanvasTexture(canvas);
             tex.magFilter = THREE.NearestFilter;
             tex.minFilter = THREE.NearestFilter;
@@ -465,25 +553,27 @@ export function EditPage({ current }: EditPageProps) {
 
         const img = new Image();
         img.crossOrigin = "anonymous";
-        img.src = passedTextureUrl;
         img.onload = () => {
+            if (cancelled || loadVersion !== textureLoadVersionRef.current) return;
             setIsEmptyModel(false);
-            c.imageSmoothingEnabled = false;
-            c.clearRect(0, 0, 64, 64);
-            if (img.width === 64 && img.height === 32) {
-                c.drawImage(img, 0, 0);
-                c.drawImage(canvas, 40, 16, 16, 16, 32, 48, 16, 16);
-                c.drawImage(canvas, 0, 16, 16, 16, 16, 48, 16, 16);
-            } else {
-                c.drawImage(img, 0, 0, 64, 64);
-            }
+            drawNormalizedSkinToCanvas(c, img, 64);
             setCtx(c);
-            const importedType = isSlim(img) ? 'alex' : 'steve';
+            const importedType = isSlim(canvas) ? 'alex' : 'steve';
             setModelType(importedType);
+
+            const resetHsb = { h: 0, s: 0, b: 0, c: 0 };
+            hsbRef.current = resetHsb;
+            setHsb(resetHsb);
+            hsbDirtyRef.current = false;
+            originalImageDataRef.current = null;
+            kmeansDirtyRef.current = false;
+            originalKMeansImageDataRef.current = null;
 
             // Save initial state for undo
             const initialData = c.getImageData(0, 0, 64, 64);
-            setHistory({ list: [{ data: initialData, modelType: importedType, hsb: { h: 0, s: 0, b: 0, c: 0 }, kmeansK: Math.min(48, Math.max(2, getUniqueColors(initialData).length)) }], index: 0 });
+            const initialK = Math.min(48, Math.max(2, getUniqueColors(initialData).length));
+            kmeansKRef.current = initialK;
+            setHistory({ list: [{ data: initialData, modelType: importedType, hsb: resetHsb, kmeansK: initialK }], index: 0 });
 
             // Create CanvasTexture
             const tex = new THREE.CanvasTexture(canvas);
@@ -491,6 +581,21 @@ export function EditPage({ current }: EditPageProps) {
             tex.minFilter = THREE.NearestFilter;
             tex.colorSpace = THREE.SRGBColorSpace;
             setTexture(tex);
+        };
+        img.onerror = () => {
+            if (cancelled || loadVersion !== textureLoadVersionRef.current) return;
+            c.clearRect(0, 0, 64, 64);
+            setCtx(c);
+            setIsEmptyModel(true);
+            setTexture(null);
+            showError(loadErrorMessageRef.current);
+        };
+        img.src = passedTextureUrl;
+
+        return () => {
+            cancelled = true;
+            img.onload = null;
+            img.onerror = null;
         };
     }, [passedTextureUrl]);
 
@@ -605,7 +710,7 @@ export function EditPage({ current }: EditPageProps) {
         }
     };
 
-    const saveState = (currentHsb = { h: 0, s: 0, b: 0, c: 0 }, currentK = kmeansK, layout = modelType) => {
+    const saveState = (currentHsb = hsbRef.current, currentK = kmeansKRef.current, layout = modelType) => {
         if (!ctx) return;
         const canvas = canvasRef.current;
         if (!canvas) return;
@@ -642,13 +747,18 @@ export function EditPage({ current }: EditPageProps) {
         setHistory(prev => ({ ...prev, index }));
 
         // Restore HSB sliders from history
-        setHsb({ ...item.hsb });
+        const restoredHsb = { ...item.hsb };
+        hsbRef.current = restoredHsb;
+        setHsb(restoredHsb);
+        hsbDirtyRef.current = false;
         originalImageDataRef.current = null;
 
         // Restore KMeans K value from history
         if (item.kmeansK !== undefined) {
+            kmeansKRef.current = item.kmeansK;
             setKmeansK(item.kmeansK);
         }
+        kmeansDirtyRef.current = false;
         originalKMeansImageDataRef.current = null;
 
         if (texture) {
@@ -742,26 +852,12 @@ export function EditPage({ current }: EditPageProps) {
 
     const confirmImport = () => {
         if (!pendingImport || pendingImport.requestId !== importRequestRef.current || !ctx) return;
+        // Invalidate any in-flight passedTextureUrl image load so it cannot clobber the local import.
+        textureLoadVersionRef.current += 1;
+        hoverRef.current = null;
         const img = pendingImport.image;
-        const tempCanvas = document.createElement('canvas');
-        const tempCtx = tempCanvas.getContext('2d');
-        if (!tempCtx) return;
-        tempCanvas.width = img.width;
-        tempCanvas.height = img.height;
-        tempCtx.imageSmoothingEnabled = false;
-        tempCtx.drawImage(img, 0, 0);
+        drawNormalizedSkinToCanvas(ctx, img, 64);
 
-        ctx.imageSmoothingEnabled = false;
-        ctx.clearRect(0, 0, 64, 64);
-        if (img.height === 32) {
-            ctx.drawImage(img, 0, 0);
-            ctx.putImageData(tempCtx.getImageData(40, 16, 16, 16), 32, 48);
-            ctx.putImageData(tempCtx.getImageData(0, 16, 16, 16), 16, 48);
-        } else {
-            ctx.drawImage(img, 0, 0, 64, 64);
-        }
-
-        texture?.dispose();
         const canvas = canvasRef.current;
         if (canvas) {
             const tex = new THREE.CanvasTexture(canvas);
@@ -777,10 +873,19 @@ export function EditPage({ current }: EditPageProps) {
         setIsLocalImport(true);
         setSkinName(pendingImport.name);
         setBasedOnSkinRenderUrl(null);
-        const importedType = isSlim(img) ? 'alex' : 'steve';
+        const importedType = isSlim(canvas ?? img) ? 'alex' : 'steve';
         setModelType(importedType);
+        const resetHsb = { h: 0, s: 0, b: 0, c: 0 };
+        hsbRef.current = resetHsb;
+        setHsb(resetHsb);
+        hsbDirtyRef.current = false;
+        originalImageDataRef.current = null;
+        kmeansDirtyRef.current = false;
+        originalKMeansImageDataRef.current = null;
         const imageData = ctx.getImageData(0, 0, 64, 64);
-        setHistory({ list: [{ data: imageData, modelType: importedType, hsb: { h: 0, s: 0, b: 0, c: 0 }, kmeansK: Math.min(48, Math.max(2, getUniqueColors(imageData).length)) }], index: 0 });
+        const initialK = Math.min(48, Math.max(2, getUniqueColors(imageData).length));
+        kmeansKRef.current = initialK;
+        setHistory({ list: [{ data: imageData, modelType: importedType, hsb: resetHsb, kmeansK: initialK }], index: 0 });
         setPendingImport(null);
     };
 
@@ -913,9 +1018,9 @@ export function EditPage({ current }: EditPageProps) {
         '#FFFFFF', '#D1D5DB', '#6B7280', '#4B5563', '#1F2937',
     ];
 
-    const isSaveLicenseReady = saveLicensePreview !== 'loading' && saveLicensePreview !== 'unavailable';
-    const isPublicSaveDisabled = isSavingToCreation || sourceIsPrivate || !isSaveLicenseReady;
-    const isPrivateSaveDisabled = isSavingToCreation || !isProUser || !isSaveLicenseReady;
+    const isSaveLicenseReady = Boolean(authSession) && saveLicensePreview !== 'loading' && saveLicensePreview !== 'unavailable';
+    const isPublicSaveDisabled = !authSession || isSavingToCreation || sourceIsPrivate || !isSaveLicenseReady;
+    const isPrivateSaveDisabled = !authSession || isSavingToCreation || !isProUser || !isSaveLicenseReady;
     const primaryActionLabel = sourceIsPrivate ? current.edit.collect : current.edit.publish;
 
     return (
@@ -988,6 +1093,7 @@ export function EditPage({ current }: EditPageProps) {
                                     flatLighting={!lightingEnabled}
                                     litMaterials={lightingEnabled}
                                     unifiedArms
+                                    modelType={modelType}
                                 />
                                 {/* Floating Tools on Left-Center (Desktop) or Bottom-Left Above Palette (Mobile) */}
                                 <div className="absolute z-20 flex flex-col items-start gap-1.5 pointer-events-auto lg:left-4 lg:top-1/2 lg:-translate-y-1/2 max-lg:bottom-20 max-lg:left-4">
@@ -1078,8 +1184,11 @@ export function EditPage({ current }: EditPageProps) {
                                                         max="180"
                                                         value={hsb.h}
                                                         onPointerDown={handleHSBStart}
-                                                        onChange={(e) => handleHSBChange('h', parseInt(e.target.value))}
+                                                        onChange={(e) => handleHSBChange('h', parseInt(e.target.value, 10))}
                                                         onPointerUp={handleHSBEnd}
+                                                        onPointerCancel={handleHSBEnd}
+                                                        onBlur={handleHSBEnd}
+                                                        onKeyUp={handleHSBEnd}
                                                         className="w-full h-1.5 bg-white/10 rounded-none appearance-none cursor-pointer accent-[#4ea632]"
                                                     />
                                                 </div>
@@ -1096,8 +1205,11 @@ export function EditPage({ current }: EditPageProps) {
                                                         max="100"
                                                         value={hsb.s}
                                                         onPointerDown={handleHSBStart}
-                                                        onChange={(e) => handleHSBChange('s', parseInt(e.target.value))}
+                                                        onChange={(e) => handleHSBChange('s', parseInt(e.target.value, 10))}
                                                         onPointerUp={handleHSBEnd}
+                                                        onPointerCancel={handleHSBEnd}
+                                                        onBlur={handleHSBEnd}
+                                                        onKeyUp={handleHSBEnd}
                                                         className="w-full h-1.5 bg-white/10 rounded-none appearance-none cursor-pointer accent-[#4ea632]"
                                                     />
                                                 </div>
@@ -1114,8 +1226,11 @@ export function EditPage({ current }: EditPageProps) {
                                                         max="100"
                                                         value={hsb.b}
                                                         onPointerDown={handleHSBStart}
-                                                        onChange={(e) => handleHSBChange('b', parseInt(e.target.value))}
+                                                        onChange={(e) => handleHSBChange('b', parseInt(e.target.value, 10))}
                                                         onPointerUp={handleHSBEnd}
+                                                        onPointerCancel={handleHSBEnd}
+                                                        onBlur={handleHSBEnd}
+                                                        onKeyUp={handleHSBEnd}
                                                         className="w-full h-1.5 bg-white/10 rounded-none appearance-none cursor-pointer accent-[#4ea632]"
                                                     />
                                                 </div>
@@ -1132,8 +1247,11 @@ export function EditPage({ current }: EditPageProps) {
                                                         max="100"
                                                         value={hsb.c}
                                                         onPointerDown={handleHSBStart}
-                                                        onChange={(e) => handleHSBChange('c', parseInt(e.target.value))}
+                                                        onChange={(e) => handleHSBChange('c', parseInt(e.target.value, 10))}
                                                         onPointerUp={handleHSBEnd}
+                                                        onPointerCancel={handleHSBEnd}
+                                                        onBlur={handleHSBEnd}
+                                                        onKeyUp={handleHSBEnd}
                                                         className="w-full h-1.5 bg-white/10 rounded-none appearance-none cursor-pointer accent-[#4ea632]"
                                                     />
                                                 </div>
@@ -1161,8 +1279,11 @@ export function EditPage({ current }: EditPageProps) {
                                                         max="48"
                                                         value={kmeansK}
                                                         onPointerDown={handleKMeansStart}
-                                                        onChange={(e) => handleKMeansChange(parseInt(e.target.value))}
+                                                        onChange={(e) => handleKMeansChange(parseInt(e.target.value, 10))}
                                                         onPointerUp={handleKMeansEnd}
+                                                        onPointerCancel={handleKMeansEnd}
+                                                        onBlur={handleKMeansEnd}
+                                                        onKeyUp={handleKMeansEnd}
                                                         className="w-full h-1.5 bg-white/10 rounded-none appearance-none cursor-pointer accent-[#4ea632]"
                                                     />
                                                 </div>
@@ -1247,55 +1368,77 @@ export function EditPage({ current }: EditPageProps) {
 
                                                 {isDropdownOpen && (
                                                     <div className="absolute top-full right-0 mt-1 z-30 bg-[#121212] border border-white/10 p-2 flex flex-col gap-1 w-64 max-h-[calc(100dvh-15rem)] overflow-y-auto shadow-lg">
-                                                        <div className="flex flex-col gap-2 p-1">
-                                                            <div className="text-[10px] text-white/60 pb-1 border-b border-white/5 mb-1 font-pixel-hans">
-                                                                {sourceIsPrivate ? current.edit.saveToPrivateCreations : current.edit.publishOrSave}
+                                                        {!authSession ? (
+                                                            <div className={`flex flex-col gap-2 p-2 text-xs text-white/75 ${current.fontClass}`}>
+                                                                <div className="flex items-center gap-1.5 text-white font-bold">
+                                                                    <Icon icon="pixelarticons:lock" className="text-sm text-amber-300 shrink-0" />
+                                                                    <span>{current.common.authRequired}</span>
+                                                                </div>
+                                                                <p className="m-0 text-[11px] leading-relaxed text-white/55">
+                                                                    {current.collection.loginPrompt}
+                                                                </p>
                                                             </div>
-                                                            <label className={`flex flex-col gap-1.5 text-xs text-white/70 ${current.fontClass}`}>
-                                                                {current.edit.nameLabel}
-                                                                <input type="text" value={skinName} onChange={event => setSkinName(event.target.value)} disabled={isSavingToCreation} maxLength={100} placeholder={current.edit.namePlaceholder} className="w-full min-w-0 border border-white/20 bg-black/30 px-2 py-2 text-xs text-white outline-none focus:border-[#84c96b] disabled:opacity-50" />
-                                                            </label>
-                                                            {sourceIsPrivate ? <p className="text-xs text-white/60 m-0">
-                                                                {saveLicensePreview === 'unavailable' ? current.skinLicense.unavailableDescription : current.skinLicense.privateInherited}
-                                                            </p> : saveLicensePreview === 'source-license' ? <div className={`border border-white/15 bg-white/[0.03] p-3 flex flex-col gap-2 text-xs leading-relaxed ${current.fontClass}`}>
-                                                                <p className="m-0 text-white/80">{current.edit.publicSaveLicenseNotice}</p>
-                                                                <p className="m-0 text-white/55">{current.edit.privateSaveLicenseNotice}</p>
-                                                            </div> : <SkinLicenseNotice current={current} code={saveLicensePreview} />}
-                                                            <button
-                                                                onClick={() => !isPublicSaveDisabled && void handleSaveToCreation(true)}
-                                                                disabled={isPublicSaveDisabled}
-                                                                className={`text-left p-1.5 text-[10px] flex items-center gap-1 transition-colors ${isPublicSaveDisabled
-                                                                    ? 'opacity-40 cursor-not-allowed bg-white/5 border border-white/5 text-white/30'
-                                                                    : 'cursor-pointer bg-[#3c8527]/20 border border-[#3c8527]/40 hover:bg-[#3c8527]/40 text-white/80'
-                                                                    }`}
-                                                            >
-                                                                <Icon icon="pixelarticons:globe" className="text-[#4ea632]" />
-                                                                <span className={current.fontClass}>{current.edit.saveAsPublic}</span>
-                                                            </button>
-                                                            {sourceIsPrivate && (
-                                                                <div className="text-[9px] text-yellow-500/80 px-1.5 py-0.5 font-pixel-hans">
-                                                                    {current.edit.privateModelWarning}
+                                                        ) : (
+                                                            <div className="flex flex-col gap-2 p-1">
+                                                                <div className="text-[10px] text-white/60 pb-1 border-b border-white/5 mb-1 font-pixel-hans">
+                                                                    {sourceIsPrivate ? current.edit.saveToPrivateCreations : current.edit.publishOrSave}
                                                                 </div>
-                                                            )}
-                                                            <button
-                                                                onClick={() => !isPrivateSaveDisabled && handleSaveToCreation(false)}
-                                                                disabled={isPrivateSaveDisabled}
-                                                                className={`text-left p-1.5 text-[10px] flex items-center gap-1 border transition-colors ${isPrivateSaveDisabled
-                                                                    ? 'cursor-not-allowed bg-white/[0.03] border-white/5 text-white/30 opacity-60'
-                                                                    : 'cursor-pointer bg-white/5 border-white/10 text-white/80 hover:bg-white/10'
-                                                                    }`}
-                                                            >
-                                                                <Icon icon="pixelarticons:lock" className="text-white/60" />
-                                                                <span className={current.fontClass}>{current.edit.saveAsPrivate}</span>
-                                                                <span className="ml-auto px-1 py-0.5 border border-amber-400/40 bg-amber-500/10 text-amber-300 text-[8px] font-pixel-hans">PRO</span>
-                                                            </button>
-                                                            {!isProUser && saveLicensePreview !== 'loading' && (
-                                                                <div className="text-[9px] text-amber-400/80 px-1.5 font-pixel-hans">
-                                                                    {current.edit.privateProRequired}
-                                                                </div>
-                                                            )}
-                                                            {isSavingToCreation && <div className="text-[9px] text-white/40 text-center animate-pulse">{savingTarget === 'public' ? current.edit.publishing : current.edit.saving}</div>}
-                                                        </div>
+                                                                <label className={`flex flex-col gap-1.5 text-xs text-white/70 ${current.fontClass}`}>
+                                                                    {current.edit.nameLabel}
+                                                                    <input type="text" value={skinName} onChange={event => setSkinName(event.target.value)} disabled={isSavingToCreation} maxLength={100} placeholder={current.edit.namePlaceholder} className="w-full min-w-0 border border-white/20 bg-black/30 px-2 py-2 text-xs text-white outline-none focus:border-[#84c96b] disabled:opacity-50" />
+                                                                </label>
+                                                                {sourceIsPrivate ? <p className="text-xs text-white/60 m-0">
+                                                                    {saveLicensePreview === 'unavailable' ? current.skinLicense.unavailableDescription : current.skinLicense.privateInherited}
+                                                                </p> : saveLicensePreview === 'source-license' ? <div className={`border border-white/15 bg-white/[0.03] p-3 flex flex-col gap-2 text-xs leading-relaxed ${current.fontClass}`}>
+                                                                    <p className="m-0 text-white/80">{current.edit.publicSaveLicenseNotice}</p>
+                                                                    <p className="m-0 text-white/55">{current.edit.privateSaveLicenseNotice}</p>
+                                                                </div> : <SkinLicenseNotice current={current} code={saveLicensePreview} />}
+                                                                {saveLicensePreview === 'unavailable' && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={reloadSaveLicense}
+                                                                        className={`self-start px-2.5 py-1 border border-orange-400/40 bg-orange-500/10 hover:bg-orange-500/20 text-orange-200 text-[10px] flex items-center gap-1 cursor-pointer transition-colors ${current.fontClass}`}
+                                                                    >
+                                                                        <Icon icon="pixelarticons:reload" className="text-xs" />
+                                                                        <span>{current.collection.retry}</span>
+                                                                    </button>
+                                                                )}
+                                                                <button
+                                                                    onClick={() => !isPublicSaveDisabled && void handleSaveToCreation(true)}
+                                                                    disabled={isPublicSaveDisabled}
+                                                                    className={`text-left p-1.5 text-[10px] flex items-center gap-1 transition-colors ${isPublicSaveDisabled
+                                                                        ? 'opacity-40 cursor-not-allowed bg-white/5 border border-white/5 text-white/30'
+                                                                        : 'cursor-pointer bg-[#3c8527]/20 border border-[#3c8527]/40 hover:bg-[#3c8527]/40 text-white/80'
+                                                                        }`}
+                                                                >
+                                                                    <Icon icon="pixelarticons:globe" className="text-[#4ea632]" />
+                                                                    <span className={current.fontClass}>{current.edit.saveAsPublic}</span>
+                                                                </button>
+                                                                {sourceIsPrivate && (
+                                                                    <div className="text-[9px] text-yellow-500/80 px-1.5 py-0.5 font-pixel-hans">
+                                                                        {current.edit.privateModelWarning}
+                                                                    </div>
+                                                                )}
+                                                                <button
+                                                                    onClick={() => !isPrivateSaveDisabled && handleSaveToCreation(false)}
+                                                                    disabled={isPrivateSaveDisabled}
+                                                                    className={`text-left p-1.5 text-[10px] flex items-center gap-1 border transition-colors ${isPrivateSaveDisabled
+                                                                        ? 'cursor-not-allowed bg-white/[0.03] border-white/5 text-white/30 opacity-60'
+                                                                        : 'cursor-pointer bg-white/5 border-white/10 text-white/80 hover:bg-white/10'
+                                                                        }`}
+                                                                >
+                                                                    <Icon icon="pixelarticons:lock" className="text-white/60" />
+                                                                    <span className={current.fontClass}>{current.edit.saveAsPrivate}</span>
+                                                                    <span className="ml-auto px-1 py-0.5 border border-amber-400/40 bg-amber-500/10 text-amber-300 text-[8px] font-pixel-hans">PRO</span>
+                                                                </button>
+                                                                {!isProUser && isSaveLicenseReady && (
+                                                                    <div className="text-[9px] text-amber-400/80 px-1.5 font-pixel-hans">
+                                                                        {current.edit.privateProRequired}
+                                                                    </div>
+                                                                )}
+                                                                {isSavingToCreation && <div className="text-[9px] text-white/40 text-center animate-pulse">{savingTarget === 'public' ? current.edit.publishing : current.edit.saving}</div>}
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 )}
                                             </div>

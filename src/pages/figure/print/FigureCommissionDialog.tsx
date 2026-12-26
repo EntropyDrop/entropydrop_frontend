@@ -8,6 +8,7 @@ import { useAuthSession } from '../../../hooks/useAuthSession'
 import { useOrderPayment } from '../../../hooks/useOrderPayment'
 import { usePaymentStatus } from '../../../hooks/usePaymentStatus'
 import { apiFetch, apiResponseJson } from '../../../utils/api'
+import { extractApiErrorMessage } from '../../../utils/apiError'
 import { getAuthSessionKey } from '../../../utils/authSession'
 import { waitForAuthReady } from '../../../utils/authClient'
 import type { FigureSkinSource } from './figureSource'
@@ -92,23 +93,25 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
             method: 'POST', auth: 'required', signal, skipGlobalError: true,
             body: JSON.stringify({ ...orderFields, ...(buyNow ? { checkout_mode: 'buy_now' } : {}) }),
         })
-        const data = await apiResponseJson(response)
+        const data = await apiResponseJson(response).catch(() => null)
         if (!response.ok) {
-            if (data.detail === 'figure_discount_changed' || data.detail === 'figure_shipping_changed') {
+            const detail = data && typeof data === 'object' ? (data as { detail?: unknown }).detail : undefined
+            if (detail === 'figure_discount_changed' || detail === 'figure_shipping_changed') {
                 setRetry(value => value + 1)
-                throw new Error(data.detail === 'figure_discount_changed' ? current.figureDiscount.changed : current.figureShipping.changed)
+                throw new Error(detail === 'figure_discount_changed' ? current.figureDiscount.changed : current.figureShipping.changed)
             }
-            if (data.detail?.code === 'invalid_shipping_address') {
-                throw new Error(data.detail?.fields?.country === 'country_unsupported'
+            if (detail && typeof detail === 'object' && (detail as { code?: unknown }).code === 'invalid_shipping_address') {
+                const fields = (detail as { fields?: Record<string, unknown> }).fields
+                throw new Error(fields?.country === 'country_unsupported'
                     ? current.address.validation.country_unsupported
                     : current.address.completeAddress)
             }
-            throw new Error(data.detail === 'Kit specifications are unavailable' ? t.specificationsUnavailable
-                : data.detail === 'Item limit for unpaid orders reached' ? t.limitReached
-                : data.detail === 'This model is sold out' || data.detail === 'Insufficient stock for this quantity' ? t.unavailable
-                : t.createFailed)
+            throw new Error(detail === 'Kit specifications are unavailable' ? t.specificationsUnavailable
+                : detail === 'Item limit for unpaid orders reached' ? t.limitReached
+                : detail === 'This model is sold out' || detail === 'Insufficient stock for this quantity' ? t.unavailable
+                : extractApiErrorMessage(detail, t.createFailed))
         }
-        if (typeof data.id !== 'string' || !data.id) throw new Error(t.createFailed)
+        if (!data || typeof data.id !== 'string' || !data.id) throw new Error(t.createFailed)
         return { id: data.id, status: typeof data.status === 'string' ? data.status : undefined }
     }
 

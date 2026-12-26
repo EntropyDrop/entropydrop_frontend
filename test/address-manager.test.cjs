@@ -24,11 +24,15 @@ async function fixture(options, check) {
     const requests = [], alerts = [], selected = [];
     let addresses = options.addresses || [];
     const module = { exports: {} };
-    vm.runInNewContext(await compiled, { module, exports: module.exports, console, document, window: dom.window, alert: text => alerts.push(text), confirm: () => false,
+    vm.runInNewContext(await compiled, { module, exports: module.exports, console, document, window: dom.window, AbortController, alert: text => alerts.push(text), confirm: () => false,
         require(name) {
             if (name === '@iconify/react') return { Icon: () => null };
             if (name.endsWith('/utils/api')) return { apiFetch: async (url, init = {}) => {
                 requests.push({ url, ...init });
+                if (options.onRequest) {
+                    const custom = await options.onRequest(url, init);
+                    if (custom !== undefined) return custom;
+                }
                 if (options.saveError && ['POST', 'PUT'].includes(init.method)) return { ok: false, json: async () => ({ detail: options.saveError }) };
                 if (init.method === 'POST') addresses = [...addresses, { id: 'saved', ...JSON.parse(init.body) }];
                 if (init.method === 'PUT') addresses = addresses.map(address => address.id === url.split('/').at(-1) ? { ...address, ...JSON.parse(init.body) } : address);
@@ -284,3 +288,44 @@ test('an old address without a recipient requires correction before selection', 
     await e.click([...document.querySelectorAll('div')].find(element => element.textContent === baseAddress.detail_address));
     assert.equal(e.selected[0].recipient_name, 'Recipient Example');
 }));
+
+test('AddressManager locks Save while in flight, surfaces non-JSON failures, scopes fetch with auth:required, and keeps Edit/Delete touch and keyboard visible', async () => {
+    let resolveSave;
+    await fixture({
+        addresses: [baseAddress],
+        onRequest: (url, init) => {
+            if (init.method === 'POST') {
+                return new Promise(resolve => { resolveSave = resolve; });
+            }
+        },
+    }, async e => {
+        const listReq = e.requests.find(r => r.url === '/api/addresses' && !r.method);
+        assert.equal(listReq.auth, 'required');
+        assert.ok(listReq.signal);
+
+        const editBtn = e.button(e.current.address.editAddress);
+        const actionWrapper = editBtn.parentElement;
+        assert.match(actionWrapper.className, /opacity-100/);
+        assert.match(actionWrapper.className, /sm:group-focus-within:opacity-100/);
+
+        await e.add();
+        await e.fill('country', 'US'); await e.fill('state', 'CA'); await e.fill('city', 'San Jose');
+        await e.fill('detail_address', '500 Market St'); await e.fill('zip_code', '95131'); await e.fill('phone', '4085550123');
+
+        const saveBtn = e.button(e.current.address.save);
+        await React.act(async () => {
+            saveBtn.click();
+            saveBtn.click();
+        });
+        assert.equal(e.requests.filter(r => r.method === 'POST').length, 1);
+        assert.equal(saveBtn.disabled, true);
+
+        await React.act(async () => {
+            resolveSave({ ok: false, status: 502, json: async () => { throw new SyntaxError('Unexpected token <'); } });
+        });
+        assert.equal(saveBtn.disabled, false);
+        const alertEl = document.querySelector('form [role="alert"]');
+        assert.ok(alertEl);
+        assert.equal(alertEl.textContent, e.current.address.saveFailed);
+    });
+});

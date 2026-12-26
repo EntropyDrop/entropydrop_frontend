@@ -1,3 +1,5 @@
+import { useAuthSession } from '../hooks/useAuthSession'
+import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useLatestRequest } from '../hooks/useLatestRequest'
 import { useVisiblePolling } from '../hooks/useVisiblePolling'
 import { PageContainer } from '../components/PageContainer';
@@ -10,6 +12,7 @@ import { createPortal } from 'react-dom'
 import { Icon } from '@iconify/react'
 import { type LangData } from '../constants/lang'
 import { apiFetch } from '../utils/api'
+import { extractApiErrorMessage } from '../utils/apiError'
 import { getNotificationActionUrl } from '../utils/notificationAction'
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -130,6 +133,12 @@ interface MonitorPageProps {
 }
 
 export function MonitorPage({ current }: MonitorPageProps) {
+  const authSession = useAuthSession()
+  const { user, isLoading: isUserLoading, profileUnavailable, refresh: refreshUser } = useCurrentUser()
+  const isAdmin = Boolean(authSession && user?.is_admin)
+  const [authBlockedSession, setAuthBlockedSession] = useState<string | null>(null)
+  const canPoll = isAdmin && authBlockedSession !== authSession
+
   const [stats, setStats] = useState<MonitorStats | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -274,19 +283,84 @@ export function MonitorPage({ current }: MonitorPageProps) {
   const historyRequests = useLatestRequest()
   const unfinishedRequests = useLatestRequest()
   const auditRequests = useLatestRequest()
+  const modeRequests = useLatestRequest()
+  const priceRequests = useLatestRequest()
+
+  const handleAuthFailure = useCallback((status: number) => {
+    if (status === 401 || status === 403) {
+      setAuthBlockedSession(authSession ?? '')
+      setError(current.monitor.adminAccessRequired)
+      return true
+    }
+    return false
+  }, [authSession, current.monitor.adminAccessRequired])
+
+  useEffect(() => {
+    statsRequests.cancel()
+    instanceRequests.cancel()
+    historyRequests.cancel()
+    unfinishedRequests.cancel()
+    auditRequests.cancel()
+    modeRequests.cancel()
+    priceRequests.cancel()
+    setAuthBlockedSession(null)
+    setStats(null)
+    setError(null)
+    setLoading(isAdmin)
+    setBackendInstances(null)
+    setBackendInstancesError(false)
+    setBackendInstancesLoading(isAdmin)
+    setBackendHistory(null)
+    setBackendHistoryError(false)
+    setBackendHistoryLoading(isAdmin)
+    setUnfinishedData(null)
+    setLoadingUnfinished(isAdmin)
+    setPage(1)
+    setSubAuditData(null)
+    setLoadingSubAudit(false)
+    setSubAuditPage(1)
+    setSubAuditMessage(null)
+    setModelPrices({})
+    setIsPaymentEnabled(null)
+    setDeleteMessage(null)
+    setDeletingId(null)
+    setShowDeleteAllFailedModal(false)
+    setSelectedErrorMsg(null)
+    setShowGiftConfirmation(false)
+    setShowGiftProConfirmation(false)
+    setShowSingleGiftConfirmation(false)
+    return () => {
+      statsRequests.cancel()
+      instanceRequests.cancel()
+      historyRequests.cancel()
+      unfinishedRequests.cancel()
+      auditRequests.cancel()
+      modeRequests.cancel()
+      priceRequests.cancel()
+    }
+  }, [authSession, isAdmin, statsRequests, instanceRequests, historyRequests, unfinishedRequests, auditRequests, modeRequests, priceRequests])
 
   const fetchStats = useCallback(async () => {
+    if (!canPoll) return
     const ticket = statsRequests.begin()
     try {
-      const response = await apiFetch('/api/monitor/stats', { signal: ticket.signal })
+      const response = await apiFetch('/api/monitor/stats', {
+        signal: ticket.signal,
+        auth: 'required',
+        skipGlobalError: true,
+      })
       if (!ticket.isCurrent()) return
       if (response.ok) {
-        const data = await response.json()
+        const data = await response.json().catch(() => null)
         if (!ticket.isCurrent()) return
-        setStats(data)
-        setError(null)
-      } else if (response.status === 403) {
-        setError(current.monitor.adminAccessRequired)
+        if (data) {
+          setStats(data)
+          setError(null)
+        } else {
+          setError(current.monitor.failedFetchStats)
+        }
+      } else if (handleAuthFailure(response.status)) {
+        return
       } else {
         setError(current.monitor.failedFetchStats)
       }
@@ -295,16 +369,27 @@ export function MonitorPage({ current }: MonitorPageProps) {
     } finally {
       if (ticket.isCurrent()) setLoading(false)
     }
-  }, [statsRequests, current.monitor.adminAccessRequired, current.monitor.failedFetchStats, current.monitor.connectionError])
+  }, [canPoll, statsRequests, handleAuthFailure, current.monitor.failedFetchStats, current.monitor.connectionError])
 
-  const fetchBackendInstances = async () => {
+  const fetchBackendInstances = useCallback(async () => {
+    if (!canPoll) return
     const ticket = instanceRequests.begin()
     setBackendInstancesLoading(true)
     try {
-      const response = await apiFetch('/api/monitor/backend-instances', { signal: ticket.signal })
-      if (!response.ok) throw new Error(`Backend monitor returned ${response.status}`)
-      const data = await response.json()
+      const response = await apiFetch('/api/monitor/backend-instances', {
+        signal: ticket.signal,
+        auth: 'required',
+        skipGlobalError: true,
+      })
       if (!ticket.isCurrent()) return
+      if (handleAuthFailure(response.status)) {
+        setBackendInstancesError(true)
+        return
+      }
+      if (!response.ok) throw new Error(`Backend monitor returned ${response.status}`)
+      const data = await response.json().catch(() => null)
+      if (!ticket.isCurrent()) return
+      if (!data) throw new Error('Invalid backend monitor payload')
       setBackendInstances(data)
       setBackendInstancesError(false)
     } catch (e) {
@@ -314,16 +399,27 @@ export function MonitorPage({ current }: MonitorPageProps) {
     } finally {
       if (ticket.isCurrent()) setBackendInstancesLoading(false)
     }
-  }
+  }, [canPoll, instanceRequests, handleAuthFailure])
 
-  const fetchBackendHistory = async () => {
+  const fetchBackendHistory = useCallback(async () => {
+    if (!canPoll) return
     const ticket = historyRequests.begin()
     setBackendHistoryLoading(true)
     try {
-      const response = await apiFetch('/api/monitor/backend-instances/history', { signal: ticket.signal })
-      if (!response.ok) throw new Error(`Backend history returned ${response.status}`)
-      const data = await response.json()
+      const response = await apiFetch('/api/monitor/backend-instances/history', {
+        signal: ticket.signal,
+        auth: 'required',
+        skipGlobalError: true,
+      })
       if (!ticket.isCurrent()) return
+      if (handleAuthFailure(response.status)) {
+        setBackendHistoryError(true)
+        return
+      }
+      if (!response.ok) throw new Error(`Backend history returned ${response.status}`)
+      const data = await response.json().catch(() => null)
+      if (!ticket.isCurrent()) return
+      if (!data) throw new Error('Invalid backend history payload')
       setBackendHistory(data)
       setBackendHistoryError(false)
     } catch (e) {
@@ -333,38 +429,47 @@ export function MonitorPage({ current }: MonitorPageProps) {
     } finally {
       if (ticket.isCurrent()) setBackendHistoryLoading(false)
     }
-  }
+  }, [canPoll, historyRequests, handleAuthFailure])
 
-
-
-
-
-
-  const fetchModelPrices = async () => {
+  const fetchModelPrices = useCallback(async () => {
+    if (!canPoll) return
+    const ticket = priceRequests.begin()
     setModelPricesLoading(true)
     try {
-      const response = await apiFetch('/api/monitor/model_prices')
+      const response = await apiFetch('/api/monitor/model_prices', {
+        signal: ticket.signal,
+        auth: 'required',
+        skipGlobalError: true,
+      })
+      if (!ticket.isCurrent()) return
+      if (handleAuthFailure(response.status)) return
       if (response.ok) {
-        const data = await response.json()
-        setModelPrices(data)
+        const data = await response.json().catch(() => null)
+        if (ticket.isCurrent() && data) setModelPrices(data)
       }
     } catch (e) {
-      console.error('Failed to fetch model prices', e)
+      if (ticket.isCurrent()) console.error('Failed to fetch model prices', e)
     } finally {
-      setModelPricesLoading(false)
+      if (ticket.isCurrent()) setModelPricesLoading(false)
     }
-  }
+  }, [canPoll, priceRequests, handleAuthFailure])
 
   const updateModelPrice = async (modelName: string, value: number, freeValue: number, isPro: boolean, underMaintenance: boolean, displayPriority: number) => {
     setModelPricesLoading(true)
     try {
       const response = await apiFetch('/api/monitor/model_prices', {
         method: 'POST',
+        auth: 'required',
+        skipGlobalError: true,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model_name: modelName, credits: value, free_credits: freeValue, is_pro: isPro, under_maintenance: underMaintenance, display_priority: displayPriority })
       })
       if (response.ok) {
-        const data = await response.json()
+        const data = await response.json().catch(() => null)
+        if (!data) {
+          setDeleteMessage({ type: 'error', text: current.monitor.operationFailed })
+          return
+        }
         setModelPrices(prev => ({
           ...prev,
           [modelName]: { credits: data.credits, free_credits: data.free_credits, is_pro: data.is_pro, under_maintenance: data.under_maintenance, display_priority: data.display_priority }
@@ -377,10 +482,11 @@ export function MonitorPage({ current }: MonitorPageProps) {
             : `Model ${modelName} updated: display priority ${data.display_priority}, Free ${data.free_credits} credits, Pro ${data.credits} credits${data.is_pro ? ' (PRO Only)' : ''}${maintenanceStr}.`
         })
       } else {
+        handleAuthFailure(response.status)
         const errData = await response.json().catch(() => ({}))
         setDeleteMessage({
           type: 'error',
-          text: errData.detail || current.monitor.operationFailed
+          text: extractApiErrorMessage(errData?.detail, current.monitor.operationFailed)
         })
       }
     } catch {
@@ -414,6 +520,8 @@ export function MonitorPage({ current }: MonitorPageProps) {
     try {
       const response = await apiFetch('/api/monitor/gift_pro_users', {
         method: 'POST',
+        auth: 'required',
+        skipGlobalError: true,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           amount: giftProAmount,
@@ -421,7 +529,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
         })
       })
       if (response.ok) {
-        const data = await response.json()
+        const data = await response.json().catch(() => ({}))
         setDeleteMessage({
           type: 'success',
           text: isZh 
@@ -429,12 +537,13 @@ export function MonitorPage({ current }: MonitorPageProps) {
             : `Successfully gifted ${giftProAmount} credits to ${data.gifted_users} Pro users. Reason: ${giftProMessageInput.trim()}`
         })
         setGiftProMessageInput('')
-        fetchStats()
+        void fetchStats()
       } else {
+        handleAuthFailure(response.status)
         const errData = await response.json().catch(() => ({}))
         setDeleteMessage({
           type: 'error',
-          text: errData.detail || current.monitor.operationFailed
+          text: extractApiErrorMessage(errData?.detail, current.monitor.operationFailed)
         })
       }
     } catch {
@@ -475,6 +584,8 @@ export function MonitorPage({ current }: MonitorPageProps) {
     try {
       const response = await apiFetch('/api/monitor/gift_active_users', {
         method: 'POST',
+        auth: 'required',
+        skipGlobalError: true,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           amount: giftAmount,
@@ -483,7 +594,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
         })
       })
       if (response.ok) {
-        const data = await response.json()
+        const data = await response.json().catch(() => ({}))
         setDeleteMessage({
           type: 'success',
           text: isZh 
@@ -492,12 +603,13 @@ export function MonitorPage({ current }: MonitorPageProps) {
         })
         setGiftMessageInput('')
         setGiftActionUrlInput('')
-        fetchStats()
+        void fetchStats()
       } else {
+        handleAuthFailure(response.status)
         const errData = await response.json().catch(() => ({}))
         setDeleteMessage({
           type: 'error',
-          text: errData.detail || current.monitor.operationFailed
+          text: extractApiErrorMessage(errData?.detail, current.monitor.operationFailed)
         })
       }
     } catch {
@@ -538,6 +650,8 @@ export function MonitorPage({ current }: MonitorPageProps) {
     try {
       const response = await apiFetch('/api/monitor/gift_specific_user', {
         method: 'POST',
+        auth: 'required',
+        skipGlobalError: true,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: singleGiftEmail.trim(),
@@ -546,7 +660,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
         })
       })
       if (response.ok) {
-        const data = await response.json()
+        const data = await response.json().catch(() => ({}))
         setDeleteMessage({
           type: 'success',
           text: isZh 
@@ -555,12 +669,13 @@ export function MonitorPage({ current }: MonitorPageProps) {
         })
         setSingleGiftEmail('')
         setSingleGiftMessage('')
-        fetchStats()
+        void fetchStats()
       } else {
+        handleAuthFailure(response.status)
         const errData = await response.json().catch(() => ({}))
         setDeleteMessage({
           type: 'error',
-          text: errData.detail || current.monitor.operationFailed
+          text: extractApiErrorMessage(errData?.detail, current.monitor.operationFailed)
         })
       }
     } catch {
@@ -573,11 +688,20 @@ export function MonitorPage({ current }: MonitorPageProps) {
     }
   }
 
-  const fetchModesStatus = async () => {
+  const fetchModesStatus = useCallback(async () => {
+    if (!canPoll) return
+    const ticket = modeRequests.begin()
     try {
-      const response = await apiFetch('/api/monitor/mode_status')
+      const response = await apiFetch('/api/monitor/mode_status', {
+        signal: ticket.signal,
+        auth: 'required',
+        skipGlobalError: true,
+      })
+      if (!ticket.isCurrent()) return
+      if (handleAuthFailure(response.status)) return
       if (response.ok) {
-        const data = await response.json()
+        const data = await response.json().catch(() => null)
+        if (!ticket.isCurrent() || !data) return
         setIsTextToSkinEnabled(data.text_to_skin_enabled)
         setIsImageToSkinEnabled(data.image_to_skin_enabled)
         setIsImageEditToSkinEnabled(data.image_edit_to_skin_enabled)
@@ -589,9 +713,9 @@ export function MonitorPage({ current }: MonitorPageProps) {
         }
       }
     } catch (e) {
-      console.error('Failed to fetch mode status', e)
+      if (ticket.isCurrent()) console.error('Failed to fetch mode status', e)
     }
-  }
+  }, [canPoll, modeRequests, handleAuthFailure])
 
   const toggleModeStatus = async (mode: 'text_to_skin' | 'image_to_skin' | 'image_edit_to_skin' | 'payment', checked: boolean) => {
     if (mode === 'text_to_skin') setTextToSkinSettingLoading(true)
@@ -600,13 +724,19 @@ export function MonitorPage({ current }: MonitorPageProps) {
     else if (mode === 'payment') setPaymentSettingLoading(true)
 
     try {
-      const response = await apiFetch(`/api/monitor/mode_status/${mode}`, {
+      const response = await apiFetch(`/api/monitor/mode_status/${encodeURIComponent(mode)}`, {
         method: 'POST',
+        auth: 'required',
+        skipGlobalError: true,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ enabled: checked })
       })
       if (response.ok) {
-        const data = await response.json()
+        const data = await response.json().catch(() => null)
+        if (!data) {
+          setDeleteMessage({ type: 'error', text: current.monitor.operationFailed })
+          return
+        }
         let successMsg = ''
         if (mode === 'text_to_skin') {
           setIsTextToSkinEnabled(data.enabled)
@@ -630,10 +760,11 @@ export function MonitorPage({ current }: MonitorPageProps) {
           text: successMsg
         })
       } else {
+        handleAuthFailure(response.status)
         const errData = await response.json().catch(() => ({}))
         setDeleteMessage({
           type: 'error',
-          text: errData.detail || current.monitor.operationFailed
+          text: extractApiErrorMessage(errData?.detail, current.monitor.operationFailed)
         })
       }
     } catch {
@@ -650,32 +781,41 @@ export function MonitorPage({ current }: MonitorPageProps) {
   }
 
   useEffect(() => {
-    fetchModesStatus()
-    fetchModelPrices()
-  }, [])
+    if (!canPoll) return
+    void fetchModesStatus()
+    void fetchModelPrices()
+  }, [canPoll, authSession, fetchModesStatus, fetchModelPrices])
 
-  useVisiblePolling(fetchStats, 3_000, current.lang)
-  useVisiblePolling(fetchBackendInstances, 15_000, 'instances')
-  useVisiblePolling(fetchBackendHistory, 60_000, 'history')
+  useVisiblePolling(fetchStats, 3_000, canPoll ? `${authSession}:${current.lang}` : null)
+  useVisiblePolling(fetchBackendInstances, 15_000, canPoll ? `${authSession}:instances` : null)
+  useVisiblePolling(fetchBackendHistory, 60_000, canPoll ? `${authSession}:history` : null)
 
-  const fetchUnfinished = async (p: number) => {
+  const fetchUnfinished = useCallback(async (p: number) => {
+    if (!canPoll) return
     const ticket = unfinishedRequests.begin()
     try {
-      const response = await apiFetch(`/api/monitor/unfinished?page=${p}&page_size=10`, { signal: ticket.signal })
+      const response = await apiFetch(`/api/monitor/unfinished?page=${p}&page_size=10`, {
+        signal: ticket.signal,
+        auth: 'required',
+        skipGlobalError: true,
+      })
+      if (!ticket.isCurrent()) return
+      if (handleAuthFailure(response.status)) return
       if (response.ok) {
-        const data = await response.json()
-        if (ticket.isCurrent()) setUnfinishedData(data)
+        const data = await response.json().catch(() => null)
+        if (ticket.isCurrent() && data) setUnfinishedData(data)
       }
     } catch (e) {
       if (ticket.isCurrent()) console.error('Failed to fetch unfinished logs', e)
     } finally {
       if (ticket.isCurrent()) setLoadingUnfinished(false)
     }
-  }
+  }, [canPoll, unfinishedRequests, handleAuthFailure])
 
-  useVisiblePolling(() => fetchUnfinished(page), 60_000, page)
+  useVisiblePolling(() => fetchUnfinished(page), 60_000, canPoll ? `${authSession}:${page}` : null)
 
   const fetchSubAudits = useCallback(async (p = subAuditPage, filter = subAuditStatusFilter, query = subAuditSearch) => {
+    if (!canPoll) return
     const ticket = auditRequests.begin()
     setLoadingSubAudit(true)
     try {
@@ -683,10 +823,16 @@ export function MonitorPage({ current }: MonitorPageProps) {
       if (query.trim()) {
         url += `&search=${encodeURIComponent(query.trim())}`
       }
-      const resp = await apiFetch(url, { signal: ticket.signal })
+      const resp = await apiFetch(url, {
+        signal: ticket.signal,
+        auth: 'required',
+        skipGlobalError: true,
+      })
+      if (!ticket.isCurrent()) return
+      if (handleAuthFailure(resp.status)) return
       if (resp.ok) {
-        const data = await resp.json()
-        if (ticket.isCurrent()) setSubAuditData(data)
+        const data = await resp.json().catch(() => null)
+        if (ticket.isCurrent() && data) setSubAuditData(data)
       } else {
         console.error('Failed to fetch subscription credit audits', resp.status)
       }
@@ -695,11 +841,12 @@ export function MonitorPage({ current }: MonitorPageProps) {
     } finally {
       if (ticket.isCurrent()) setLoadingSubAudit(false)
     }
-  }, [auditRequests, subAuditPage, subAuditStatusFilter, subAuditSearch])
+  }, [canPoll, auditRequests, handleAuthFailure, subAuditPage, subAuditStatusFilter, subAuditSearch])
 
   useEffect(() => {
-    fetchSubAudits(subAuditPage, subAuditStatusFilter, subAuditSearch)
-  }, [subAuditPage, subAuditStatusFilter, subAuditSearch, fetchSubAudits])
+    if (!canPoll) return
+    void fetchSubAudits(subAuditPage, subAuditStatusFilter, subAuditSearch)
+  }, [canPoll, authSession, subAuditPage, subAuditStatusFilter, subAuditSearch, fetchSubAudits])
 
   const handleSubAuditSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -720,10 +867,12 @@ export function MonitorPage({ current }: MonitorPageProps) {
     setCompensatingOrderId(orderId)
     setSubAuditMessage(null)
     try {
-      const resp = await apiFetch(`/api/monitor/subscription-credit-audits/${orderId}/compensate`, {
+      const resp = await apiFetch(`/api/monitor/subscription-credit-audits/${encodeURIComponent(orderId)}/compensate`, {
         method: 'POST',
+        auth: 'required',
+        skipGlobalError: true,
       })
-      const data = await resp.json()
+      const data = await resp.json().catch(() => ({}))
       if (resp.ok) {
         setSubAuditMessage({
           type: 'success',
@@ -731,11 +880,12 @@ export function MonitorPage({ current }: MonitorPageProps) {
             ? `补发成功！已为 ${data.user_email} 增加 ${data.compensated_credits} 积分（最新余额: ${data.new_user_credits}）`
             : `Compensated successfully! Added ${data.compensated_credits} credits to ${data.user_email} (Balance: ${data.new_user_credits})`,
         })
-        fetchSubAudits(subAuditPage, subAuditStatusFilter, subAuditSearch)
+        void fetchSubAudits(subAuditPage, subAuditStatusFilter, subAuditSearch)
       } else {
+        handleAuthFailure(resp.status)
         setSubAuditMessage({
           type: 'error',
-          text: data.detail || (isZh ? '补发失败' : 'Failed to compensate credits'),
+          text: extractApiErrorMessage(data?.detail, isZh ? '补发失败' : 'Failed to compensate credits'),
         })
       }
     } catch {
@@ -749,11 +899,12 @@ export function MonitorPage({ current }: MonitorPageProps) {
   }
 
   useEffect(() => {
+    if (!isAdmin) return
     const clockTimer = setInterval(() => {
       setNow(new Date())
     }, 1000) // Clock ticks every second
     return () => clearInterval(clockTimer)
-  }, [])
+  }, [isAdmin])
 
   useEffect(() => {
     if (deleteMessage) {
@@ -767,8 +918,10 @@ export function MonitorPage({ current }: MonitorPageProps) {
   const executeDelete = async (id: string) => {
     setActionLoading(true)
     try {
-      const response = await apiFetch(`/api/monitor/logs/${id}`, {
-        method: 'DELETE'
+      const response = await apiFetch(`/api/monitor/logs/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        auth: 'required',
+        skipGlobalError: true,
       })
       if (response.ok) {
         const data = await response.json().catch(() => ({}))
@@ -784,9 +937,10 @@ export function MonitorPage({ current }: MonitorPageProps) {
         setPurgeIdInput('')
         window.dispatchEvent(new Event('user-updated'))
         // Refresh data
-        fetchStats()
-        fetchUnfinished(page)
+        void fetchStats()
+        void fetchUnfinished(page)
       } else {
+        handleAuthFailure(response.status)
         const errData = await response.json().catch(() => ({}))
         const isCdnPending = typeof errData?.detail === 'string' && errData.detail.includes('CDN withdrawal is pending')
         if (isCdnPending) {
@@ -798,12 +952,12 @@ export function MonitorPage({ current }: MonitorPageProps) {
           })
           setPurgeIdInput('')
           window.dispatchEvent(new Event('user-updated'))
-          fetchStats()
-          fetchUnfinished(page)
+          void fetchStats()
+          void fetchUnfinished(page)
         } else {
           setDeleteMessage({
             type: 'error',
-            text: errData.detail || (isZh ? `删除失败：${response.status}` : `Deletion failed: ${response.status}`)
+            text: extractApiErrorMessage(errData?.detail, isZh ? `删除失败：${response.status}` : `Deletion failed: ${response.status}`)
           })
         }
       }
@@ -822,10 +976,12 @@ export function MonitorPage({ current }: MonitorPageProps) {
     setActionLoading(true)
     try {
       const response = await apiFetch('/api/monitor/failed-tasks', {
-        method: 'DELETE'
+        method: 'DELETE',
+        auth: 'required',
+        skipGlobalError: true,
       })
       if (response.ok) {
-        const data = await response.json()
+        const data = await response.json().catch(() => ({}))
         const count = data.deleted_count || 0
         setDeleteMessage({
           type: 'success',
@@ -834,9 +990,10 @@ export function MonitorPage({ current }: MonitorPageProps) {
             : `Successfully soft-deleted all failed tasks (${count} items), S3 resources queued for deletion.`
         })
         // Refresh data
-        fetchStats()
-        fetchUnfinished(1)
+        void fetchStats()
+        void fetchUnfinished(1)
       } else {
+        handleAuthFailure(response.status)
         const errData = await response.json().catch(() => ({}))
         const isCdnPending = typeof errData?.detail === 'string' && errData.detail.includes('CDN withdrawal is pending')
         if (isCdnPending) {
@@ -846,12 +1003,12 @@ export function MonitorPage({ current }: MonitorPageProps) {
               ? '失败任务已标记删除，CDN 缓存清理中...' 
               : 'Failed tasks marked for deletion, CDN withdrawal in progress...'
           })
-          fetchStats()
-          fetchUnfinished(1)
+          void fetchStats()
+          void fetchUnfinished(1)
         } else {
           setDeleteMessage({
             type: 'error',
-            text: errData.detail || (isZh ? `删除失败：${response.status}` : `Deletion failed: ${response.status}`)
+            text: extractApiErrorMessage(errData?.detail, isZh ? `删除失败：${response.status}` : `Deletion failed: ${response.status}`)
           })
         }
       }
@@ -934,7 +1091,48 @@ export function MonitorPage({ current }: MonitorPageProps) {
   }
 
 
-  if (loading && !stats) {
+  if (!user && isUserLoading) {
+    return (
+      <div className="absolute inset-0 flex items-center justify-center pt-32">
+        <Icon icon="pixelarticons:reload" className="text-4xl text-green-500 animate-spin" />
+      </div>
+    )
+  }
+
+  if (!authSession) {
+    return (
+      <PageContainer alignItems="items-center" height="h-auto" overflow="overflow-visible" className={current.fontClass}>
+        <p role="status" className="text-white/80 text-sm py-16 text-center">{current.common.authRequired}</p>
+      </PageContainer>
+    )
+  }
+
+  if (profileUnavailable) {
+    return (
+      <PageContainer alignItems="items-center" height="h-auto" overflow="overflow-visible" className={current.fontClass}>
+        <div role="alert" className="py-16 text-center text-sm text-amber-200 flex flex-col items-center gap-3">
+          <span>{current.monitor.connectionError}</span>
+          <button
+            type="button"
+            onClick={() => void refreshUser(true)}
+            className="px-4 py-2 border border-white/20 text-white hover:bg-white/10 cursor-pointer text-xs"
+          >
+            {current.user.retryProfile}
+          </button>
+        </div>
+      </PageContainer>
+    )
+  }
+
+  if (!isAdmin) {
+    return (
+      <PageContainer alignItems="items-center" height="h-auto" overflow="overflow-visible" className={current.fontClass}>
+        <p role="alert" className="text-red-300 text-sm py-16 text-center">{current.monitor.adminAccessRequired}</p>
+      </PageContainer>
+    )
+  }
+
+  if (loading && !stats && !error) {
     return (
       <div className="absolute inset-0 flex items-center justify-center pt-32">
         <Icon icon="pixelarticons:reload" className="text-4xl text-green-500 animate-spin" />

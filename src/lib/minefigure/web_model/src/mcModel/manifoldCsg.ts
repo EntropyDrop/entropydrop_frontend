@@ -83,6 +83,27 @@ function toGeometry(solid: Manifold): THREE.BufferGeometry | null {
   return geometry;
 }
 
+/** Yield between heavy CSG stages without background timer clamping. */
+export async function yieldToEventLoop(signal?: AbortSignal): Promise<void> {
+  signal?.throwIfAborted();
+  if (typeof MessageChannel !== 'undefined') {
+    await new Promise<void>((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        channel.port1.close();
+        channel.port2.close();
+        resolve();
+      };
+      channel.port2.postMessage(null);
+    });
+  } else if (typeof setTimeout === 'function') {
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  } else {
+    await Promise.resolve();
+  }
+  signal?.throwIfAborted();
+}
+
 /**
  * Union closed skin solids before subtracting sockets. Concatenating overlapping
  * cube shells is not a Boolean union and leaves ambiguous faces at the rim.
@@ -94,51 +115,70 @@ export async function buildClosedPartGeometry(
   tokens: MaterialToken[],
   cutters: CutterWithToken[],
   stickerAssemblyClearance = 0,
+  signal?: AbortSignal,
 ): Promise<THREE.BufferGeometry | null> {
+  signal?.throwIfAborted();
   const wasm = await getManifold();
+  signal?.throwIfAborted();
   const owned = new Set<Manifold>();
   const keep = (solid: Manifold) => { owned.add(solid); return solid; };
+  const release = (solid: Manifold) => { if (owned.delete(solid)) solid.delete(); };
   try {
     const inputs = [block, ...(decor ?? [])].map(geometry => {
       const solid = keep(toSolid(wasm, geometry, tokens));
       requireValid(solid, '实体构建');
       return solid;
     });
+    signal?.throwIfAborted();
     let solid = keep(wasm.Manifold.union(inputs));
     requireValid(solid, '皮肤实体合并');
     const tools: Manifold[] = [];
     for (const cutter of cutters) {
+      signal?.throwIfAborted();
       const tool = keep(toSolid(wasm, cutter.geometry, [cutter.token ?? CUT_TOKEN]));
       tools.push(tool);
       requireValid(tool, '切割体构建');
       solid = keep(solid.subtract(tool));
       requireValid(solid, cutter.label ?? '布尔切割');
     }
+    if (cutters.length > 0) await yieldToEventLoop(signal);
     if (stickerAssemblyClearance > 0 && decor?.length) {
       let core = inputs[0]!, outer = keep(wasm.Manifold.union(inputs.slice(1)));
       // Locate recesses and retain supports on the actual socket/split result.
       // Otherwise a later socket can remove a narrow voxel's only support.
       for (const tool of tools) {
+        signal?.throwIfAborted();
         core = keep(core.subtract(tool));
         outer = keep(outer.subtract(tool));
       }
       // Negative-volume shells enclose cavities, not separate pieces of plastic.
-      const countComponents = (value: Manifold) => value.decompose().map(keep).filter(component => component.volume() > 1e-8).length;
+      const countComponents = (value: Manifold) => {
+        const components = value.decompose().map(keep);
+        const count = components.filter(component => component.volume() > 1e-8).length;
+        for (const component of components) release(component);
+        return count;
+      };
       const originalCount = countComponents(solid);
       // Reduce the bevel itself when sockets leave an unusually small foot.
       for (let attempt = 0; attempt < 7; attempt++) {
+        await yieldToEventLoop(signal);
         const relief = buildStickerClearanceTool(wasm, block, decor, tokens, core, outer, stickerAssemblyClearance / 2 ** attempt);
         if (!relief) break;
         keep(relief);
         requireValid(relief, '贴纸装配容错斜面');
+        signal?.throwIfAborted();
         const recessed = keep(solid.subtract(relief));
         requireValid(recessed, '贴纸装配容错');
-        if (countComponents(recessed) <= originalCount) { solid = recessed; break; }
+        const recessedCount = countComponents(recessed);
+        release(relief);
+        if (recessedCount <= originalCount) { solid = recessed; break; }
+        release(recessed);
         if (attempt === 6) {
           throw new Error('贴纸装配容错斜面会使细小体素断开，请减小容错值');
         }
       }
     }
+    signal?.throwIfAborted();
     return toGeometry(solid);
   } finally {
     for (const solid of [...owned].reverse()) solid.delete();

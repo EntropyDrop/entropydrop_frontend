@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useState } from 'react'
 import { Icon } from '@iconify/react'
 import {
   Bar,
@@ -13,6 +13,8 @@ import {
   YAxis,
 } from 'recharts'
 import { type LangData } from '../constants/lang'
+import { useAuthSession } from '../hooks/useAuthSession'
+import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useLatestRequest } from '../hooks/useLatestRequest'
 import { useVisiblePolling } from '../hooks/useVisiblePolling'
 import { apiFetch } from '../utils/api'
@@ -220,27 +222,53 @@ export function MonitorModelFeedbackChart({
   current: LangData
   isZh: boolean
 }) {
+  const authSession = useAuthSession()
+  const { user } = useCurrentUser()
+  const isAdmin = Boolean(authSession && user?.is_admin)
   const [daysFilter, setDaysFilter] = useState<DaysFilter>('all')
   const [chartMode, setChartMode] = useState<ChartMode>('ratio')
   const [sortMode, setSortMode] = useState<SortMode>('volume')
   const [data, setData] = useState<ModelFeedbackStatsData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
+  const [authBlockedSession, setAuthBlockedSession] = useState<string | null>(null)
 
   const requests = useLatestRequest()
   const chartCaptionId = useId()
   const tableCaptionId = useId()
+  const canPoll = isAdmin && authBlockedSession !== authSession
+
+  useEffect(() => {
+    requests.cancel()
+    setAuthBlockedSession(null)
+    setData(null)
+    setError(false)
+    setLoading(isAdmin)
+    return () => requests.cancel()
+  }, [authSession, isAdmin, requests])
 
   const fetchFeedbackStats = useCallback(async () => {
+    if (!canPoll) return
     const ticket = requests.begin()
     setLoading(true)
     try {
       const query = daysFilter === 'all' ? '' : `?days=${daysFilter}`
       const response = await apiFetch(`/api/monitor/model-feedback-stats${query}`, {
         signal: ticket.signal,
+        auth: 'required',
+        skipGlobalError: true,
       })
+      if (response.status === 401 || response.status === 403) {
+        if (ticket.isCurrent()) {
+          setAuthBlockedSession(authSession ?? '')
+          setData(null)
+          setError(true)
+        }
+        return
+      }
       if (!response.ok) throw new Error(`Feedback stats failed: ${response.status}`)
-      const json = await response.json()
+      const json = await response.json().catch(() => null)
+      if (!json) throw new Error('Feedback stats returned invalid JSON')
       if (!ticket.isCurrent()) return
       setData(normalizeFeedbackStats(json))
       setError(false)
@@ -250,9 +278,9 @@ export function MonitorModelFeedbackChart({
     } finally {
       if (ticket.isCurrent()) setLoading(false)
     }
-  }, [daysFilter, requests])
+  }, [canPoll, daysFilter, requests, authSession])
 
-  useVisiblePolling(fetchFeedbackStats, 60_000, daysFilter)
+  useVisiblePolling(fetchFeedbackStats, 60_000, canPoll ? `${authSession}:${daysFilter}` : null)
 
   const summary = data?.summary ?? EMPTY_SUMMARY
 
@@ -293,6 +321,8 @@ export function MonitorModelFeedbackChart({
 
   const toggleBtnBase =
     'min-h-7 min-w-7 px-2.5 py-1 text-[11px] font-mono font-bold border transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400'
+
+  if (!isAdmin) return null
 
   return (
     <section className="bg-white/5 border border-white/10 p-4 sm:p-5 flex flex-col gap-4 shrink-0">
@@ -420,7 +450,7 @@ export function MonitorModelFeedbackChart({
           <button
             type="button"
             onClick={() => void fetchFeedbackStats()}
-            disabled={loading}
+            disabled={loading || !canPoll}
             aria-label={isZh ? '刷新模型好评率数据' : 'Refresh model feedback stats'}
             className="min-h-7 min-w-7 px-2 flex items-center justify-center bg-white/5 border border-white/15 text-white/70 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
           >

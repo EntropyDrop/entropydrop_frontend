@@ -170,37 +170,54 @@ export function GeneratePage({ current }: GeneratePageProps) {
             setReference(previous => previous.parent === sourceId ? { ...previous, private: parentPrivate } : previous)
         }
     }, [sourceId, licensePolicy.policy])
-    const [queueStatus, setQueueStatus] = useState<QueueStatusData | null>(null)
+    const queueRequests = useLatestRequest()
+    const queueKey = `${authSession ?? ''}:${genMode}:${modelVersion}`
+    const [queueStatusSnapshot, setQueueStatusSnapshot] = useState<{ key: string; data: QueueStatusData } | null>(null)
+    const queueStatus = queueStatusSnapshot?.key === queueKey ? queueStatusSnapshot.data : null
 
     const fetchQueueStatus = useCallback(async (overrideModel?: string) => {
+        const currentModel = overrideModel ?? modelVersion
+        if (!authSession || !currentModel || currentModel === 'unknown') {
+            queueRequests.cancel()
+            return
+        }
+        const ticket = queueRequests.begin()
+        const requestKey = `${authSession}:${genMode}:${currentModel}`
         try {
-            const currentModel = overrideModel ?? modelVersion
-            if (!currentModel || currentModel === 'unknown') {
-                return
-            }
             const params = generationModelParams(currentModel, modelOptions)
             params.delete('pricing_tier') // Both options share the same model queue.
             if (genMode) {
                 params.append('mode', genMode)
             }
-            const res = await apiFetch(`/api/generate/queue_status?${params.toString()}`, { skipGlobalError: true })
-            if (res.ok) {
+            const res = await apiFetch(`/api/generate/queue_status?${params.toString()}`, {
+                signal: ticket.signal,
+                skipGlobalError: true,
+            })
+            if (res.ok && ticket.isCurrent()) {
                 const data: QueueStatusData = await apiResponseJson(res)
-                setQueueStatus(data)
+                if (ticket.isCurrent()) {
+                    setQueueStatusSnapshot({ key: requestKey, data })
+                }
             }
         } catch {
             // Ignore queue status error
         }
-    }, [modelVersion, modelOptions, genMode])
+    }, [authSession, modelVersion, modelOptions, genMode, queueRequests])
 
     useEffect(() => {
-        if (!modelVersion || modelVersion === 'unknown') return
-        fetchQueueStatus(modelVersion)
+        if (!authSession || !modelVersion || modelVersion === 'unknown') {
+            queueRequests.cancel()
+            return
+        }
+        void fetchQueueStatus(modelVersion)
         const timer = setInterval(() => {
-            fetchQueueStatus(modelVersion)
+            void fetchQueueStatus(modelVersion)
         }, 30000)
-        return () => clearInterval(timer)
-    }, [modelVersion, fetchQueueStatus])
+        return () => {
+            clearInterval(timer)
+            queueRequests.cancel()
+        }
+    }, [authSession, modelVersion, genMode, fetchQueueStatus, queueRequests])
 
     const [queueToast, setQueueToast] = useState<{ message: string; isProUser: boolean } | null>(null)
     const queueToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -383,6 +400,15 @@ export function GeneratePage({ current }: GeneratePageProps) {
         }
     }
 
+    const [currentPage, setCurrentPage] = useState(1)
+    const [prevAuthSession, setPrevAuthSession] = useState(authSession)
+    if (prevAuthSession !== authSession) {
+        setPrevAuthSession(authSession)
+        setCurrentPage(1)
+        setTotalPages(0)
+        setQueueStatusSnapshot(null)
+    }
+
     useEffect(() => {
         const controller = new AbortController()
         setHistory([])
@@ -391,9 +417,10 @@ export function GeneratePage({ current }: GeneratePageProps) {
         setModelCosts({})
         setModelsConfig({})
         setSelectedModelVersion('unknown')
+        queueRequests.cancel()
         if (authSession) void fetchModels(controller.signal)
         return () => controller.abort()
-    }, [authSession])
+    }, [authSession, queueRequests])
 
     useEffect(() => {
         if (!authSession || !modelVersion || modelVersion === 'unknown' || generationCreditCost !== null) return
@@ -421,7 +448,6 @@ export function GeneratePage({ current }: GeneratePageProps) {
             ? previous : preferredGenerationModel(options, modelMaintenanceStates))
     }, [genMode, modelsConfig, modelMaintenanceStates])
 
-    const [currentPage, setCurrentPage] = useState(1)
     const itemsPerPage = 6
 
     const historyRequestRef = useRef<AbortController | null>(null)
@@ -1358,6 +1384,17 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                     isPublic={!isPrivate} isPro={isPro} hasParent={!!sourceId}
                                     onUpgrade={() => navigate('/pro')} />
 
+                                {effectiveLicense === 'unavailable' && (
+                                    <button
+                                        type="button"
+                                        onClick={licensePolicy.reload}
+                                        className={`self-start px-3 py-1.5 border border-orange-400/40 bg-orange-500/10 hover:bg-orange-500/20 text-orange-200 text-xs flex items-center gap-1.5 cursor-pointer transition-colors ${current.fontClass}`}
+                                    >
+                                        <Icon icon="pixelarticons:reload" className="text-xs" />
+                                        <span>{current.collection.retry}</span>
+                                    </button>
+                                )}
+
                                 {queueStatus && queueStatus.queued_count > 0 && (
                                     <div className={`mb-2.5 px-3 py-2 border flex flex-col gap-1.5 text-xs ${current.fontClass} transition-colors select-none bg-amber-950/30 border-amber-500/40 text-amber-300`}>
                                         <div className="flex items-center justify-between">
@@ -1396,71 +1433,77 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                     </div>
                                 )}
 
-                                <button
-                                      disabled={
-                                          isGenerating || reference.pending || (Boolean(sourceId) && !imageFile) ||
-                                          modelVersion === 'unknown' ||
-                                          !modelVersion ||
-                                          generationCreditCost === null ||
-                                          (genMode === 'aigc_text_to_skin' && !isTextToSkinEnabled) ||
-                                          (genMode === 'aigc_image_to_skin' && !isImageToSkinEnabled) ||
-                                          (genMode === 'aigc_image_edit_to_skin' && !isImageEditToSkinEnabled) ||
-                                          (!licensePolicy.ready && !(modelProStates[modelVersion] && !isPro))
-                                      }
-                                      onClick={(() => {
-                                          const isMaintenance = (genMode === 'aigc_text_to_skin' && !isTextToSkinEnabled) || (genMode === 'aigc_image_to_skin' && !isImageToSkinEnabled) || (genMode === 'aigc_image_edit_to_skin' && !isImageEditToSkinEnabled);
-                                          if (isMaintenance) return () => {};
-                                          const isModelPro = modelVersion ? !!modelProStates[modelVersion] : false;
-                                          const shouldSubscribe = isModelPro && !isPro;
-                                          return shouldSubscribe ? () => navigate('/pro') : handleGenerate;
-                                      })()}
-                                      className={`py-3 lg:py-4 border-2 border-black cursor-pointer disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 text-xs lg:text-sm active:transform active:translate-y-0.5 w-full ${current.fontClass} ${
-                                          ((genMode === 'aigc_text_to_skin' && !isTextToSkinEnabled) || (genMode === 'aigc_image_to_skin' && !isImageToSkinEnabled) || (genMode === 'aigc_image_edit_to_skin' && !isImageEditToSkinEnabled) || (!licensePolicy.ready && !(modelProStates[modelVersion] && !isPro)))
-                                              ? 'bg-gray-700 text-white/40 cursor-not-allowed border-black'
-                                              : (modelVersion && modelProStates[modelVersion] && !isPro)
-                                                  ? 'bg-gradient-to-r from-yellow-600 via-amber-500 to-yellow-600 hover:from-yellow-500 hover:to-amber-400 text-black font-bold border-yellow-400'
-                                                  : 'bg-[#3c8527] hover:bg-[#4ea632] disabled:bg-gray-700 text-white'
-                                      }`}
-                                  >
-                                      {isGenerating ? (
-                                          <span key="generating" className="flex items-center justify-center gap-2">
-                                              <Icon icon="pixelarticons:reload" className="animate-spin" />
-                                              {current.generate.btnGenerating}
-                                          </span>
-                                      ) : (effectiveLicense === 'loading') ? (
-                                          <span key="loading-license" className="flex items-center justify-center gap-2">
-                                              <Icon icon="pixelarticons:reload" className="animate-spin" />
-                                              {current.generate.licenseLoading}
-                                          </span>
-                                      ) : (effectiveLicense === 'unavailable') ? (
-                                          <span key="failed-license" className="flex items-center justify-center gap-2 opacity-60">
-                                              <Icon icon="pixelarticons:close" />
-                                              {current.generate.licenseUnavailable}
-                                          </span>
-                                      ) : (modelVersion === 'unknown' || !modelVersion || generationCreditCost === null) ? (
-                                          <span key="loading-model" className="flex items-center justify-center gap-2">
-                                              <Icon icon="pixelarticons:reload" className="animate-spin" />
-                                              {current.generate.btnLoadingModel}
-                                          </span>
-                                      ) : ((genMode === 'aigc_text_to_skin' && !isTextToSkinEnabled) || (genMode === 'aigc_image_to_skin' && !isImageToSkinEnabled) || (genMode === 'aigc_image_edit_to_skin' && !isImageEditToSkinEnabled)) ? (
-                                          <span key="disabled" className="flex items-center justify-center gap-2 opacity-50">
-                                              <Icon icon="pixelarticons:close" />
-                                              {current.monitor.temporarilyUnavailable}
-                                          </span>
-                                      ) : (modelVersion && modelProStates[modelVersion] && !isPro) ? (
-                                          <span key="subscribe" className="flex items-center justify-center gap-1.5">
-                                              <Icon icon="pixelarticons:crown" className="text-black" />
-                                              <span>{current.generate.btnSubscribePro}</span>
-                                          </span>
-                                      ) : (
-                                          <span key="start" className="flex items-center justify-center gap-1.5">
-                                              <span className="flex items-center gap-0.5 text-white font-mono">
-                                                  {generationCreditCost !== null ? generationCreditCost : '...'} <Icon icon="pixelarticons:zap" className="text-white" />
-                                              </span>
-                                              <span>{current.generate.btnStart}</span>
-                                          </span>
-                                      )}
-                                  </button>
+                                {(() => {
+                                    const isCurrentModeDisabled = (genMode === 'aigc_text_to_skin' && !isTextToSkinEnabled)
+                                        || (genMode === 'aigc_image_to_skin' && !isImageToSkinEnabled)
+                                        || (genMode === 'aigc_image_edit_to_skin' && !isImageEditToSkinEnabled)
+                                    const isModelLoading = modelVersion === 'unknown' || !modelVersion || generationCreditCost === null
+                                    const shouldSubscribePro = Boolean(!isModelLoading && !isCurrentModeDisabled && modelProStates[modelVersion] && !isPro)
+                                    return (
+                                        <button
+                                            disabled={
+                                                isGenerating || reference.pending || (Boolean(sourceId) && !imageFile) ||
+                                                isModelLoading ||
+                                                isCurrentModeDisabled ||
+                                                (!licensePolicy.ready && !shouldSubscribePro)
+                                            }
+                                            onClick={() => {
+                                                if (isCurrentModeDisabled) return
+                                                if (shouldSubscribePro) {
+                                                    navigate('/pro')
+                                                    return
+                                                }
+                                                void handleGenerate()
+                                            }}
+                                            className={`py-3 lg:py-4 border-2 border-black cursor-pointer disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 text-xs lg:text-sm active:transform active:translate-y-0.5 w-full ${current.fontClass} ${
+                                                (isCurrentModeDisabled || (!licensePolicy.ready && !shouldSubscribePro))
+                                                    ? 'bg-gray-700 text-white/40 cursor-not-allowed border-black'
+                                                    : shouldSubscribePro
+                                                        ? 'bg-gradient-to-r from-yellow-600 via-amber-500 to-yellow-600 hover:from-yellow-500 hover:to-amber-400 text-black font-bold border-yellow-400'
+                                                        : 'bg-[#3c8527] hover:bg-[#4ea632] disabled:bg-gray-700 text-white'
+                                            }`}
+                                        >
+                                            {isGenerating ? (
+                                                <span key="generating" className="flex items-center justify-center gap-2">
+                                                    <Icon icon="pixelarticons:reload" className="animate-spin" />
+                                                    {current.generate.btnGenerating}
+                                                </span>
+                                            ) : isCurrentModeDisabled ? (
+                                                <span key="disabled" className="flex items-center justify-center gap-2 opacity-50">
+                                                    <Icon icon="pixelarticons:close" />
+                                                    {current.monitor.temporarilyUnavailable}
+                                                </span>
+                                            ) : isModelLoading ? (
+                                                <span key="loading-model" className="flex items-center justify-center gap-2">
+                                                    <Icon icon="pixelarticons:reload" className="animate-spin" />
+                                                    {current.generate.btnLoadingModel}
+                                                </span>
+                                            ) : shouldSubscribePro ? (
+                                                <span key="subscribe" className="flex items-center justify-center gap-1.5">
+                                                    <Icon icon="pixelarticons:crown" className="text-black" />
+                                                    <span>{current.generate.btnSubscribePro}</span>
+                                                </span>
+                                            ) : effectiveLicense === 'loading' ? (
+                                                <span key="loading-license" className="flex items-center justify-center gap-2">
+                                                    <Icon icon="pixelarticons:reload" className="animate-spin" />
+                                                    {current.generate.licenseLoading}
+                                                </span>
+                                            ) : effectiveLicense === 'unavailable' ? (
+                                                <span key="failed-license" className="flex items-center justify-center gap-2 opacity-60">
+                                                    <Icon icon="pixelarticons:close" />
+                                                    {current.generate.licenseUnavailable}
+                                                </span>
+                                            ) : (
+                                                <span key="start" className="flex items-center justify-center gap-1.5">
+                                                    <span className="flex items-center gap-0.5 text-white font-mono">
+                                                        {generationCreditCost !== null ? generationCreditCost : '...'} <Icon icon="pixelarticons:zap" className="text-white" />
+                                                    </span>
+                                                    <span>{current.generate.btnStart}</span>
+                                                </span>
+                                            )}
+                                        </button>
+                                    )
+                                })()}
                             </div>
                         </div>
 

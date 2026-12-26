@@ -22,10 +22,18 @@ const ARTICLE_UI_LABELS: Record<LangKey, { backToBlog: string; loading: string; 
     de: { backToBlog: 'Zurück zum Blog', loading: 'Artikel wird geladen...', notFound: 'Artikel nicht gefunden oder Laden fehlgeschlagen.' },
 }
 
+const VALID_ARTICLE_SLUG = /^[a-z0-9-]+$/i
+
+function isValidArticleSlug(id: string | undefined): id is string {
+    return typeof id === 'string' && VALID_ARTICLE_SLUG.test(id)
+}
+
 function isMarkdownResponse(response: Response): boolean {
     if (!response.ok) return false
-    const contentType = (response.headers.get('content-type') || '').toLowerCase()
-    return !contentType.includes('text/html')
+    const rawType = (response.headers.get('content-type') || '').toLowerCase()
+    const mime = rawType.split(';')[0].trim()
+    if (!mime) return true
+    return mime === 'text/markdown' || mime === 'text/x-markdown' || mime === 'text/plain'
 }
 
 interface ArticlePageProps {
@@ -41,27 +49,36 @@ export function ArticlePage({ current }: ArticlePageProps) {
     const [error, setError] = useState(false)
 
     useEffect(() => {
+        if (!isValidArticleSlug(id)) {
+            setContent('')
+            setError(true)
+            setLoading(false)
+            return
+        }
+
         let active = true
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+        const safeId = encodeURIComponent(id)
         const fetchArticle = async () => {
             setLoading(true)
             setError(false)
             try {
                 // Try localized markdown first, fall back to Simplified Chinese for zh-hant, then English, then unlocalized default.
                 const candidates: { url: string; lang: string }[] = [
-                    { url: `/articles/${id}.${current.lang}.md`, lang: current.lang },
+                    { url: `/articles/${safeId}.${current.lang}.md`, lang: current.lang },
                 ]
                 if (current.lang === 'zh-hant') {
-                    candidates.push({ url: `/articles/${id}.zh-hans.md`, lang: 'zh-hans' })
+                    candidates.push({ url: `/articles/${safeId}.zh-hans.md`, lang: 'zh-hans' })
                 }
                 if (current.lang !== 'en') {
-                    candidates.push({ url: `/articles/${id}.en.md`, lang: 'en' })
+                    candidates.push({ url: `/articles/${safeId}.en.md`, lang: 'en' })
                 }
-                candidates.push({ url: `/articles/${id}.md`, lang: current.lang })
+                candidates.push({ url: `/articles/${safeId}.md`, lang: current.lang })
 
                 let matchedText: string | null = null
                 let matchedLang = current.lang
                 for (const candidate of candidates) {
-                    const response = await fetch(candidate.url)
+                    const response = await fetch(candidate.url, controller ? { signal: controller.signal } : undefined)
                     if (isMarkdownResponse(response)) {
                         matchedText = await response.text()
                         matchedLang = candidate.lang
@@ -83,9 +100,10 @@ export function ArticlePage({ current }: ArticlePageProps) {
             }
         }
 
-        if (id) fetchArticle()
+        void fetchArticle()
         return () => {
             active = false
+            controller?.abort()
         }
     }, [id, current.lang])
 

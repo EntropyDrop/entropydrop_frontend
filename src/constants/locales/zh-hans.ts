@@ -458,6 +458,7 @@ export default {
         videos: '视频'
     },
     figureForum: {
+        replyLimit: '已达回复层级上限，请在帖子下另发评论。',
         title: '3D 打印手办论坛',
         subtitle: '在这里分享、交流、展示你的像素级 3D 打印手办创作。',
         publishPost: '发布帖子',
@@ -1774,7 +1775,8 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
         "retry": "重试",
         "manage": "管理已连接的 Agent 和密钥",
         "back": "返回 Space",
-        "manual": "输入 Agent 提供的配对码。"
+        "manual": "输入 Agent 提供的配对码。",
+        "changeCode": "更换配对码"
 },
     space_api_keys: {
         "title": "Space API Keys",

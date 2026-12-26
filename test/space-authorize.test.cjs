@@ -4,6 +4,8 @@ const vm = require('node:vm');
 const path = require('node:path');
 const { buildSync } = require('esbuild');
 const { JSDOM } = require('jsdom');
+const initialDOM = new JSDOM('<div></div>');
+global.window = initialDOM.window; global.document = initialDOM.window.document;
 const React = require('react');
 const { createRoot } = require('react-dom/client');
 const { MemoryRouter } = require('react-router-dom');
@@ -23,8 +25,8 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), { status
 const pending = (email = 'owner@example.test') => ({ name: 'My coding agent', status: 'pending',
     account: { id: email, email }, expires_at: new Date(Date.now() + 600000).toISOString() });
 
-async function mount(fetchImpl, account = 'owner') {
-    const dom = new JSDOM('<div id="root"></div>', { url: 'https://site.example.test/space/authorize#code=ABCD-EFGH-JKLM' });
+async function mount(fetchImpl, account = 'owner', initialPath = '/space/authorize#code=ABCD-EFGH-JKLM') {
+    const dom = new JSDOM('<div id="root"></div>', { url: `https://site.example.test${initialPath}` });
     const window = dom.window;
     if (account) window.localStorage.setItem('token', token(account));
     const previous = { window: global.window, document: global.document };
@@ -47,8 +49,8 @@ async function mount(fetchImpl, account = 'owner') {
     const node = window.document.getElementById('root');
     const reactRoot = createRoot(node);
     await React.act(async () => reactRoot.render(React.createElement(MemoryRouter,
-        { initialEntries: ['/space/authorize#code=ABCD-EFGH-JKLM'] }, React.createElement(Page, { current }))));
-    return { node, window, calls,
+        { initialEntries: [initialPath] }, React.createElement(Page, { current }))));
+    return { node, window, calls, current,
         async click(label) {
             const button = [...node.querySelectorAll('button')].find(button => button.textContent === label);
             assert.ok(button, label);
@@ -140,5 +142,45 @@ test('an expired server response shows recovery instructions and no approve butt
     try {
         assert.match(env.node.textContent, /Ask your agent to start a new connection/);
         assert.equal([...env.node.querySelectorAll('button')].some(b => b.textContent === 'Authorize agent'), false);
+    } finally { await env.close(); }
+});
+
+test('non-JSON 502 error maps to generic localized failure text instead of raw SyntaxError', async () => {
+    const env = await mount(async () => new Response('<html>502 Bad Gateway</html>', { status: 502, headers: { 'Content-Type': 'text/html' } }));
+    try {
+        assert.ok(env.node.textContent.includes(env.current.space_authorize.failed));
+        assert.doesNotMatch(env.node.textContent, /Unexpected token|SyntaxError|JSON/);
+    } finally { await env.close(); }
+});
+
+test('mistyped manual pairing code exposes Change code action to re-enter a valid code', async () => {
+    const env = await mount(async (_url, options) => {
+        const body = JSON.parse(options.body);
+        if (body.user_code === 'WRON-GCOD-E123') return json({ detail: { code: 'AGENT_AUTHORIZATION_EXPIRED' } }, 410);
+        return json(pending());
+    }, 'owner', '/space/authorize');
+    try {
+        const input = env.node.querySelector('#agent-pairing-code');
+        assert.ok(input);
+        await React.act(async () => {
+            Object.getOwnPropertyDescriptor(env.window.HTMLInputElement.prototype, 'value').set.call(input, 'wron-gcod-e123');
+            input.dispatchEvent(new env.window.Event('input', { bubbles: true }));
+            input.dispatchEvent(new env.window.Event('change', { bubbles: true }));
+        });
+        await env.click(env.current.space_authorize.review);
+        assert.match(env.node.textContent, /WRON-GCOD-E123/);
+        assert.ok(env.node.textContent.includes(env.current.space_authorize.expired));
+
+        await env.click(env.current.space_authorize.changeCode);
+        const recoveredInput = env.node.querySelector('#agent-pairing-code');
+        assert.ok(recoveredInput);
+        assert.equal(recoveredInput.value, 'WRON-GCOD-E123');
+        await React.act(async () => {
+            Object.getOwnPropertyDescriptor(env.window.HTMLInputElement.prototype, 'value').set.call(recoveredInput, 'GOOD-CODE-9999');
+            recoveredInput.dispatchEvent(new env.window.Event('input', { bubbles: true }));
+            recoveredInput.dispatchEvent(new env.window.Event('change', { bubbles: true }));
+        });
+        await env.click(env.current.space_authorize.review);
+        assert.match(env.node.textContent, /owner@example\.test/);
     } finally { await env.close(); }
 });

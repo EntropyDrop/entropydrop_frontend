@@ -36,13 +36,15 @@ export function Discovery({
     selected,
     onSelect,
     onLoading,
-    reducedMotion = false
+    reducedMotion = false,
+    paused = false
 }: {
     items: GenerationLogItemBrief[] | null,
     selected?: GenerationLogItemBrief | null,
     onSelect?: (item: GenerationLogItemBrief | null) => void,
     onLoading?: (isLoading: boolean) => void,
-    reducedMotion?: boolean
+    reducedMotion?: boolean,
+    paused?: boolean
 }) {
     const groupRef = useRef<Group>(null!)
     const gl = useThree((state) => state.gl)
@@ -77,11 +79,17 @@ export function Discovery({
     }>({ source: null, data: [] })
     const selectedRef = useRef(selected)
     const onLoadingRef = useRef(onLoading)
+    const pausedRef = useRef(paused)
 
     useEffect(() => {
         selectedRef.current = selected
         onLoadingRef.current = onLoading
     }, [selected, onLoading])
+
+    useEffect(() => {
+        pausedRef.current = paused
+        if (!paused) invalidate()
+    }, [paused, invalidate])
 
     useEffect(() => {
         if (!selected) focusedPosition.current = null;
@@ -140,8 +148,8 @@ export function Discovery({
                     if (!active) break;
 
                     // Keep texture decoding and canvas rendering from competing
-                    // with interactions inside the detail modal.
-                    while (active && (selectedRef.current || document.hidden)) {
+                    // with interactions inside the detail modal or paused overlays.
+                    while (active && (selectedRef.current || pausedRef.current || document.hidden)) {
                         await new Promise(resolve => window.setTimeout(resolve, 100));
                     }
                     if (!active) break;
@@ -267,9 +275,13 @@ export function Discovery({
             dragDistance.current += Math.sqrt(dx * dx + dy * dy)
             lastPointer.current = { x: e.clientX, y: e.clientY }
 
-            // Clear focus when user drags
-            if (focusedPosition.current && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) {
-                focusedPosition.current = null
+            // Clear focus and cancel pending click selection when user drags
+            if (dragDistance.current > 4 || Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+                if (focusedPosition.current) focusedPosition.current = null
+                if (selectionTimeout.current) {
+                    clearTimeout(selectionTimeout.current)
+                    selectionTimeout.current = null
+                }
             }
 
             targetSpherical.current.theta += dx * dragSensitivity

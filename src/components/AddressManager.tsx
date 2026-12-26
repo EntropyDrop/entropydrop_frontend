@@ -1,9 +1,12 @@
 import { useModalDialog } from '../hooks/useModalDialog'
+import { useLatestRequest } from '../hooks/useLatestRequest'
+import { useAuthSession } from '../hooks/useAuthSession'
 import { Icon } from '@iconify/react'
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { type LangData } from '../constants/lang';
 import { countries, defaultPhonePrefix, getCountryName, phonePrefixes, splitContactPhone } from '../constants/countries';
 import { apiFetch } from '../utils/api';
+import { extractApiErrorMessage } from '../utils/apiError';
 import { addressLimits, addressRule, normalizeAddress, validateAddress, type AddressErrors, type AddressField } from '../constants/shippingAddress';
 import { CountrySelect } from './CountrySelect';
 
@@ -29,11 +32,19 @@ interface AddressManagerProps {
 }
 
 export function AddressManager({ isOpen, onClose, current, onSelect, onDelete, onUpdate }: AddressManagerProps) {
+    const authSession = useAuthSession();
+    const addressRequests = useLatestRequest();
     const [addresses, setAddresses] = useState<Address[]>([]);
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [editingAddress, setEditingAddress] = useState<Address | null>(null);
     const [loading, setLoading] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const savingRef = useRef(false);
+    const [deletingId, setDeletingId] = useState<string | null>(null);
+    const deletingRef = useRef(false);
     const [errors, setErrors] = useState<AddressErrors>({});
+    const [submitError, setSubmitError] = useState<string | null>(null);
+    const [listError, setListError] = useState<string | null>(null);
 
     // Form states
     const [recipientName, setRecipientName] = useState('');
@@ -49,29 +60,55 @@ export function AddressManager({ isOpen, onClose, current, onSelect, onDelete, o
     const showState = Boolean(rule?.state_visible || state);
     const showPostal = Boolean(rule?.postal_visible || zipCode);
 
-    useEffect(() => {
-        if (isOpen) {
-            fetchAddresses();
-        }
-    }, [isOpen]);
-
-    const fetchAddresses = async () => {
+    const fetchAddresses = useCallback(async () => {
+        const ticket = addressRequests.begin();
         setLoading(true);
         try {
-            const response = await apiFetch('/api/addresses');
+            const response = await apiFetch('/api/addresses', {
+                signal: ticket.signal,
+                auth: 'required',
+                skipGlobalError: true,
+            });
             if (response.ok) {
-                const data = await response.json();
-                setAddresses(data);
+                const data = await response.json().catch(() => null);
+                if (ticket.isCurrent() && Array.isArray(data)) {
+                    setAddresses(data);
+                    setListError(null);
+                }
+            } else if (ticket.isCurrent()) {
+                setListError(current.orders.operationFailed);
             }
         } catch (e) {
-            console.error('Failed to fetch addresses', e);
+            if (ticket.isCurrent()) {
+                console.error('Failed to fetch addresses', e);
+                setListError(current.orders.networkError);
+            }
         } finally {
-            setLoading(false);
+            if (ticket.isCurrent()) setLoading(false);
         }
-    };
+    }, [addressRequests, current.orders.operationFailed, current.orders.networkError]);
+
+    useEffect(() => {
+        setAddresses([]);
+        setIsFormOpen(false);
+        setEditingAddress(null);
+        setErrors({});
+        setSubmitError(null);
+        setListError(null);
+    }, [authSession]);
+
+    useEffect(() => {
+        if (isOpen) {
+            void fetchAddresses();
+        } else {
+            addressRequests.cancel();
+        }
+        return () => addressRequests.cancel();
+    }, [isOpen, authSession, fetchAddresses, addressRequests]);
 
     const resetForm = () => {
         setErrors({});
+        setSubmitError(null);
         setRecipientName('');
         setCountry('US');
         setPhonePrefix('+1');
@@ -95,6 +132,7 @@ export function AddressManager({ isOpen, onClose, current, onSelect, onDelete, o
 
     const handleEditClick = (address: Address) => {
         setErrors({});
+        setSubmitError(null);
         setEditingAddress(address);
         const normalized = normalizeAddress(address);
         setRecipientName(normalized.recipient_name);
@@ -111,6 +149,7 @@ export function AddressManager({ isOpen, onClose, current, onSelect, onDelete, o
     };
 
     const handleSave = async () => {
+        if (savingRef.current) return;
         const phone = phoneNumber.trim().startsWith('+')
             ? splitContactPhone(phoneNumber, country)
             : { prefix: phonePrefix, number: phoneNumber.trim() };
@@ -119,19 +158,24 @@ export function AddressManager({ isOpen, onClose, current, onSelect, onDelete, o
         const fieldErrors = validateAddress(address);
         if (Object.keys(fieldErrors).length) {
             setErrors(fieldErrors);
+            setSubmitError(null);
             return;
         }
         setErrors({});
+        setSubmitError(null);
         const payload = { ...address, is_default: isDefault };
 
+        savingRef.current = true;
+        setSaving(true);
         try {
-            const url = editingAddress 
-                ? `/api/addresses/${editingAddress.id}`
+            const url = editingAddress
+                ? `/api/addresses/${encodeURIComponent(editingAddress.id)}`
                 : '/api/addresses';
             const method = editingAddress ? 'PUT' : 'POST';
 
             const response = await apiFetch(url, {
                 method: method,
+                auth: 'required',
                 skipGlobalError: true,
                 body: JSON.stringify(payload)
             });
@@ -140,26 +184,35 @@ export function AddressManager({ isOpen, onClose, current, onSelect, onDelete, o
                 if (editingAddress) onUpdate?.({ ...editingAddress, ...payload });
                 setIsFormOpen(false);
                 resetForm();
-                fetchAddresses();
+                void fetchAddresses();
             } else {
-                const err = await response.json();
-                if (err.detail?.code === 'invalid_shipping_address' && err.detail.fields) {
+                const err = await response.json().catch(() => null);
+                if (err?.detail?.code === 'invalid_shipping_address' && err.detail.fields) {
                     setErrors(err.detail.fields);
                 } else {
-                    alert(typeof err.detail === 'string' ? err.detail : current.address.saveFailed);
+                    setSubmitError(extractApiErrorMessage(err?.detail, current.address.saveFailed));
                 }
             }
         } catch (e) {
             console.error('Save failed', e);
+            setSubmitError(current.address.saveFailed);
+        } finally {
+            savingRef.current = false;
+            setSaving(false);
         }
     };
 
     const handleDelete = async (id: string) => {
-        if (!confirm(current.address.confirmDelete)) return;
+        if (deletingRef.current || !confirm(current.address.confirmDelete)) return;
 
+        deletingRef.current = true;
+        setDeletingId(id);
+        setListError(null);
         try {
-            const response = await apiFetch(`/api/addresses/${id}`, {
-                method: 'DELETE'
+            const response = await apiFetch(`/api/addresses/${encodeURIComponent(id)}`, {
+                method: 'DELETE',
+                auth: 'required',
+                skipGlobalError: true,
             });
             if (response.ok) {
                 // Apply the confirmed deletion even if refreshing the address list fails.
@@ -170,9 +223,16 @@ export function AddressManager({ isOpen, onClose, current, onSelect, onDelete, o
                     setIsFormOpen(false);
                     resetForm();
                 }
+            } else {
+                const err = await response.json().catch(() => null);
+                setListError(extractApiErrorMessage(err?.detail, current.orders.operationFailed));
             }
         } catch (e) {
             console.error('Delete failed', e);
+            setListError(current.orders.networkError);
+        } finally {
+            deletingRef.current = false;
+            setDeletingId(null);
         }
     };
 
@@ -289,16 +349,25 @@ export function AddressManager({ isOpen, onClose, current, onSelect, onDelete, o
                              <span className="text-white/60 text-xs">{current.address.setDefault}</span>
                         </label>
 
+                        {submitError && (
+                            <p role="alert" className="m-0 border border-red-400/30 bg-red-950/30 px-2.5 py-2 text-xs text-red-200">
+                                {submitError}
+                            </p>
+                        )}
+
                         <div className="flex gap-2 justify-end mt-2">
                             <button 
                                 type="button" onClick={() => setIsFormOpen(false)}
-                                className="px-4 py-1 bg-white/5 hover:bg-white/10 text-white/60 border border-white/10 text-xs cursor-pointer"
+                                disabled={saving}
+                                className="px-4 py-1 bg-white/5 hover:bg-white/10 text-white/60 border border-white/10 text-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                  {current.modal.cancel}
                             </button>
                             <button 
                                 type="submit"
-                                className="px-4 py-1 bg-[#3c8527] hover:bg-[#4ea632] text-white border border-black text-xs cursor-pointer"
+                                disabled={saving}
+                                aria-busy={saving}
+                                className="px-4 py-1 bg-[#3c8527] hover:bg-[#4ea632] text-white border border-black text-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                  {current.address.save}
                             </button>
@@ -306,10 +375,16 @@ export function AddressManager({ isOpen, onClose, current, onSelect, onDelete, o
                     </form>
                 ) : (
                     <div className="flex flex-col gap-3 animate-in fade-in duration-200">
+                        {listError && (
+                            <p role="alert" className="m-0 border border-red-400/30 bg-red-950/30 px-2.5 py-2 text-xs text-red-200">
+                                {listError}
+                            </p>
+                        )}
                         <div className="flex justify-between items-center">
                              <span className="text-white/40 text-xs">{current.address.addedCount.replace('{count}', addresses.length.toString())}</span>
                             {addresses.length < 10 && (
                                 <button 
+                                    type="button"
                                     onClick={handleAddClick}
                                     className="px-3 py-1 bg-[#3c8527] hover:bg-[#4ea632] text-white border border-black text-xs cursor-pointer flex items-center gap-1"
                                 >
@@ -343,18 +418,22 @@ export function AddressManager({ isOpen, onClose, current, onSelect, onDelete, o
                                                     <span className="px-1 bg-green-500/20 text-green-500 text-[8px] border border-green-500/30">DEFAULT</span>
                                                 )}
                                             </span>
-                                            <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <div className="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
                                                 <button 
+                                                    type="button"
                                                     aria-label={current.address.editAddress}
+                                                    disabled={deletingId === addr.id}
                                                     onClick={(e) => { e.stopPropagation(); handleEditClick(addr); }}
-                                                    className="text-white/40 hover:text-white cursor-pointer"
+                                                    className="text-white/40 hover:text-white cursor-pointer disabled:opacity-50"
                                                 >
                                                     <Icon icon="pixelarticons:edit" className="text-sm" />
                                                 </button>
                                                 <button 
+                                                    type="button"
                                                     aria-label={current.address.deleteAddress}
-                                                    onClick={(e) => { e.stopPropagation(); handleDelete(addr.id); }}
-                                                    className="text-white/40 hover:text-red-500 cursor-pointer"
+                                                    disabled={deletingId === addr.id}
+                                                    onClick={(e) => { e.stopPropagation(); void handleDelete(addr.id); }}
+                                                    className="text-white/40 hover:text-red-500 cursor-pointer disabled:opacity-50"
                                                 >
                                                     <Icon icon="pixelarticons:trash" className="text-sm" />
                                                 </button>

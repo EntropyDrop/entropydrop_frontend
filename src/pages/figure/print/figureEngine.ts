@@ -54,6 +54,26 @@ function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
     return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG export failed')), 'image/png'))
 }
 
+async function yieldToPage(signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted()
+    if (typeof MessageChannel !== 'undefined') {
+        await new Promise<void>(resolve => {
+            const channel = new MessageChannel()
+            channel.port1.onmessage = () => {
+                channel.port1.close()
+                channel.port2.close()
+                resolve()
+            }
+            channel.port2.postMessage(null)
+        })
+    } else if (typeof setTimeout === 'function') {
+        await new Promise<void>(resolve => setTimeout(resolve, 0))
+    } else {
+        await Promise.resolve()
+    }
+    signal?.throwIfAborted()
+}
+
 // Serialize builds across route changes as both WASM and the guide renderer are shared.
 let queue: Promise<unknown> = Promise.resolve()
 export function generateFigure(source: HTMLImageElement, signal: AbortSignal, onProgress: (progress: number) => void, info?: StickerInfo, options?: { fullRes?: boolean; modelType?: PrintModelType; generateStickers?: boolean }): Promise<FigureOutput> {
@@ -72,10 +92,10 @@ export function generateFigure(source: HTMLImageElement, signal: AbortSignal, on
             const isFull = !!options?.fullRes
             const model = await buildFigure(Float32Array.from(skin.data, channel => channel / 255), skin.width, {
                 parts: Object.fromEntries(PRINT_PARTS.map(id => [id, true])),
-                decor: true, cuteMode, modelScale, isAlex: skin.isSlim, fillTransparentBase: false, assemblySettings,
+                decor: true, cuteMode, modelScale, isAlex: skin.isSlim, fillTransparentBase: false, assemblySettings, signal,
             }, (_message, done, total) => { if (!signal.aborted) onProgress(Math.round(done / total * (isFull ? 65 : 75))) })
             parts = model.results
-            signal.throwIfAborted()
+            await yieldToPage(signal)
 
             if (options?.generateStickers === false) {
                 onProgress(100)
@@ -88,12 +108,13 @@ export function generateFigure(source: HTMLImageElement, signal: AbortSignal, on
             })
             const page = pages[0]
             try {
-                signal.throwIfAborted()
+                await yieldToPage(signal)
                 let cutterUrl = ''
                 if (isFull) {
                     const svg = generatePageCutterSVG(page, { includeBackground: false })
                     cutterUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
                     urls.push(cutterUrl)
+                    await yieldToPage(signal)
                 }
                 if (info) drawStickerInfo(page.pageCanvas, page.infoArea, info)
                 const png = await canvasBlob(page.pageCanvas)
@@ -155,11 +176,13 @@ export function generateFullFigureAssets(output: FigureOutput, signal: AbortSign
             })
             const page = pages[0]
             try {
-                signal.throwIfAborted()
+                await yieldToPage(signal)
                 onProgress(75)
                 const svg = generatePageCutterSVG(page, { includeBackground: false })
+                await yieldToPage(signal)
                 if (output.info) drawStickerInfo(page.pageCanvas, page.infoArea, output.info)
                 onProgress(90)
+                await yieldToPage(signal)
                 const png = await canvasBlob(page.pageCanvas)
                 signal.throwIfAborted()
                 const stickerUrl = URL.createObjectURL(png)

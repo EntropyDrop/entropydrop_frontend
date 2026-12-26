@@ -97,13 +97,22 @@ test('Cute overlay cutouts and partial alpha compose over the base without doubl
     assert.ok(withOverlay.filter(p => p[2]).every(p => p[2] === 128), 'a shared diagonal must not blend the same face twice');
 });
 
-test('legacy Cute skins reuse mirrored limbs, and HD textures preserve the same preview pixels', () => {
+test('legacy Cute skins reuse per-face mirrored limbs, and HD textures preserve the same preview pixels', () => {
     const legacy = fixture(false, true);
     const modern = new PixelCanvas(64, 64); modern.data.set(legacy.data);
     for (const [sx, sy, dx, dy] of [[40, 16, 32, 48], [0, 16, 16, 48]]) {
-        for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-            const from = ((sy + y) * 64 + sx + 15 - x) * 4;
-            modern.data.set(legacy.data.slice(from, from + 4), ((dy + y) * 64 + dx + x) * 4);
+        for (const [ox, oy, w, h, tx, ty] of [
+            [4, 0, 4, 4, 4, 0],
+            [8, 0, 4, 4, 8, 0],
+            [4, 4, 4, 12, 4, 4],
+            [12, 4, 4, 12, 12, 4],
+            [0, 4, 4, 12, 8, 4],
+            [8, 4, 4, 12, 0, 4],
+        ]) {
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+                const from = ((sy + oy + y) * 64 + sx + ox + (w - 1 - x)) * 4;
+                modern.data.set(legacy.data.slice(from, from + 4), ((dy + ty + y) * 64 + dx + tx + x) * 4);
+            }
         }
     }
     assert.deepEqual(render(legacy).data, render(modern).data);

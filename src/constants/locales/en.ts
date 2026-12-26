@@ -458,6 +458,7 @@ export default {
         videos: 'Videos'
     },
     figureForum: {
+        replyLimit: 'This thread has reached the reply limit. Start a new comment instead.',
         title: '3D Figure Forum',
         subtitle: 'Share, discuss, and showcase 3D printed pixel-style figures.',
         publishPost: 'Publish Post',
@@ -1774,7 +1775,8 @@ Email: support@entropydrop.com`
         "retry": "Retry",
         "manage": "Manage connected agents and keys",
         "back": "Back to Space",
-        "manual": "Enter the pairing code shown by your agent."
+        "manual": "Enter the pairing code shown by your agent.",
+        "changeCode": "Change code"
 },
     space_api_keys: {
         "title": "Space API Keys",

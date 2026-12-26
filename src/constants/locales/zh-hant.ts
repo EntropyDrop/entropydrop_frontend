@@ -458,6 +458,7 @@ export default {
         videos: '影片'
     },
     figureForum: {
+        replyLimit: '已達回覆層級上限，請在貼文下另發留言。',
         title: '3D 列印公仔論壇',
         subtitle: '在這裡分享、交流、展示你的像素級 3D 列印公仔創作。',
         publishPost: '發布貼文',
@@ -1774,7 +1775,8 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
         "retry": "重試",
         "manage": "管理已連接的 Agent 與金鑰",
         "back": "返回 Space",
-        "manual": "輸入 Agent 提供的配對碼。"
+        "manual": "輸入 Agent 提供的配對碼。",
+        "changeCode": "更換配對碼"
 },
     space_api_keys: {
         "title": "Space API Keys",

@@ -8,7 +8,8 @@ import { isSpaceTokenValid } from '../utils/spaceLogin'
 import { getGoogleSignInLocale, getIntlLocale, type LangData } from '../constants/lang'
 
 const base = '/space/api/v2/agent-authorizations'
-const button = 'inline-flex items-center justify-center border border-white/20 px-5 py-2.5 text-sm hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors'
+const button = 'inline-flex items-center justify-center border border-white/20 px-5 py-2.5 text-sm hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer'
+class AuthorizeUserError extends Error {}
 type Grant = {
     name: string
     status: 'pending' | 'approved' | 'claimed' | 'denied'
@@ -37,8 +38,8 @@ export function SpaceAuthorizePage({ current }: { current: LangData }) {
                 method: 'POST', body: JSON.stringify({ token: credential }), skipGlobalError: true,
             })
             if (!response.ok) throw new Error('Login failed')
-            const data = await response.json()
-            if (!isSpaceTokenValid(data.access_token)) throw new Error('Invalid login response')
+            const data = await response.json().catch(() => null)
+            if (!isSpaceTokenValid(data?.access_token)) throw new Error('Invalid login response')
             localStorage.setItem('token', data.access_token)
             window.dispatchEvent(new Event('auth-token-updated'))
         } catch { setLoginError(text.loginFailed) }
@@ -64,9 +65,21 @@ export function SpaceAuthorizePage({ current }: { current: LangData }) {
             <p className="m-0 text-xs text-white/50">{text.manual}</p>
             <button type="submit" className={button}>{text.review}</button>
         </form>}
-        {code && <div className="border border-green-400/30 bg-green-950/20 p-5 text-center">
-            <div className="mb-2 text-xs text-green-300">{text.codeLabel}</div>
+        {code && <div className="border border-green-400/30 bg-green-950/20 p-5 text-center flex flex-col items-center gap-2">
+            <div className="text-xs text-green-300">{text.codeLabel}</div>
             <code className="text-xl sm:text-2xl tracking-widest break-all">{code}</code>
+            {!suppliedCode && manualCode && (
+                <button
+                    type="button"
+                    onClick={() => {
+                        setEnteredCode(manualCode)
+                        setManualCode('')
+                    }}
+                    className={`${button} mt-1 text-xs`}
+                >
+                    {text.changeCode}
+                </button>
+            )}
         </div>}
         {!session ? <section className="flex flex-col items-center gap-4 border border-white/15 p-6">
             <h2 className="m-0 text-lg">{text.signIn}</h2>
@@ -95,12 +108,12 @@ function Consent({ code, current }: { code: string; current: LangData }) {
         return () => window.clearInterval(timer)
     }, [])
 
-    const failureText = (status: number, body: { detail?: { code?: string }; error?: string }) => {
-        const code = body.detail?.code || body.error
+    const failureText = (status: number, body: { detail?: { code?: string }; error?: string } | null) => {
+        const detailCode = body?.detail?.code || body?.error
         if (status === 410) return text.expired
-        if (code === 'AGENT_AUTHORIZATION_ACCOUNT_MISMATCH') return text.mismatch
+        if (detailCode === 'AGENT_AUTHORIZATION_ACCOUNT_MISMATCH') return text.mismatch
         if (status === 401 || status === 403) return text.signInHelp
-        if (code === 'authorization_already_decided') return text.decided
+        if (detailCode === 'authorization_already_decided') return text.decided
         return text.failed
     }
 
@@ -113,16 +126,18 @@ function Consent({ code, current }: { code: string; current: LangData }) {
             try {
                 const response = await apiFetch(`${base}/inspect`, {
                     method: 'POST', body: JSON.stringify({ user_code: code }),
-                    signal: controller.signal, skipGlobalError: true,
+                    auth: 'required', signal: controller.signal, skipGlobalError: true,
                 })
-                const body = await response.json()
-                if (!response.ok) throw new Error(failureText(response.status, body))
-                if (!['pending', 'approved', 'claimed', 'denied'].includes(body.status)
+                const body = await response.json().catch(() => null)
+                if (!response.ok) throw new AuthorizeUserError(failureText(response.status, body))
+                if (!body || !['pending', 'approved', 'claimed', 'denied'].includes(body.status)
                     || typeof body.name !== 'string' || typeof body.account?.email !== 'string'
-                    || !Number.isFinite(Date.parse(body.expires_at))) throw new Error(text.failed)
+                    || !Number.isFinite(Date.parse(body.expires_at))) throw new AuthorizeUserError(text.failed)
                 if (!controller.signal.aborted) setGrant(body)
             } catch (failure) {
-                if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : text.failed)
+                if (!controller.signal.aborted) {
+                    setError(failure instanceof AuthorizeUserError ? failure.message : text.failed)
+                }
             } finally { if (!controller.signal.aborted) setLoading(false) }
         })()
         return () => controller.abort()
@@ -137,14 +152,15 @@ function Consent({ code, current }: { code: string; current: LangData }) {
         setError('')
         try {
             const response = await apiFetch(`${base}/decision`, {
-                method: 'POST', body: JSON.stringify({ user_code: code, approve }), skipGlobalError: true,
+                method: 'POST', body: JSON.stringify({ user_code: code, approve }),
+                auth: 'required', skipGlobalError: true,
             })
-            const body = await response.json()
-            if (!response.ok) throw new Error(failureText(response.status, body))
-            if (!['approved', 'claimed', 'denied'].includes(body.status)) throw new Error(text.failed)
+            const body = await response.json().catch(() => null)
+            if (!response.ok) throw new AuthorizeUserError(failureText(response.status, body))
+            if (!body || !['approved', 'claimed', 'denied'].includes(body.status)) throw new AuthorizeUserError(text.failed)
             setGrant(previous => previous && { ...previous, status: body.status })
         } catch (failure) {
-            setError(failure instanceof Error ? failure.message : text.failed)
+            setError(failure instanceof AuthorizeUserError ? failure.message : text.failed)
             setGrant(null)
         } finally { setBusy(false) }
     }

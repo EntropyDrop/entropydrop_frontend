@@ -1,3 +1,5 @@
+import { upgradeSkinPixelsTo64 } from './skin64'
+
 export type SkinFaceName = 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom'
 export type SkinPartId = 'head' | 'body' | 'rightArm' | 'leftArm' | 'rightLeg' | 'leftLeg'
 export type SymmetryScope = 'head' | 'full'
@@ -227,12 +229,7 @@ export function normalizeSkin64(
     width = 64,
     height = 64,
 ): Uint8ClampedArray {
-    if (width !== 64 || (height !== 64 && height !== 32)) {
-        throw new Error(`Unsupported skin dimensions: ${width}x${height}`)
-    }
-    const out = new Uint8ClampedArray(64 * 64 * 4)
-    out.set(pixels.subarray(0, 64 * height * 4))
-    return out
+    return upgradeSkinPixelsTo64(pixels, width, height)
 }
 
 export function detectSlimFromPixels(pixels: Uint8ClampedArray, alphaCutoff = DEFAULT_ALPHA_CUTOFF): boolean {

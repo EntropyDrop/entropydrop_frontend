@@ -18,6 +18,14 @@ export function FigureDiscountSettings({ current }: { current: LangData }) {
     const [needsRefresh, setNeedsRefresh] = useState(false)
     const request = useRef<AbortController | null>(null)
     const inFlight = useRef(false)
+    const mounted = useRef(true)
+    useEffect(() => {
+        mounted.current = true
+        return () => {
+            mounted.current = false
+            request.current?.abort()
+        }
+    }, [])
     useEffect(() => {
         const controller = new AbortController()
         const session = getAuthSessionKey()
@@ -31,7 +39,7 @@ export function FigureDiscountSettings({ current }: { current: LangData }) {
                 if (!controller.signal.aborted && session === getAuthSessionKey()) setError(error instanceof Error ? error.message : t.loadFailed)
             }
         })()
-        return () => { controller.abort(); request.current?.abort() }
+        return () => controller.abort()
     }, [reload, t, current.figureManagement.restricted])
     const valid = /^\d+(\.\d{1,2})?$/.test(percent) && Number(percent) >= 0 && Number(percent) <= 99
     const dirty = !!saved && Math.round(Number(percent) * 100) !== saved.discount_bps
@@ -52,7 +60,11 @@ export function FigureDiscountSettings({ current }: { current: LangData }) {
         } catch (error) {
             if (!controller.signal.aborted && session === getAuthSessionKey()) { setError(error instanceof Error ? error.message : t.saveFailed); setNeedsRefresh(true) }
         } finally {
-            if (!controller.signal.aborted && session === getAuthSessionKey()) { inFlight.current = false; setBusy(false) }
+            if (request.current === controller) {
+                request.current = null
+                inFlight.current = false
+                if (mounted.current && session === getAuthSessionKey()) setBusy(false)
+            }
         }
     }
     return <form onSubmit={event => { event.preventDefault(); void save() }} className="space-y-4 border border-white/10 bg-black/15 p-4 sm:p-5">

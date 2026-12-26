@@ -10,6 +10,8 @@ export interface FigureOrderProgress {
 }
 
 function figureOrderStatus(current: LangData, order: FigureOrderProgress) {
+    if (order.status === 'partially_refunded') return current.orders.partiallyRefunded
+    if (order.status === 'disputed') return current.orders.statuses.disputed
     const key = order.status === 'paid' ? (order.figure_review_status === 'approved' ? order.goods_status || 'preparing' : 'awaiting_review') : order.status
     const labels: Record<string, string> = current.figureManagement.statuses
     return labels[key] || key

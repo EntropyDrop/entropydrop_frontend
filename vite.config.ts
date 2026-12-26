@@ -1,5 +1,4 @@
-import { readFile, stat } from 'node:fs/promises'
-import path from 'node:path'
+import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -9,23 +8,7 @@ import { devTutorialLevel } from '../entropydrop_space/client/tools/dev-tutorial
 
 const spaceClientRoot = fileURLToPath(new URL('../entropydrop_space/client', import.meta.url))
 const spaceIndexPath = fileURLToPath(new URL('../entropydrop_space/client/index.html', import.meta.url))
-const spaceOfflineDistRoot = fileURLToPath(new URL('../entropydrop_space/dist/offline', import.meta.url))
-
-const OFFLINE_MIME_TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.webmanifest': 'application/manifest+json; charset=utf-8',
-  '.wasm': 'application/wasm',
-  '.png': 'image/png',
-  '.webp': 'image/webp',
-  '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2',
-  '.woff': 'font/woff',
-}
+const spaceManifestPath = fileURLToPath(new URL('../entropydrop_space/client/public/manifest.webmanifest', import.meta.url))
 
 function validateAnalyticsBuild(): Plugin {
   return {
@@ -79,51 +62,39 @@ function spaceDevMount(): Plugin {
           return
         }
 
-        if (url.pathname.startsWith('/space/offline/')) {
-          const relativePath = decodeURIComponent(url.pathname.slice('/space/offline/'.length)) || 'index.html'
-          const filePath = path.resolve(spaceOfflineDistRoot, relativePath)
-          const normalizedRoot = spaceOfflineDistRoot.endsWith(path.sep) ? spaceOfflineDistRoot : `${spaceOfflineDistRoot}${path.sep}`
-          if (filePath !== spaceOfflineDistRoot && !filePath.startsWith(normalizedRoot)) {
-            response.statusCode = 403
-            response.end('Forbidden')
-            return
-          }
+        if (url.pathname === '/space/offline/manifest.webmanifest' || url.pathname === '/space/app/manifest.webmanifest') {
           try {
-            const info = await stat(filePath)
-            if (!info.isFile()) {
-              response.statusCode = 404
-              response.end('Not found')
-              return
-            }
-            const ext = path.extname(filePath).toLowerCase()
             response.statusCode = 200
-            response.setHeader('Content-Type', OFFLINE_MIME_TYPES[ext] || 'application/octet-stream')
-            response.end(await readFile(filePath))
-          } catch {
-            response.statusCode = 404
-            response.setHeader('Content-Type', 'text/plain; charset=utf-8')
-            response.end('Offline Space bundle not built yet. Run: npm run build:space-offline')
+            response.setHeader('Content-Type', 'application/manifest+json; charset=utf-8')
+            response.end(await readFile(spaceManifestPath))
+          } catch (error) {
+            next(error as Error)
           }
           return
         }
 
-        if (url.pathname !== '/space/app' && url.pathname !== '/space/app/' && url.pathname !== '/space/app/index.html') {
+        const isOfflineEntry = url.pathname === '/space/offline/' || url.pathname === '/space/offline/index.html'
+        const isAppEntry = url.pathname === '/space/app' || url.pathname === '/space/app/' || url.pathname === '/space/app/index.html'
+        if (!isOfflineEntry && !isAppEntry) {
           next()
           return
         }
 
-        const skyweaveAlias = url.searchParams.get('world') === 'skyweaver'
-        if (skyweaveAlias) url.searchParams.set('world', 'skyweave')
+        if (isAppEntry) {
+          const skyweaveAlias = url.searchParams.get('world') === 'skyweaver'
+          if (skyweaveAlias) url.searchParams.set('world', 'skyweave')
 
-        if (url.pathname === '/space/app' || skyweaveAlias) {
-          response.statusCode = 307
-          response.setHeader('Location', `/space/app/${url.search}`)
-          response.end()
-          return
+          if (url.pathname === '/space/app' || skyweaveAlias) {
+            response.statusCode = 307
+            response.setHeader('Location', `/space/app/${url.search}`)
+            response.end()
+            return
+          }
         }
 
         try {
-          const source = await readFile(spaceIndexPath, 'utf8')
+          let source = await readFile(spaceIndexPath, 'utf8')
+          if (isOfflineEntry) source = source.replace('Preparing Space…', 'Preparing your offline world…')
           // Resolve Space's entry assets against its source tree, not the main site's.
           const mountedSource = source.replace(
             /(<(?:script|link)\b[^>]*?\s(?:src|href)=["'])\/src\//g,

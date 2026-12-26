@@ -458,6 +458,7 @@ export default {
         videos: '動画'
     },
     figureForum: {
+        replyLimit: '返信の階層が上限に達しました。新しいコメントを投稿してください。',
         title: '3D フィギュアフォーラム',
         subtitle: '3Dプリントしたピクセル風フィギュアを共有・議論・披露しましょう。',
         publishPost: '投稿を公開',
@@ -1774,7 +1775,8 @@ Space API キーは現在のページセッション内にのみ保持され、l
         "retry": "再試行",
         "manage": "接続済みエージェントとキーを管理",
         "back": "Space に戻る",
-        "manual": "エージェントに表示されたペアリングコードを入力してください。"
+        "manual": "エージェントに表示されたペアリングコードを入力してください。",
+        "changeCode": "コードを変更"
     },
     space_api_keys: {
         "title": "Space API キー",

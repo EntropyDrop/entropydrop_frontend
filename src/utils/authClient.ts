@@ -7,6 +7,20 @@ const originalFetch: typeof fetch = (...args) => fetch(...args);
 interface RefreshResult { token: string | null; terminal: boolean }
 let isAlerting = false;
 let refreshInFlight: Promise<RefreshResult> | null = null;
+export function decodeSessionKeyFromToken(token: string | null): string | null {
+    if (!token) return null;
+    try {
+        const parts = token.split('.');
+        if (parts.length < 2 || !parts[1]) return token;
+        const normalized = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+        const payload = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=')));
+        if (typeof payload?.sub === 'string') return payload.sub;
+    } catch {
+        // Older opaque tokens fall back to their raw value.
+    }
+    return token;
+}
+
 function jwtExpiresAt(token: string): number | null {
     try {
         const segment = token.split('.')[1];
@@ -76,18 +90,22 @@ async function restoreAuthSession(): Promise<void> {
     }
 }
 
-export async function revokeAuthSession(): Promise<void> {
+export async function revokeAuthSession(timeoutMs = 5000): Promise<void> {
     const expectedSession = getAuthSessionKey();
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
     try {
         await originalFetch(`${API_BASE_URL.replace(/\/+$/, '')}/api/auth/logout`, {
             method: 'POST',
             headers: { Accept: 'application/json' },
             credentials: 'include',
-            cache: 'no-store'
+            cache: 'no-store',
+            signal: controller.signal
         });
     } catch {
-        // Local logout must still complete if the backend is temporarily unavailable.
+        // Local logout must still complete if the backend is temporarily unavailable or times out.
     } finally {
+        window.clearTimeout(timeout);
         if (expectedSession === getAuthSessionKey()) {
             removeLocal('token');
             window.dispatchEvent(new Event('auth-token-updated'));
