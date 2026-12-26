@@ -1,0 +1,188 @@
+import * as THREE from 'three';
+import { ANIMATION_OPTIONS, buildCatAnimations, createFloorProbe } from './animations.js';
+
+const snapshot = node => ({
+  position: node.position.clone(), quaternion: node.quaternion.clone(), scale: node.scale.clone(),
+});
+
+function copyPose(node, pose) {
+  node.position.copy(pose.position);
+  node.quaternion.copy(pose.quaternion);
+  node.scale.copy(pose.scale);
+}
+
+// Baked clips have safe endpoints, but a leg folding forward after a backward tuck
+// swings through vertical. Retract *that limb* at the shoulder, not the whole cat.
+function createSupportSolver(model) {
+  const body = model.getObjectByName('BodyRig');
+  const length = model.userData.rigMeta.legHeight;
+  const branches = ['LegFL', 'LegFR', 'LegBL', 'LegBR', 'HeadRig', 'TailRig'].map(name => {
+    const joint = model.getObjectByName(name);
+    return { joint, probe: createFloorProbe(model, joint), leg: name.startsWith('Leg') };
+  });
+  const floor = createFloorProbe(model);
+  const up = new THREE.Vector3();
+  const inv = new THREE.Quaternion();
+
+  return (reaching) => {
+    model.updateWorldMatrix(true,true);
+    up.set(0,1,0).applyQuaternion(inv.copy(body.quaternion).invert());
+    for (const { joint, probe, leg } of branches) {
+      let depth = -probe(false);
+      if (depth <= 0) continue;
+      if (leg && depth > .36 && !(reaching && joint.name === 'LegFL')) {
+        // Fold through the belly, leaving the wrist and elbow attached. The
+        // compression is temporary and is never fed back into the source clip.
+        joint.scale.y *= Math.max(.32, 1 - (depth-.36) / Math.max(1,length));
+        joint.updateWorldMatrix(false,true);
+        depth = -probe(false);
+      }
+      if (depth > 0) joint.position.addScaledVector(up, depth);
+    }
+    const lift = Math.max(0,-floor());
+    body.position.y += lift;
+    return lift;
+  };
+}
+
+// Sample only the mixer's private rig, before the first frame is shown.
+// Per-part bounds let a fixed camera include every ear and tail position
+// without the empty corners of a single box around the entire cat.
+function washBounds(target, mixer, action) {
+  const meshes = [];
+  target.traverse(part => {
+    if (!part.isMesh) return;
+    if (!part.geometry.boundingBox) part.geometry.computeBoundingBox();
+    meshes.push(part);
+  });
+  const boxes = meshes.map(() => new THREE.Box3());
+  const box = new THREE.Box3();
+  const duration = action.getClip().duration;
+  for (let i=0; i<48; i++) {
+    action.time = duration*i/48;
+    mixer.update(0);
+    target.updateMatrixWorld(true);
+    meshes.forEach((mesh,j) => boxes[j].union(box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld)));
+  }
+  return { boxes, weight:0 };
+}
+
+// The mixer owns an unmodified target rig. The displayed pose may be corrected
+// or interrupted at any frame without baking offsets into future actions.
+export function createCatPlayer(model) {
+  const cache = new Map();
+  const head = model.getObjectByName('HeadRig');
+  const short = THREE.MathUtils.smoothstep(3.45-model.userData.rigMeta.legHeight,0,2.25);
+  const parts = [];
+  let target, mixer, action, solve, unroll, wash;
+  let initialFraming = 0;
+  let active = 'none', elapsed = 0, duration = 0, reaching = false;
+  function prepare() {
+    target = model.clone();
+    mixer = new THREE.AnimationMixer(target);
+    solve = createSupportSolver(model);
+    model.traverse(node => {
+      if (!node.userData.restPos) return;
+      parts.push({ node, end: target.getObjectByName(node.name), rest: snapshot(node), start: snapshot(node) });
+    });
+  }
+
+  function update(dt) {
+    if (!action) return 0;
+    if (unroll) {
+      // Follow the baked contact arc onto the flank before cross-fading.
+      // A straight interpolation from upside down cuts through the floor.
+      const u = (unroll.elapsed += dt) / unroll.duration;
+      action.time = THREE.MathUtils.lerp(unroll.from,unroll.to,THREE.MathUtils.smoothstep(u,0,1));
+      mixer.update(0);
+      for (const { node, end } of parts) copyPose(node,end);
+      if (u >= 1) {
+        const { name, time } = unroll;
+        unroll = null;
+        startClip(name,false,time);
+      }
+      return 0;
+    }
+    // Finish lifting the forepaw before the head starts to rub against it.
+    const pause = active === 'groom' ? Math.max(0,duration-elapsed) : 0;
+    mixer.update(Math.max(0,dt-pause));
+    elapsed += dt;
+    const t = duration ? THREE.MathUtils.smoothstep(elapsed,0,duration) : 1;
+    if (wash) wash.weight = THREE.MathUtils.lerp(initialFraming,active === 'groom' ? 1 : 0,t);
+    for (const { node, end, start } of parts) {
+      if (t >= 1) {
+        copyPose(node,end);
+        continue;
+      }
+      const blend = active === 'sleep' && node.name === 'Eyelids' ? Math.min(1,t*2) : t;
+      node.position.lerpVectors(start.position,end.position,blend);
+      node.quaternion.slerpQuaternions(start.quaternion,end.quaternion,blend);
+      node.scale.lerpVectors(start.scale,end.scale,blend);
+    }
+    if (reaching && t < 1) {
+      const arch = 4*t*(1-t);
+      head.position.y += short*.97*arch;
+      head.position.x -= .19*arch;
+      head.position.z -= .24*arch;
+    }
+    if (t < 1) return solve(reaching);
+    return 0;
+  }
+
+  function play(name, { immediate = false, time = 0 } = {}) {
+    if (!ANIMATION_OPTIONS.some(([id]) => id === name)) name = 'none';
+    if (active === name && !unroll && !immediate) return;
+    unroll = null;
+    if (active === 'roll' && name !== 'roll' && name !== 'none' && !immediate && elapsed >= duration) {
+      const length = action.getClip().duration;
+      const phase = action.time / length;
+      if (phase > .26 && phase < .76) {
+        const to = (phase < .5 ? .26 : .76)*length;
+        unroll = { from:action.time, to, elapsed:0, name, time,
+          duration:Math.min(.36,.09+Math.abs(to-action.time)*.4) };
+        return;
+      }
+    }
+    startClip(name,immediate,time);
+  }
+
+  function startClip(name, immediate, time) {
+    if (!target) prepare();
+    mixer.stopAllAction();
+    action = null;
+    for (const { node, end, start, rest } of parts) {
+      copyPose(start,node);
+      copyPose(end,rest);
+      if (name === 'none') copyPose(node,rest);
+    }
+    initialFraming = wash?.weight ?? 0;
+    elapsed = 0;
+    // Allow a little longer to unroll the wrist from under the chest before
+    // reaching the cheek. Direct cuts to static still restore the exact rig.
+    reaching = active === 'groom' || name === 'groom';
+    const liftTime = .41 + .025*model.userData.rigMeta.legHeight;
+    duration = immediate ? 0 : reaching ? liftTime : active === 'none' ? .16 : .22;
+    active = name;
+    if (name === 'none') {
+      if (wash) wash.weight = 0;
+      return;
+    }
+    if (!cache.has(name)) cache.set(name,buildCatAnimations(target,name)[name]);
+    const clip = cache.get(name);
+    action = mixer.clipAction(clip).reset().play();
+    if (name === 'groom') wash ??= washBounds(target,mixer,action);
+    action.time = time % clip.duration;
+    update(0);
+  }
+
+  function dispose() {
+    mixer?.stopAllAction();
+    if (target) mixer.uncacheRoot(target);
+    cache.clear();
+  }
+  return {
+    play, update, dispose,
+    get framing() { return wash?.weight ? wash : null; },
+    get time() { return action?.time ?? 0; },
+  };
+}

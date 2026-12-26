@@ -1,0 +1,744 @@
+import * as THREE from 'three';
+
+export const EXPRESSION_OPTIONS = [
+  ['auto', '自动', 'expr-auto'],
+  ['normal', '默认', 'expr-normal'],
+  ['happy', '开心', 'expr-happy'],
+  ['grin', '眯眯笑', 'expr-grin'],
+  ['sparkle', '星星眼', 'expr-sparkle'],
+  ['love', '爱心眼', 'expr-love'],
+  ['wink', '眨眼杀', 'expr-wink'],
+  ['teary', '委屈汪汪', 'expr-teary'],
+  ['angry', '炸毛生气', 'expr-angry'],
+  ['dizzy', '晕晕', 'expr-dizzy'],
+  ['shy', '害羞脸红', 'expr-shy'],
+  ['surprised', '惊讶', 'expr-surprised'],
+  ['sleepy', '困倦', 'expr-sleepy'],
+  ['smug', '傲娇半眯', 'expr-smug'],
+];
+
+const VALID_MODES = new Set(EXPRESSION_OPTIONS.map(([id]) => id));
+
+const DOG_AUTO_MAP = {
+  happy: 'happy',
+  belly: 'happy',
+  pant: 'happy',
+  beg: 'teary',
+  shake: 'wink',
+  bow: 'sparkle',
+  dig: 'sparkle',
+  eat: 'grin',
+  scratch: 'grin',
+  shakeoff: 'grin',
+  sneeze: 'grin',
+  bark: 'angry',
+  guilty: 'shy',
+  playdead: 'dizzy',
+  spin: 'dizzy',
+  tilt: 'surprised',
+  sniff: 'surprised',
+  grab: 'surprised',
+  sleep: 'sleepy',
+  howl: 'sleepy',
+  walk: 'normal',
+  run: 'normal',
+  sit: 'normal',
+  roll: 'normal',
+  none: 'normal',
+};
+
+const CAT_AUTO_MAP = {
+  knead: 'happy',
+  groom: 'normal',
+  stretch: 'smug',
+  listen: 'normal',
+  bat: 'sparkle',
+  yawn: 'normal',
+  roll: 'happy',
+  stalk: 'normal',
+  happy: 'love',
+  sleep: 'sleepy',
+  loaf: 'sleepy',
+  sit: 'smug',
+  idle: 'normal',
+  walk: 'normal',
+  run: 'normal',
+  none: 'normal',
+};
+
+const BLUSH_EXPRESSIONS = new Set(['happy', 'grin', 'love', 'wink', 'shy', 'teary']);
+
+export function resolveAutoExpression(petKind, animName, context = {}) {
+  const kind = petKind === 'cat' ? 'cat' : 'dog';
+  const anim = typeof animName === 'string' ? animName : 'none';
+  if (kind === 'cat') {
+    return Object.hasOwn(CAT_AUTO_MAP, anim) ? CAT_AUTO_MAP[anim] : 'normal';
+  }
+  if (anim === 'idle') {
+    const rub = Number(context?.rub ?? 0);
+    if (rub > 0.65) return 'love';
+    if (context?.nuzzle || rub > 0.25) return 'happy';
+    return 'normal';
+  }
+  return Object.hasOwn(DOG_AUTO_MAP, anim) ? DOG_AUTO_MAP[anim] : 'normal';
+}
+
+// ---------- Color Utilities ----------
+
+function clampByte(v) {
+  return Math.max(0, Math.min(255, Math.round(v)));
+}
+
+function parseColor(value, fallback = [180, 140, 100]) {
+  if (Array.isArray(value) && value.length >= 3) {
+    return [clampByte(value[0]), clampByte(value[1]), clampByte(value[2])];
+  }
+  if (typeof value !== 'string') return [...fallback];
+  const s = value.trim();
+  if (s.startsWith('#')) {
+    const hex = s.slice(1);
+    if (hex.length === 6) {
+      return [
+        Number.parseInt(hex.slice(0, 2), 16) || 0,
+        Number.parseInt(hex.slice(2, 4), 16) || 0,
+        Number.parseInt(hex.slice(4, 6), 16) || 0,
+      ];
+    }
+    if (hex.length === 3) {
+      return [
+        Number.parseInt(hex[0] + hex[0], 16) || 0,
+        Number.parseInt(hex[1] + hex[1], 16) || 0,
+        Number.parseInt(hex[2] + hex[2], 16) || 0,
+      ];
+    }
+  }
+  const nums = s.match(/\d+(\.\d+)?/g);
+  if (nums && nums.length >= 3) {
+    return [clampByte(Number(nums[0])), clampByte(Number(nums[1])), clampByte(Number(nums[2]))];
+  }
+  return [...fallback];
+}
+
+function rgbLuminance([r, g, b]) {
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+function mixRgb(a, b, t) {
+  return [
+    clampByte(a[0] + (b[0] - a[0]) * t),
+    clampByte(a[1] + (b[1] - a[1]) * t),
+    clampByte(a[2] + (b[2] - a[2]) * t),
+  ];
+}
+
+function averageRgb(...colors) {
+  const valid = colors.filter(Boolean);
+  if (!valid.length) return [180, 140, 100];
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  for (const c of valid) {
+    r += c[0];
+    g += c[1];
+    b += c[2];
+  }
+  return [clampByte(r / valid.length), clampByte(g / valid.length), clampByte(b / valid.length)];
+}
+
+function createCanvasElement(width, height) {
+  if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    return canvas;
+  }
+  const pixels = [];
+  const ctx = {
+    fillStyle: '',
+    clearRect() {
+      pixels.length = 0;
+    },
+    fillRect(x, y, w, h) {
+      for (let j = y; j < y + h; ++j)
+        for (let i = x; i < x + w; ++i) (pixels[j] ??= [])[i] = this.fillStyle;
+    },
+  };
+  return { width, height, pixels, getContext: () => ctx };
+}
+
+// ---------- Live Head Pixel & Palette Sampling ----------
+
+function readHeadFrontGrid(head) {
+  const image = head?.material?.map?.image;
+  const params = head?.geometry?.parameters;
+  if (!image || !params) return null;
+  const { width, height, depth } = params;
+  const left = Math.max(width, depth) + 3;
+  const top = Math.max(height, depth) + 3;
+
+  // Browser real 2D canvas path
+  try {
+    const ctx = typeof image.getContext === 'function' ? image.getContext('2d') : null;
+    if (ctx && typeof ctx.getImageData === 'function') {
+      const img = ctx.getImageData(left, top, width, height).data;
+      const grid = [];
+      for (let y = 0; y < height; y++) {
+        const row = [];
+        for (let x = 0; x < width; x++) {
+          const i = (y * width + x) * 4;
+          row.push([img[i], img[i + 1], img[i + 2]]);
+        }
+        grid.push(row);
+      }
+      return grid;
+    }
+  } catch {
+    // Fall back cleanly if canvas is unavailable or tainted.
+  }
+
+  // Node unit-test mock canvas path (records canvas.pixels[py][px])
+  if (Array.isArray(image.pixels)) {
+    const grid = [];
+    for (let y = 0; y < height; y++) {
+      const srcRow = image.pixels[top + y];
+      if (!Array.isArray(srcRow)) return null;
+      const row = [];
+      for (let x = 0; x < width; x++) {
+        const raw = srcRow[left + x];
+        if (raw == null) return null;
+        row.push(parseColor(raw));
+      }
+      grid.push(row);
+    }
+    return grid;
+  }
+
+  return null;
+}
+
+function fallbackEyePalette(petKind, options, side) {
+  const coat = parseColor(options?.coat ?? '#d4883e');
+  const accent = parseColor(options?.accent ?? '#eef0f2');
+  const pattern = options?.pattern ?? 'solid';
+  const snow = [238, 240, 242];
+  let outer = coat;
+  let inner = coat;
+  let cheek = coat;
+
+  if (petKind === 'cat') {
+    if (pattern === 'point' || pattern === 'ragdoll') {
+      outer = accent;
+      inner = accent;
+      cheek = pattern === 'point' ? accent : coat;
+    } else if (pattern === 'calico') {
+      if (side < 0) {
+        outer = coat;
+        inner = snow;
+      } else {
+        outer = accent;
+        inner = accent;
+      }
+      cheek = snow;
+    }
+    const rawEyes = options?.eyes ?? '#eca62b';
+    const irisHex = rawEyes === 'odd' ? (side < 0 ? '#48a3f0' : '#eca62b') : rawEyes;
+    return { outer, inner, cheek, iris: parseColor(irisHex, [236, 166, 43]) };
+  }
+
+  if (pattern === 'patches' && side < 0) {
+    outer = accent;
+    inner = accent;
+    cheek = accent;
+  } else if (pattern === 'husky') {
+    cheek = accent;
+  }
+  const irisHex =
+    side > 0 && options?.eyeMode === 'split'
+      ? (options?.leftEye ?? options?.eyes ?? '#3b87d9')
+      : (options?.eyes ?? '#151519');
+  return { outer, inner, cheek, iris: parseColor(irisHex, [21, 21, 25]) };
+}
+
+function sampleHeadPalette(model, petKind, options) {
+  const head = model?.getObjectByName?.('Head');
+  const grid = readHeadFrontGrid(head);
+  const pattern = options?.pattern ?? model?.userData?.pattern ?? 'solid';
+
+  function sampleSide(side) {
+    const fb = fallbackEyePalette(petKind, options ?? model?.userData, side);
+    if (!grid) return fb;
+
+    const outerX = side < 0 ? 0 : 5;
+    const innerX = side < 0 ? 1 : 4;
+    const bridgeX = side < 0 ? 2 : 3;
+    const px = (x, y) => grid[y]?.[x] ?? null;
+
+    if (petKind === 'cat') {
+      // Cat Head is 6x4; eyes are on row y = 1 (iris at outerX, pupil at innerX).
+      const iris = px(outerX, 1) ?? fb.iris;
+      let outer;
+      let inner;
+      if (pattern === 'tabby' || pattern === 'spotted') {
+        const coatTone = averageRgb(px(outerX, 0), px(bridgeX, 1));
+        outer = coatTone;
+        inner = coatTone;
+      } else if (pattern === 'point') {
+        const maskTone = averageRgb(px(innerX, 0), px(outerX, 2));
+        outer = maskTone;
+        inner = maskTone;
+      } else if (pattern === 'calico') {
+        outer = px(outerX, 0) ?? fb.outer;
+        inner = side < 0 ? (px(bridgeX, 1) ?? fb.inner) : (px(innerX, 0) ?? fb.inner);
+      } else {
+        outer = px(outerX, 0) ?? fb.outer;
+        inner = px(innerX, 0) ?? outer;
+      }
+      const cheek = px(outerX, 2) ?? outer;
+      return { outer, inner, cheek, iris };
+    }
+
+    // Dog Head is 6x5; eyes are on row y = 2 (sclera at outerX, iris at innerX).
+    const iris = px(innerX, 2) ?? fb.iris;
+    let outer;
+    let inner;
+    if (pattern === 'shiba' || pattern === 'points' || pattern === 'brindle') {
+      const coatTone = averageRgb(px(outerX, 1), px(bridgeX, 2));
+      outer = coatTone;
+      inner = coatTone;
+    } else if (pattern === 'husky') {
+      const maskTone = averageRgb(px(outerX, 1), px(innerX, 0));
+      outer = maskTone;
+      inner = maskTone;
+    } else if (pattern === 'mask' || pattern === 'saddle') {
+      const coatTone = averageRgb(px(outerX, 3), px(bridgeX, 2));
+      outer = coatTone;
+      inner = coatTone;
+    } else if (pattern === 'spots') {
+      const coatTone = averageRgb(px(bridgeX, 2), px(outerX, 0));
+      outer = coatTone;
+      inner = coatTone;
+    } else if (pattern === 'merle') {
+      const coatTone = averageRgb(px(outerX, 3), side > 0 ? px(innerX, 1) : px(outerX, 3));
+      outer = coatTone;
+      inner = coatTone;
+    } else {
+      outer = px(outerX, 1) ?? fb.outer;
+      inner = px(innerX, 1) ?? outer;
+    }
+    const cheek = px(outerX, 3) ?? outer;
+    return { outer, inner, cheek, iris };
+  }
+
+  return {
+    right: sampleSide(-1), // viewer's left (pet's anatomical right)
+    left: sampleSide(1),   // viewer's right (pet's anatomical left)
+  };
+}
+
+// Read each row from the ear towards the nose. "=" samples the original
+// eye pair, "o" and "p" its outer and inner colours, "." is fur. The top
+// row stays transparent except where a symbol needs one higher step.
+// A single mark spans half a voxel. Two rows cover the original two
+// eye texels, with one transparent brow row for the tall silhouettes.
+const OPEN = ['====', '===='];
+const SMILE = ['.##.', '#..#'];
+const REST = ['....', '####'];
+const HEART = ['.h.h', '.hhh', '..h.'];
+const POSES = {
+  happy:     [SMILE, ['..#.', '.#.#']],
+  grin:      [['.#..', '..#.', '.#..'], ['..#.', '...#', '..#.']],
+  sparkle:   [['==+=', '===='], ['..+.', 'o+++', 'op+p']],
+  love:      [HEART, HEART],
+  wink:      [SMILE, OPEN],
+  teary:     [['====', '===='], ['..==', '====']],
+  angry:     [['##..', '==##', '===='], ['#...', '=##.', '====']],
+  dizzy:     [['.#.#', '..#.', '.#.#'], ['#.#.', '.#..', '#.#.']],
+  shy:       [['.===', '.==='], ['....', '====']],
+  surprised: [['oooo', 'oopo'], ['oopo', 'oopo']],
+  sleepy:    [REST, ['....', '..##']],
+  smug:      [['....', '===='], REST],
+};
+
+const TEAR = [126, 196, 232];
+function tile(cols, rows) {
+  const canvas = createCanvasElement(cols, rows);
+  const ctx = canvas.getContext('2d');
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.minFilter = map.magFilter = THREE.NearestFilter;
+  map.generateMipmaps = false;
+  function put(x, y, rgb) {
+    ctx.fillStyle = `rgb(${rgb.join(',')})`;
+    ctx.fillRect(x, y, 1, 1);
+  }
+  function clear() {
+    if (ctx.clearRect) ctx.clearRect(0, 0, cols, rows);
+    else if (Array.isArray(canvas.pixels)) canvas.pixels.length = 0;
+  }
+  return { map, put, clear };
+}
+
+function paintEye(eye, expr, frame, cat) {
+  const { side, surface, palette } = eye;
+  const { iris, outer, inner } = palette;
+  const lightInk = rgbLuminance(averageRgb(outer, inner)) < .48 && (cat || expr !== 'angry');
+  const ink = lightInk ? [245, 241, 232] : [22, 20, 26];
+  const outerColor = cat ? iris : [255, 255, 255];
+  const pupil = cat ? [20, 20, 24] : iris;
+  // Keep the single gold glint distinct on pale and yellow irises.
+  const lightPupil = rgbLuminance(pupil) > .57;
+  const colors = {
+    '#': ink, o: outerColor, p: pupil,
+    '+': lightPupil ? [133, 65, 16] : [255, 207, 67],
+    h: frame ? [255, 127, 146] : [222, 42, 89],
+  };
+  if (expr === 'surprised' && Math.abs(rgbLuminance(outerColor) - rgbLuminance(pupil)) < .25) {
+    colors.o = cat ? [241, 247, 255] : [45, 42, 53];
+  }
+
+  if (cat && expr === 'angry') {
+    colors['#'] = lightInk ? [227, 206, 180] : pupil;
+    colors['.'] = lightInk ? pupil : inner;
+  }
+  const mask = cat && expr === 'angry' ? GLARE[frame]
+    : frame === 'blink' ? REST
+    : expr === 'wink' && side < 0 ? OPEN : POSES[expr][frame];
+  // For a wink the other eye (and its original 3D glint) stays untouched.
+  eye.mesh.visible = mask !== OPEN;
+  surface.clear();
+  const top = 3 - mask.length;
+  for (let y = 0; y < mask.length; ++y) {
+    for (let u = 0; u < 4; ++u) {
+      const x = side < 0 ? u : 3 - u;
+      const symbol = mask[y][u];
+      if (top + y === 0 && symbol === '.') continue;
+      let pixel = colors[symbol];
+      if (symbol === '.' && !pixel) pixel = u < 2 ? outer : inner;
+      if (symbol === '=') pixel = u < 2 ? outerColor : pupil;
+      surface.put(x, y + top, pixel);
+    }
+  }
+  surface.map.needsUpdate = true;
+}
+
+const CUES = {
+  question: ['.##.', '...#', '..#.', '....', '..#.'],
+  bang:     ['..#.', '..#.', '..#.', '....', '..#.'],
+  sleep:    ['....', '####', '..#.', '.#..', '####'],
+};
+function makeCue(pattern) {
+  const { map, put } = tile(pattern[0].length, pattern.length);
+  const color = [255, 255, 255];
+  pattern.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) if (row[x] === '#') put(x, y, color);
+  });
+  return map;
+}
+
+// Hold the key pose between short, discrete changes. Times are seconds:
+// cycle length, start and optional end of the alternate frame.
+const BEATS = {
+  sparkle: [1.8, .15, .37],
+  love: [1.6, 1.28],
+  wink: [2.1, 1.55],
+  dizzy: [.9, .45],
+  teary: [2.4, 1.9],
+  sleepy: [3.2, .50, 1.36],
+  smug: [3.1, 2.94],
+};
+const SLOW_BEAT = [2.6, 2.28];
+// A cat holds the slant for 3.74 seconds. The short squeeze retains the
+// angled eyebrows even when the underlying idle animation blinks.
+const CAT_SCOWL = [3.9, 3.74];
+// Keep a one-step gap under the inner brow. Otherwise it merges into
+// the pupil at thumbnail size. Read from the ear towards the nose.
+const GLARE = [['##..', 'o##.', 'oop#'], ['##..', '.##.', 'op##']];
+const OPEN_EYES = new Set(['sparkle', 'love', 'teary', 'shy', 'surprised', 'smug', 'angry']);
+const BLINK_ACTIONS = new Set(['idle', 'sit', 'walk', 'run', 'happy']);
+
+function faceFrame(expr, anim, t, lid, beat) {
+  // Reuse the rig's own natural blink, but don't let a long sleep pose or
+  // a permanent squint override a manually selected preview.
+  if (beat !== CAT_SCOWL && OPEN_EYES.has(expr) && BLINK_ACTIONS.has(anim) && lid?.scale.y >= .74) return 'blink';
+  const [cycle, start, end = cycle] = beat;
+  const pos = t % cycle;
+  return Number(pos >= start && pos < end);
+}
+
+function nextStep(beat, t) {
+  const [cycle, start, end = cycle] = beat;
+  const pos = t % cycle;
+  return pos < start ? start - pos : pos < end ? end - pos : cycle + start - pos;
+}
+
+function plane(name, parent, width, height, map, lit = true) {
+  const material = lit
+    ? new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, map, alphaTest: .5 })
+    : new THREE.MeshBasicMaterial({ map, alphaTest: .5, toneMapped: false });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
+  mesh.name = name;
+  mesh.receiveShadow = lit;
+  parent.add(mesh);
+  return mesh;
+}
+
+function buildOverlay(model, group, cat) {
+  const rig = model?.getObjectByName?.('HeadRig');
+  const head = rig?.getObjectByName('Head');
+  if (!head?.geometry?.parameters) return null;
+  const { width, height, depth } = head.geometry.parameters;
+  const top = head.position.y + height / 2;
+  const front = head.position.z + depth / 2;
+  const eyeTop = top - (cat ? 1 : 2);
+  const beard = !cat && !!rig.getObjectByName('Beard R');
+  const eyes = [-1, 1].map(side => {
+    const id = side < 0 ? 'R' : 'L';
+    const surface = tile(4, 3);
+    const mesh = plane('ExpressionEye' + id, group, 2, 1.5, surface.map);
+    mesh.position.set(side * 2, eyeTop - .25, front + (cat ? .035 : .105));
+    const cheek = tile(1, 1);
+    // One original cheek texel. A wire beard leaves just half its height.
+    const cheekHeight = beard ? .5 : 1;
+    const blush = plane('ExpressionBlush' + id, group, 1, cheekHeight, cheek.map);
+    blush.position.set(side * 2.5, eyeTop - 1 - cheekHeight / 2, front + .005);
+    return { side, surface, mesh, cheek, blush, y: mesh.position.y, cheekY: blush.position.y };
+  });
+  const anchor = new THREE.Group();
+  anchor.name = 'ExpressionEmotes';
+  const spread = Math.abs(rig.scale.x) || 1;
+  let extent = width / 2;
+  for (const name of ['Curly crown', 'Topknot', 'Crown tuft']) {
+    const part = rig.getObjectByName(name);
+    if (part) extent = Math.max(extent, Math.abs(part.position.x) + part.geometry.parameters.width * part.scale.x / 2);
+  }
+  anchor.position.set(extent + 1.32 / spread, top - 1, front + .25);
+  anchor.scale.x = 1 / spread;
+  group.add(anchor);
+  const maps = Object.fromEntries(Object.entries(CUES).map(([k, pattern]) => [k, makeCue(pattern)]));
+  const cue = plane('ExpressionEmote0', anchor, 2, 2.5, maps.sleep, false);
+  const lid = rig.getObjectByName(cat ? 'Eyelids' : 'EyelidR');
+  return { rig, eyes, cue, maps, front, anchor, lid };
+}
+
+function paintCheeks(parts, expr, anim) {
+  const cozy = expr === 'sleepy' && anim === 'loaf';
+  const rosy = BLUSH_EXPRESSIONS.has(expr) || cozy;
+  for (const { blush, cheek, palette } of parts.eyes) {
+    blush.visible = rosy;
+    if (!rosy) continue;
+    const shy = expr === 'shy';
+    const strength = shy ? .59 : expr === 'love' ? .30 : .20;
+    const tear = expr === 'teary';
+    cheek.put(0, 0, tear ? TEAR : mixRgb(palette.cheek, [247, 124, 133], strength));
+    cheek.map.needsUpdate = true;
+  }
+}
+
+// Only actual actions need a short cue. Manual expressions stand on
+// their own and never add a floating decoration or a separate timer.
+function updateCue({ cue, maps }, anim, t, dark) {
+  const sleep = anim === 'sleep';
+  const curious = anim === 'tilt' || anim === 'sniff';
+  const step = Math.floor((t % 3.2) / .5);
+  cue.visible = sleep ? step < 3 : (curious || anim === 'grab') && t < .85;
+  if (!cue.visible) return;
+  cue.material.color.setHex(dark ? (sleep ? 0xb7dbef : 0xffc988) : (sleep ? 0x41677b : 0x934924));
+  cue.material.map = sleep ? maps.sleep : curious ? maps.question : maps.bang;
+  cue.position.set(0, sleep ? step * .5 : t < .2 ? .5 : 0, 0);
+}
+
+// Project the moving head, including long ears and tufts, into view space.
+// One small, upright hint can then sit just off its silhouette without
+// covering an ear, vanishing edge-on or dragging the camera framing.
+const viewPart = new THREE.Box3();
+const viewLocal = new THREE.Matrix4();
+const cueCenter = new THREE.Vector3();
+const cueSize = new THREE.Vector3();
+
+function placeCue({ rig, anchor, cue }, camera) {
+  if (!cue.visible) return;
+  let edge = -Infinity;
+  rig.traverse(mesh => {
+    if (!mesh.isMesh) return;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    viewLocal.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld);
+    viewPart.copy(mesh.geometry.boundingBox).applyMatrix4(viewLocal);
+    edge = Math.max(edge, viewPart.max.x);
+  });
+  const unit = rig.matrixWorld.getMaxScaleOnAxis();
+  anchor.updateWorldMatrix(true, false);
+  cueCenter.setFromMatrixPosition(anchor.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+  cueCenter.x = edge + 1.25 * unit;
+  cueCenter.y += cue.position.y * unit;
+  // A manually zoomed close-up can leave no room for a whole symbol.
+  if (cueCenter.x + 1.05 * unit > camera.right || cueCenter.y + 1.3 * unit > camera.top ||
+      cueCenter.x - 1.05 * unit < camera.left || cueCenter.y - 1.3 * unit < camera.bottom) {
+    cue.visible = false;
+    return;
+  }
+  viewLocal.copy(camera.matrixWorld).scale(cueSize.setScalar(unit));
+  viewLocal.setPosition(cueCenter.applyMatrix4(camera.matrixWorld));
+  viewLocal.premultiply(cue.matrix.copy(anchor.matrixWorld).invert());
+  viewLocal.decompose(cue.position, cue.quaternion, cue.scale);
+}
+
+// An expression is a preview. Keep its ear turn local to the render pass
+// so it cannot end up in a saved clip, a pose blend or a colour repaint.
+function scowlPose(rig, style) {
+  const folded = style === 'folded';
+  const ears = [-1, 1].map(side => {
+    const joint = rig.getObjectByName(side < 0 ? 'EarR' : 'EarL');
+    const turn = folded ? [-.46, side*.18, -side*.38]
+      : [-1.32, side*.44, -side*(style === 'tufted' ? .7 : .92)];
+    const pose = new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn, 'YXZ'));
+    return { joint, pose, previous:new THREE.Quaternion() };
+  }).filter(e => e.joint);
+  const up = new THREE.Vector3();
+  return draw => {
+    // As the cat rolls onto a flank, yield to the clip's own ear fold.
+    // This also works when a roll is interrupted part way through a blend.
+    const upright = up.setFromMatrixColumn(rig.matrixWorld,1).normalize().y;
+    const amount = .92 * THREE.MathUtils.smoothstep(upright,.22,.78);
+    if (!amount) return draw();
+    for (const { joint, pose, previous } of ears) {
+      previous.copy(joint.quaternion);
+      joint.quaternion.slerp(pose, amount);
+      joint.updateWorldMatrix(false, true);
+    }
+    try {
+      return draw();
+    } finally {
+      for (const { joint, previous } of ears) {
+        joint.quaternion.copy(previous);
+        joint.updateWorldMatrix(false, true);
+      }
+    }
+  };
+}
+
+export function createExpressionOverlay(model, { petKind, options } = {}) {
+  const kind = petKind ?? (model?.name === 'VoxelCat' ? 'cat' : 'dog');
+  const cat = kind === 'cat';
+  const group = new THREE.Group();
+  group.name = 'ExpressionOverlay';
+  group.visible = false;
+  group.matrixAutoUpdate = false;
+  const parts = buildOverlay(model, group, cat);
+  const scowl = cat && parts && scowlPose(parts.rig, model.userData?.ears);
+  let mode = 'auto';
+  let active = 'normal';
+  let anim = 'none';
+  let context;
+  let clock = 0;
+  let frame = -1;
+  let disposed = false;
+  let dark = false;
+  let reduced = false;
+  let lastAnim;
+  const inverse = new THREE.Matrix4();
+  const ray = new THREE.Vector3();
+  const beat = () => cat && active === 'angry' ? CAT_SCOWL : BEATS[active] ?? SLOW_BEAT;
+
+  function syncPalette(next = model, colors = next?.userData) {
+    if (disposed || !parts) return;
+    const { right, left } = sampleHeadPalette(next, kind, colors);
+    parts.eyes[0].palette = right;
+    parts.eyes[1].palette = left;
+    frame = -1;
+    lastAnim = null;
+    draw();
+  }
+  function draw(camera) {
+    if (!parts || disposed) return;
+    const next = mode === 'auto' ? resolveAutoExpression(kind, anim, context) : mode;
+    // Tilt and grab share a face but have different, short-lived cues.
+    if (next !== active || (mode === 'auto' && lastAnim != null && lastAnim !== anim)) {
+      clock = 0;
+      frame = -1;
+      active = next;
+    }
+    group.visible = active !== 'normal';
+    if (!group.visible) return;
+    const phase = faceFrame(active, anim, clock, reduced ? null : parts.lid, beat());
+    if (frame === -1 || lastAnim !== anim) paintCheeks(parts, active, anim);
+    lastAnim = anim;
+    if (frame !== phase) {
+      for (const eye of parts.eyes) paintEye(eye, active, phase, cat);
+      frame = phase;
+    }
+    updateCue(parts, mode === 'auto' && !reduced ? anim : 'none', clock, dark);
+    parts.rig.updateWorldMatrix(true, false);
+    group.matrix.copy(parts.rig.matrixWorld);
+    group.matrixWorldNeedsUpdate = true;
+
+    // The overlay sits in front of the moving eyelids. Project each decal
+    // along the orthographic view ray so the two original cells stay covered
+    // even at the default three-quarter view or when the head tilts.
+    if (camera?.isOrthographicCamera) {
+      camera.getWorldDirection(ray).negate();
+      ray.transformDirection(inverse.copy(group.matrix).invert());
+      if (ray.z < .09) {
+        group.visible = false;
+        return;
+      }
+      placeCue(parts, camera);
+      for (const { side, mesh, blush, y, cheekY } of parts.eyes) {
+        const offset = (mesh.position.z - parts.front) / ray.z;
+        mesh.position.x = side * 2 + ray.x * offset;
+        mesh.position.y = y + ray.y * offset;
+        const cheekOffset = (blush.position.z - parts.front) / ray.z;
+        blush.position.x = side * 2.5 + ray.x * cheekOffset;
+        blush.position.y = cheekY + ray.y * cheekOffset;
+      }
+    }
+  }
+
+  syncPalette(model, options ?? model?.userData);
+  return {
+    group,
+    withPose(render) {
+      return scowl && !disposed && active === 'angry' ? scowl(render) : render();
+    },
+    setMode(next) {
+      if (!disposed && VALID_MODES.has(next)) {
+        if (mode !== next) clock = 0;
+        mode = next;
+        draw();
+      }
+    },
+    syncPalette,
+    setBackdrop(theme) { dark = theme === 'dark'; },
+    setReducedMotion(value) {
+      if (disposed || reduced === value) return;
+      reduced = value;
+      clock = 0;
+      draw();
+    },
+    update(dt, animation = 'none', event = {}, camera) {
+      if (disposed) return;
+      anim = animation ?? 'none';
+      context = event;
+      if (!reduced && Number.isFinite(dt) && dt > 0) clock += dt;
+      draw(camera);
+    },
+    isAnimated: () => !disposed && !reduced && !!parts && active !== 'normal',
+    nextFrameIn: () => nextStep(beat(), clock),
+    getActiveExpression: () => active,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      group.visible = false;
+      if (!parts) return;
+      for (const { mesh, blush } of parts.eyes) {
+        for (const node of [mesh, blush]) {
+          node.geometry.dispose();
+          node.material.map.dispose();
+          node.material.dispose();
+        }
+      }
+      parts.cue.geometry.dispose();
+      parts.cue.material.dispose();
+      for (const map of Object.values(parts.maps)) map.dispose();
+    },
+  };
+}

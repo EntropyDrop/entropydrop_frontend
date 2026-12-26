@@ -1,3 +1,4 @@
+import pet from './pet/es'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
@@ -473,6 +474,9 @@ export default {
         blog: 'Blog',
         monitor: 'Monitor',
         skin: 'Skins',
+        pet: 'Mascotas',
+        petDog: 'Perros',
+        petCat: 'Gatos',
         space: 'Space',
         spaceIntro: "Introducción",
         apiKeys: "Claves API",
@@ -482,6 +486,7 @@ export default {
         showcase: 'Galería',
         videos: 'Videos'
     },
+    pet,
     figureForum: {
         replyLimit: 'Se alcanzó el límite de respuestas anidadas. Escribe un comentario nuevo.',
         title: 'Foro de figuras 3D',

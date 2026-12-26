@@ -3,8 +3,13 @@ export function readLocal(key: string): string | null {
     try { return localStorage.getItem(key) } catch { return null }
 }
 
-export function savePreference(key: string, value: string) {
-    try { localStorage.setItem(key, value) } catch { /* Keep the in-memory preference. */ }
+export function savePreference(key: string, value: string): boolean {
+    try {
+        localStorage.setItem(key, value)
+        return true
+    } catch {
+        return false
+    }
 }
 
 export function removeLocal(key: string) {

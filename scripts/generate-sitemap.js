@@ -11,6 +11,8 @@ const staticRoutes = [
   '',
   '/skin',
   '/skin/generate',
+  '/pet/dog',
+  '/pet/cat',
   '/space/intro',
   '/figure/3dprint',
   '/figure/origami',

@@ -1,0 +1,626 @@
+import './pet/petWorkshop.css'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { createPortal } from 'react-dom'
+import { Icon } from '@iconify/react'
+import {
+    ANIMATION_OPTIONS as DOG_ANIMATION_OPTIONS,
+    COAT_OPTIONS as DOG_COAT_OPTIONS,
+    SHAPE_OPTIONS as DOG_SHAPE_OPTIONS,
+    exportDogGLB,
+    icon as dogIcon,
+    presetDog,
+    randomDog,
+    selectOption as selectDogOption,
+    shoulderHeightCm,
+    usesTrim,
+    type DogConfig,
+} from '@entropydrop/voxel-pet/dog'
+import {
+    ANIMATION_OPTIONS as CAT_ANIMATION_OPTIONS,
+    COAT_OPTIONS as CAT_COAT_OPTIONS,
+    SHAPE_OPTIONS as CAT_SHAPE_OPTIONS,
+    distinctColors,
+    encodeCatGLB,
+    icon as catIcon,
+    presetCat,
+    randomCat,
+    type CatConfig,
+} from '@entropydrop/voxel-pet/cat'
+import {
+    EXPRESSION_OPTIONS,
+    requestDownload,
+    type ExpressionId,
+    type StageTheme,
+    type WorkshopHandle,
+} from '@entropydrop/voxel-pet/workshop'
+import { PageContainer } from '../components/PageContainer'
+import type { ReactNode } from 'react'
+import type { PetHost } from './pet/petHost'
+import {
+    applyHistoryEdit,
+    canRedo,
+    canUndo,
+    commitHistoryDraft,
+    createHistoryState,
+    previewHistoryDraft,
+    redoHistory,
+    undoHistory,
+    type PetHistoryState,
+} from './pet/petHistory'
+import type { PetLocale } from './pet/petLocaleHelpers'
+import { resolveSpeciesFromLocation, speciesPath, type PetSpecies } from '../utils/petRoute'
+import { loadSavedCat, loadSavedDog, saveSavedCat, saveSavedDog } from './pet/petStorage'
+import { PetViewportStage, type PetConfigUnion } from './pet/PetViewportStage'
+import { PetSvgIcon } from './pet/PetSvgIcon'
+import { PetFiles } from './pet/PetFiles'
+import { PetPhoto } from './pet/PetPhoto'
+import { PetCoatEditor } from './pet/PetCoatEditor'
+import { hasCoatPixel } from './pet/dogCoat'
+import type { PetProject } from './pet/petProject'
+import {
+    PetInspector,
+    type PetFieldOverride,
+    type PetInspectorTabSpec,
+    type PetOptionGroupSpec,
+} from './pet/PetInspector'
+
+const BACKDROP_ORDER: readonly StageTheme[] = ['teal', 'light', 'dark']
+
+// The renderer reserves "none" for stopping playback.
+const MOTIONS = {
+    dog: DOG_ANIMATION_OPTIONS.filter(([id]) => id !== 'none'),
+    cat: CAT_ANIMATION_OPTIONS.filter(([id]) => id !== 'none'),
+}
+
+const DOG_FIELD_MAP = new Map<string, PetOptionGroupSpec>(
+    [...DOG_SHAPE_OPTIONS, ...DOG_COAT_OPTIONS].map(group => [group.key, group]),
+)
+
+function pickDogGroups(keys: readonly string[]): PetOptionGroupSpec[] {
+    return keys
+        .map(key => DOG_FIELD_MAP.get(key))
+        .filter((group): group is PetOptionGroupSpec => Boolean(group))
+}
+
+const DOG_SHAPE_PANEL_GROUPS = pickDogGroups(['ears', 'body', 'tail'])
+const DOG_COAT_PANEL_GROUPS = pickDogGroups(['fur', 'pattern', 'coat', 'accent', 'trim'])
+const DOG_FACE_PANEL_GROUPS = pickDogGroups([
+    'head', 'muzzle', 'eyeMode', 'eyes', 'leftEye', 'nose', 'accessory', 'accessoryColor',
+])
+
+export function PetWorkshop({ current, host, seo, footer }: {
+    current: { pet: PetLocale, fontClass: string }
+    host?: PetHost
+    seo?: ReactNode
+    footer?: ReactNode
+}) {
+    const location = useLocation()
+    const navigate = useNavigate()
+    const species: PetSpecies = resolveSpeciesFromLocation(location.pathname, location.search)
+    const petT: PetLocale = current.pet
+
+    const [dogHistory, setDogHistory] = useState<PetHistoryState<DogConfig>>(() =>
+        createHistoryState(host?.initial.dog ?? loadSavedDog()),
+    )
+    const [catHistory, setCatHistory] = useState<PetHistoryState<CatConfig>>(() =>
+        createHistoryState(host?.initial.cat ?? loadSavedCat()),
+    )
+
+    const [activeTabBySpecies, setActiveTabBySpecies] = useState<Record<PetSpecies, string>>({
+        dog: 'shape',
+        cat: 'shape',
+    })
+    const [motion, setMotion] = useState(() => {
+        const playing = typeof window !== 'undefined' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        return { dog: { id: 'idle', playing }, cat: { id: 'idle', playing } }
+    })
+    const [expressionBySpecies, setExpressionBySpecies] = useState<Record<PetSpecies, ExpressionId>>({
+        dog: 'auto',
+        cat: 'auto',
+    })
+    const [backdrop, setBackdrop] = useState<StageTheme>('teal')
+    const [showGrid, setShowGrid] = useState(false)
+    const [trueScale, setTrueScale] = useState(false)
+    const [legacyScale, setLegacyScale] = useState(false)
+    const [isExporting, setIsExporting] = useState(false)
+    const [toastMessage, setToastMessage] = useState('')
+    const [dogSaveFailed, setDogSaveFailed] = useState(false)
+    const [catSaveFailed, setCatSaveFailed] = useState(false)
+
+    const viewportRef = useRef<WorkshopHandle<PetConfigUnion> | null>(null)
+    const toastTimerRef = useRef<number | null>(null)
+
+    const announce = useCallback((message: string) => {
+        if (toastTimerRef.current !== null) {
+            window.clearTimeout(toastTimerRef.current)
+        }
+        setToastMessage(message)
+        toastTimerRef.current = window.setTimeout(() => {
+            setToastMessage('')
+            toastTimerRef.current = null
+        }, 2600)
+    }, [])
+
+    useEffect(() => () => {
+        if (toastTimerRef.current !== null) {
+            window.clearTimeout(toastTimerRef.current)
+        }
+    }, [])
+
+    const activeDog = dogHistory.current
+    const activeCat = catHistory.current
+    const activePet = species === 'cat' ? activeCat : activeDog
+    const undoAvailable = species === 'cat' ? canUndo(catHistory) : canUndo(dogHistory)
+    const redoAvailable = species === 'cat' ? canRedo(catHistory) : canRedo(dogHistory)
+
+    // Write only the edited pet. An untouched tab must not overwrite another tab's save.
+    const savedDog = useRef(activeDog)
+    const savedCat = useRef(activeCat)
+    const lastSpecies = useRef(host?.initial.species)
+    const writeNumber = useRef(0)
+    const persist = useEffectEvent((flushDraft = false) => {
+        if (host) {
+            const cat = species === 'cat'
+            const saved = cat ? savedCat : savedDog
+            const draft = cat ? catHistory.draft : dogHistory.draft
+            if (!flushDraft && draft) return
+            if (lastSpecies.current === species && saved.current === activePet) return
+            saved.current = activePet
+            lastSpecies.current = species
+            const number = ++writeNumber.current
+            const setFailure = cat ? setCatSaveFailed : setDogSaveFailed
+            void host.save(species, activePet).then(() => {
+                if (number === writeNumber.current) setFailure(false)
+            }, () => {
+                if (number !== writeNumber.current) return
+                lastSpecies.current = undefined
+                setFailure(true)
+            })
+            return
+        }
+        if ((activeDog !== savedDog.current || dogSaveFailed) && (flushDraft || !dogHistory.draft)) {
+            const failed = !saveSavedDog(activeDog)
+            if (!failed) savedDog.current = activeDog
+            if (dogSaveFailed !== failed) setDogSaveFailed(failed)
+        }
+        if ((activeCat !== savedCat.current || catSaveFailed) && (flushDraft || !catHistory.draft)) {
+            const failed = !saveSavedCat(activeCat)
+            if (!failed) savedCat.current = activeCat
+            if (catSaveFailed !== failed) setCatSaveFailed(failed)
+        }
+    })
+    useEffect(() => { persist() }, [dogHistory, catHistory, species])
+
+    const commitDraft = useCallback(() => {
+        setDogHistory(prev => commitHistoryDraft(prev))
+        setCatHistory(prev => commitHistoryDraft(prev))
+    }, [])
+
+    useEffect(() => {
+        // A page can freeze before React runs a queued state update.
+        const flush = () => {
+            persist(true)
+            commitDraft()
+        }
+        const handleVisibility = () => {
+            if (document.hidden) flush()
+        }
+        const detach = host?.onFinish(flush)
+        window.addEventListener('pointerup', commitDraft)
+        window.addEventListener('pointercancel', commitDraft)
+        window.addEventListener('pagehide', flush)
+        document.addEventListener('visibilitychange', handleVisibility)
+        return () => {
+            detach?.()
+            window.removeEventListener('pointerup', commitDraft)
+            window.removeEventListener('pointercancel', commitDraft)
+            window.removeEventListener('pagehide', flush)
+            document.removeEventListener('visibilitychange', handleVisibility)
+            persist(true)
+        }
+    }, [commitDraft, host])
+
+    const handleUndo = useCallback(() => {
+        if (!undoAvailable) return
+        if (species === 'cat') setCatHistory(prev => undoHistory(prev))
+        else setDogHistory(prev => undoHistory(prev))
+        announce(petT.toast.undone)
+    }, [species, undoAvailable, announce, petT.toast.undone])
+
+    const handleRedo = useCallback(() => {
+        if (!redoAvailable) return
+        if (species === 'cat') setCatHistory(prev => redoHistory(prev))
+        else setDogHistory(prev => redoHistory(prev))
+        announce(petT.toast.redone)
+    }, [species, redoAvailable, announce, petT.toast.redone])
+
+    // Keyboard Undo/Redo shortcuts (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl/Cmd+Y).
+    useEffect(() => {
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.isComposing || (!event.ctrlKey && !event.metaKey) || event.altKey || event.defaultPrevented) {
+                return
+            }
+            const target = event.target as HTMLElement | null
+            if (target instanceof HTMLElement && (
+                target.isContentEditable || target.closest('dialog, [role="dialog"], textarea, input:not([type=range],[type=radio],[type=checkbox],[type=color])')
+            )) return
+            const key = event.key.toLowerCase()
+            if (key === 'z' || key === 'y') {
+                event.preventDefault()
+                if (key === 'y' || event.shiftKey) handleRedo()
+                else handleUndo()
+            }
+        }
+        document.addEventListener('keydown', handleKeyDown)
+        return () => document.removeEventListener('keydown', handleKeyDown)
+    }, [handleUndo, handleRedo])
+
+    const dogShoulderCm = useMemo(
+        () => (species === 'dog' ? parseFloat(shoulderHeightCm(activeDog).toFixed(1)) : null),
+        [species, activeDog],
+    )
+
+    const inspectorTabs = useMemo<PetInspectorTabSpec[]>(() => {
+        if (species === 'cat') {
+            return [
+                {
+                    id: 'shape',
+                    label: petT.inspector.tabs.shape,
+                    icon: 'pixelarticons:frame',
+                    groups: CAT_SHAPE_OPTIONS,
+                    includeScaleSliders: true,
+                },
+                {
+                    id: 'coat',
+                    label: petT.inspector.tabs.catCoat,
+                    icon: 'pixelarticons:colors-swatch',
+                    groups: CAT_COAT_OPTIONS,
+                },
+            ]
+        }
+        return [
+            {
+                id: 'shape',
+                label: petT.inspector.tabs.shape,
+                icon: 'pixelarticons:frame',
+                groups: DOG_SHAPE_PANEL_GROUPS,
+                includeScaleSliders: true,
+            },
+            {
+                id: 'coat',
+                label: petT.inspector.tabs.coat,
+                icon: 'pixelarticons:colors-swatch',
+                groups: DOG_COAT_PANEL_GROUPS,
+            },
+            {
+                id: 'face',
+                label: petT.inspector.tabs.face,
+                icon: 'pixelarticons:mood-happy',
+                groups: DOG_FACE_PANEL_GROUPS,
+            },
+        ]
+    }, [species, petT.inspector.tabs])
+
+    const fieldOverrides = useMemo<Record<string, PetFieldOverride>>((): Record<string, PetFieldOverride> => {
+        if (species === 'cat') {
+            const solid = activeCat.pattern === 'solid'
+            const tufted = activeCat.ears === 'tufted'
+            const patternHint = solid
+                ? (tufted ? petT.hints.catSolidTufted : petT.hints.catSolidNoAccent)
+                : distinctColors(activeCat.coat, activeCat.accent)
+                    ? ''
+                    : petT.hints.catLowContrast
+
+            return {
+                accent: {
+                    hidden: solid && !tufted,
+                    legend: solid && tufted ? petT.cat.groups.accentEarTip : petT.cat.groups.accent,
+                },
+                pattern: {
+                    hint: patternHint || undefined,
+                },
+                accessoryColor: {
+                    hidden: activeCat.accessory === 'none',
+                },
+            }
+        }
+
+        const split = activeDog.eyeMode === 'split'
+        const sameColors = activeDog.coat === activeDog.accent ||
+            (usesTrim(activeDog.pattern) && [activeDog.coat, activeDog.accent].includes(activeDog.trim))
+
+        return {
+            eyes: {
+                legend: split ? petT.dog.groups.eyesRight : petT.dog.groups.eyes,
+            },
+            eyeMode: {
+                hint: split
+                    ? (activeDog.eyes === activeDog.leftEye ? petT.hints.splitEyeSame : petT.hints.splitEyeSide)
+                    : petT.hints.sameEyeMode,
+            },
+            leftEye: {
+                hidden: !split,
+            },
+            accent: {
+                hidden: activeDog.pattern === 'solid' && !hasCoatPixel(activeDog, 'A'),
+            },
+            trim: {
+                hidden: !usesTrim(activeDog.pattern) && !hasCoatPixel(activeDog, 'T'),
+            },
+            pattern: {
+                hint: activeDog.pattern !== 'solid' && sameColors
+                    ? petT.hints.dogSameColor
+                    : (petT.hints.dogPatterns[activeDog.pattern] ?? undefined),
+            },
+            accessoryColor: {
+                hidden: activeDog.accessory === 'none',
+            },
+        }
+    }, [species, activeCat, activeDog, petT])
+
+    const handleOpenProject = (project: PetProject) => {
+        commitDraft()
+        if (project.species === 'dog') {
+            setDogHistory(prev => applyHistoryEdit(prev, project.pet))
+        } else {
+            setCatHistory(prev => applyHistoryEdit(prev, project.pet))
+        }
+        if (species !== project.species) void navigate(speciesPath(project.species))
+        else viewportRef.current?.reset()
+    }
+
+    const handleSelectOption = useCallback((key: string, value: string) => {
+        if (species === 'cat') {
+            setCatHistory(prev => applyHistoryEdit(prev, { ...prev.current, [key]: value }))
+        } else {
+            setDogHistory(prev => applyHistoryEdit(
+                prev,
+                selectDogOption(prev.current, key as keyof DogConfig, value as never),
+            ))
+        }
+    }, [species])
+
+    const handlePreviewEdit = useCallback((key: string, value: string | number) => {
+        if (species === 'cat') {
+            setCatHistory(prev => previewHistoryDraft(prev, key, value))
+        } else {
+            setDogHistory(prev => previewHistoryDraft(prev, key, value))
+        }
+    }, [species])
+
+    const handleRandomize = useCallback(() => {
+        if (species === 'cat') {
+            const next = randomCat()
+            setCatHistory(prev => applyHistoryEdit(prev, next))
+        } else {
+            const next = randomDog()
+            setDogHistory(prev => applyHistoryEdit(prev, next))
+        }
+        viewportRef.current?.reset()
+        announce(petT.toast.randomized)
+    }, [species, announce, petT.toast.randomized])
+
+    const handleReset = useCallback(() => {
+        if (species === 'cat') {
+            setCatHistory(prev => applyHistoryEdit(prev, presetCat(prev.current.preset)))
+        } else {
+            setDogHistory(prev => applyHistoryEdit(prev, presetDog(prev.current.preset)))
+        }
+        announce(petT.toast.resetDone)
+    }, [species, announce, petT.toast.resetDone])
+
+    const handleExportGlb = useCallback(async () => {
+        if (isExporting) return
+        commitDraft()
+        setIsExporting(true)
+        try {
+            const file = species === 'cat'
+                ? await encodeCatGLB(activeCat)
+                : await exportDogGLB(activeDog, { studioUnits: legacyScale })
+            const filename = species === 'cat' ? `voxelcat-${activeCat.preset}.glb` : `voxelpup-${activeDog.preset}.glb`
+            if (host) announce(await host.exportFile(filename, file))
+            else {
+                requestDownload(file, filename)
+                announce(petT.toast.exportSuccess)
+            }
+        } catch (error) {
+            console.error('Pet GLB export failed', error)
+            announce(petT.toast.exportFailed)
+        } finally {
+            setIsExporting(false)
+        }
+    }, [host, isExporting, commitDraft, species, activeCat, activeDog, legacyScale, announce, petT.toast.exportSuccess, petT.toast.exportFailed])
+
+    const handleCycleBackdrop = useCallback(() => {
+        setBackdrop(prev => BACKDROP_ORDER[(BACKDROP_ORDER.indexOf(prev) + 1) % BACKDROP_ORDER.length])
+    }, [])
+
+    const handleToggleTrueScale = useCallback(() => {
+        setTrueScale(!trueScale)
+        announce(trueScale ? petT.toast.trueScaleOff : petT.toast.trueScaleOn)
+    }, [trueScale, announce, petT.toast.trueScaleOn, petT.toast.trueScaleOff])
+
+    // The current shortcut also toggles playback, keeping the selected clip.
+    const selectMotion = (id: string) => {
+        setMotion(prev => ({
+            ...prev,
+            [species]: { id, playing: prev[species].id !== id || !prev[species].playing },
+        }))
+    }
+
+    const activeTabId = inspectorTabs.some(tab => tab.id === activeTabBySpecies[species])
+        ? activeTabBySpecies[species]
+        : inspectorTabs[0].id
+
+    const historyTools = (
+        <div role="group" aria-label={petT.toolbar.historyLabel} className="pet-history">
+            <button
+                type="button"
+                aria-label={petT.toolbar.undo}
+                title={petT.toolbar.undo}
+                aria-disabled={!undoAvailable || undefined}
+                onClick={handleUndo}
+                className="pet-tool-btn"
+            >
+                <Icon icon="pixelarticons:undo" aria-hidden="true" className="text-base" />
+            </button>
+            <button
+                type="button"
+                aria-label={petT.toolbar.redo}
+                title={petT.toolbar.redo}
+                aria-disabled={!redoAvailable || undefined}
+                onClick={handleRedo}
+                className="pet-tool-btn"
+            >
+                <Icon icon="pixelarticons:redo" aria-hidden="true" className="text-base" />
+            </button>
+        </div>
+    )
+
+    return (
+        <PageContainer
+            outerSpacing={host ? "pet-native" : undefined}
+            innerPadding="p-2 sm:p-4"
+            gap="gap-3"
+            outerClassName="max-h-dvh"
+            className={`pet-workshop ${current.fontClass}`}
+        >
+            {seo}
+
+            <div className="flex min-h-full shrink-0 flex-col gap-3">
+                <header className="pet-header">
+                    <div className="pet-header-title">
+                        <PetSvgIcon markup={dogIcon('paw')} />
+                        <h1 className="m-0 text-lg sm:text-2xl font-bold text-white">
+                            {species === 'cat' ? petT.catTitle : petT.dogTitle}
+                        </h1>
+                    </div>
+                    <nav aria-label={petT.species.switcherLabel} className="pet-species">
+                        {(['dog', 'cat'] as const).map(kind => (
+                            <Link
+                                key={kind}
+                                to={speciesPath(kind)}
+                                title={petT.species[kind]}
+                                aria-current={species === kind ? 'page' : undefined}
+                                onClick={commitDraft}
+                                className="pet-tool-btn no-underline"
+                            >
+                                <Icon icon={`pixelarticons:pet-${kind}`} aria-hidden="true" className="text-lg" />
+                                <span>{petT.species[kind]}</span>
+                            </Link>
+                        ))}
+                    </nav>
+
+                    <div className="pet-header-actions">
+                        {historyTools}
+                        <button
+                            type="button"
+                            onClick={handleRandomize}
+                            title={petT.toolbar.randomize}
+                            className="pet-tool-btn pet-random"
+                        >
+                            <Icon icon="pixelarticons:shuffle" aria-hidden="true" className="text-base text-[#a6df7a]" />
+                            <span>{petT.toolbar.randomize}</span>
+                        </button>
+                        <PetFiles
+                            host={host}
+                            species={species}
+                            pet={activePet}
+                            labels={petT.files}
+                            onOpen={handleOpenProject}
+                            announce={announce}
+                        />
+                        <button
+                            type="button"
+                            disabled={isExporting}
+                            onClick={handleExportGlb}
+                            className="pet-tool-btn pet-primary"
+                        >
+                            <Icon icon="pixelarticons:download" aria-hidden="true" className="text-base" />
+                            <span>{isExporting ? petT.toolbar.exporting : petT.toolbar.exportGlb}</span>
+                        </button>
+                    </div>
+                </header>
+                {(species === 'dog' ? dogSaveFailed : catSaveFailed) && (
+                    <p role="alert" className="m-0 border border-amber-400/50 bg-amber-950/40 px-3 py-2 text-xs text-amber-100">
+                        {petT.files.storageFailed}
+                    </p>
+                )}
+
+                <div className="pet-workbench">
+                    <PetViewportStage
+                        key={species}
+                        species={species}
+                        petT={petT}
+                        pet={activePet}
+                        historyTools={historyTools}
+                        shoulderHeightCmValue={dogShoulderCm}
+                        hasAccessory={activePet.accessory !== 'none'}
+                        backdrop={backdrop}
+                        showGrid={showGrid}
+                        trueScale={trueScale}
+                        motion={motion[species]}
+                        activeExpression={expressionBySpecies[species]}
+                        animationOptions={MOTIONS[species]}
+                        expressionOptions={EXPRESSION_OPTIONS}
+                        getIconMarkup={species === 'cat' ? catIcon : dogIcon}
+                        viewportRef={viewportRef}
+                        onCycleBackdrop={handleCycleBackdrop}
+                        onToggleGrid={() => setShowGrid(prev => !prev)}
+                        onToggleTrueScale={handleToggleTrueScale}
+                        onSelectAnimation={selectMotion}
+                        onSelectExpression={id => setExpressionBySpecies(prev => ({ ...prev, [species]: id }))}
+                    />
+
+                    <PetInspector
+                        species={species}
+                        petT={petT}
+                        pet={activePet}
+                        tabs={inspectorTabs}
+                        activeTabId={activeTabId}
+                        onSelectTab={tabId => setActiveTabBySpecies(prev => ({ ...prev, [species]: tabId }))}
+                        getIconMarkup={species === 'cat' ? catIcon : dogIcon}
+                        fieldOverrides={fieldOverrides}
+                        photoTool={species === 'dog' && (
+                            <PetPhoto dog={activeDog} labels={petT.photo} onApply={next => {
+                                setDogHistory(prev => applyHistoryEdit(prev, next))
+                                setActiveTabBySpecies(prev => ({ ...prev, dog: 'coat' }))
+                                announce(petT.photo.applied)
+                            }} />
+                        )}
+                        coatTools={species === 'dog' && (
+                            <PetCoatEditor
+                                dog={activeDog}
+                                petT={petT}
+                                onChange={next => setDogHistory(prev => applyHistoryEdit(prev, next))}
+                                onPreview={marks => setDogHistory(prev => previewHistoryDraft(prev, 'marks', marks))}
+                                onCommit={commitDraft}
+                            />
+                        )}
+                        legacyScale={species === 'dog' ? legacyScale : undefined}
+                        onToggleLegacyScale={species === 'dog' ? setLegacyScale : undefined}
+                        onSelectOption={handleSelectOption}
+                        onPreviewEdit={handlePreviewEdit}
+                        onCommitEdit={commitDraft}
+                        onReset={handleReset}
+                    />
+                </div>
+
+                {footer && <div className="shrink-0 mt-auto">{footer}</div>}
+            </div>
+
+            {/* Always-mounted live region for status toast notifications */}
+            {typeof document !== 'undefined' && createPortal(<div
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+                className={`${current.fontClass} pointer-events-none fixed bottom-4 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 border border-[#84c96b]/55 bg-[#0d0d0f]/95 px-4 py-2 text-center text-xs text-[#d7ffca] shadow-2xl transition-opacity ${
+                    toastMessage ? 'opacity-100' : 'opacity-0'
+                }`}
+            >
+                {toastMessage}
+            </div>, document.body)}
+        </PageContainer>
+    )
+}

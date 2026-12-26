@@ -7,6 +7,7 @@ import { LoadingPlaceholder } from './components/LoadingPlaceholder'
 import { RouteLoadingSkeleton } from './components/RouteLoadingSkeleton'
 import { type LangKey, type LangData, loadLangData, getSystemLang, getHtmlLang, getPreferredLang } from './constants/lang'
 import { FIGURE_PRINT_TERMS } from './constants/figurePrintTerms'
+import { petRouteKey, resolveSpeciesFromLocation, speciesPath } from './utils/petRoute'
 
 // Lazy load pages
 const CollectionPage = lazy(() => import('./pages/CollectionPage').then(m => ({ default: m.CollectionPage })))
@@ -34,6 +35,7 @@ const CreditsPage = lazy(() => import('./pages/CreditsPage').then(m => ({ defaul
 const SpaceAuthorizePage = lazy(() => import('./pages/SpaceAuthorizePage').then(m => ({ default: m.SpaceAuthorizePage })))
 const SpaceLoginPage = lazy(() => import('./pages/SpaceLoginPage').then(m => ({ default: m.SpaceLoginPage })))
 const SpacePage = lazy(() => import('./pages/SpacePage').then(m => ({ default: m.SpacePage })))
+const PetPage = lazy(() => import('./pages/PetPage').then(m => ({ default: m.PetPage })))
 const TerrainLabPage = import.meta.env.DEV
   ? lazy(() => import('./pages/TerrainLabPage').then(m => ({ default: m.TerrainLabPage })))
   : () => null
@@ -67,6 +69,12 @@ function FigureRedirect() {
   const basePath = params.has('postId') ? '/figure/discussions' : '/figure/3dprint'
   const target = `${basePath}${location.search}${location.hash}`
   return <Navigate to={target} replace />
+}
+
+function PetRedirect() {
+  const location = useLocation()
+  const basePath = speciesPath(resolveSpeciesFromLocation(location.pathname, location.search))
+  return <Navigate to={`${basePath}${location.search}${location.hash}`} replace />
 }
 
 function LegacyOpenRedirect() {
@@ -143,7 +151,7 @@ function AppContent({ currentLangData: preferredLangData, lang, setLang, isAuto,
   }, [currentLangData.lang])
 
   const routes = (
-    <RouteTransition key={location.pathname} current={currentLangData} showLoadingSkeleton={!isDiscoveryPath(location.pathname)}>
+    <RouteTransition key={petRouteKey(location.pathname)} current={currentLangData} showLoadingSkeleton={!isDiscoveryPath(location.pathname)}>
       <Routes>
         <Route path="/" element={<HomePage current={currentLangData} />} />
         <Route path="/home" element={<Navigate to="/" replace />} />
@@ -169,6 +177,10 @@ function AppContent({ currentLangData: preferredLangData, lang, setLang, isAuto,
         <Route path="/public/fixed-assets" element={<FixedAssetsPage current={currentLangData} />} />
         <Route path="/public/ledger" element={<LedgerPage current={currentLangData} />} />
         <Route path="/skin/open/*" element={<LegacyOpenRedirect />} />
+        <Route path="/pet" element={<PetRedirect />} />
+        <Route path="/pet/dog" element={<PetPage current={currentLangData} />} />
+        <Route path="/pet/cat" element={<PetPage current={currentLangData} />} />
+        <Route path="/pet/*" element={<PetRedirect />} />
         <Route path="/figure" element={<FigureRedirect />} />
         <Route path="/figure/3dprint" element={<FigurePrintPage current={currentLangData} />} />
         <Route path="/figure/origami" element={<FigureOrigamiPage current={currentLangData} />} />

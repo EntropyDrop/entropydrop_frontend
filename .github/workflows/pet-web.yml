@@ -1,0 +1,40 @@
+name: Voxel Pet offline bundle
+on:
+  push:
+    paths: &pet_files
+      - 'apps/pet-native/**'
+      - 'packages/voxel-pet/**'
+      - 'src/pages/PetWorkshop.tsx'
+      - 'src/pages/pet/**'
+      - 'src/constants/locales/pet/**'
+      - 'src/components/PageContainer.tsx'
+      - 'src/utils/petRoute.ts'
+      - 'src/utils/browserStorage.ts'
+      - 'src/icons/pixelarticons.ts'
+      - '.github/workflows/pet-web.yml'
+  pull_request:
+    paths: *pet_files
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --prefix packages/voxel-pet && npm ci --prefix apps/pet-native
+      - run: npm run test:pet:core
+      - run: npm run build:pet-native
+      - run: npm test --prefix apps/pet-native
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pet-web-${{ github.sha }}
+          path: apps/pet-native/dist/
+          if-no-files-found: error

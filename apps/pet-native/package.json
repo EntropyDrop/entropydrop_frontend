@@ -1,0 +1,23 @@
+{
+  "name": "@entropydrop/pet-native-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build && node manifest.mjs",
+    "test": "node smoke.mjs"
+  },
+  "dependencies": {
+    "@entropydrop/voxel-pet": "file:../../packages/voxel-pet",
+    "@iconify/react": "6.0.2",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "react-router-dom": "7.18.8",
+    "three": "0.183.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.2.1",
+    "playwright": "1.65.1",
+    "tailwindcss": "4.2.1",
+    "vite": "7.3.8"
+  }
+}

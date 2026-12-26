@@ -1,0 +1,104 @@
+export type HexColor = `#${string}`;
+
+export type OptionTuple = readonly [value: string, label: string, icon?: string];
+
+export interface OptionGroup<TKey extends string = string> {
+  readonly key: TKey;
+  readonly label: string;
+  readonly items: readonly OptionTuple[];
+}
+
+export type AnimationOptionTuple = readonly [id: string, label: string, icon: string];
+
+export type ExpressionId =
+  | 'auto'
+  | 'normal'
+  | 'happy'
+  | 'grin'
+  | 'sparkle'
+  | 'love'
+  | 'wink'
+  | 'teary'
+  | 'angry'
+  | 'dizzy'
+  | 'shy'
+  | 'surprised'
+  | 'sleepy'
+  | 'smug';
+
+export type ExpressionOptionTuple = readonly [id: ExpressionId, label: string, icon: string];
+
+export type StageTheme = 'teal' | 'light' | 'dark';
+
+export interface VoxelModel {
+  readonly isObject3D?: boolean;
+  name: string;
+  userData: Record<string, unknown>;
+  scale: {
+    x: number;
+    y: number;
+    z: number;
+    setScalar(scalar: number): unknown;
+    clone(): unknown;
+    copy(source: unknown): unknown;
+    multiplyScalar(scalar: number): unknown;
+  };
+  position: { x: number; y: number; z: number };
+  updateMatrixWorld(force?: boolean): void;
+  getObjectByName(name: string): unknown;
+  traverse(callback: (node: unknown) => void): void;
+}
+
+export interface VoxelAnimationClip {
+  name: string;
+  duration: number;
+  tracks: unknown[];
+}
+
+export interface PlayerPointerContext {
+  model: VoxelModel;
+  camera: unknown;
+  ndcX: number;
+  ndcY: number;
+  inside: boolean;
+  enabled: boolean;
+}
+
+export interface ExpressionContext {
+  nuzzle?: boolean;
+  rub?: number;
+  sniff?: boolean;
+}
+
+export interface PetPlayer {
+  play(name: string): void;
+  update(dt: number, pointer?: PlayerPointerContext): void;
+  snapshot(): Record<string, unknown>;
+  drag?(dx: number, dy: number): void;
+  expressionContext?(): ExpressionContext;
+  dispose?(): void;
+}
+
+export interface WorkshopCallbacks {
+  onZoom(percent: number): void;
+  onCamera(azimuth: number, elevation: number): void;
+  onError(message: string): void;
+  onNeckView?(enabled: boolean): void;
+  onFaceView?(enabled: boolean): void;
+  initialAnimation?: string;
+}
+
+export interface WorkshopHandle<TPet = Record<string, unknown>> {
+  update(pet: TPet): void;
+  thumbnails(pets: readonly TPet[]): string[];
+  reset(): void;
+  setBackdrop(theme: StageTheme): void;
+  setAnimation(name: string): void;
+  setExpression(id: ExpressionId): void;
+  toggleGrid(visible: boolean): void;
+  toggleScale(enabled: boolean): void;
+  toggleFace(): void;
+  toggleNeck(): void;
+  zoomBy(step: number): void;
+  dispose(): void;
+}

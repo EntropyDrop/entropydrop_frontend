@@ -1,3 +1,4 @@
+import pet from './pet/ja'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
@@ -473,6 +474,9 @@ export default {
         blog: 'ブログ',
         monitor: 'モニター',
         skin: 'スキン',
+        pet: 'ペット',
+        petDog: '犬',
+        petCat: '猫',
         space: 'Space',
         spaceIntro: "紹介",
         apiKeys: "API キー",
@@ -482,6 +486,7 @@ export default {
         showcase: 'ショーケース',
         videos: '動画'
     },
+    pet,
     figureForum: {
         replyLimit: '返信の階層が上限に達しました。新しいコメントを投稿してください。',
         title: '3D フィギュアフォーラム',

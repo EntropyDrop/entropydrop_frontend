@@ -1,0 +1,15 @@
+@import "tailwindcss" source(none);
+@source "../../src/pages/PetWorkshop.tsx";
+@source "../../src/pages/pet";
+@source "../../src/components/PageContainer.tsx";
+
+:root { color-scheme: dark; background: #0d0d0f; font-family: system-ui, sans-serif; }
+.pet-native {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.pet-native .pet-workshop { max-width: none; border: 0; background: #0d0d0f; }
+.pet-native button:not(:disabled) { cursor: pointer; }
+body > [role=status] { bottom: calc(1rem + env(safe-area-inset-bottom)); }
+@media (pointer: coarse) {
+  .pet-native .pet-header .pet-tool-btn { min-block-size: 44px; min-inline-size: 44px; }
+}

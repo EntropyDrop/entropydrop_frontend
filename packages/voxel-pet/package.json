@@ -1,0 +1,33 @@
+{
+  "name": "@entropydrop/voxel-pet",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./dog": {
+      "types": "./types/dog.d.ts",
+      "import": "./src/exports/dog.js"
+    },
+    "./cat": {
+      "types": "./types/cat.d.ts",
+      "import": "./src/exports/cat.js"
+    },
+    "./workshop": {
+      "types": "./types/workshop.d.ts",
+      "import": "./src/exports/workshop.js"
+    },
+    "./photo": {
+      "types": "./types/photo.d.ts",
+      "import": "./src/exports/photo.js"
+    },
+    "./desktop": "./src/exports/desktop.js"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js cat_editor/tests/*.test.js photo_lab/test.mjs",
+    "test:dog": "node --test tests/*.test.js",
+    "test:cat": "node --test cat_editor/tests/*.test.js"
+  },
+  "dependencies": {
+    "three": "0.183.2"
+  }
+}

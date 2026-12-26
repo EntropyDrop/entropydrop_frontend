@@ -9,7 +9,7 @@ import { ProfileSetup } from './ProfileSetup'
 import { type LangKey, type LangData, getHtmlLang } from '../constants/lang'
 import { LanguageContext } from '../context/LanguageContext'
 
-import { SPACE_NAV_ITEMS, SKIN_NAV_ITEMS, FIGURE_NAV_ITEMS, TOP_NAV_ITEMS, PUBLIC_NAV_ITEMS } from '../constants/nav'
+import { SPACE_NAV_ITEMS, SKIN_NAV_ITEMS, PET_NAV_ITEMS, FIGURE_NAV_ITEMS, TOP_NAV_ITEMS, PUBLIC_NAV_ITEMS } from '../constants/nav'
 
 interface LayoutProps {
     children: ReactNode
@@ -24,6 +24,7 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
     const location = useLocation()
     const [errorModal, setErrorModal] = useState({ isOpen: false, title: '', message: '' })
     const isHomeSection = location.pathname === '/'
+    const isPetSection = /^\/pet(?:\/|$)/i.test(location.pathname)
     const isSpaceSection = location.pathname === '/space' || location.pathname.startsWith('/space/')
     const isFigureSection = location.pathname.startsWith('/figure')
     const isSkinSection = location.pathname.startsWith('/skin')
@@ -32,6 +33,8 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
 
     const activeSubNavItems = isHomeSection
         ? []
+        : isPetSection
+        ? PET_NAV_ITEMS
         : isSpaceSection
         ? SPACE_NAV_ITEMS
         : isFigureSection
@@ -83,30 +86,32 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
         <div className="relative w-screen h-screen bg-[#111] overflow-x-hidden overflow-y-auto overscroll-y-none">
             {/* Top Navigation: intentionally no z-index here so UserMenu can stack above MCModal while navbar elements stay below it */}
             <header className="absolute top-0 left-0 right-0 py-3 sm:py-5 pointer-events-none">
-                <div className="max-w-7xl mx-auto px-4 sm:px-8 flex flex-row justify-between items-center gap-4">
+                <div className="max-w-7xl mx-auto px-2 min-[360px]:px-4 sm:px-6 lg:px-5 xl:px-8 flex flex-row justify-between items-center gap-2 lg:gap-3 xl:gap-4">
                     <Link
                         to="/"
                         onClick={handleBrandClick}
                         aria-current={isHomeSection ? 'page' : undefined}
                         title={current.nav.home}
-                        className={`brand-home-link relative z-[9999] text-white text-left ${current.fontClass} flex flex-col justify-center min-h-10 sm:min-h-0 pointer-events-auto cursor-pointer no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400`}
+                        className={`brand-home-link relative z-[9999] text-white text-left ${current.fontClass} flex flex-col justify-center min-w-0 min-h-10 sm:min-h-0 pointer-events-auto cursor-pointer no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400`}
                         style={{ textShadow: '2px 2px 0px #000' }}
                     >
-                        <span className="text-xl sm:text-5xl leading-tight">{current.title}</span>
-                        {current.subtitle ? <span className="text-base sm:text-2xl text-gray-400 hidden sm:block">{current.subtitle}</span> : null}
+                        <span className="whitespace-nowrap text-base min-[360px]:text-xl sm:text-4xl md:text-5xl lg:text-3xl xl:text-4xl min-[1400px]:text-5xl leading-tight">{current.title}</span>
+                        {current.subtitle ? <span className="text-balance leading-tight sm:text-base md:text-xl lg:text-sm xl:text-lg min-[1400px]:text-xl text-gray-400 hidden sm:block">{current.subtitle}</span> : null}
                         <span className="sr-only">{current.nav.home}</span>
                     </Link>
 
-                    <div className="flex items-center gap-4 sm:gap-6 min-w-0">
+                    <div className="flex items-center gap-2 sm:gap-4 xl:gap-6 shrink-0">
                         {/* Stacked Navigation Container */}
                         <div className="flex flex-col items-end gap-1.5 shrink-0">
                             {/* Top Row: Switcher and UserMenu */}
-                            <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+                            <div className="flex items-center gap-2 xl:gap-4 shrink-0">
                                 {/* First-Level Navigation Switcher */}
-                                <div className="relative z-[9999] hidden lg:flex border border-white/10 p-0.5 bg-black/40 backdrop-blur-md gap-0.5 pointer-events-auto">
+                                <nav aria-label={current.nav.menu} className="relative z-[9999] hidden lg:flex items-center border border-white/10 p-0.5 bg-black/40 backdrop-blur-md gap-0.5 pointer-events-auto shrink-0">
                                     {TOP_NAV_ITEMS.map((item) => {
                                         const isCurrentSection = item.key === 'home'
                                             ? isHomeSection
+                                            : item.key === 'pet'
+                                            ? isPetSection
                                             : item.key === 'space'
                                             ? isSpaceSection
                                             : item.key === 'skin'
@@ -120,17 +125,18 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
                                             <Link
                                                 key={item.key}
                                                 to={item.path}
-                                                className={`px-3 py-1.5 text-[11px] sm:text-sm font-semibold cursor-pointer transition-colors flex items-center gap-1.5 sm:gap-2 no-underline border-none ${isCurrentSection
+                                                aria-current={isCurrentSection ? 'page' : undefined}
+                                                className={`px-2 xl:px-2.5 py-1.5 text-xs xl:text-[13px] min-[1400px]:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors flex items-center gap-1 xl:gap-1.5 no-underline border-none ${isCurrentSection
                                                     ? 'bg-[#3c8527] text-white shadow-sm'
                                                     : 'text-white/60 hover:text-white hover:bg-white/5'
                                                     } ${current.fontClass}`}
                                             >
-                                                <Icon icon={item.icon} className="text-sm sm:text-base" />
+                                                <Icon icon={item.icon} aria-hidden="true" className="hidden min-[70rem]:block text-xs xl:text-sm min-[1400px]:text-base shrink-0" />
                                                 <span>{current.nav[item.key as keyof typeof current.nav]}</span>
                                             </Link>
                                         )
                                     })}
-                                </div>
+                                </nav>
 
                                 {!pageOwnsGoogleSignIn && <UserMenu
                                     current={current}
@@ -144,7 +150,9 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
                             {/* Second-Level Sub-Navigation */}
                             <div className="relative z-[9999] hidden lg:flex gap-5 sm:gap-7 shrink-0 pointer-events-auto items-center h-8">
                                 {activeSubNavItems.map((item) => {
-                                    const isActive = item.path === '/skin/'
+                                    const isActive = isPetSection
+                                        ? normalizedPath.toLowerCase() === item.path
+                                        : item.path === '/skin/'
                                         ? (location.pathname === '/skin/' || location.pathname === '/skin')
                                         : (location.pathname === item.path || location.pathname.startsWith(item.path + '/'))
                                     const label = current.nav[item.key as keyof typeof current.nav]

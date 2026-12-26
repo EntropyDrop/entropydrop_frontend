@@ -62,6 +62,9 @@ const pixelarticons = {
       "body": "<path fill=\"currentColor\" d=\"M15 2h2v2h4v18H3V4h4V2h2v2h6zM9 6H5v2h14V6zm-4 4v10h14V10zm2 2h2v2H7zm6 0h-2v2h2zm2 0h2v2h-2zm-6 4H7v2h2zm2 0h2v2h-2zm6 0h-2v2h2z\"/>",
       "hidden": true
     },
+    "camera": {
+      "body": "<path fill=\"currentColor\" d=\"M4 5h4v2H4zm4-2h8v2H8zm8 2h4v2h-4zM2 7h2v12H2zm2 12h16v2H4zM20 7h2v12h-2zM10 8h4v2h-4zm0 6h4v2h-4zm-2-4h2v4H8zm6 0h2v4h-2z\"/>"
+    },
     "cart": {
       "body": "<path fill=\"currentColor\" d=\"M2 2h4v4h16v11H4V4H2zm4 13h14V8H6zm0 4h3v3H6zm14 0h-3v3h3z\"/>",
       "hidden": true
@@ -85,6 +88,9 @@ const pixelarticons = {
     "chevron-right": {
       "body": "<path fill=\"currentColor\" d=\"M16 13v-2h-2v2zm-2-2V9h-2v2zm0 4v-2h-2v2zm-2-6V7h-2v2zm0 8v-2h-2v2zM10 7V5H8v2zm0 12v-2H8v2z\"/>"
     },
+    "chevron-up": {
+      "body": "<path fill=\"currentColor\" d=\"M13 8h-2v2h2zm-2 2H9v2h2zm4 0h-2v2h2zm-6 2H7v2h2zm8 0h-2v2h2zM7 14H5v2h2zm12 0h-2v2h2z\"/>"
+    },
     "clock": {
       "body": "<path fill=\"currentColor\" d=\"M6 2h12v2H6zM2 6h2v12H2zm18 0h2v12h-2zm-2-2h2v2h-2zM4 4h2v2H4zm2 18h12v-2H6zm12-2h2v-2h-2zM4 20h2v-2H4zm7-14h2v7h-2zm2 7h2v2h-2zm2 2h2v2h-2z\"/>"
     },
@@ -103,6 +109,9 @@ const pixelarticons = {
     "coin": {
       "body": "<path fill=\"currentColor\" d=\"M6 2h12v2H6zM4 6V4h2v2zm0 12V6H2v12zm2 2v-2H4v2zm12 0v2H6v-2zm2-2v2h-2v-2zm0-12h2v12h-2zm0 0V4h-2v2zm-9-1h2v2h3v2h-6v2h6v6h-3v2h-2v-2H8v-2h6v-2H8V7h3z\"/>",
       "hidden": true
+    },
+    "colors-swatch": {
+      "body": "<path fill=\"currentColor\" d=\"M14 2h6v2h-6zm0 18h6v2h-6zM4 20h10v2H4zm8-16h2v16h-2zm8 0h2v16h-2zM2 16h2v4H2zm2-2h8v2H4zm12 2h2v2h-2zM6 12h2v2H6zM4 8h2v4H4zm2-2h4v2H6zm4 2h2v2h-2z\"/>"
     },
     "crown": {
       "body": "<g fill=\"currentColor\"><path d=\"M3 3h2v12H3zm16 0h2v12h-2zm-8 0h2v2h-2zM9 5h2v2H9zM5 5h2v2H5z\"/><path d=\"M3 3h2v2H3zm4 4h2v2H7zm6-2h2v2h-2zm2 2h2v2h-2zm2-2h2v2h-2zM5 15h14v2H5zm-2 4h18v2H3z\"/></g>"
@@ -160,6 +169,9 @@ const pixelarticons = {
     "forward": {
       "body": "<path fill=\"currentColor\" d=\"M2 11h2v6H2zm2 6h2v2H4zm2-2h4v2H6zm0-8h4v2H6zm4 8h2v6h-2zm0-12h2v6h-2zm2 16h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2zm-2-2h2v2h-2zm-2-2h2v2h-2zm-2-2h2v2h-2zm-2-2h2v2h-2zM4 9h2v2H4z\"/>"
     },
+    "frame": {
+      "body": "<g fill=\"currentColor\"><g clip-path=\"url(#SVGHcSWxdhd)\"><path d=\"M5 2h2v20H5zm12 0h2v20h-2z\"/><path d=\"M2 5h20v2H2zm0 12h20v2H2z\"/><path d=\"M5 2h2v20H5zm12 0h2v11h-2z\"/><path d=\"M2 5h20v2H2zm0 12h11v2H2zm13 0h6v2h-6z\"/><path d=\"M17 15h2v6h-2z\"/></g><defs><clipPath id=\"SVGHcSWxdhd\"><path fill=\"#fff\" d=\"M0 0h24v24H0z\"/></clipPath></defs></g>"
+    },
     "gift": {
       "body": "<path fill=\"currentColor\" d=\"M4 6h16v2H4zM2 8h2v4H2zm2 4h16v2H4zm16-4h2v4h-2zM6 4h2v2H6zm2-2h3v2H8zm3 2h2v2h-2zm2-2h3v2h-3zm3 2h2v2h-2zM4 14h2v6H4zm2 6h12v2H6zm12-6h2v6h-2zm-7-6h2v4h-2zm0 6h2v6h-2z\"/>"
     },
@@ -171,6 +183,10 @@ const pixelarticons = {
     },
     "globe": {
       "body": "<g fill=\"currentColor\"><path d=\"M6 2h12v2H6zm0 18h12v2H6zM4 4h2v2H4zm5 0h2v2H9zm0 14h2v2H9zm4 0h2v2h-2zM7 6h2v12H7zm8 0h2v12h-2zm-2-2h2v2h-2zm7 0h-2v2h2zM2 6h2v12H2zm20 0h-2v12h2zM4 18h2v2H4zm16 0h-2v2h2z\"/><path d=\"M3 11h18v2H3z\"/></g>"
+    },
+    "grid": {
+      "body": "<path fill=\"currentColor\" d=\"M2 2h20v20H2zm2 2v4h4V4zm6 0v4h4V4zm6 0v4h4V4zm4 6h-4v4h4zm0 6h-4v4h4zm-6 4v-4h-4v4zm-6 0v-4H4v4zm-4-6h4v-4H4zm6-4v4h4v-4z\"/>",
+      "hidden": true
     },
     "group": {
       "body": "<path fill=\"currentColor\" d=\"M3 3h18v18H3zm2 2v14h14V5zm2 2h4v4H7zm6 0h4v4h-4zm-6 6h4v4H7zm6 0h4v4h-4z\"/>",
@@ -241,6 +257,10 @@ const pixelarticons = {
     "minus": {
       "body": "<path fill=\"currentColor\" d=\"M4 11h16v2H4z\"/>"
     },
+    "mood-happy": {
+      "body": "<path fill=\"currentColor\" d=\"M5 3h14v2H5zm0 16H3V5h2zm14 0v2H5v-2zm0 0h2V5h-2zM10 8H8v2h2zm4 0h2v2h-2zm-5 6v-2H7v2zm6 0v2H9v-2zm0 0h2v-2h-2z\"/>",
+      "hidden": true
+    },
     "note": {
       "body": "<path fill=\"currentColor\" d=\"M2 4h2v16H2zm18 0h2v12h-2zM4 2h16v2H4zm14 14h2v2h-2zm-2 2h2v2h-2zM4 20h12v2H4zm10-8h6v2h-6zm-2 2h2v6h-2z\"/>"
     },
@@ -250,6 +270,12 @@ const pixelarticons = {
     "notes-delete": {
       "body": "<path fill=\"currentColor\" d=\"M19 2H3v20h10v-2H5V4h14v10h2V2zm-2 4H7v2h10zM7 10h10v2H7zm6 4H7v2h6zm6 4h-2v-2h-2v2h2v2h-2v2h2v-2h2v2h2v-2h-2zm0 0h2v-2h-2z\"/>",
       "hidden": true
+    },
+    "pet-cat": {
+      "body": "<path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"M3 3h3v2h2v2h8V5h2V3h3v15h-2v2H5v-2H3zm2 4v11h6v-2h-1v-2h4v2h-1v2h6V7h-1v2H6V7zm2 4h2v2H7zm8 0h2v2h-2zM1 13h2v2H1zm20 0h2v2h-2z\"/>"
+    },
+    "pet-dog": {
+      "body": "<path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"M6 4h12v2h4v10h-4v4H6v-4H2V6h4zm0 4H4v6h2zm12 6h2V8h-2zM8 6v12h3v-2h-1v-2h4v2h-1v2h3V6zm1 4h2v2H9zm4 0h2v2h-2z\"/>"
     },
     "pipette": {
       "body": "<g fill=\"currentColor\"><path d=\"M3 15h2v4H3zm2 4h4v2H5zm0-6h2v2H5zm4 4h2v2H9zm-2-6h2v2H7zm4 4h2v2h-2zM9 9h2v2H9zm4 4h2v2h-2zm-2-6h2v2h-2zM9 5h2v2H9zm2-2h2v2h-2zm2 2h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2zm2 2h2v2h-2zm2 2h2v2h-2zm-2 2h2v2h-2zm-2 2h2v2h-2zm2 2h2v2h-2zm-2 2h2v2h-2zm-4-4h2v2h-2zm2 2h2v2h-2zM1 19h2v4H1z\"/><path d=\"M1 21h4v2H1z\"/></g>"
@@ -269,6 +295,10 @@ const pixelarticons = {
     "robot": {
       "body": "<path fill=\"currentColor\" d=\"M5 7h14v2H5zm0 12h14v2H5zM3 9h2v10H3zm16 0h2v10h-2zM1 13h2v2H1zm20 0h2v2h-2zM11 5h2v2h-2zM7 3h4v2H7zm1 9h2v4H8zm6 0h2v4h-2z\"/>"
     },
+    "save": {
+      "body": "<path fill=\"currentColor\" d=\"M4 2h14v2H4v16h2v-6h12v6h2V6h2v16H2V2zm4 18h8v-4H8zM20 6h-2V4h2zM6 6h9v4H6z\"/>",
+      "hidden": true
+    },
     "scale": {
       "body": "<g fill=\"currentColor\"><path d=\"M13 9h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2zm2-2h2v8h-2z\"/><path d=\"M13 3h8v2h-8zm-2 12H9v-2h2zm-2 2H7v-2h2zm-2 2H5v-2h2zm-2 2H3v-8h2z\"/><path d=\"M11 21H3v-2h8z\"/></g>"
     },
@@ -284,9 +314,15 @@ const pixelarticons = {
     "shopping-cart": {
       "body": "<path fill=\"currentColor\" d=\"M2 2h2v2H2zm2 6h2v4H4zm2 4h2v4H6zm2 4h10v2H8zm10-4h2v4h-2zm2-4h2v4h-2zM4 6h18v2H4zm0-4h2v4H4zm2 17h3v3H6zm11 0h3v3h-3z\"/>"
     },
+    "shuffle": {
+      "body": "<path fill=\"currentColor\" d=\"M10 19H2v-2h8zm12 0h-8v-2h8zm-10-2h-2v-6h2zm6-10h2v2h2v2h-2v2h-2v2h-2v-4h-4V9h4V5h2zM8 11H2V9h6z\"/>"
+    },
     "sliders": {
       "body": "<path fill=\"currentColor\" d=\"M17 4h2v10h-2zm0 12h-2v2h2v2h2v-2h2v-2zm-4-6h-2v10h2zm-8 2H3v2h2v6h2v-6h2v-2zm8-8h-2v2H9v2h6V6h-2zM5 4h2v6H5z\"/>",
       "hidden": true
+    },
+    "sparkles": {
+      "body": "<g fill=\"currentColor\"><path d=\"M11 1h2v4h-2zm0 22h2v-4h-2zM9 5h2v4H9zm0 14h2v-4H9zm4-14h2v4h-2zm0 14h2v-4h-2zM5 9h4v2H5zm14 0h-4v2h4zM1 11h4v2H1zm22 0h-4v2h4zM5 13h4v2H5zm14 0h-4v2h4zm0-12h2v6h-2z\"/><path d=\"M17 3h6v2h-6zM3 17h2v2H3zm-2 2h2v2H1zm2 2h2v2H3zm2-2h2v2H5z\"/></g>"
     },
     "trash": {
       "body": "<path fill=\"currentColor\" d=\"M16 2v4h6v2h-2v14H4V8H2V6h6V2zm-2 2h-4v2h4zm0 4H6v12h12V8zm-5 2h2v8H9zm6 0h-2v8h2z\"/>",

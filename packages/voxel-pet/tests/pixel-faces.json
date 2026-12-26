@@ -1,0 +1,222 @@
+{
+  "dog": {
+    "corgi": [
+      "e19344 e19344 f8fafc f8fafc ee9e4c ee9e4c/e19344 d4883e f0f2f5 e8ebee e19344 d4883e/ffffff 151519 f0f2f5 dadee3 151519 ffffff/d4883e e8ebee f0f2f5 dadee3 e8ebee e19344/e8ebee f0f2f5 e8ebee f0f2f5 bcc2ca ccd1d7",
+      "17171b",
+      "f8fafc 17171b dadee3",
+      "f0f2f5 e8ebee e8ebee",
+      "f0f2f5 e8ebee e8ebee"
+    ],
+    "bulldog": [
+      "8a4e2d 8a4e2d f8fafc f8fafc 975935 975935/8a4e2d 7d4327 f0f2f5 e8ebee 8a4e2d 7d4327/ffffff 151519 f0f2f5 dadee3 151519 ffffff/7d4327 e8ebee f0f2f5 dadee3 e8ebee 8a4e2d/e8ebee f0f2f5 e8ebee f0f2f5 bcc2ca ccd1d7",
+      "17171b 17171b",
+      "f8fafc 17171b 17171b dadee3",
+      "f0f2f5 e8ebee dadee3 e8ebee",
+      "f0f2f5 e8ebee dadee3 e8ebee"
+    ],
+    "dalmatian": [
+      "f0f2f5 33353c f8fafc f8fafc f8fafc f8fafc/33353c 27292f f0f2f5 e8ebee 33353c 27292f/ffffff 151519 f0f2f5 dadee3 151519 ffffff/27292f e8ebee f0f2f5 dadee3 e8ebee f0f2f5/e8ebee f0f2f5 e8ebee f0f2f5 bcc2ca ccd1d7",
+      "17171b",
+      "f8fafc 17171b dadee3",
+      "f0f2f5 e8ebee e8ebee",
+      "f0f2f5 e8ebee e8ebee"
+    ],
+    "shepherd": [
+      "a9703f a9703f b67b47 b67b47 b67b47 b67b47/33353c 27292f a9703f 9c6539 33353c 27292f/ffffff 151519 a9703f 90572b 151519 ffffff/9c6539 27292f 33353c 212228 27292f a9703f/9c6539 a9703f 27292f 33353c 753b14 844a20",
+      "17171b",
+      "3f424b 17171b 212228",
+      "33353c 33353c 27292f",
+      "33353c 33353c 27292f"
+    ],
+    "shiba": [
+      "e19344 e19344 ee9e4c ee9e4c ee9e4c ee9e4c/e19344 e2caa2 e19344 d4883e ead1a9 d4883e/ffffff 151519 e19344 c87a30 151519 ffffff/d4883e e2caa2 ead1a9 d4bd97 e2caa2 e19344/e2caa2 ead1a9 e2caa2 ead1a9 b6a17e c6b08b",
+      "17171b",
+      "f2d9b0 17171b d4bd97",
+      "ead1a9 e2caa2 e2caa2",
+      "ead1a9 e2caa2 e2caa2"
+    ],
+    "husky": [
+      "3a3c44 3a3c44 f8fafc f8fafc 464953 464953/3a3c44 e8ebee f0f2f5 e8ebee f0f2f5 2e3037/ffffff 3b87d9 f0f2f5 dadee3 3b87d9 ffffff/e8ebee e8ebee f0f2f5 dadee3 e8ebee f0f2f5/e8ebee f0f2f5 e8ebee f0f2f5 bcc2ca ccd1d7",
+      "17171b",
+      "f8fafc 17171b dadee3",
+      "f0f2f5 e8ebee e8ebee",
+      "f0f2f5 e8ebee e8ebee"
+    ],
+    "pug": [
+      "dcbe88 dcbe88 e9c990 e9c990 e9c990 e9c990/33353c 27292f dcbe88 cfb382 33353c 27292f/ffffff 151519 dcbe88 c3a574 151519 ffffff/cfb382 27292f 33353c 212228 27292f dcbe88/cfb382 33353c 27292f 33353c 131419 b79869",
+      "17171b 17171b",
+      "3f424b 17171b 17171b 212228",
+      "33353c 33353c 27292f 27292f",
+      "33353c 33353c 27292f 27292f"
+    ],
+    "retriever": [
+      "dcbe88 dcbe88 e9c990 e9c990 e9c990 e9c990/dcbe88 cfb382 dcbe88 cfb382 dcbe88 cfb382/ffffff 151519 dcbe88 c3a574 151519 ffffff/cfb382 cfb382 dcbe88 c3a574 cfb382 dcbe88/cfb382 dcbe88 cfb382 dcbe88 a8895d b79869",
+      "17171b",
+      "e9c990 17171b c3a574",
+      "dcbe88 cfb382 cfb382",
+      "dcbe88 cfb382 cfb382"
+    ],
+    "poodle": [
+      "c6824d c6824d d38d55 d38d55 d38d55 d38d55/c6824d b97747 c6824d b97747 c6824d b97747/ffffff 151519 c6824d ad6939 151519 ffffff/b97747 b97747 c6824d ad6939 b97747 c6824d/b97747 c6824d b97747 c6824d 924d22 a15c2e",
+      "17171b",
+      "d38d55 17171b ad6939",
+      "c6824d b97747 b97747",
+      "c6824d b97747 b97747"
+    ],
+    "sighthound": [
+      "6a6f73 6a6f73 777a7b 777a7b 777a7b 777a7b/6a6f73 5d646d 6a6f73 5d646d 6a6f73 5d646d/ffffff 5a361e 6a6f73 51565f 5a361e ffffff/5d646d 5d646d 6a6f73 51565f 5d646d 6a6f73/5d646d 6a6f73 5d646d 6a6f73 363a48 454954",
+      "17171b",
+      "777a7b 17171b 51565f",
+      "6a6f73 5d646d 5d646d",
+      "6a6f73 5d646d 5d646d"
+    ],
+    "dachshund": [
+      "3a3c44 3a3c44 464953 464953 464953 464953/3a3c44 c98c50 3a3c44 2e3037 d69756 2e3037/ffffff 5a361e 3a3c44 282930 5a361e ffffff/c98c50 2e3037 d69756 bd7e42 2e3037 d69756/2e3037 d69756 c98c50 d69756 a2622b 222328",
+      "17171b",
+      "e3a25e 17171b bd7e42",
+      "d69756 c98c50 c98c50",
+      "d69756 c98c50 c98c50"
+    ],
+    "bloodhound": [
+      "8a4e2d 8a4e2d 975935 975935 975935 975935/33353c 27292f 8a4e2d 7d4327 33353c 27292f/ffffff 5a361e 8a4e2d 713519 5a361e ffffff/7d4327 27292f 33353c 212228 27292f 8a4e2d/7d4327 8a4e2d 27292f 33353c 561902 65280e",
+      "17171b",
+      "3f424b 17171b 212228",
+      "33353c 33353c 27292f",
+      "33353c 33353c 27292f"
+    ],
+    "labrador": [
+      "82512f 82512f 8f5c37 8f5c37 8f5c37 8f5c37/82512f 754629 82512f 754629 82512f 754629/ffffff 5a361e 82512f 69381b 5a361e ffffff/754629 754629 82512f 69381b 754629 82512f/754629 82512f 754629 82512f 4e1c04 5d2b10",
+      "512b24",
+      "8f5c37 512b24 69381b",
+      "82512f 754629 754629",
+      "82512f 754629 754629"
+    ],
+    "borderCollie": [
+      "3a3c44 3a3c44 f8fafc f8fafc 464953 464953/3a3c44 2e3037 f0f2f5 e8ebee 3a3c44 2e3037/ffffff 5a361e f0f2f5 dadee3 5a361e ffffff/2e3037 e8ebee f0f2f5 dadee3 e8ebee 3a3c44/e8ebee f0f2f5 e8ebee f0f2f5 bcc2ca ccd1d7",
+      "17171b",
+      "f8fafc 17171b dadee3",
+      "f0f2f5 e8ebee e8ebee",
+      "f0f2f5 e8ebee e8ebee"
+    ],
+    "beagle": [
+      "c37e3e c37e3e f8fafc f8fafc d08946 d08946/c37e3e b67338 f0f2f5 e8ebee c37e3e b67338/ffffff 5a361e f0f2f5 dadee3 5a361e ffffff/b67338 e8ebee f0f2f5 dadee3 e8ebee c37e3e/e8ebee f0f2f5 e8ebee f0f2f5 bcc2ca ccd1d7",
+      "17171b",
+      "f8fafc 17171b dadee3",
+      "f0f2f5 e8ebee e8ebee",
+      "f0f2f5 e8ebee e8ebee"
+    ],
+    "samoyed": [
+      "f0f2f5 f0f2f5 f8fafc f8fafc f8fafc f8fafc/f0f2f5 e8ebee f0f2f5 e8ebee f0f2f5 e8ebee/ffffff 151519 f0f2f5 dadee3 151519 ffffff/e8ebee e8ebee f0f2f5 dadee3 e8ebee f0f2f5/e8ebee f0f2f5 e8ebee f0f2f5 bcc2ca ccd1d7",
+      "17171b",
+      "f8fafc 17171b dadee3",
+      "f0f2f5 e8ebee e8ebee",
+      "f0f2f5 e8ebee e8ebee"
+    ],
+    "pomeranian": [
+      "e79b4e e79b4e f4a656 f4a656 f4a656 f4a656/e79b4e f4ddbb e79b4e da9048 fce4c2 da9048/ffffff 151519 e79b4e ce823a 151519 ffffff/da9048 f4ddbb fce4c2 e6d0b0 f4ddbb e79b4e/f4ddbb fce4c2 f4ddbb fce4c2 c8b497 d8c3a4",
+      "17171b",
+      "ffecc9 17171b e6d0b0",
+      "fce4c2 f4ddbb f4ddbb",
+      "fce4c2 f4ddbb f4ddbb"
+    ],
+    "frenchie": [
+      "513c31 ae784b 513c31 5e4739 bb8353 513c31/44312b 44312b 44312b 513c31 a16d45 44312b/ffffff 151519 38231d 44312b 151519 ffffff/38231d 955f37 38231d 513c31 44312b 44312b/513c31 513c31 38231d 38231d bb8353 513c31",
+      "17171b 17171b",
+      "5e4739 17171b 17171b 38231d",
+      "513c31 44312b 38231d 44312b",
+      "513c31 44312b 38231d 44312b"
+    ],
+    "chihuahua": [
+      "dcbe88 dcbe88 f8fafc f8fafc e9c990 e9c990/dcbe88 cfb382 f0f2f5 e8ebee dcbe88 cfb382/ffffff 5a361e f0f2f5 dadee3 5a361e ffffff/cfb382 e8ebee f0f2f5 dadee3 e8ebee dcbe88/e8ebee f0f2f5 e8ebee f0f2f5 bcc2ca ccd1d7",
+      "17171b",
+      "f8fafc 17171b dadee3",
+      "f0f2f5 e8ebee e8ebee",
+      "f0f2f5 e8ebee e8ebee"
+    ],
+    "bichon": [
+      "f0f2f5 f0f2f5 f8fafc f8fafc f8fafc f8fafc/f0f2f5 e8ebee f0f2f5 e8ebee f0f2f5 e8ebee/ffffff 151519 f0f2f5 dadee3 151519 ffffff/e8ebee e8ebee f0f2f5 dadee3 e8ebee f0f2f5/e8ebee f0f2f5 e8ebee f0f2f5 bcc2ca ccd1d7",
+      "17171b",
+      "f8fafc 17171b dadee3",
+      "f0f2f5 e8ebee e8ebee",
+      "f0f2f5 e8ebee e8ebee"
+    ],
+    "schnauzer": [
+      "5e6163 5e6163 6b6c6b 6b6c6b 6b6c6b 6b6c6b/5e6163 dcdfe2 5e6163 51565d e4e6e9 51565d/ffffff 151519 5e6163 45484f 151519 ffffff/dcdfe2 51565d e4e6e9 ced2d7 51565d e4e6e9/51565d e4e6e9 dcdfe2 e4e6e9 b0b6be 393b44",
+      "17171b",
+      "eceef0 17171b ced2d7",
+      "e4e6e9 dcdfe2 dcdfe2",
+      "e4e6e9 dcdfe2 dcdfe2"
+    ],
+    "rottweiler": [
+      "3a3c44 3a3c44 464953 464953 464953 464953/3a3c44 af6335 3a3c44 2e3037 bc6e3b 2e3037/ffffff 5a361e 3a3c44 282930 5a361e ffffff/af6335 2e3037 bc6e3b a35527 2e3037 bc6e3b/2e3037 bc6e3b af6335 bc6e3b 883910 222328",
+      "17171b",
+      "c97943 17171b a35527",
+      "bc6e3b af6335 af6335",
+      "bc6e3b af6335 af6335"
+    ],
+    "aussie": [
+      "3d3f49 3d3f49 aaadaf f8fafc aaadaf 494c58/3d3f49 31333c f0f2f5 e8ebee 9da2a7 9097a1/ffffff 5a361e f0f2f5 dadee3 3b87d9 ffffff/9097a1 e8ebee f0f2f5 dadee3 e8ebee 9da2a7/e8ebee f0f2f5 e8ebee f0f2f5 bcc2ca ccd1d7",
+      "17171b",
+      "f8fafc 17171b dadee3",
+      "f0f2f5 e8ebee e8ebee",
+      "f0f2f5 e8ebee e8ebee"
+    ],
+    "jackRussell": [
+      "b37038 b37038 c07b40 f8fafc f8fafc f8fafc/b37038 a66532 f0f2f5 e8ebee f0f2f5 e8ebee/ffffff 5a361e f0f2f5 dadee3 5a361e ffffff/a66532 e8ebee f0f2f5 dadee3 e8ebee f0f2f5/e8ebee f0f2f5 e8ebee f0f2f5 bcc2ca ccd1d7",
+      "17171b",
+      "f8fafc 17171b dadee3",
+      "f0f2f5 e8ebee e8ebee",
+      "f0f2f5 e8ebee e8ebee"
+    ]
+  },
+  "cat": {
+    "orange-tabby": [
+      "ec943d ab5723 f99f45 f99f45 b8622b f99f45/eca62b 141418 ec943d df8937 141418 eca62b/ec943d dedad3 f4eee5 dedad3 f4eee5 ec943d/dedad3 d0cdc7 ece7de c2c0bc dedad3 ece7de",
+      "fcf6ec e4959c dedad3/f4eee5 d0cdc7 ece7de"
+    ],
+    "calico": [
+      "ec943d ec943d f8fafc f8fafc 3a3d49 3a3d49/eca62b 141418 f0f2f5 e8ebee 141418 eca62b/f0f2f5 dadee3 f0f2f5 dadee3 f0f2f5 f0f2f5/dadee3 ccd1d7 e8ebee bec4cc dadee3 e8ebee",
+      "f8fafc e4959c dadee3/f0f2f5 ccd1d7 e8ebee"
+    ],
+    "tuxedo": [
+      "31343e 31343e 3e414d 3e414d 3e414d 3e414d/55c447 141418 f0f2f5 e8ebee 141418 55c447/31343e dadee3 f0f2f5 dadee3 f0f2f5 31343e/dadee3 ccd1d7 e8ebee bec4cc dadee3 e8ebee",
+      "f8fafc e4959c dadee3/f0f2f5 ccd1d7 e8ebee"
+    ],
+    "siamese": [
+      "eadac5 3f3332 4c4041 4c4041 4c4041 f2e2cc/48a3f0 141418 3f3332 30231e 141418 48a3f0/3f3332 2a1d19 3f3332 2a1d19 3f3332 3f3332/d4c6b3 241713 30231e 1e110e 2a1d19 e2d3be",
+      "4c4041 231e20 2a1d19/3f3332 241713 30231e"
+    ],
+    "ragdoll": [
+      "675649 675649 f8fafc f8fafc 746151 746151/48a3f0 141418 f0f2f5 e8ebee 141418 48a3f0/675649 dadee3 f0f2f5 dadee3 f0f2f5 675649/dadee3 ccd1d7 e8ebee bec4cc dadee3 e8ebee",
+      "f8fafc e4959c dadee3/f0f2f5 ccd1d7 e8ebee"
+    ],
+    "british": [
+      "79838c 79838c 868e94 868e94 868e94 868e94/e27b26 141418 79838c 6c7886 141418 e27b26/79838c 606a78 79838c 606a78 79838c 79838c/606a78 545d6d 6c7886 454e61 606a78 6c7886",
+      "868e94 e4959c 606a78"
+    ],
+    "scottish": [
+      "d1d7df 6a7176 d9dfe6 d9dfe6 777c7e d9dfe6/eca62b 141418 d1d7df c9d0d8 141418 eca62b/d1d7df dedad3 f4eee5 dedad3 f4eee5 d1d7df/dedad3 d0cdc7 ece7de c2c0bc dedad3 ece7de",
+      "fcf6ec e4959c dedad3"
+    ],
+    "american": [
+      "d1d7df 2d303a d9dfe6 d9dfe6 3a3d49 d9dfe6/55c447 141418 d1d7df c9d0d8 141418 55c447/d1d7df dedad3 f4eee5 dedad3 f4eee5 d1d7df/dedad3 d0cdc7 ece7de c2c0bc dedad3 ece7de",
+      "fcf6ec e4959c dedad3/f4eee5 d0cdc7 ece7de"
+    ],
+    "bengal": [
+      "d99a47 3f3332 e6a54f e6a54f 4c4041 e6a54f/38b8a8 141418 d99a47 cc8f41 141418 38b8a8/d99a47 c08133 d99a47 c08133 d99a47 d99a47/dedad3 d0cdc7 ece7de c2c0bc dedad3 ece7de",
+      "fcf6ec 8c4a38 dedad3/f4eee5 d0cdc7 ece7de"
+    ],
+    "maine": [
+      "8a6142 2d303a 976c4a 976c4a 3a3d49 976c4a/eca62b 141418 8a6142 7d563c 141418 eca62b/8a6142 dedad3 f4eee5 dedad3 f4eee5 8a6142/dedad3 d0cdc7 ece7de c2c0bc dedad3 ece7de",
+      "fcf6ec e4959c dedad3/f4eee5 d0cdc7 ece7de"
+    ],
+    "munchkin": [
+      "ec943d ec943d f99f45 f99f45 f99f45 f99f45/55c447 141418 f0f2f5 e8ebee 141418 55c447/ec943d dadee3 f0f2f5 dadee3 f0f2f5 ec943d/dadee3 ccd1d7 e8ebee bec4cc dadee3 e8ebee",
+      "f8fafc e4959c dadee3/f0f2f5 ccd1d7 e8ebee"
+    ],
+    "white-odd": [
+      "f0f2f5 f0f2f5 f8fafc f8fafc f8fafc f8fafc/48a3f0 141418 f0f2f5 e8ebee 141418 eca62b/f0f2f5 dadee3 f0f2f5 dadee3 f0f2f5 f0f2f5/dadee3 ccd1d7 e8ebee bec4cc dadee3 e8ebee",
+      "f8fafc e4959c dadee3"
+    ]
+  }
+}

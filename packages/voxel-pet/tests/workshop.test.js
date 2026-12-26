@@ -1,0 +1,340 @@
+import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { PRESETS as dogs, presetDog, readDogJSON } from '../src/config.js';
+import { buildDog, disposeDog } from '../src/model.js';
+import { createDogPhysicsRig } from '../src/physics_rig.js';
+import { createEditorSession } from '../src/editor-session.js';
+import { repaint } from '../src/voxel.js';
+import { framePet, standingBounds, INITIAL_AZIMUTH, INITIAL_ELEVATION } from '../src/framing.js';
+import { PRESETS as cats, presetCat } from '../cat_editor/src/config.js';
+import { buildCat, disposeCat } from '../cat_editor/src/model.js';
+import { createCatPlayer } from '../cat_editor/src/player.js';
+import { expressions } from '../src/actions.js';
+import { EXPRESSION_OPTIONS } from '../src/expressions.js';
+import { icon as dogIcon } from '../src/icons.js';
+import { icon as catIcon } from '../cat_editor/src/icons.js';
+
+globalThis.document = {
+  createElement() {
+    const pixels = [];
+    const ctx = { fillRect(x,y) { (pixels[y] ??= [])[x] = this.fillStyle; } };
+    return { pixels, getContext: () => ctx };
+  },
+};
+
+// Hand-authored pixel faces from 5be9a4b, read from the original atlas. Keep
+// the reference independent of the current painter and its palette functions.
+const references = JSON.parse(readFileSync(new URL('./pixel-faces.json', import.meta.url), 'utf8'));
+function front(mesh) {
+  const { width, height, depth } = mesh.geometry.parameters;
+  const left = Math.max(width,depth) + 3;
+  const top = Math.max(height,depth) + 3;
+  const hex = value => value.startsWith('#') ? value.slice(1) :
+    value.match(/\d+/g).map(c => Number(c).toString(16).padStart(2,'0')).join('');
+  return mesh.material.map.image.pixels.slice(top,top + height)
+    .map(row => row.slice(left,left + width).map(hex).join(' ')).join('/');
+}
+
+const pose = root => {
+  const entries = [];
+  root.traverse(node => entries.push(node.uuid, ...node.position, ...node.quaternion, ...node.scale));
+  return entries;
+};
+
+for (const [kind, presets, preset, build, dispose] of [
+  ['dog',dogs,presetDog,buildDog,disposeDog],
+  ['cat',cats,presetCat,buildCat,disposeCat],
+]) {
+  test(kind+' keeps original eye, nose and mouth pixels on every preset', () => {
+    const dog = kind === 'dog';
+    const names = dog ? ['Head','Nose','Upper muzzle','Upper lip','Lower jaw'] : ['Head','Muzzle'];
+    for (const [id, expected] of Object.entries(references[kind])) {
+      const model = build(preset(id));
+      const part = name => model.getObjectByName(name);
+      const check = () => {
+        names.forEach((name,i) => assert.equal(front(part(name)),expected[i],id+' '+name));
+        model.traverse(n => {
+          if (!n.isMesh) return;
+          assert.doesNotMatch(n.name,/^(Eye (iris|pupil|rim|lash)|Whisker pad|Mouth (groove|corner)|Square chin)/,id);
+        });
+      };
+      check();
+      if (dog) {
+        for (const side of ['L','R']) {
+          const glint = part('Eye glint '+side);
+          assert.deepEqual(glint.scale.toArray(),[.25,.25,.012],id);
+          assert.equal(front(glint),'f1f7ff',id);
+        }
+        assert.deepEqual(part('Nose').scale.toArray(),[1,1.08,1.14],id);
+      } else {
+        const actor = createCatPlayer(model);
+        actor.play('sleep');
+        actor.update(.4);
+        assert.equal(part('Eyelids').scale.y,1,id);
+        actor.play('none');
+        assert.equal(part('Eyelids').scale.y,.0001,id);
+        check();
+        actor.dispose();
+      }
+      dispose(model);
+    }
+  });
+
+  test(kind+' live repaint matches a new atlas without replacing geometry or disturbing the pose', () => {
+    for (const id of Object.keys(presets)) {
+      const options = { ...preset(id),accessory:kind==='dog' ? 'collar' : 'bell' };
+      const model = build(options);
+      const player = kind === 'cat' ? createCatPlayer(model) : createDogPhysicsRig(model);
+      if (kind === 'cat') player.play('groom');
+      else player.setState('scratch');
+      for (let i=0;i<90;i++) player.update(1/60);
+      const before = pose(model);
+      const resources = [];
+      model.traverse(node => {
+        if (node.isMesh) resources.push([node,node.geometry,node.material,node.material.map]);
+      });
+      const changed = {
+        ...options,coat:'#805142',accent:'#284478',eyes:'#b17b39',accessoryColor:'#8bbd49',
+        pattern:kind === 'cat' ? 'tabby' : 'saddle',
+      };
+      const ref = build(changed);
+      assert(repaint(model,changed,build),id);
+      assert.deepEqual(pose(model),before,id);
+      for (const [node,geometry,material,map] of resources) {
+        assert.equal(node.geometry,geometry);
+        assert.equal(node.material,material);
+        assert.equal(material.map,map);
+        assert.deepEqual(map.image.pixels,ref.getObjectByName(node.name).material.map.image.pixels,id+' '+node.name);
+      }
+      const version = resources[0][3].version;
+      assert(repaint(model,changed,build));
+      assert.equal(resources[0][3].version,version);
+      assert.equal(repaint(model,{...options,accessory:'none'},build),false);
+      player.dispose?.();
+      dispose(model);
+      dispose(ref);
+    }
+  });
+
+  test(kind+' thumbnails and normal framing keep every part in view at common aspect ratios', () => {
+    const camera = new THREE.OrthographicCamera(-1,1,1,-1,.1,60);
+    const matrix = new THREE.Matrix4(), view = new THREE.Matrix4(), box = new THREE.Box3();
+    for (const id of Object.keys(presets)) {
+      const model = build(preset(id));
+      const { center,size } = standingBounds(model);
+      for (const ratio of [0.79,1.18,1.6,2.46]) {
+        for (const thumb of [false,true]) {
+          framePet(camera,model,center,size,ratio,INITIAL_AZIMUTH,INITIAL_ELEVATION,1,thumb,false);
+          matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+          let edge = 0;
+          model.traverse(node => {
+            if (!node.isMesh) return;
+            box.copy(node.geometry.boundingBox).applyMatrix4(view.multiplyMatrices(matrix,node.matrixWorld));
+            edge = Math.max(edge,box.max.x,box.max.y,-box.min.x,-box.min.y);
+            assert(box.min.z >= -1 && box.max.z <= 1);
+          });
+          assert(edge<=.911 && edge>=.7, id+' edge '+edge);
+          if (thumb) assert(Math.abs(edge-.846) < 1e-6,id);
+        }
+      }
+      dispose(model);
+    }
+  });
+}
+
+test('a changing silhouette cannot move the held elbow or paw on screen while washing', () => {
+  const camera = new THREE.OrthographicCamera(-1,1,1,-1,.1,60);
+  for (const id of Object.keys(cats)) {
+    const model = buildCat(presetCat(id));
+    const { center,size } = standingBounds(model);
+    const player = createCatPlayer(model);
+    const joints = ['ElbowL','Front leg L'].map(name => model.getObjectByName(name));
+    const project = () => joints.map(j => j.getWorldPosition(new THREE.Vector3()).project(camera));
+    player.play('groom',{ immediate:true });
+    for (const [aspect,yaw,trueScale] of [[1,.49,false],[.68,0,false],[1.7,1.57,false],[1,1.57,true]]) {
+      let fixed;
+      for (let i=0; i<72; i++) {
+        player.update(.053);
+        framePet(camera,model,center,size,aspect,yaw,.095,1,false,trueScale,player.framing);
+        const points = project();
+        fixed ??= points;
+        points.forEach((p,k)=>assert.ok(p.distanceTo(fixed[k])<1e-6,id+' camera drift '+joints[k].name));
+      }
+    }
+    player.play('idle');
+    player.update(.12);
+    const weight = player.framing.weight;
+    assert.ok(weight>0 && weight<1);
+    player.play('groom');
+    assert.equal(player.framing.weight,weight);
+    player.play('none');
+    assert.equal(player.framing,null);
+    player.dispose();
+    disposeCat(model);
+  }
+});
+
+test('native editor ignores stale menu and page messages and reports the actual save result', async () => {
+  const old = globalThis.window;
+  globalThis.window = {};
+  try {
+    const requests = [];
+    let now, reply;
+    const bridge = { async postMessage(message) {
+      requests.push(message);
+      if (message.type === 'exportGLB') return reply;
+      return {epoch:1,json:'{"preset":"shiba","bodyScale":115}'};
+    } };
+    const session = createEditorSession({apply:dog=>{now=dog;},finish(){},announce:assert.fail},bridge);
+    session.persist(presetDog('corgi'));
+    await session.start();
+    assert.equal(now.preset,'shiba');
+    assert.equal(now.bodyScale,115);
+    session.persist(now);
+    assert.equal(requests.length,1);
+    session.persist({...now,bodyScale:120});
+    assert.equal(requests[1].epoch,1);
+    window.__voxelPupEditor.receive({epoch:3,json:'{"preset":"husky"}'});
+    window.__voxelPupEditor.receive({epoch:2,json:'{"preset":"pug"}'});
+    await Promise.resolve();
+    assert.equal(now.preset,'husky');
+    session.persist(now);
+    assert.equal(requests.length,2);
+    assert.equal(readDogJSON('broken'),null);
+    assert.deepEqual(readDogJSON('{"preset":"husky","coat":"bad","legScale":-1}'),presetDog('husky'));
+    const bytes = new Uint8Array(90001).fill(149);
+    for (const [state,word] of [['cancelled','已取消'],['saved','已保存']]) {
+      reply = state;
+      assert.match(await session.download(bytes.buffer,'pet.glb'),new RegExp(word));
+      assert.deepEqual(Buffer.from(requests.at(-1).base64,'base64'),Buffer.from(bytes));
+    }
+    reply = 'failed';
+    await assert.rejects(session.download(bytes.buffer,'pet.glb'));
+  } finally {
+    globalThis.window = old;
+  }
+});
+
+test('expression toolbar exposes all 14 options, valid dog/cat SVG icons, dynamic shortcut, and disable state', () => {
+  assert.equal(EXPRESSION_OPTIONS.length, 14);
+  for (const [id, label, symbol] of EXPRESSION_OPTIONS) {
+    assert(label.length > 0, id);
+    for (const [kind, renderIcon] of [['dog', dogIcon], ['cat', catIcon]]) {
+      const svg = renderIcon(symbol);
+      assert(!svg.includes('undefined'), `${kind} icon missing for ${symbol}`);
+      assert(svg.startsWith('<svg ') && svg.endsWith('</svg>'), `${kind} svg valid for ${symbol}`);
+    }
+  }
+
+  const prevDocument = globalThis.document;
+  const prevOption = globalThis.Option;
+  const prevHTMLElement = globalThis.HTMLElement;
+  class FakeElement {
+    constructor(tag) {
+      this.tagName = tag.toUpperCase();
+      this.children = [];
+      this.attrs = new Map();
+      this.listeners = new Map();
+      this.value = '';
+      this.disabled = false;
+      this.tabIndex = 0;
+    }
+    append(...nodes) { this.children.push(...nodes); }
+    setAttribute(name, value) { this.attrs.set(name, String(value)); }
+    getAttribute(name) { return this.attrs.get(name) ?? null; }
+    addEventListener(type, fn) {
+      const list = this.listeners.get(type) ?? [];
+      list.push(fn);
+      this.listeners.set(type, list);
+    }
+    dispatch(type, event = {}) {
+      for (const fn of this.listeners.get(type) ?? []) fn({ target: this, ...event });
+    }
+  }
+  const collect = (node, pred, out = []) => {
+    if (pred(node)) out.push(node);
+    for (const child of node.children) collect(child, pred, out);
+    return out;
+  };
+  try {
+    globalThis.document = { createElement: tag => new FakeElement(tag) };
+    globalThis.Option = function Option(text, value) {
+      const el = new FakeElement('option');
+      el.text = text;
+      el.value = value;
+      return el;
+    };
+    globalThis.HTMLElement = { prototype: {} };
+
+    const container = new FakeElement('div');
+    const changes = [];
+    const bar = expressions(container, EXPRESSION_OPTIONS, 'auto', dogIcon, id => changes.push(id));
+
+    const select = collect(container, n => n.tagName === 'SELECT')[0];
+    const options = collect(select, n => n.tagName === 'OPTION');
+    const buttons = collect(container, n => n.tagName === 'BUTTON');
+    assert.equal(select.id, 'expression');
+    assert.equal(options.length, EXPRESSION_OPTIONS.length);
+    assert.deepEqual(buttons.map(b => b.value), ['auto', 'happy', 'sparkle', 'love', 'angry']);
+    assert.equal(buttons[0].getAttribute('aria-pressed'), 'true');
+    assert.equal(buttons[0].tabIndex, 0);
+    assert.equal(buttons[1].tabIndex, -1);
+    assert.deepEqual(changes, []);
+
+    // Picking a non-shortcut special expression replaces the trailing dynamic slot.
+    select.value = 'shy';
+    select.dispatch('change');
+    assert.equal(buttons[4].value, 'shy');
+    assert.equal(buttons[4].getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(changes, ['shy']);
+
+    // Picking normal preserves the last special expression on the dynamic slot.
+    select.value = 'normal';
+    select.dispatch('change');
+    assert.equal(buttons[4].value, 'shy');
+    assert(buttons.every(b => b.getAttribute('aria-pressed') === 'false'));
+    assert.deepEqual(changes, ['shy', 'normal']);
+
+    // Clicking the dynamic slot re-activates the saved special expression in one tap.
+    buttons[4].dispatch('click');
+    assert.equal(select.value, 'shy');
+    assert.equal(buttons[4].getAttribute('aria-pressed'), 'true');
+    assert.deepEqual(changes, ['shy', 'normal', 'shy']);
+
+    // Disabling keeps buttons focusable via aria-disabled and blocks changes.
+    bar.disable(true);
+    assert.equal(select.disabled, true);
+    assert(buttons.every(b => b.getAttribute('aria-disabled') === 'true'));
+    buttons[1].dispatch('click');
+    assert.deepEqual(changes, ['shy', 'normal', 'shy']);
+  } finally {
+    globalThis.document = prevDocument;
+    globalThis.Option = prevOption;
+    globalThis.HTMLElement = prevHTMLElement;
+  }
+});
+
+// These are the unsplit front surfaces of the calico tails in e427609.
+// Reassemble each original block from the tip down, using the actual atlas.
+test('tail hinges preserve the original colour rows across every split', () => {
+  const original = {
+    high: { 'Tail stem':'2d303a/df8937/dadee3/12141b/f99f45', 'Tail hook':'3a3d49/df8937/f0f2f5' },
+    fluffy: { 'Plume base':'3a3d49 2d303a/ec943d d37b29/f0f2f5 e8ebee/1e2026 1e2026' },
+    curved: { 'Tail lower':'181a21/d37b29/e8ebee/2d303a', 'Tail tip':'2d303a/df8937/e8ebee/2d303a' },
+    bob: { 'Bob tail':'3a3d49 12141b/df8937 df8937' },
+    'curled-up': { 'Curl stem':'2d303a 2d303a/df8937 ec943d/e8ebee f0f2f5/12141b 2d303a' },
+  };
+  for (const [tail,blocks] of Object.entries(original)) {
+    const model = buildCat({...presetCat('calico'),tail});
+    for (const [name,pixels] of Object.entries(blocks)) {
+      const rows = [];
+      model.getObjectByName('TailRig').traverse(m => {
+        if (m.isMesh && (m.name === name || m.name.startsWith(name+' '))) rows.unshift(front(m));
+      });
+      assert.equal(rows.join('/'),pixels,name);
+    }
+    disposeCat(model);
+  }
+});

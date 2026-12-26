@@ -1,3 +1,4 @@
+import pet from './pet/ru'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
@@ -473,6 +474,9 @@ export default {
         blog: 'Блог',
         monitor: 'Монитор',
         skin: 'Скины',
+        pet: 'Питомцы',
+        petDog: 'Собаки',
+        petCat: 'Кошки',
         space: 'Space',
         spaceIntro: "Введение",
         apiKeys: "API-ключи",
@@ -482,6 +486,7 @@ export default {
         showcase: 'Витрина',
         videos: 'Видео'
     },
+    pet,
     figureForum: {
         replyLimit: 'Достигнут предел вложенности ответов. Оставьте новый комментарий.',
         title: 'Форум 3D-фигурок',

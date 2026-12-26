@@ -89,9 +89,10 @@ The repository includes specialized preprocessing and structural analysis python
 ## 🚀 Getting Started
 
 ### Prerequisites
-Use **Node.js 24+** and **npm 10+**. Keep the shared `entropydrop_space`
-repository beside this checkout and run `npm ci` in it first. Space consumes that
-repository as a local source dependency; see its [setup guide](../entropydrop_space/README.md).
+Use **Node.js 24.22.1** or a newer version supported by Space, with **npm 10+**.
+For the full site, keep the Space checkout in `../entropydrop_space` and
+run `npm ci` in that checkout first. The pet engine lives in this repository.
+The [standalone client build](#offline-voxel-pet-clients) needs only Node and npm.
 
 ### 1. Clone & Install
 ```bash
@@ -99,8 +100,8 @@ repository as a local source dependency; see its [setup guide](../entropydrop_sp
 git clone https://github.com/EntropyDrop/entropydrop_frontend.git
 cd entropydrop_frontend
 
-# Install dependencies
-npm install
+# Install the locked dependencies
+npm ci
 ```
 
 ### 2. Configure Environment Variables
@@ -111,6 +112,73 @@ VITE_GOOGLE_CLIENT_ID=your_google_client_id.apps.googleusercontent.com
 VITE_UMAMI_WEBSITE_ID=your_umami_website_id
 VITE_UMAMI_SCRIPT_URL=https://cloud.umami.is/script.js
 ```
+
+### Voxel Pet Workshop
+
+Open [the dog workshop](http://localhost:5173/pet/dog) or
+[the cat workshop](http://localhost:5173/pet/cat) with the main dev server.
+`/pet` defaults to the dog workshop and `/pet?species=cat` opens the cat workshop.
+The shared viewport requires WebGL 2. Editing and downloads remain available
+if the preview cannot start. Select a motion to play it. Press its active
+shortcut to stop it, and press it again to restart. With reduced motion
+enabled, the preview waits for the first explicit choice.
+
+The workshop uses the engine, players and GLB exporters in
+[`packages/voxel-pet`](packages/voxel-pet) through the local npm dependency.
+For a quick visual check, choose **Groom** in the cat workshop. The cat raises
+its paw once, then moves its head against the paw while the camera stays still.
+
+Each species has its own 60-step undo history and local save. Changing species
+retains the editing session. Reloading restores the design. The first visit
+can read standalone saves on the same origin. For a different origin or port,
+move designs with **Open JSON** and **Save JSON**. These files contain the
+editable configuration, including dog marking grids. GLB exports contain
+textures and motion clips. Expressions and camera settings stay in the preview.
+
+In the dog workshop, **Photo coat** takes a local JPG, PNG or WebP up to 20 MB.
+Mark both eyes and the nose. The browser samples the coat at up to 1,500 px on
+the long edge, keeping the current body, eye colors, accessories and painted
+pixels. Photos stay in memory while the dialog is open. The flow needs no
+recognition service. Use **Coat → Paint coat details** for individual cells.
+Change individual parts to adjust the shape while keeping your colors.
+
+- `npm run test:pet` checks the shared package, routing, storage, project files,
+  painting, photo sampling, grooming during shape edits and the component lifecycle.
+- `npm run test:pet:browser` starts a temporary loopback Vite server and tests
+  the real editor and downloads in headless Chrome. It compares the menus
+  with the linked package and replays the downloaded cat GLB to check that
+  the elbow, wrist and paw stay fixed during grooming. After `npm run build`,
+  run `npm run test:pet:browser -- --preview` to test the production build.
+
+Browser checks use local Chrome by default.
+Set `CHROME_CHANNEL=chromium` to use a Playwright Chromium installation.
+
+### Offline Voxel Pet clients
+
+Run these commands from a clean checkout. No Space checkout, website
+environment, authentication or backend is required.
+
+```sh
+npm ci --prefix packages/voxel-pet
+npm ci --prefix apps/pet-native
+npm run test:pet:core
+npm run build:pet-native
+npm test --prefix apps/pet-native  # requires Chrome
+```
+
+The offline entry points in `apps/pet-native/dist` share the website's React
+workshop, nine translations and engine. Embed `editor.html` on all platforms
+and `pet.html` inside transparent desktop windows. Keep the asset tree intact.
+`manifest.json` contains the bridge version, breed and motion lists and SHA-256
+of every resource. The client build records the exact frontend revision.
+
+The version 1 host API is in [bridge.ts](apps/pet-native/bridge.ts).
+A `ready` request returns `{version, epoch, species, dog, cat}`. The last two
+fields contain JSON strings, empty for new pets. `save` carries the current epoch,
+species and JSON. Advance the epoch on menu selection or reload so late edits
+cannot roll back a newer choice. `exportFile` transfers a filename and base64
+data and waits for a real save or cancellation. The website uses browser
+storage and downloads independently of the native bridge.
 
 ### Space world backgrounds
 

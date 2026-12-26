@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+  <title>Voxel Pet</title>
+  <link rel="stylesheet" href="./pet.css">
+  <script type="module" src="./pet.js"></script>
+</head>
+<body>
+  <div id="sandbox-bar" class="sandbox-bar" hidden>
+    <span class="sandbox-hint">悬停头顶/前爪/肚皮触发互动</span>
+    <button type="button" data-pet-action="auto" aria-pressed="true">自由漫步</button>
+    <button type="button" data-pet-action="follow">跟随鼠标</button>
+    <button type="button" data-pet-action="beg">求抱抱</button>
+    <button type="button" data-pet-action="shake">握手</button>
+    <button type="button" data-pet-action="belly">露肚皮</button>
+    <button type="button" data-pet-action="roll">打滚</button>
+    <button type="button" data-pet-action="pant">哈气</button>
+    <button type="button" data-pet-action="feed">喂小骨头</button>
+    <button type="button" data-pet-action="sleep">趴下打盹</button>
+  </div>
+  <div id="pet-stage">
+    <canvas id="pet-canvas" aria-label="VoxelPup 桌面宠物"></canvas>
+    <div id="fx-layer" aria-hidden="true"></div>
+  </div>
+</body>
+</html>

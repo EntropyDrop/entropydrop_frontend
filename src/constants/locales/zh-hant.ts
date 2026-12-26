@@ -1,3 +1,4 @@
+import pet from './pet/zh-hant'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
@@ -473,6 +474,9 @@ export default {
         blog: '部落格',
         monitor: '監控',
         skin: '皮膚',
+        pet: '寵物',
+        petDog: '狗狗',
+        petCat: '貓咪',
         space: 'Space',
         spaceIntro: "Space 介紹",
         apiKeys: "API Keys",
@@ -482,6 +486,7 @@ export default {
         showcase: '實拍',
         videos: '影片'
     },
+    pet,
     figureForum: {
         replyLimit: '已達回覆層級上限，請在貼文下另發留言。',
         title: '3D 列印公仔論壇',

@@ -1,10 +1,16 @@
 export const TOP_NAV_ITEMS = [
     { key: 'home', icon: 'pixelarticons:home', path: '/' },
     { key: 'skin', icon: 'pixelarticons:avatar', path: '/skin/' },
-    { key: 'space', icon: 'pixelarticons:react', path: '/space/intro' },
+    { key: 'pet', icon: 'pixelarticons:heart', path: '/pet/dog' },
+    { key: 'space', icon: 'pixelarticons:earth', path: '/space/intro' },
     { key: 'figure', icon: 'pixelarticons:box', path: '/figure/3dprint' },
     { key: 'pro', icon: 'pixelarticons:crown', path: '/pro' },
     { key: 'public', icon: 'pixelarticons:binary', path: '/public' },
+] as const
+
+export const PET_NAV_ITEMS = [
+    { key: 'petDog', icon: 'pixelarticons:pet-dog', path: '/pet/dog' },
+    { key: 'petCat', icon: 'pixelarticons:pet-cat', path: '/pet/cat' },
 ] as const
 
 export const SPACE_NAV_ITEMS = [
@@ -32,6 +38,7 @@ export const PUBLIC_NAV_ITEMS = [
 ] as const
 
 export type TopNavKey = typeof TOP_NAV_ITEMS[number]['key']
+export type PetNavKey = typeof PET_NAV_ITEMS[number]['key']
 export type SpaceNavKey = typeof SPACE_NAV_ITEMS[number]['key']
 export type SkinNavKey = typeof SKIN_NAV_ITEMS[number]['key']
 export type FigureNavKey = typeof FIGURE_NAV_ITEMS[number]['key']

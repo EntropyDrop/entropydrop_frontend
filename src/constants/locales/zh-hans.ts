@@ -1,3 +1,4 @@
+import pet from './pet/zh-hans'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
@@ -473,6 +474,9 @@ export default {
         blog: '博客',
         monitor: '监控',
         skin: '皮肤',
+        pet: '宠物',
+        petDog: '狗狗',
+        petCat: '猫咪',
         space: 'Space',
         spaceIntro: "Space 介绍",
         apiKeys: "API Keys",
@@ -482,6 +486,7 @@ export default {
         showcase: '晒图',
         videos: '视频'
     },
+    pet,
     figureForum: {
         replyLimit: '已达回复层级上限，请在帖子下另发评论。',
         title: '3D 打印手办论坛',

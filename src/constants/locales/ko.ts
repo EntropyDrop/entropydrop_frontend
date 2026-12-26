@@ -1,3 +1,4 @@
+import pet from './pet/ko'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
@@ -473,6 +474,9 @@ export default {
         blog: '블로그',
         monitor: '모니터',
         skin: '스킨',
+        pet: '펫',
+        petDog: '강아지',
+        petCat: '고양이',
         space: 'Space',
         spaceIntro: "소개",
         apiKeys: "API 키",
@@ -482,6 +486,7 @@ export default {
         showcase: '쇼케이스',
         videos: '동영상'
     },
+    pet,
     figureForum: {
         replyLimit: '답글을 더 이상 달 수 없습니다. 새 댓글을 작성해 주세요.',
         title: '3D 피규어 포럼',

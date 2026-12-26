@@ -11,7 +11,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { getGoogleSignInLocale, getIntlLocale, type LangData, type LangKey } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
 import { revokeAuthSession } from '../utils/authClient'
-import { SPACE_NAV_ITEMS, SKIN_NAV_ITEMS, FIGURE_NAV_ITEMS } from "../constants/nav"
+import { SPACE_NAV_ITEMS, SKIN_NAV_ITEMS, PET_NAV_ITEMS, FIGURE_NAV_ITEMS } from "../constants/nav"
 import { SkinAvatarDisplay, SkinAvatarImage } from './SkinAvatarImage'
 
 const GoogleSignInButton = lazy(() => import('./GoogleSignInButton').then(m => ({ default: m.GoogleSignInButton })))
@@ -471,7 +471,7 @@ export function UserMenu({ current }: UserMenuProps) {
                 <Suspense fallback={<UserMenuPlaceholder current={current} />}>
                     <Link
                         to="/credits"
-                        className={`hidden lg:inline-flex items-center gap-1.5 h-10 px-3 bg-black/40 border border-white/10 hover:border-[#3c8527]/70 hover:bg-white/5 text-xs text-[#a6df7a] hover:text-white transition-colors no-underline shrink-0 ${current.fontClass}`}
+                        className={`hidden lg:inline-flex items-center gap-1.5 h-10 px-2.5 xl:px-3 bg-black/40 border border-white/10 hover:border-[#3c8527]/70 hover:bg-white/5 text-xs text-[#a6df7a] hover:text-white transition-colors no-underline whitespace-nowrap shrink-0 ${current.fontClass}`}
                     >
                         <Icon icon="pixelarticons:zap" className="text-[#a6df7a] text-sm shrink-0" />
                         <span>{current.user.credits}</span>
@@ -490,6 +490,7 @@ export function UserMenu({ current }: UserMenuProps) {
                         locale={getGoogleSignInLocale(current.lang)}
                         configErrorText={current.user.googleSignInUnavailable}
                         loadingText={current.user.googleSignInLoading}
+                        className={`[&[role]]:max-w-36 text-center text-xs leading-tight text-white/80 ${current.fontClass}`}
                     />
                 </Suspense>
             )}
@@ -522,6 +523,7 @@ export function UserMenu({ current }: UserMenuProps) {
                         </Link>
                         {([
                             [current.nav.skin, SKIN_NAV_ITEMS],
+                            [current.nav.pet, PET_NAV_ITEMS],
                             [current.nav.space, SPACE_NAV_ITEMS],
                             [current.nav.figure, FIGURE_NAV_ITEMS],
                         ] as const).map(([label, items]) => (
