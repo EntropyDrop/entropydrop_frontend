@@ -396,6 +396,42 @@ export function renderSkinIsometricFast(
     renderStandardIsometric(canvas, texture, textureContext, textureScale, slim, uv, options)
 }
 
+// A half-turn around Y swaps the visible sides and rotates the horizontal faces in place.
+function backViewUV(uv: ReturnType<typeof getSkinUV>) {
+    const turn = ({ u1, v1, u2, v2 }: FaceUV): FaceUV => ({ u1: u2, v1: v2, u2: u1, v2: v1 })
+    const box = (faces: BoxUV): BoxUV => ({
+        front: faces.back, back: faces.front, left: faces.right, right: faces.left,
+        top: turn(faces.top), bottom: turn(faces.bottom),
+    })
+    const part = ({ inner, outer }: typeof uv.head) => ({ inner: box(inner), outer: box(outer) })
+    return {
+        head: part(uv.head), body: part(uv.body),
+        rightArm: part(uv.leftArm), leftArm: part(uv.rightArm),
+        rightLeg: part(uv.leftLeg), leftLeg: part(uv.rightLeg),
+    }
+}
+
+export function renderSkinFrontBack(
+    canvas: HTMLCanvasElement,
+    source: SkinImageSource,
+    options: Skin2DRenderOptions,
+) {
+    const { texture, context: textureContext, textureScale } = createTextureCanvas(source)
+    const slim = detectSlim(textureContext, textureScale)
+    const uv = getSkinUV(slim)
+    const view = document.createElement('canvas')
+    // The widest angled model spans 18.75 units including the raised sleeves.
+    const halfWidth = Math.ceil(20 * options.scale)
+    canvas.width = canvas.height = 2 * halfWidth
+    const context = getPixelatedContext(canvas)
+    for (const [index, faces] of [uv, backViewUV(uv)].entries()) {
+        renderStandardIsometric(view, texture, textureContext, textureScale, slim, faces, options)
+        const x = index * halfWidth + Math.floor((halfWidth - view.width) / 2)
+        const y = Math.floor((canvas.height - view.height) / 2)
+        context.drawImage(view, x, y, view.width, view.height)
+    }
+}
+
 export function renderSkinAvatarFast(
     canvas: HTMLCanvasElement,
     source: SkinImageSource,

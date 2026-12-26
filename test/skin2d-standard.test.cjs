@@ -53,7 +53,7 @@ vm.runInNewContext(
     }).outputFiles[0].text,
     { module: moduleRef, exports: moduleRef.exports, document: { createElement: () => new PixelCanvas() } },
 );
-const { renderSkinIsometricFast } = moduleRef.exports;
+const { renderSkinIsometricFast, renderSkinFrontBack } = moduleRef.exports;
 
 function paint(skin, x, y, width, height, color) {
     for (let row = y; row < y + height; row++) {
@@ -85,6 +85,58 @@ function render(source, options = {}) {
     renderSkinIsometricFast(output, source, { scale: 8, showOverlay: true, overlayInflated: true, cuteMode: false, ...options });
     return output;
 }
+
+function frontBack(source, scale = 4) {
+    const output = new PixelCanvas();
+    renderSkinFrontBack(output, source, { scale, showOverlay: true, overlayInflated: true });
+    return output;
+}
+
+function assertHalfMatches(pair, half, expected) {
+    const width = pair.width / 2;
+    assert.equal(pair.width, pair.height);
+    assert.ok(expected.width < width && expected.height <= pair.height);
+    const x = half * width + Math.floor((width - expected.width) / 2);
+    const y = Math.floor((pair.height - expected.height) / 2);
+    const actual = pair.getContext().getImageData(x, y, expected.width, expected.height);
+    assert.deepEqual(actual.data, expected.data);
+}
+
+test('front/back uses the original isometric angle for both views and turns the skin 180 degrees', () => {
+    for (const slim of [false, true]) {
+        const skin = baseSkin(slim);
+        const turned = baseSkin(slim);
+        const arm = slim ? 3 : 4;
+        // Mark asymmetric patches on the original and their independently mapped positions after a turn.
+        const patches = [
+            [24, 8, 8, 8], [0, 8, 16, 8], [8, 0, 14, 6], // back, side and top of head
+            [32, 20, 20, 20], [40 + arm, 52, 44, 20], [48 + arm, 20, 36, 52],
+            [28, 52, 4, 20], [12, 20, 20, 52], // legs swap sides
+            [56, 8, 40, 8], [40, 8, 56, 8], [32, 36, 20, 36], // hat and jacket
+        ];
+        patches.forEach(([x, y, tx, ty], i) => {
+            const color = [10 + i * 20, 0, 0, i === 8 ? 128 : 255];
+            paint(skin, x, y, 2, 2, color);
+            paint(turned, tx, ty, 2, 2, color);
+        });
+        const pair = frontBack(skin);
+        assertHalfMatches(pair, 0, render(skin, { scale: 4 }));
+        assertHalfMatches(pair, 1, render(turned, { scale: 4 }));
+    }
+});
+
+test('angled front/back previews mirror legacy limbs and preserve HD textures', () => {
+    const legacy = baseSkin(false, true);
+    const hd = baseSkin(false, true, 2);
+    const turned = baseSkin(false, true);
+    const stripe = [120, 0, 0, 255];
+    paint(legacy, 52, 20, 1, 12, stripe);
+    paint(hd, 104, 40, 2, 24, stripe);
+    paint(turned, 47, 20, 1, 12, stripe);
+    const pair = frontBack(legacy);
+    assertHalfMatches(pair, 1, render(turned, { scale: 4 }));
+    assert.deepEqual(frontBack(hd).data, pair.data);
+});
 
 function findPixels(canvas, predicate) {
     const hits = [];

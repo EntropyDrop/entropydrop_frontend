@@ -27,6 +27,7 @@ import { createFigureSource, figureOrigamiPath, figurePrintPath } from '../pages
 import { getPrintModelForPreviewMode } from '../pages/figure/print/figureModels'
 import { getOrigamiModelForPreviewMode } from '../pages/figure/origami/origamiModels'
 
+const RAW_SKIN_PREVIEW = { view: 'front-back' } as const
 
 export interface Collection {
     id: string;
@@ -1311,13 +1312,18 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                                 <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest flex-shrink-0 w-[60px]">Skin</div>
                                                                 <div className="flex flex-col gap-1 flex-shrink-0">
                                                                     <div className="w-[160px] h-[160px] bg-black/40 border border-white/10 overflow-hidden relative">
-                                                                        <Skin2DImg src={textureUrl} className="w-full h-full object-contain" />
+                                                                        <Skin2DImg
+                                                                            src={textureUrl}
+                                                                            {...RAW_SKIN_PREVIEW}
+                                                                            alt={`${current.headSymmetry.faces.front} / ${current.headSymmetry.faces.back}`}
+                                                                            className="w-full h-full object-contain"
+                                                                        />
                                                                     </div>
                                                                     {isAuthor && onAiEdit && (
                                                                         <button
                                                                             onClick={async () => {
                                                                                 try {
-                                                                                    const canvas = await Skin2D(textureUrl, { cuteMode: false });
+                                                                                    const canvas = await Skin2D(textureUrl, RAW_SKIN_PREVIEW);
                                                                                     handleEditImage(canvas.toDataURL());
                                                                                 } catch (e) {
                                                                                     console.error("Failed to render 2D image for edit", e);

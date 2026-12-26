@@ -104,6 +104,9 @@ async function skinEnvironment(fetchOverride) {
                 renderSkinIsometricFast(canvas, source, options) {
                     counts.iso++; canvas.width = 20 * options.scale; canvas.height = (options.cuteMode ? 24 : 35) * options.scale;
                 },
+                renderSkinFrontBack(canvas, source, options) {
+                    canvas.width = canvas.height = 40 * options.scale;
+                },
                 renderSkinAvatarFast(canvas, source, options) {
                     counts.avatar++; canvas.width = canvas.height = 9 * options.scale;
                 },
@@ -292,7 +295,7 @@ test('DOM thumbnails wait for visibility, draw canvas pixels and ignore stale re
     }
 });
 
-test('Cute and standard previews cache separately while sharing the original skin decode', async () => {
+test('Cute, standard and front/back previews cache separately while sharing the original skin decode', async () => {
     const env = await skinEnvironment();
     try {
         const [standard, cute] = await Promise.all([env.Skin2D('/skin.png'), env.Skin2D('/skin.png', { cuteMode: true })]);
@@ -300,6 +303,9 @@ test('Cute and standard previews cache separately while sharing the original ski
         assert.equal(cute.height, 192);
         assert.notStrictEqual(standard, cute);
         assert.strictEqual(await env.Skin2D('/skin.png', { cuteMode: true }), cute);
+        const pair = await env.Skin2D('/skin.png', { view: 'front-back' });
+        assert.equal(pair.height, 320);
+        assert.strictEqual(await env.Skin2D('/skin.png', { view: 'front-back' }), pair);
         assert.strictEqual(await env.Skin2D('/skin.png', { cuteMode: false }), standard);
         assert.equal(env.counts.fetch, 1);
         assert.equal(env.counts.decode, 1);

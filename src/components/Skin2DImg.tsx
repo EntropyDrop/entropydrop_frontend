@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react"
 import { Skin2D } from "./utils"
+import type { Skin2DView } from '../utils/skinPreview'
 import { CanvasImage } from './CanvasImage'
 
 export function Skin2DImg({
     src,
+    alt = '',
+    view = 'isometric',
     className,
     style,
     scale = 8,
@@ -12,12 +15,14 @@ export function Skin2DImg({
 }: {
     className?: string
     src: string
+    alt?: string
+    view?: Skin2DView
     style?: React.CSSProperties
     scale?: number
     cuteMode?: boolean
     showRawFallback?: boolean
 }) {
-    const renderKey = `${src}|${scale}|${cuteMode}`
+    const renderKey = `${src}|${view}|${scale}|${cuteMode}`
     const placeholder = useRef<HTMLCanvasElement>(null)
     const [visible, setVisible] = useState(() => typeof IntersectionObserver === 'undefined')
     const [renderState, setRenderState] = useState<{ key: string; canvas: HTMLCanvasElement | null; error: boolean }>({
@@ -47,7 +52,7 @@ export function Skin2DImg({
             }
         }
 
-        Skin2D(src, { scale, cuteMode }).then(result => {
+        Skin2D(src, { scale, cuteMode, view }).then(result => {
             if (!active) return
             setRenderState({
                 key: renderKey,
@@ -67,7 +72,7 @@ export function Skin2DImg({
         return () => {
             active = false
         }
-    }, [src, scale, cuteMode, renderKey, visible]);
+    }, [src, scale, cuteMode, view, renderKey, visible]);
 
     const isCurrentRender = renderState.key === renderKey
     const canvas = isCurrentRender ? renderState.canvas : null
@@ -76,7 +81,7 @@ export function Skin2DImg({
     if (!src) return null
     if (!visible) return <canvas ref={placeholder} width={1} height={1} aria-hidden
         className={className} style={{ ...style, opacity: 0 }} />
-    if (canvas) return <CanvasImage source={canvas} className={className} style={{ imageRendering: 'pixelated', ...style }} />
+    if (canvas) return <CanvasImage source={canvas} alt={alt} className={className} style={{ imageRendering: 'pixelated', ...style }} />
     if (!error && !showRawFallback) return null
-    return <img src={src} crossOrigin="anonymous" alt="" className={className} style={style} decoding="async" loading="lazy" />
+    return <img src={src} crossOrigin="anonymous" alt={alt} className={className} style={style} decoding="async" loading="lazy" />
 }

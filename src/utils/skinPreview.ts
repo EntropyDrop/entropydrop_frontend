@@ -6,6 +6,7 @@ import { drawNormalizedSkinToCanvas, isLegacySkinDimensions } from './skin64'
 import type { SkinSnapshot } from './skinDiff'
 
 type Skin2DOptions = Partial<Skin2DRenderOptions>
+export type Skin2DView = 'isometric' | 'front-back'
 const DEFAULT_OPTIONS: Skin2DRenderOptions = { scale: 8, showOverlay: true, overlayInflated: true }
 const canvasBytes = (canvas: HTMLCanvasElement) => canvas.width * canvas.height * 4
 const sourceCache = new AsyncResourceCache<HTMLCanvasElement>({
@@ -107,18 +108,18 @@ export async function loadSkinSnapshot(imgSrc: string): Promise<SkinSnapshot> {
     return { pixels: ctx.getImageData(0, 0, 64, 64).data, slim: isSlim(canvas) }
 }
 
-function renderPreview(imgSrc: string, options: Skin2DOptions, avatar: boolean) {
+function renderPreview(imgSrc: string, options: Skin2DOptions, view: Skin2DView | 'avatar') {
     checkSession()
     const normalized = {
         ...DEFAULT_OPTIONS,
-        scale: avatar ? 10 : 8,
+        scale: view === 'avatar' ? 10 : 8,
         ...options,
         cuteMode: options.cuteMode ?? false,
     }
     if (!Number.isFinite(normalized.scale) || normalized.scale <= 0 || normalized.scale > 64) {
         return Promise.reject(new Error('Skin preview scale must be between 0 and 64'))
     }
-    const key = JSON.stringify([imgSrc, avatar, normalized.scale, normalized.showOverlay, normalized.overlayInflated, normalized.cuteMode])
+    const key = JSON.stringify([imgSrc, view, normalized.scale, normalized.showOverlay, normalized.overlayInflated, normalized.cuteMode])
     const renderEpoch = sessionEpoch
     return previewCache.getOrLoad(key, async () => {
         if (renderEpoch !== sessionEpoch) throw new DOMException('Session changed', 'AbortError')
@@ -127,8 +128,12 @@ function renderPreview(imgSrc: string, options: Skin2DOptions, avatar: boolean) 
         checkSession()
         if (renderEpoch !== sessionEpoch) throw new DOMException('Session changed', 'AbortError')
         const canvas = document.createElement('canvas')
-        if (avatar) {
+        if (view === 'avatar') {
             renderer.renderSkinAvatarFast(canvas, source, normalized)
+            return canvas
+        }
+        if (view === 'front-back') {
+            renderer.renderSkinFrontBack(canvas, source, normalized)
             return canvas
         }
         renderer.renderSkinIsometricFast(canvas, source, normalized)
@@ -143,12 +148,12 @@ function renderPreview(imgSrc: string, options: Skin2DOptions, avatar: boolean) 
     })
 }
 
-export function Skin2D(imgSrc: string, options: Skin2DOptions = {}): Promise<HTMLCanvasElement> {
-    return renderPreview(imgSrc, options, false)
+export function Skin2D(imgSrc: string, options: Skin2DOptions & { view?: Skin2DView } = {}): Promise<HTMLCanvasElement> {
+    return renderPreview(imgSrc, options, options.view ?? 'isometric')
 }
 
 export function SkinAvatar(imgSrc: string, options: Skin2DOptions = {}): Promise<HTMLCanvasElement> {
-    return renderPreview(imgSrc, options, true)
+    return renderPreview(imgSrc, options, 'avatar')
 }
 
 export const isSlim = (source: SkinImageSource) => {
