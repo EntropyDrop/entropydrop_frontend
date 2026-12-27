@@ -277,7 +277,7 @@ for (const lang of ['zh', 'en']) {
             const models = env.node.querySelector('select');
             assert.equal(models.getAttribute('aria-label'), env.current.figurePrint.modelType);
             assert.equal(models.value, 'cute10');
-            assert.deepEqual(Array.from(models.options).map(option => option.textContent), ['CUTE-10cm', 'STD-10cm']);
+            assert.deepEqual(Array.from(models.options).map(option => option.textContent), ['CUTE-10cm', 'STD-10cm', 'STD-13cm']);
             assert.equal(env.requests.length, 0, 'coming-soon commissioning makes no catalog or terms requests');
         });
     });
@@ -468,12 +468,15 @@ test('print URLs carry the ID of public and private skins alike and map MCModal 
         const source = createFigureSource({ ...publicSkin, is_public });
         assert.equal(figurePrintPath(source), '/figure/3dprint?id=shared-skin');
         assert.equal(figurePrintPath(source, 'standard'), '/figure/3dprint?id=shared-skin&model=standard');
+        assert.equal(figurePrintPath(source, 'std13cm'), '/figure/3dprint?id=shared-skin&model=std13cm');
         assert.equal(figurePrintPath(source, 'cute10'), '/figure/3dprint?id=shared-skin&model=cute10');
     }
     assert.equal(getPrintModelForPreviewMode('plane'), 'standard');
     assert.equal(getPrintModelForPreviewMode('voxel'), 'standard');
     assert.equal(getPrintModelForPreviewMode('cute'), 'cute10');
     assert.equal(getFigureModelFromSearch('?id=shared-skin&model=standard').id, 'standard');
+    assert.equal(getFigureModelFromSearch('?id=shared-skin&model=std13cm').id, 'std13cm');
+    assert.equal(getFigureModelFromSearch('?model=std-13cm').id, 'std13cm');
     assert.equal(getFigureModelFromSearch('?id=shared-skin&model=cute10').id, 'cute10');
     assert.equal(getFigureModelFromSearch('?id=shared-skin').id, 'cute10');
     assert.equal(getFigureModelFromSearch('?id=shared-skin&model=unknown').id, 'cute10');
@@ -960,7 +963,7 @@ for (const lang of ['en', 'zh']) test(`${lang}: the modal badge follows the save
     });
 });
 
-test('both CUTE-10cm and STD-10cm keep commissioning non-clickable with coming-soon reason while switching passes model metadata', async () => {
+test('switching between all three models updates metadata and keeps paused commissioning disabled', async () => {
     const source = { id: 'skin123', name: 'Test skin', publisher: 'Sample maker', publisherId: 'maker456', parentId: '', publicLicense: '' };
     await withPage({ source }, async env => {
         await env.finish();
@@ -969,6 +972,7 @@ test('both CUTE-10cm and STD-10cm keep commissioning non-clickable with coming-s
         assert.deepEqual(Array.from(select.options, opt => [opt.value, opt.textContent]), [
             ['cute10', 'CUTE-10cm'],
             ['standard', 'STD-10cm'],
+            ['std13cm', 'STD-13cm'],
         ]);
         assert.equal(select.value, 'cute10');
         await assertComingSoonCommission(env);
@@ -976,21 +980,16 @@ test('both CUTE-10cm and STD-10cm keep commissioning non-clickable with coming-s
         assert.equal(env.generatedInfo.at(-1).modelName, 'CUTE-10cm');
 
         const nativeValueSetter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
-        await React.act(async () => {
-            nativeValueSetter.call(select, 'standard');
-            select.dispatchEvent(new window.Event('change', { bubbles: true }));
-        });
-        assert.equal(select.value, 'standard');
-        await assertComingSoonCommission(env);
-        assert.equal(env.generatedInfo.at(-1).generatedModelType, 'standard');
-        assert.equal(env.generatedInfo.at(-1).modelName, 'STD-10cm');
-
-        await React.act(async () => {
-            nativeValueSetter.call(select, 'cute10');
-            select.dispatchEvent(new window.Event('change', { bubbles: true }));
-        });
-        assert.equal(select.value, 'cute10');
-        await assertComingSoonCommission(env);
+        for (const [id, name] of [['standard', 'STD-10cm'], ['std13cm', 'STD-13cm'], ['cute10', 'CUTE-10cm']]) {
+            await React.act(async () => {
+                nativeValueSetter.call(select, id);
+                select.dispatchEvent(new window.Event('change', { bubbles: true }));
+            });
+            assert.equal(select.value, id);
+            await assertComingSoonCommission(env);
+            assert.equal(env.generatedInfo.at(-1).generatedModelType, id);
+            assert.equal(env.generatedInfo.at(-1).modelName, name);
+        }
     });
 });
 
@@ -1028,9 +1027,44 @@ test('query model=standard selects STD-10cm on load and syncs model changes, whi
     });
 });
 
-test('query model=standard cannot override a historical cute7 production order', async () => {
+test('STD-13cm shares the selected skin and names all downloads without enabling physical orders', async () => {
+    const server = { payment: { payment_enabled: true, figure_orders_enabled: true }, skins: { 'shared-skin': { data: publicSkin } } };
+    await withPage({ empty: true, search: '?id=shared-skin&model=standard', server }, async env => {
+        await env.finish();
+        await React.act(async () => {
+            const select = env.node.querySelector('select');
+            select.value = 'std13cm';
+            select.dispatchEvent(new window.Event('change', { bubbles: true }));
+        });
+        const query = '?id=shared-skin&model=std13cm';
+        assert.equal(env.navigations.at(-1)[0].search, query);
+        await env.navigate(query);
+        await env.remount();
+        assert.equal(env.node.querySelector('select').value, 'std13cm');
+        assert.equal(env.generatedInfo.at(-1).generatedModelType, 'std13cm');
+        assert.equal(env.generatedInfo.at(-1).modelName, 'STD-13cm');
+        assert.equal(env.generatedInfo.at(-1).sourceId, 'shared-skin');
+        await assertComingSoonCommission(env);
+        assert.equal(env.requests.some(r => r.url.includes('/model-stock')), false);
+
+        const buttons = downloadButtons(env.node);
+        for (const button of [buttons[0], ...buttons.slice(-2)]) {
+            await env.click(button);
+            if (env.modal()) await env.confirmDownload();
+        }
+        assert.deepEqual(env.downloads.map(([, name]) => name), [
+            'std13cm_head.stl', 'std13cm_sticker_cut_A4.svg', 'std13cm_sticker_A4.png',
+        ]);
+        await env.importFile(makePngFile(64, 32));
+        assert.equal(env.generatedInfo.at(-1).generatedModelType, 'std13cm');
+        assert.equal(env.generatedInfo.at(-1).sourceId, '');
+        assert.ok(downloadButtons(env.node).every(button => button.disabled));
+    });
+});
+
+for (const model of ['standard', 'std13cm']) test(`query model=${model} cannot override a historical cute7 production order`, async () => {
     const legacy = { ...productionSource, sticker_snapshot: { ...productionSource.sticker_snapshot, model_name: 'CUTE-7cm' } };
-    await withPage({ search: '?order=order-a&item=kit-a&model=standard', server: { production: legacy } }, async env => {
+    await withPage({ search: `?order=order-a&item=kit-a&model=${model}`, server: { production: legacy } }, async env => {
         await env.finish();
         assert.equal(env.node.querySelector('select').value, 'cute7');
         assert.equal(env.node.querySelector('select').disabled, true);

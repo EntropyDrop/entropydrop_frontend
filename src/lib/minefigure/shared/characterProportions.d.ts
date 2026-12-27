@@ -1,7 +1,7 @@
 export const CUTE_HEIGHT: number;
 export const CUTE_SCALE: number;
 export const CUTE_TAPER: number;
-export type ModelType = 'standard' | 'cute7' | 'cute10';
+export type ModelType = 'standard' | 'std13cm' | 'cute7' | 'cute10';
 export const MODEL_TYPES: ModelType[];
 export function getModelProfile(modelType?: ModelType): { cuteMode: boolean; modelScale: number };
 export function cuteTorsoWidthFactor(t: number): number;

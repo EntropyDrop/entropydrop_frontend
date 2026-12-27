@@ -24,6 +24,7 @@ const code = buildSync({
         export { buildPartGeometry } from './src/lib/minefigure/web_model/src/mcModel/csg';
         export { createSkinVoxelGeometry } from './src/lib/minefigure/web_sticker/src/sticker/voxelPreview.js';
         export { buildFigure } from './src/lib/minefigure/web_model/src/mcModel/figure';
+        export { getManifold } from './src/lib/minefigure/web_model/src/manifoldRuntime';
         export { buildStickerClearanceTool } from './src/lib/minefigure/web_model/src/mcModel/stickerClearance';
         export { createCanvas, processSkin, resolveVoxelConsistency } from './src/lib/minefigure/web_sticker/src/sticker/skinHelper.js';
         export { generatePageCutterSVG, traceCutterPathsWithCircularHoles } from './src/lib/minefigure/web_sticker/src/sticker/vectorTracer.js';
@@ -40,7 +41,7 @@ const engine = moduleRef.exports;
 
 // Record the real composer's printed borders, labels and image placements while
 // retaining the existing headless pixel canvas for all raster/cutter operations.
-async function recordStickerSheet(options, slim, check) {
+async function recordStickerSheet(options, slim, check, source = skinCanvas(false, slim)) {
     const sheets = [];
     function RecordingCanvas(width, height) {
         delete engineContext.OffscreenCanvas;
@@ -61,7 +62,7 @@ async function recordStickerSheet(options, slim, check) {
     engineContext.OffscreenCanvas = RecordingCanvas;
     let pages = [];
     try {
-        const skin = engine.processSkin(skinCanvas(false, slim), 0.5);
+        const skin = engine.processSkin(source, 0.5);
         pages = await engine.composeMergedPages(skin, { cuteMode: true, modelScale: 1.5, ...options });
         await check(pages, sheets.find(sheet => sheet.canvas === pages[0].pageCanvas));
     } finally {
@@ -291,6 +292,92 @@ test('real Cute solids export all parts with millimetre scale and valid STL tria
     } finally { engine.disposeParts(model.results); }
 });
 
+// Reference measurements from MineFigure 70becf9, in the slicer's millimetre frame.
+const connectorSpecs = {
+    shortConnector: { height: 15.871558, volume: 434.895727, arcX: 6.669080, arcZ: 2.102753, radius: 4.90 },
+    longConnector: { height: 18.884276, volume: 488.254554, arcX: 11.517450, arcZ: 3.631438, radius: 9.75 },
+};
+
+function checkSeatedJoints(assembly) {
+    assembly.setAnimationProgress(1);
+    for (const { item, from, to, fromBallLocal, toBallLocal } of assembly.connections) {
+        const y = item.key === 'longConnector' ? -2.5 : -1.95;
+        const tip = new THREE.Vector3(0.625, y, 0);
+        const flat = new THREE.Vector3(-0.625, y, 0).applyAxisAngle(new THREE.Vector3(0, 0, 1), THREE.MathUtils.degToRad(145));
+        const [a, b] = from.item.key.endsWith('ArmUpper') ? [flat, tip] : [tip, flat];
+        const mesh = item.meshes[0];
+        assert.ok(mesh.localToWorld(a).distanceTo(from.item.pivot.localToWorld(fromBallLocal.clone())) < 1e-5, item.key);
+        assert.ok(mesh.localToWorld(b).distanceTo(to.item.pivot.localToWorld(toBallLocal.clone())) < 1e-5, item.key);
+    }
+}
+
+async function checkConnectorStl(part) {
+    const { STLLoader } = await import('three/examples/jsm/loaders/STLLoader.js');
+    const spec = connectorSpecs[part.id];
+    const stl = new STLLoader().parse(await engine.exportPartStl(part).arrayBuffer());
+    const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    try {
+        assert.equal(part.meshes[0].geometry, part.exportGeometry);
+        assert.ok(part.exportGeometry.getAttribute('stickerCoverage').array.every(v => v === 0));
+        const points = stl.getAttribute('position');
+        const wasm = await engine.getManifold();
+        const input = new wasm.Mesh({
+            numProp: 3, vertProperties: points.array, triVerts: Uint32Array.from({ length: points.count }, (_, i) => i),
+        });
+        input.merge();
+        const solid = wasm.Manifold.ofMesh(input);
+        try {
+            assert.equal(solid.status(), 'NoError', part.id);
+            const shells = solid.decompose();
+            shells.forEach(shell => shell.delete());
+            assert.equal(shells.length, 1, 'one closed solid');
+            assert.ok(Math.abs(solid.volume() - spec.volume) < 0.001, `${part.id} fillets and slots match the prototype`);
+        } finally { solid.delete(); }
+
+        // Remove just the display offset after checking the actual exported topology.
+        const [x, y, z] = part.position.map(v => v * engine.MODEL_MM_PER_UNIT);
+        stl.translate(-x, -z, y);
+        stl.computeBoundingBox();
+        const { min, max } = stl.boundingBox;
+        assert.ok(Math.abs(max.z - min.z - (spec.height - 0.60)) < 0.001, '0.60 mm removed on the bed side');
+        const pads = [0, 0];
+        const tri = new THREE.Triangle();
+        for (let i = 0; i < points.count; i += 3) {
+            tri.setFromAttributeAndIndices(points, i, i + 1, i + 2);
+            const { a, b, c } = tri;
+            if (Math.max(a.z, b.z, c.z) > min.z + 1e-5) continue;
+            assert.ok(Math.max(a.y, b.y, c.y) < -0.74 || Math.min(a.y, b.y, c.y) > 0.74, 'slot stays open at the bed');
+            pads[a.y < 0 ? 0 : 1] += tri.getArea();
+        }
+        assert.ok(pads.every(area => Math.abs(area - 2.38658) < 0.005), 'two separated bed contact pads');
+
+        const mesh = new THREE.Mesh(stl, material);
+        const ray = new THREE.Raycaster();
+        for (const offset of [-19.25, -9.625, 0, 9.625, 19.25]) {
+            const theta = THREE.MathUtils.degToRad(17.5 + offset);
+            const radial = new THREE.Vector3(Math.cos(theta), 0, Math.sin(theta));
+            const center = new THREE.Vector3(spec.arcX, 0, spec.arcZ).addScaledVector(radial, -spec.radius);
+            for (let i = 0; i < 16; i++) {
+                const phi = 2 * Math.PI * (i + 0.125) / 16;
+                const direction = radial.clone().multiplyScalar(Math.cos(phi)).setY(Math.sin(phi));
+                ray.set(center, direction);
+                const hit = ray.intersectObject(mesh)[0];
+                assert.ok(hit && Math.abs(hit.distance - 2.30) < 0.004, `${part.id} solid Ø4.60 mm at ${offset}°`);
+            }
+        }
+    } finally { material.dispose(); stl.dispose(); }
+}
+
+for (const { id } of engine.FIGURE_MODELS) test(`${id} exports both round joints at fixed physical size with the spring slot facing the bed`, async () => {
+    const { cuteMode, modelScale } = engine.getPrintModelProfile(id);
+    const { results } = await engine.buildFigure(new Float32Array(64 * 64 * 4).fill(1), 64, {
+        parts: { head: true, shortConnector: true, longConnector: true }, decor: false, cuteMode, modelScale,
+    });
+    try {
+        for (const key of Object.keys(connectorSpecs)) await checkConnectorStl(results.find(part => part.id === key));
+    } finally { engine.disposeParts(results); }
+});
+
 test('cutting SVG preserves A4 size and vector paths without an extra page-border cut', () => {
     const canvas = engine.createCanvas(4200, 5940);
     const svg = engine.generatePageCutterSVG({ cutterCanvas: canvas, cutterTraceOptions: { vectorPaths: [{ points: [[100, 100], [300, 100], [300, 300], [100, 300]], closed: true }] } }, { includeBackground: false });
@@ -445,16 +532,17 @@ test('packed RGBA copies preserve transparent colors and exact nearest-neighbor 
     }
 });
 
-for (const slim of [false, true]) test(`lightweight ${slim ? 'slim' : 'classic'} sticker rasters keep physical socket positions and proportions`, () => {
+for (const id of ['cute10', 'std13cm']) for (const slim of [false, true]) test(`lightweight ${id} ${slim ? 'slim' : 'classic'} sticker rasters keep physical socket positions and proportions`, () => {
     const skin = engine.processSkin(skinCanvas(false, slim), 0.5);
     engine.resolveVoxelConsistency(skin);
-    const settings = engine.normalizeAssemblySettings({}, true, 1.5);
-    const parts = engine.generateParts(skin, 0.5, { cuteMode: true, modelScale: 1.5, outerOnly: true, rasterScale: 0.2 });
+    const { cuteMode, modelScale } = engine.getPrintModelProfile(id);
+    const settings = engine.normalizeAssemblySettings({}, cuteMode, modelScale);
+    const parts = engine.generateParts(skin, 0.5, { cuteMode, modelScale, outerOnly: true, rasterScale: 0.2 });
     try {
         assert.equal(Object.keys(parts).length, 72);
         for (const [key, canvas] of Object.entries(parts)) {
             const [part, face] = key.split('/').map(Number);
-            const size = engine.assemblyFaceSize(part, face, slim, true, 1.5);
+            const size = engine.assemblyFaceSize(part, face, slim, cuteMode, modelScale);
             assert.equal(canvas.width, Math.floor(size.width * 0.2), key);
             assert.equal(canvas.height, Math.floor(size.height * 0.2), key);
             assert.equal(engine.getAssemblyCutterSource(canvas), undefined, 'preview must not retain full cutting sources');
@@ -462,7 +550,7 @@ for (const slim of [false, true]) test(`lightweight ${slim ? 'slim' : 'classic'}
         }
         for (const hole of engine.ASSEMBLY_HOLES) {
             const [part, face] = hole.face.split('/').map(Number);
-            const size = engine.assemblyFaceSize(part, face, slim, true, 1.5);
+            const size = engine.assemblyFaceSize(part, face, slim, cuteMode, modelScale);
             const circle = engine.stickerHoleCircle(hole, size.width, size.height, settings);
             const core = parts[`${hole.face}/core`];
             const decor = parts[`${hole.face}/0`];
@@ -740,6 +828,23 @@ test('10 cm ruler shares the STL scale and doubles its screen height when zoomin
     assert.ok(Math.abs(exploded.labels[0].y - exploded.labels.at(-1).y - pixels * 2) < 1e-8, 'exploding the parts must not stretch the 10 cm reference');
 });
 
+test('13 cm ruler retains every half-centimetre tick and fits its labels in a short preview', () => {
+    const bounds = new THREE.Box3(new THREE.Vector3(-5, 0, -3), new THREE.Vector3(5, 42, 3));
+    const camera = new THREE.PerspectiveCamera(35, 2.5, 0.1, 1000);
+    camera.position.set(0, 21, 160);
+    camera.lookAt(0, 21, 0);
+    const compact = engine.projectHeightRuler(bounds, 0, camera, 600, 240, 13);
+    assert.equal(compact.path.match(/h(?:10|5)/g).length, 27);
+    assert.equal(compact.labels.length, 14);
+    const shown = compact.labels.filter(label => label.visible);
+    assert.equal(shown[0], compact.labels[0]);
+    assert.equal(shown.at(-1), compact.labels[13]);
+    for (let i = 1; i < shown.length; i++) assert.ok(shown[i - 1].y - shown[i].y >= 12);
+    camera.position.z = 80;
+    const enlarged = engine.projectHeightRuler(bounds, 0, camera, 600, 240, 13);
+    assert.ok(enlarged.labels.every(label => label.visible));
+});
+
 test('ruler remains on the camera-facing right across orbit angles and hides behind-camera data', () => {
     const bounds = new THREE.Box3(new THREE.Vector3(-4, 0, -2), new THREE.Vector3(4, 24, 2));
     const camera = new THREE.PerspectiveCamera(35, 1.5, 0.1, 1000);
@@ -772,6 +877,7 @@ for (const slim of [false, true]) test(`cute10 uses fixed 7.8 mm shoulder socket
         assert.equal(assembly.items.length, 11);
         assert.equal(assembly.items.some(item => item.tubeLengthMm || /Tube/.test(item.key)), false);
         assert.equal(assembly.connections.length, 5);
+        checkSeatedJoints(assembly);
         const short = assembly.items.find(item => item.key === 'shortConnector');
         for (const key of ['rightHipJoint', 'leftShoulderJoint', 'rightShoulderJoint']) {
             const joint = assembly.items.find(item => item.key === key);
@@ -793,13 +899,17 @@ for (const slim of [false, true]) test(`cute10 uses fixed 7.8 mm shoulder socket
     }
 });
 
-test('saved order models preserve cute7, keep cute10 default, and register STD-10cm as download-only', () => {
+test('saved order models preserve cute7, keep cute10 default, and register both Standard sizes as download-only', () => {
     assert.deepEqual(Array.from(engine.FIGURE_MODELS, model => [model.id, model.name, model.orderModelType]), [
         ['cute10', 'CUTE-10cm', 'Cute DIY Kit'],
         ['standard', 'STD-10cm', null],
+        ['std13cm', 'STD-13cm', null],
     ]);
     assert.equal(engine.getOrderPrintModel('CUTE-10cm DIY kit'), 'cute10');
     assert.equal(engine.getOrderPrintModel('STD-10cm'), 'standard');
+    assert.equal(engine.getOrderPrintModel('STD-13cm'), 'std13cm');
+    assert.equal(engine.getOrderPrintModel('std13cm'), 'std13cm');
+    assert.deepEqual({ ...engine.getPrintModelProfile('std13cm') }, { cuteMode: false, modelScale: 1.3, name: 'STD-13cm', heightCm: 13 });
     assert.equal(engine.getOrderPrintModel('CUTE-7cm'), 'cute7');
     assert.equal(engine.getOrderPrintModel(), 'cute7');
     assert.equal(engine.getPrintModelProfile().modelScale, 1.5);
@@ -987,27 +1097,37 @@ for (const modelType of ['cute10', 'cute7']) test(`3D print assembly animation (
     }
 });
 
-for (const [modelScale, slim] of [[1.5, false], [1.5, true], [1, false], [1, true]]) test(`computeMergedSheetLayout matches right-side composeMergedPages A4 preview (scale=${modelScale}, ${slim ? 'slim' : 'classic'})`, async () => {
-    const layout = engine.computeMergedSheetLayout({ isSlim: slim, cuteMode: true, modelScale });
-    await recordStickerSheet({ preview: true, modelScale }, slim, (_pages, sheet) => {
-        assert.equal(sheet.borders.length, layout.groups.length, 'group border count matches');
-        for (let i = 0; i < layout.groups.length; i++) {
-            const g = layout.groups[i];
-            const b = sheet.borders[i];
-            // 0.2x preview canvas floors individual face tiles to integer px (~0.5% cumulative rounding delta)
-            assert.ok(Math.abs(b.x - g.x * 0.2) <= 6, `group ${g.title} x matches preview (${b.x} vs ${g.x * 0.2})`);
-            assert.ok(Math.abs(b.y - g.y * 0.2) <= 6, `group ${g.title} y matches preview (${b.y} vs ${g.y * 0.2})`);
-            assert.ok(Math.abs(b.width - g.width * 0.2) <= 6, `group ${g.title} width matches preview`);
-            assert.ok(Math.abs(b.height - g.height * 0.2) <= 6, `group ${g.title} height matches preview`);
+for (const id of ['cute7', 'cute10', 'standard', 'std13cm']) for (const slim of [false, true]) test(`${id} A4 preview layout matches the 3D sticker slots on one sheet (${slim ? 'slim' : 'classic'})`, async () => {
+    const { cuteMode, modelScale } = engine.getPrintModelProfile(id);
+    const layout = engine.computeMergedSheetLayout({ isSlim: slim, cuteMode, modelScale });
+    assert.equal(layout.compact, modelScale > 1);
+    assert.equal(layout.faces.length, 36);
+    assert.deepEqual(Array.from(layout.groups, g => g.title), ['HEAD', 'TORSO', 'RIGHT ARM', 'LEFT ARM', 'RIGHT LEG', 'LEFT LEG']);
+    const expectedPieces = layout.faces.flatMap(f => f.pieces);
+    assert.equal(expectedPieces.length, cuteMode ? 36 : 52);
+    if (id === 'std13cm') {
+        const [head, torso, rightArm, leftArm, rightLeg, leftLeg] = layout.groups;
+        assert.equal(head.y, torso.y);
+        assert.equal(rightArm.y, leftArm.y);
+        assert.equal(rightLeg.y, leftLeg.y);
+        assert.ok(head.y + head.height < rightArm.y && rightArm.y + rightArm.height < rightLeg.y);
+        for (const limb of [2, 3, 4, 5]) {
+            const top = layout.faceMap.get(limb + '/0'), bottom = layout.faceMap.get(limb + '/1');
+            assert.equal(top.x, bottom.x);
+            assert.ok(top.y + top.height < bottom.y);
         }
-        assert.equal(sheet.images.length, layout.faces.length, 'all 36 face slots drawn');
-        for (let i = 0; i < layout.faces.length; i++) {
-            const f = layout.faces[i];
-            const img = sheet.images[i];
-            assert.ok(Math.abs(img.x - f.x * 0.2) <= 6, `face ${f.partIndex}/${f.faceIndex} x matches preview (${img.x} vs ${f.x * 0.2})`);
-            assert.ok(Math.abs(img.y - f.y * 0.2) <= 6, `face ${f.partIndex}/${f.faceIndex} y matches preview (${img.y} vs ${f.y * 0.2})`);
-            assert.ok(Math.abs(img.width - f.width * 0.2) <= 3, `face ${f.partIndex}/${f.faceIndex} width matches preview`);
-            assert.ok(Math.abs(img.height - f.height * 0.2) <= 3, `face ${f.partIndex}/${f.faceIndex} height matches preview`);
+    }
+    await recordStickerSheet({ cuteMode, modelScale, preview: true }, slim, (pages, sheet) => {
+        assert.equal(pages.length, 1);
+        assert.equal(sheet.borders.length, 6);
+        assert.equal(sheet.images.length, expectedPieces.length);
+        for (const [i, g] of layout.groups.entries()) {
+            assert.deepEqual(sheet.borders[i], { x: Math.round(g.x * 0.2), y: Math.round(g.y * 0.2),
+                width: Math.round(g.width * 0.2), height: Math.round(g.height * 0.2) });
+        }
+        for (const [i, p] of expectedPieces.entries()) {
+            assert.deepEqual(sheet.images[i], { x: Math.round(p.x * 0.2), y: Math.round(p.y * 0.2),
+                width: Math.floor(p.width * 0.2), height: Math.floor(p.height * 0.2) });
         }
     });
 });
@@ -1069,36 +1189,79 @@ for (const slim of [false, true]) test(`STD-10cm defaults build 12 split-limb pa
     }
 });
 
-for (const slim of [false, true]) test(`STD-10cm A4 preview layout splits limbs onto 1 sheet and matches computeMergedSheetLayout (${slim ? 'slim' : 'classic'})`, async () => {
-    const layout = engine.computeMergedSheetLayout({ isSlim: slim, cuteMode: false, modelScale: 1 });
-    assert.equal(layout.compact, false);
-    assert.equal(layout.groups.length, 6);
-    assert.deepEqual(Array.from(layout.groups, g => g.title), ['HEAD', 'TORSO', 'RIGHT ARM', 'LEFT ARM', 'RIGHT LEG', 'LEFT LEG']);
-    const expectedPieces = layout.faces.flatMap(f => f.pieces);
-    assert.equal(expectedPieces.length, 52, '12 head/torso faces + 4 limbs x (2 whole + 4 split x 2) = 52 sticker pieces');
-    await recordStickerSheet({ cuteMode: false, modelScale: 1, preview: true }, slim, (pages, sheet) => {
-        assert.equal(pages.length, 1);
-        assert.equal(sheet.borders.length, 6);
-        assert.equal(sheet.images.length, 52);
-        for (let i = 0; i < layout.groups.length; i++) {
-            const g = layout.groups[i], b = sheet.borders[i];
-            assert.ok(Math.abs(b.x - g.x * 0.2) <= 6);
-            assert.ok(Math.abs(b.y - g.y * 0.2) <= 6);
-            assert.ok(Math.abs(b.width - g.width * 0.2) <= 6);
-            assert.ok(Math.abs(b.height - g.height * 0.2) <= 6);
+for (const slim of [false, true]) test(`STD-13cm STL preserves physical bores and split clearances (${slim ? 'slim' : 'classic'})`, async () => {
+    const { STLLoader } = await import('three/examples/jsm/loaders/STLLoader.js');
+    const source = engine.createCanvas(64, 64);
+    const ctx = source.getContext('2d');
+    ctx.fillRect(0, 0, 64, 64);
+    if (slim) ctx.clearRect(47, 52, 1, 1);
+    const output = await engine.generateFigure(source, new AbortController().signal, () => {}, undefined,
+        { modelType: 'std13cm', generateStickers: false });
+    const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    const meshes = new Map();
+    const assembly = engine.createAssemblyPreview(output.parts, slim, 'std13cm');
+    const sockets = assembly.connections.flatMap(({ from, to }) => [from, to]);
+    const mm = engine.MODEL_MM_PER_UNIT;
+    const near = (a, b, label) => assert.ok(Math.abs(a - b) < 1e-4, `${label}: ${a} ≠ ${b} mm`);
+    const bounds = id => meshes.get(id).geometry.boundingBox;
+    const center = (id, edge) => bounds(id).getCenter(new THREE.Vector3()).setZ(bounds(id)[edge].z);
+    // Read the millimetres that reach the slicer. Shoot into the socket for its
+    // floor and sideways from just inside its mouth for its unscaled diameter.
+    function bore(id, surface, direction, depth) {
+        const inward = new THREE.Vector3(...direction);
+        const index = sockets.findIndex(({ item, anchor, normal }) => item.key === id && normal.dot(inward) < -0.999
+            && anchor.clone().add(item.assembled).multiplyScalar(mm).distanceTo(surface) < 1e-4);
+        assert.ok(index >= 0, id + ' animation anchor matches the STL socket');
+        sockets.splice(index, 1);
+        const axial = new THREE.Raycaster(surface.clone().addScaledVector(inward, -1), inward);
+        const radial = new THREE.Raycaster(surface.clone().add(inward), new THREE.Vector3(1, 0, 0));
+        near(axial.intersectObject(meshes.get(id))[0]?.distance - 1, depth, id + ' depth');
+        near(radial.intersectObject(meshes.get(id))[0]?.distance * 2, 7.8, id + ' diameter');
+    }
+    try {
+        assert.equal(output.isSlim, slim);
+        assert.equal(output.modelType, 'std13cm');
+        assert.equal(output.parts.length, 12);
+        for (const part of output.parts) {
+            if (part.id.endsWith('Connector')) continue;
+            const geometry = new STLLoader().parse(await engine.exportPartStl(part).arrayBuffer());
+            geometry.rotateX(Math.PI / 2);
+            geometry.computeBoundingBox();
+            meshes.set(part.id, new THREE.Mesh(geometry, material));
         }
-        for (let i = 0; i < expectedPieces.length; i++) {
-            const p = expectedPieces[i], img = sheet.images[i];
-            assert.ok(Math.abs(img.x - p.x * 0.2) <= 6);
-            assert.ok(Math.abs(img.y - p.y * 0.2) <= 6);
-            assert.ok(Math.abs(img.width - p.width * 0.2) <= 3);
-            assert.ok(Math.abs(img.height - p.height * 0.2) <= 3);
+        near(bounds('head').max.x - bounds('head').min.x, 27.1 * 1.3, 'head with decor');
+        const torso = bounds('torso');
+        near(torso.max.z - torso.min.z, 12.5 * 1.3 * mm, 'torso');
+        bore('head', center('head', 'min'), [0, 0, 1], 15.8);
+        bore('torso', center('torso', 'max'), [0, 0, -1], 9);
+        for (const [side, sign, edge, inner] of [['left', 1, 'max', 'min'], ['right', -1, 'min', 'max']]) {
+            const arm = side + 'ArmUpper';
+            bore('torso', new THREE.Vector3(0, torso[edge].y, torso.max.z - 9.1), [0, -sign, 0], 7.5);
+            bore('torso', center('torso', 'min').setY(torso[edge].y - sign * 8.32), [0, 0, 1], 8.1);
+            bore(arm, new THREE.Vector3(0, bounds(arm)[inner].y, bounds(arm).max.z - 7.15), [0, sign, 0], slim ? 9 : 11);
+            const thigh = side + 'LegUpper';
+            bore(thigh, center(thigh, 'max'), [0, 0, -1], 9);
+            for (const limb of [side + 'Arm', side + 'Leg']) {
+                const upper = bounds(limb + 'Upper'), lower = bounds(limb + 'Lower');
+                near(upper.max.y - upper.min.y, (slim && limb.endsWith('Arm') ? 3.5 : 4.5) * 1.3 * mm, limb + ' width');
+                near(upper.max.z - lower.min.z, 12.5 * 1.3 * mm, limb + ' length');
+                near(upper.min.z - lower.max.z, 0.01 * mm, limb + ' gap');
+                bore(limb + 'Upper', center(limb + 'Upper', 'min'), [0, 0, 1], 8.3);
+                bore(limb + 'Lower', center(limb + 'Lower', 'max'), [0, 0, -1], 8.3);
+            }
         }
-    });
+        assert.equal(sockets.length, 0, 'all 18 ends of the 9 joints match the printed bores');
+    } finally {
+        assembly.dispose();
+        for (const mesh of meshes.values()) mesh.geometry.dispose();
+        material.dispose();
+        engine.disposeFigure(output);
+    }
 });
 
-test('STD-10cm 3D assembly animation extracts all 52 split sticker slots, animates 9 connectors, and assembles cleanly', async () => {
-    const settings = engine.normalizeAssemblySettings({}, false, 1);
+for (const modelType of ['standard', 'std13cm']) test(`${modelType} 3D assembly animation extracts all 52 split sticker slots, animates 9 connectors, and assembles cleanly`, async () => {
+    const { modelScale } = engine.getPrintModelProfile(modelType);
+    const settings = engine.normalizeAssemblySettings({}, false, modelScale);
     const pixels = new Float32Array(64 * 64 * 4);
     for (let y = 0; y < 64; y++) {
         for (let x = 0; x < 64; x++) {
@@ -1116,13 +1279,27 @@ test('STD-10cm 3D assembly animation extracts all 52 split sticker slots, animat
 
     const model = await engine.buildFigure(pixels, 64, {
         parts: Object.fromEntries(engine.PRINT_PARTS.map(id => [id, true])),
-        decor: true, cuteMode: false, modelScale: 1, isAlex: false, fillTransparentBase: false, assemblySettings: settings,
+        decor: true, cuteMode: false, modelScale, isAlex: false, fillTransparentBase: false, assemblySettings: settings,
     });
-    const assembly = engine.createAssemblyPreview(model.results, false, 'standard');
+    const assembly = engine.createAssemblyPreview(model.results, false, modelType);
     try {
         assert.equal(assembly.hasSplitLimbs, true);
         assert.equal(assembly.items.length, 19, '10 body parts + 1 long neck joint + 8 short joints');
         assert.equal(assembly.connections.length, 9, 'neck + 2 hips + 2 shoulders + 4 mid-limb joints');
+        checkSeatedJoints(assembly);
+        assembly.setShowcaseTime(8500); // Mid-stride, with several joints exposed.
+        assert.ok(assembly.connections.some(({ item }) => item.pivot.visible));
+        for (const { item, group, from, to } of assembly.connections) {
+            assert.ok(item.pivot.scale.equals(new THREE.Vector3(1, 1, 1)), `${item.key} keeps its print size while moving`);
+            if (group !== 'limb') continue;
+            // The centre of curvature should lie on the inside of the moving elbow or knee.
+            const { arcX, arcZ } = connectorSpecs.shortConnector;
+            const arcCenter = new THREE.Vector3(arcX, -arcZ, 0).divideScalar(engine.MODEL_MM_PER_UNIT);
+            const inward = item.meshes[0].localToWorld(arcCenter).sub(item.pivot.position).normalize();
+            const bend = from.normal.clone().applyQuaternion(from.item.pivot.quaternion)
+                .add(to.normal.clone().applyQuaternion(to.item.pivot.quaternion)).negate().normalize();
+            assert.ok(inward.dot(bend) > 0.999, `${item.key} faces into the bend`);
+        }
 
         const world = new THREE.Group();
         world.rotation.x = -Math.PI / 2;
@@ -1158,8 +1335,8 @@ test('STD-10cm 3D assembly animation extracts all 52 split sticker slots, animat
         const vTemp = new THREE.Vector3();
         for (const patch of assembly.stickerPatches) {
             const box = new THREE.Box3().setFromObject(patch.holder);
-            assert.ok(box.min.x > figureFrontX, 'STD-10cm sticker sheet sits in front of figure');
-            assert.ok(box.min.y >= floorY, 'STD-10cm sticker sits above build plate floor');
+            assert.ok(box.min.x > figureFrontX, 'Standard sticker sheet sits in front of figure');
+            assert.ok(box.min.y >= floorY, 'Standard sticker sits above build plate floor');
             const posAttr = patch.holder.children[0].geometry.getAttribute('position');
             let pMinX = Infinity, pMaxX = -Infinity, pMinY = Infinity, pMaxY = -Infinity;
             for (let i = 0; i < posAttr.count; i++) {
@@ -1183,10 +1360,10 @@ test('STD-10cm 3D assembly animation extracts all 52 split sticker slots, animat
                 const a = boxes[i], b = boxes[j];
                 const overlaps = a.minX < b.maxX - 1e-4 && a.maxX > b.minX + 1e-4
                     && a.minY < b.maxY - 1e-4 && a.maxY > b.minY + 1e-4;
-                assert.equal(overlaps, false, `STD-10cm A4 split slots ${i} and ${j} must not overlap`);
+                assert.equal(overlaps, false, `Standard A4 split slots ${i} and ${j} must not overlap`);
             }
         }
-        assert.ok(new THREE.Box3().setFromObject(leftLegLower.pivot).min.y >= floorY - 0.05, 'STD-10cm feet stay above floor grid at p=0');
+        assert.ok(new THREE.Box3().setFromObject(leftLegLower.pivot).min.y >= floorY - 0.05, 'Standard feet stay above floor grid at p=0');
 
         assembly.setAnimationProgress(1);
         for (const key of bodyKeys) {
@@ -1220,6 +1397,62 @@ test('STD-10cm full export emits outer-first 0.2 mm bleed and 0.1 mm compensated
         assert.match(svg, /width="210mm" height="297mm" viewBox="0 0 4200 5940"/);
         assert.match(svg, /<path d="M/);
     });
+});
+
+test('STD-13cm keeps all 52 print pieces and ten 8.8 mm cutter holes aligned on one A4', async () => {
+    const source = engine.createCanvas(64, 64);
+    source.getContext('2d').fillRect(0, 0, 64, 64);
+    const options = engine.getPrintModelProfile('std13cm');
+    const layout = engine.computeMergedSheetLayout(options);
+    const pieces = layout.faces.flatMap(face => face.pieces);
+    await recordStickerSheet(options, false, ([page, ...extra], drawing) => {
+        assert.equal(extra.length, 0);
+        assert.match(page.title, /std13cm/);
+        assert.equal(page.faceCount, 36);
+        assert.equal(page.bleedMm, 0.2);
+        assert.equal(page.cutSizeCompensationMm, 0.1);
+        assert.equal(pieces.length, 52);
+        assert.equal(drawing.images.length, 52 * 2 + 2, 'each layer plus two assembly guides');
+        for (const [i, piece] of pieces.entries()) {
+            for (const image of drawing.images.slice(i * 2, i * 2 + 2)) {
+                assert.deepEqual(image, { x: piece.x - 4, y: piece.y - 4, width: piece.width + 8, height: piece.height + 8 });
+            }
+        }
+        assert.equal(layout.faceMap.get('0/2').width, Math.floor(542 * 1.3));
+        const paths = page.vectorCutterPaths;
+        const holes = paths.filter(path => path.points.length > 10);
+        assert.equal(holes.length, 10);
+        assert.equal(paths.length - holes.length, 52);
+        for (const path of paths) {
+            assert.ok(path.closed);
+            for (const [x, y] of path.points) assert.ok(x >= 200 && x <= 4000 && y >= 440 && y <= 5500);
+        }
+        const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-4, `${a} ≠ ${b}`);
+        const centers = holes.map(({ points }) => [0, 1].map(axis => {
+            const values = points.map(point => point[axis]);
+            const min = Math.min(...values), max = Math.max(...values);
+            near((max - min) / 20, 8.8);
+            return (max + min) / 2;
+        }));
+        for (const hole of engine.ASSEMBLY_HOLES) {
+            const slot = layout.faceMap.get(hole.face);
+            const index = centers.findIndex(([x, y]) => x > slot.x && x < slot.x + slot.width
+                && y > slot.y && y < slot.y + slot.pieces[0].height);
+            assert.ok(index >= 0, `${hole.id} has a matching cut`);
+            const [[x, y]] = centers.splice(index, 1);
+            if (hole.face === '1/1') {
+                // Circle centres use the unrounded print width, before cropping to the final pixel.
+                const widthMm = Math.floor(8.5 * 1.3 * 50) * engine.MODEL_MM_PER_UNIT / 50;
+                const offsetMm = (x - slot.x) / 20;
+                near(Math.min(offsetMm, widthMm - offsetMm), 8.32);
+            }
+            if (hole.face === '1/4' || hole.face === '1/5') near((y - slot.y) / 20, 9.1);
+            if (hole.face === '2/5' || hole.face === '3/4') near((y - slot.y) / 20, 7.15);
+        }
+        assert.equal(centers.length, 0);
+        assert.ok(page.infoArea.y > layout.groupsBottom);
+        assert.match(engine.generatePageCutterSVG(page, { includeBackground: false }), /width="210mm" height="297mm" viewBox="0 0 4200 5940"/);
+    }, source);
 });
 
 test('0.5 mm sticker assembly clearance bevels upper voxel walls while keeping downward walls flat for supports', async () => {

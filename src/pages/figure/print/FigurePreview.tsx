@@ -25,7 +25,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
     assemblyLabels: LangData['figurePrint']['assembly']
     onError: () => void
 }) {
-    const { heightCm } = getPrintModelProfile(modelType)
+    const { heightCm, cuteMode } = getPrintModelProfile(modelType)
     const assemblyDemoInputId = useId()
     const host = useRef<HTMLDivElement>(null)
     const ruler = useRef<SVGSVGElement>(null)
@@ -214,6 +214,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
             projected.labels.forEach((label, index) => {
                 rulerLabels[index]?.setAttribute('x', String(label.x))
                 rulerLabels[index]?.setAttribute('y', String(label.y))
+                rulerLabels[index]?.setAttribute('display', label.visible ? 'inline' : 'none')
             })
         }
 
@@ -236,7 +237,10 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
             }
         }
 
+        let cameraAdjusted = false
+        controls.addEventListener('start', () => { cameraAdjusted = true })
         const frame = () => {
+            cameraAdjusted = false
             const { height } = container.getBoundingClientRect()
             const paddingScale = Math.max(1, height / Math.max(height - 80, height / 2, 1))
             const halfFovTan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
@@ -307,12 +311,12 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
             }
         }
 
-        const startLoop = (resetElapsed: boolean) => {
+        const startLoop = (resetElapsed: boolean, draw = render) => {
             cancelLoop()
             if (contextIsLost) return
             if (resetElapsed) elapsedMs = 0
             applyDemoFrame(elapsedMs, reducedMotion)
-            render()
+            draw()
             if (!contextIsLost && !isDocumentHidden()) {
                 rafId = window.requestAnimationFrame(tick)
             }
@@ -321,16 +325,19 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
         applyAssemblyDemo.current = (active: boolean) => {
             assemblyDemoActiveRef.current = active
             pointer = null
+            // The assembled figure needs much less space than the spread-out
+            // parts and A4 sheet. Respect a manual orbit or zoom in either mode.
+            const draw = cameraAdjusted ? render : frame
             if (active) {
                 transform.detach()
                 transform.dragging = false
                 controls.enabled = true
                 setSelected(null)
-                if (!contextIsLost) startLoop(true)
+                if (!contextIsLost) startLoop(true, draw)
             } else {
                 cancelLoop()
                 applyBuildProgress(1)
-                render()
+                if (!contextIsLost) draw()
             }
         }
 
@@ -501,12 +508,12 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
                 <span>{assemblyLabels.toggle}</span>
             </label>
         </div>
-        <div className="absolute bottom-3 left-3 max-w-[36%] bg-black/65 px-3 py-2 text-[10px] leading-relaxed pointer-events-none">
+        <div className="absolute bottom-3 left-1.5 max-w-[32%] bg-black/65 px-1.5 py-2 text-[10px] leading-relaxed pointer-events-none sm:left-3 sm:max-w-[36%] sm:px-3">
             <div aria-label={assemblyLabels.legend}>
                 <div className="text-[#9bd278]">{assemblyLabels.neck}</div>
                 <div className="text-[#8cbbe8]">{assemblyLabels.hips}</div>
                 <div className="text-[#e9c37b]">{modelType === 'cute7' ? assemblyLabels.tubes.replace('{length}', String(ARM_TUBE_LENGTH_MM)) : assemblyLabels.shoulders}</div>
-                {modelType === 'standard' && assemblyLabels.limbs && <div className="text-[#c8a6e8]">{assemblyLabels.limbs}</div>}
+                {!cuteMode && assemblyLabels.limbs && <div className="text-[#c8a6e8]">{assemblyLabels.limbs}</div>}
             </div>
             {selectedItem && <div className="mt-1 flex flex-wrap items-center gap-3 border-t border-white/15 pt-1 text-xs" role="status"><span className="text-white/80">{selectedLabel}</span><span className="text-red-400">X</span><span className="text-green-400">Y</span><span className="text-blue-400">Z</span></div>}
         </div>

@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { assemblySockets, MODEL_MM_PER_UNIT, normalizeAssemblySettings, type HoleId } from '../../../lib/minefigure/shared/assemblySettings.js'
 import { cuteModelPose } from '../../../lib/minefigure/web_model/src/mcModel/cute'
+import { standardPartOrigin, STANDARD_SPLIT_GAP } from '../../../lib/minefigure/web_model/src/mcModel/standard'
+import { connectorFrame } from '../../../lib/minefigure/web_model/src/mcModel/connectorFrame'
 import type { FigurePart, PrintPartId } from './figureEngine'
 import { createPreviewPart } from './previewParts'
 import { createFigureStickerSheet, isStickerPartId, type StickerSourcePart } from './previewStickers'
@@ -55,20 +57,8 @@ interface Socket { item: AssemblyItem; anchor: THREE.Vector3; normal: THREE.Vect
 
 const PART_INDICES = { head: 0, torso: 1, leftArm: 2, rightArm: 3, leftLeg: 4, rightLeg: 5 } as const
 const UP = new THREE.Vector3(0, 1, 0)
-// The two clip halves are mirrored and rotated 145° in buildConnector.
-const CONNECTOR_AXIS = new THREE.Vector3(Math.sin(THREE.MathUtils.degToRad(17.5)), Math.cos(THREE.MathUtils.degToRad(17.5)), 0)
 export const ARM_TUBE_OUTER_DIAMETER_MM = 4
 export const ARM_TUBE_LENGTH_MM = 12
-
-function standardPartOrigin(partIndex: number, isSlim: boolean): [number, number, number] {
-    const armY = isSlim ? 5.5 : 6
-    if (partIndex === 0) return [0, 0, 14]
-    if (partIndex === 1) return [0, 0, 4]
-    if (partIndex === 2) return [0, armY, 4]
-    if (partIndex === 3) return [0, -armY, 4]
-    if (partIndex === 4) return [0, 2, -8]
-    return [0, -2, -8]
-}
 
 function socketPosition(socket: Socket, exploded: boolean) {
     return socket.anchor.clone().add(exploded ? socket.item.exploded : socket.item.assembled)
@@ -110,7 +100,7 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
         if (!item || !part) continue
         const pose = cuteMode
             ? cuteModelPose(index, isSlim, modelScale)
-            : { position: standardPartOrigin(index, isSlim), rotationX: 0 }
+            : { position: standardPartOrigin(index, isSlim, modelScale), rotationX: 0 }
         const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), pose.rotationX)
         for (const socket of assemblySockets(index, settings, isSlim, cuteMode, modelScale)) {
             const wideShoulder = !cuteMode && !isSlim && (socket.id === 'leftArm' || socket.id === 'rightArm')
@@ -123,8 +113,8 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
         }
     }
 
-    // Register mid-limb split sockets for STD-10cm (upper <-> lower halves).
-    const splitGap = 0.01 * modelScale
+    // The split planes move with the body, but their clearance stays fixed.
+    const splitGap = STANDARD_SPLIT_GAP
     const splitSpecs = [
         ['leftArm', 2, 'leftArmUpperBottom', 'leftArmLowerTop'],
         ['rightArm', 3, 'rightArmUpperBottom', 'rightArmLowerTop'],
@@ -136,7 +126,7 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
         const upperPart = parts.find(entry => entry.id === `${limb}Upper`)
         const lowerPart = parts.find(entry => entry.id === `${limb}Lower`)
         if (!upperItem || !lowerItem || !upperPart || !lowerPart) continue
-        const origin = standardPartOrigin(index, isSlim)
+        const origin = standardPartOrigin(index, isSlim, modelScale)
         const upperSurface = new THREE.Vector3(origin[0], origin[1], origin[2] + splitGap / 2)
             .add(new THREE.Vector3(...upperPart.position))
         const lowerSurface = new THREE.Vector3(origin[0], origin[1], origin[2] - splitGap / 2)
@@ -190,6 +180,7 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
         item: AssemblyItem
         color: string
         group: JointGroup
+        localAxis: THREE.Vector3
         seatedOffsetFromAnchor: THREE.Vector3
         seatedRotation: THREE.Quaternion
         boreDirAsm: THREE.Vector3
@@ -201,16 +192,28 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
         const from = sockets.get(fromId), to = sockets.get(toId), item = byId.get(key)
         if (!from || !to || !item) return
         const start = socketPosition(from, true), end = socketPosition(to, true)
-        const axisVec = item.tubeLengthMm ? UP : CONNECTOR_AXIS
+        const frame = item.tubeLengthMm ? null : connectorFrame(key !== 'longConnector')
+        // The flat end goes into the upper arm or thigh. Elbows are anchored
+        // upper-to-lower, while knees are anchored lower-to-upper.
+        const elbow = fromId.endsWith('UpperBottom')
+        const localAxis = frame ? frame.axis.clone().multiplyScalar(elbow ? 1 : -1) : UP
         item.exploded.copy(start).lerp(end, 0.5)
-        item.explodedRotation.setFromUnitVectors(axisVec, end.sub(start).normalize())
+        item.explodedRotation.setFromUnitVectors(localAxis, end.sub(start).normalize())
         const startAsm = socketPosition(from, false), endAsm = socketPosition(to, false)
         const seamMidAsm = startAsm.clone().lerp(endAsm, 0.5)
         const seatedOffsetFromAnchor = seamMidAsm.clone().sub(startAsm)
         const boreDirAsm = from.normal.clone().normalize()
-        const seatedRotation = new THREE.Quaternion().setFromUnitVectors(axisVec, boreDirAsm)
-        // Non-crossing internal socket ball centers (guaranteed 3.2*modelScale apart at beta=0 -> NEVER flip 180°!)
-        const ballDepth = 1.6 * modelScale
+        const seatedRotation = new THREE.Quaternion().setFromUnitVectors(localAxis, boreDirAsm)
+        if (frame && group === 'limb') {
+            // The split bores are vertical. Roll the curved rod about that axis
+            // so its concave side faces forward at elbows and backward at knees.
+            const inward = new THREE.Vector3(-frame.axis.y, frame.axis.x, 0)
+            const roll = new THREE.Quaternion().setFromUnitVectors(inward, new THREE.Vector3(elbow ? 1 : -1, 0, 0))
+            seatedRotation.premultiply(roll)
+            item.explodedRotation.premultiply(roll)
+        }
+        // Both printable joints keep their physical span across body sizes.
+        const ballDepth = frame?.halfSpan ?? ARM_TUBE_LENGTH_MM / MODEL_MM_PER_UNIT / 2
         const fromBallLocal = seamMidAsm.clone().sub(from.item.assembled).addScaledVector(boreDirAsm, -ballDepth)
         const toBallLocal = seamMidAsm.clone().sub(to.item.assembled).addScaledVector(boreDirAsm, ballDepth)
         // For shoulder clips, pre-roll 90° around the bore axis so the 145° knuckle stays vertical inside the arm/torso!
@@ -218,7 +221,7 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
             ? new THREE.Quaternion().setFromAxisAngle(boreDirAsm, Math.PI * 0.5).multiply(seatedRotation)
             : seatedRotation.clone()
         connections.push({
-            from, to, item, color, group,
+            from, to, item, color, group, localAxis,
             seatedOffsetFromAnchor, seatedRotation,
             boreDirAsm, fromBallLocal, toBallLocal, artBaseQuat,
         })
@@ -309,9 +312,9 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
     const scratchBodyQuat = new THREE.Quaternion()
     const identityQuat = new THREE.Quaternion()
 
-    // Build real-time 9-joint FK articulation rig for STD-10cm (10 split body parts + 9 white 145° clip joints)
+    // Both Standard sizes share the same 10 body parts and 9 printable joints.
     const std10Fk = (() => {
-        if (modelType !== 'standard' || !hasSplitLimbs) return null
+        if (cuteMode || !hasSplitLimbs) return null
         const assembledPos = {} as Record<Std10BodyKey, THREE.Vector3>
         for (const k of STD10_BODY_KEYS) {
             const it = byId.get(k)
@@ -387,7 +390,7 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
     }
 
     /**
-     * Upgraded STD-10cm coaxial assembly pose (no dashed beams, winged hover arms,
+     * Standard coaxial assembly pose (no dashed beams, winged hover arms,
      * 100% coaxially parented elbows & knees with zero shear offset, optional mid-air hover
      * & seamless handoff into the 6-beat Iron Man FK articulation sequence).
      */
@@ -566,7 +569,7 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
     }
 
     /**
-     * Evaluates the balanced 19.0s STD-10cm showcase:
+     * Evaluates the balanced 19.0s Standard showcase:
      * - Forward assembly (5.0s) -> Grounded 5-beat 9-joint articulation (7.25s)
      * - Smooth standing return + ruler reveal (0.92s) -> Reverse disassembly (5.0s, exact 1:1 speed!)
      */
@@ -619,7 +622,7 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
             } else {
                 item.pivot.quaternion.copy(scratchBodyQuat)
             }
-            item.pivot.scale.setScalar(0.84)
+            item.pivot.scale.setScalar(1)
             const bendDeg = fk.bendsDeg[item.key as Std10JointKey] ?? 0
             item.pivot.visible = bendDeg >= 6.0
             line.visible = false
@@ -705,7 +708,7 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
         stickerSheet.update(progress)
 
         let anyGuideVisible = false
-        for (const { from, to, item, group, seatedOffsetFromAnchor, seatedRotation, line } of lines) {
+        for (const { from, to, item, group, localAxis, seatedOffsetFromAnchor, seatedRotation, line } of lines) {
             const insertT = group === 'limb'
                 ? stage.limbJointConnectorInsert
                 : group === 'hip'
@@ -737,7 +740,7 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
             scratchDir.copy(scratchEnd).sub(scratchStart)
             if (scratchDir.lengthSq() > 1e-8) {
                 scratchDir.normalize()
-                scratchRot.setFromUnitVectors(item.tubeLengthMm ? UP : CONNECTOR_AXIS, scratchDir)
+                scratchRot.setFromUnitVectors(localAxis, scratchDir)
             } else {
                 scratchRot.copy(seatedRotation)
             }

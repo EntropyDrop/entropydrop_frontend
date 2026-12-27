@@ -19,14 +19,33 @@ assembly clearance with flat downward walls, `0.2 mm` outer-first print bleed,
 labeled print border. PNG placement and SVG cutting geometry use the same
 coordinates.
 
-The React integration is in `src/pages/figure/print`. It exposes fixed model
-presets (`CUTE-10cm` and `STD-10cm`) with the 0.5 alpha threshold and Minefigure
-assembly defaults; it does not read Minefigure's saved settings. Both the
+The `STD-13cm` preset (`std13cm`) follows Minefigure revision
+`35ddd524c4c74b2dd30825b8aa0f3c277751c498`. The Standard body, skin layers
+and socket locations scale by 1.3 about the feet before the bores are cut.
+Socket diameters, depths, split clearance and connectors retain their physical
+sizes. The 52 sticker pieces fit on one A4 sheet by stacking the two end
+faces beside each limb's four split sides.
+
+The short and long ball connectors follow Minefigure revision
+`70becf95b8b70fcd6d3155308be77f1ce2f4b1d9`. Both use a solid Ø4.60 mm
+curved stem with 0.45 mm root fillets. The short and long centreline radii
+are 4.90 mm and 9.75 mm respectively. A 0.60 mm trim on one ball leaves two
+coplanar printing pads separated by the spring slot. The 145° ball axes,
+socket dimensions and sticker cutouts are unchanged.
+
+The React integration is in `src/pages/figure/print`. It exposes `CUTE-10cm`
+(default), `STD-10cm` and `STD-13cm` with the 0.5 alpha threshold and
+Minefigure assembly defaults. It ignores Minefigure's saved settings. Both the
 preview and STL use the same Manifold solids, while the merged A4 sticker
 composer uses the same skin data and assembly settings.
 
 Local adaptations:
 
+- `connectorFrame.ts` shares the ball centres between the solid builder and
+  the animation. The preview pivots about their midpoint and keeps connectors
+  at print scale throughout articulation. The trimmed end faces the upper arm
+  at each elbow and the thigh at each knee. The concave side of the rod faces
+  into the bend at both joints.
 - Removed the unused legacy `three-bvh-csg` subtraction path; the active solid
   builder uses `manifold-3d`.
 - Kept only the page constants and image scaling used by the merged composer
@@ -45,10 +64,10 @@ Local adaptations:
   temporary rasters are released after use. SVG export retains independent
   cutter masks and analytic hole/taper paths; it does not need a combined A4
   cutter bitmap. Model-only order previews skip sticker generation.
-- Screen sticker previews use small face rasters and an 840×1188 sheet, without
-  print bleed, cutter sources or duplicate 3D guide images. Socket positions
-  still map from physical export coordinates. Downloads keep the full
-  4200×5940 sheet, guides, bleed and cutting geometry.
+- The assembly animation, screen preview and exports share one layout in
+  4200×5940 print coordinates. The 840×1188 screen preview scales the final
+  placements once and uses small face rasters. Downloads include full-size
+  guides, bleed and cutting geometry.
 - Both preview and export use the six-face grouping, while keeping EntropyDrop's
   brand, skin name and source information in reserved whitespace. The storefront
   uses fixed model presets and one A4 sheet; unsupported layouts fail rather

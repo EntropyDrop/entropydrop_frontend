@@ -117,7 +117,7 @@ export function evaluateStickerLayerSeat(
  * Evaluates staggered physical DIY assembly stages for progress `p` in `[0, 1]`:
  * 1) Pre-cut stickers press onto pure-white 3D-printed blanks (`0.02..0.42`)
  * 2) Connectors & tubes insert coaxially into sockets (`0.44..0.66`)
- * 3) Split lower/upper limb halves join coaxially on STD-10cm (`0.55..0.67`)
+ * 3) Split lower/upper limb halves join coaxially on both Standard sizes (`0.55..0.67`)
  * 4) Standing legs align & torso lowers onto hip connectors (`0.60..0.78`)
  * 5) Arms glide coaxially onto seated shoulder connectors / PTFE tubes (`0.72..0.87`)
  * 6) Head lowers straight onto the seated long neck connector (`0.81..0.96`)

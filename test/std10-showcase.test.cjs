@@ -86,14 +86,14 @@ test('STD-10cm reverse disassembly playback speed matches forward assembly 1:1',
     }
 });
 
-for (const isSlim of [false, true]) {
-    test(`STD-10cm grounded showcase (${isSlim ? 'slim' : 'classic'}): zero connector flips, zero body clipping, flush elbows, grounded feet`, async () => {
-        const settings = eng.normalizeAssemblySettings({}, false, 1);
+for (const [modelType, modelScale] of [['standard', 1], ['std13cm', 1.3]]) for (const isSlim of [false, true]) {
+    test(`STD-${modelScale * 10}cm grounded showcase (${isSlim ? 'slim' : 'classic'}): zero connector flips, zero body clipping, flush elbows, grounded feet`, async () => {
+        const settings = eng.normalizeAssemblySettings({}, false, modelScale);
         const model = await eng.buildFigure(makeTestSkinPixels(), 64, {
             parts: Object.fromEntries(eng.PRINT_PARTS.map(id => [id, true])),
-            decor: false, cuteMode: false, modelScale: 1, isAlex: isSlim, fillTransparentBase: false, assemblySettings: settings,
+            decor: false, cuteMode: false, modelScale, isAlex: isSlim, fillTransparentBase: false, assemblySettings: settings,
         });
-        const assembly = eng.createAssemblyPreview(model.results, isSlim, 'standard');
+        const assembly = eng.createAssemblyPreview(model.results, isSlim, modelType);
         try {
             assert.equal(assembly.hasArticulatedShowcase, true);
             const byKey = new Map(assembly.items.map(it => [it.key, it]));
@@ -153,7 +153,7 @@ for (const isSlim of [false, true]) {
 
             // 1. Mid-assembly coaxial elbow check (F108: elbows locked while arms still glide inward)
             assembly.setShowcaseTime(msAt(108), false);
-            assert.equal(assembly.guides.visible, false, 'dashed assembly lines stay hidden on STD-10cm');
+            assert.equal(assembly.guides.visible, false, 'dashed assembly lines stay hidden on Standard figures');
             for (const [upK, loK] of [['leftArmUpper', 'leftArmLower'], ['rightArmUpper', 'rightArmLower']]) {
                 const up = byKey.get(upK);
                 const lo = byKey.get(loK);
@@ -206,18 +206,27 @@ for (const isSlim of [false, true]) {
                     prevConnQ.set(c.item.key, q);
                 }
 
-                // Verify shoulder & hip connectors never poke outside the 4-voxel torso front/back chest wall (|X| <= 2.00u)
-                const torso = byKey.get('torso');
-                invA.copy(torso.pivot.quaternion).invert();
+                // Test the actual front/back walls of both mating parts. During a
+                // stride the lower ball is inside the rotated thigh, below the
+                // torso, so it can extend past the torso's infinite X planes.
                 for (const c of assembly.connections) {
                     if (!c.item.pivot.visible || (c.group !== 'shoulder' && c.group !== 'hip')) continue;
                     const posAttr = c.item.meshes[0].geometry.getAttribute('position');
                     const cont = c.item.pivot.children[0].position;
-                    for (let vi = 0; vi < posAttr.count; vi += 3) {
-                        v.fromBufferAttribute(posAttr, vi).add(cont).multiplyScalar(c.item.pivot.scale.x)
-                            .applyQuaternion(c.item.pivot.quaternion).add(c.item.pivot.position)
-                            .sub(torso.pivot.position).applyQuaternion(invA);
-                        assert.ok(Math.abs(v.x) < 2.02, `Frame ${f}: ${c.item.key} must not poke out torso chest/back wall (|x|=${Math.abs(v.x).toFixed(2)})`);
+                    assert.deepEqual(c.item.pivot.scale.toArray(), [1, 1, 1]);
+                    for (const { item } of [c.from, c.to]) {
+                        const { min, max } = localBoxes.get(item.key);
+                        invA.copy(item.pivot.quaternion).invert();
+                        let maxOverrun = -Infinity;
+                        for (let vi = 0; vi < posAttr.count; vi++) {
+                            v.fromBufferAttribute(posAttr, vi).add(cont)
+                                .applyQuaternion(c.item.pivot.quaternion).add(c.item.pivot.position)
+                                .sub(item.pivot.position).applyQuaternion(invA);
+                            if (v.y < min.y || v.y > max.y || v.z < min.z || v.z > max.z) continue;
+                            maxOverrun = Math.max(maxOverrun, min.x - v.x, v.x - max.x);
+                        }
+                        assert.ok(Number.isFinite(maxOverrun), `Frame ${f}: ${c.item.key} engages ${item.key}`);
+                        assert.ok(maxOverrun < 0.02, `Frame ${f}: ${c.item.key} protrudes through ${item.key} by ${maxOverrun}u`);
                     }
                 }
 

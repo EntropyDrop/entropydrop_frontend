@@ -73,6 +73,16 @@ export function createCanvas(width, height) {
           [srcX, srcY, srcW, srcH, dstX, dstY, dstW, dstH] = coords;
         }
 
+        // Bleed and A4 placement repeatedly copy unscaled rasters. Keep these
+        // row copies out of the per-pixel resampling loop in headless tests.
+        if (coords.length === 2 && Number.isInteger(dstX) && Number.isInteger(dstY)
+            && dstX >= 0 && dstY >= 0 && dstX + srcW <= width && dstY + srcH <= height) {
+          for (let row = 0; row < srcH; row++) {
+            buffer.set(sBuf.subarray(row * srcW * 4, (row + 1) * srcW * 4), ((row + dstY) * width + dstX) * 4);
+          }
+          return;
+        }
+
         for (let y = 0; y < dstH; y++) {
           for (let x = 0; x < dstW; x++) {
             const tx = dstX + x;
@@ -93,11 +103,18 @@ export function createCanvas(width, height) {
           }
         }
       },
-      getImageData: (x, y, w, h) => ({
-        data: buffer,
-        width: w,
-        height: h,
-      }),
+      getImageData: (x, y, w, h) => {
+        // The cutter reads 64-row strips. Returning the whole bitmap here
+        // repeats the first strip in every band of a headless SVG.
+        if (x === 0 && y === 0 && w === width && h === height) return { data: buffer, width, height };
+        const data = new Uint8ClampedArray(w * h * 4);
+        const left = Math.max(0, x), right = Math.min(width, x + w);
+        if (left < right) for (let row = Math.max(y, 0); row < Math.min(y + h, height); row++) {
+          data.set(buffer.subarray((row * width + left) * 4, (row * width + right) * 4),
+            ((row - y) * w + left - x) * 4);
+        }
+        return { data, width: w, height: h };
+      },
       putImageData: (imgData, x, y) => {
         buffer.set(imgData.data);
       },

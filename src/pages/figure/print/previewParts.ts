@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { connectorFrame } from '../../../lib/minefigure/web_model/src/mcModel/connectorFrame'
 import type { FigurePart } from './figureEngine'
 
 export function createPreviewPart(part: FigurePart, options?: { cloneGeometry?: boolean }) {
@@ -25,7 +26,10 @@ export function createPreviewPart(part: FigurePart, options?: { cloneGeometry?: 
         content.add(mesh)
         return mesh
     })
-    const center = new THREE.Box3().setFromObject(content).getCenter(new THREE.Vector3())
+    // The printing flat makes the connector bounds asymmetric about the mating centres.
+    const center = part.id === 'shortConnector' || part.id === 'longConnector'
+        ? connectorFrame(part.id === 'shortConnector').origin
+        : new THREE.Box3().setFromObject(content).getCenter(new THREE.Vector3())
     const pivot = new THREE.Group()
     // Geometry contains the assembled offsets. Move the pivot, not the shared STL geometry.
     content.position.copy(center).negate()

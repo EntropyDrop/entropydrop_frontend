@@ -183,7 +183,9 @@ export function splitLimb(pgCtx, tmp, offset, dilateTimes, bgColor = [0, 0, 0, 0
  */
 export function generateParts(skin, alphaThreshold = 0.5, { cuteMode = false, modelScale = 1, assemblySettings: inputSettings, outerOnly = false, rasterScale = 1 } = {}) {
   if (!Number.isFinite(rasterScale) || rasterScale <= 0 || rasterScale > 1) throw new Error('Invalid sticker raster scale');
-  const outputScale = OUTPUT_SCALE * rasterScale;
+  // Standard preserves all 12 rows. Size both layers before punching fixed-mm
+  // holes. Cute applies its own scale later in transformCuteSticker.
+  const outputScale = OUTPUT_SCALE * (cuteMode ? 1 : modelScale) * rasterScale;
   const assemblySettings = normalizeAssemblySettings(inputSettings, cuteMode, modelScale);
   const isSlim = skin.isSlim;
   const threshVal = (alphaThreshold !== null && alphaThreshold !== undefined)

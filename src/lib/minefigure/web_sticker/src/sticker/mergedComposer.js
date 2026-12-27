@@ -1,7 +1,7 @@
 /** Experimental A4 layout: print core/decor together, cut their masks separately. */
 
 import { createCanvas, resolveVoxelConsistency } from './skinHelper.js';
-import { cropCanvasPixels } from './rasterTransform.js';
+import { cropCanvasPixels, resizeCanvasNearest } from './rasterTransform.js';
 import { PART_PIXELS_PER_UNIT, assemblyFaceSize } from '../../../shared/assemblySettings.js';
 import { generateParts, disposeStickerParts, pasteWithDilate } from './stickerCore.js';
 import { DEFAULT_PRINT_BLEED_MM, normalizePrintBleedMm, PRINT_PIXELS_PER_MM } from './printBleed.js';
@@ -12,6 +12,8 @@ import { renderSkinPreview } from './previewRenderer.js';
 import { normalizeAssemblySettings, shouldSplitLimb } from './assemblySettings.js';
 import { traceAssemblyHoleCutterPaths, traceCuteTorsoCutterPaths, translateCutterPaths } from './cutterGeometry.js';
 
+const PRINT_SCALE = 542 / (9 * PART_PIXELS_PER_UNIT);
+const PREVIEW_SCALE = 0.2;
 const GROUP_GAP = 80;
 const FACE_GAP = 40;
 const ROW_GAP = 56;
@@ -22,6 +24,8 @@ const SPLIT_GAP = 20;
 const COMPACT_GROUP_INSET = 16;
 const COMPACT_GROUP_TITLE_HEIGHT = 64;
 const FACE_LABEL_FONT_SIZE = 40;
+const GUIDE_LABEL_HEIGHT = 116;
+const MIN_GUIDE_HEIGHT = 320;
 // Match Minefigure's 10 mm side inset and 20 mm top/bottom no-cut areas,
 // with another 2.1 mm reserved vertically for blade compensation and rounding.
 const COMPACT_PADDING = PADDING + 40;
@@ -43,7 +47,7 @@ const PARTS = [
 
 export const STICKER_FONT_FAMILY = '"Fusion-Pixel-Zh-Hans", monospace';
 
-function printSpacing(bleedMm, cutSizeCompensationMm) {
+function printSpacing(bleedMm, cutSizeCompensationMm, largeStandard) {
   const bleedPixels = Math.round(bleedMm * PRINT_PIXELS_PER_MM);
   const sizeCompensationPixels = cutSizeCompensationMm * PRINT_PIXELS_PER_MM;
   // Centered resizing adds half of the total width/height increment per side.
@@ -51,7 +55,7 @@ function printSpacing(bleedMm, cutSizeCompensationMm) {
   const marginPixels = Math.max(bleedPixels, outlineReservePixels);
   return {
     bleedPixels, sizeCompensationPixels, outlineReservePixels,
-    faceGap: Math.max(FACE_GAP, marginPixels * 2 + 8),
+    faceGap: Math.max(largeStandard ? SPLIT_GAP : FACE_GAP, marginPixels * 2 + 8),
     rowGap: Math.max(ROW_GAP, marginPixels * 2 + 8),
     splitGap: Math.max(SPLIT_GAP, marginPixels * 2 + 8),
     inset: Math.max(INSET, marginPixels + 2),
@@ -75,12 +79,6 @@ async function yieldToPage(signal) {
   signal?.throwIfAborted();
 }
 
-function disposeFaceImages(groups) {
-  const canvases = new Set(groups.flatMap(group => group.rows.flatMap(row =>
-    row.faces.flatMap(face => face.pieces.flatMap(piece => [piece.image, piece.coreImage, piece.decorImage])))));
-  for (const canvas of canvases) if (canvas) canvas.width = canvas.height = 1;
-}
-
 function text(ctx, value, x, y, size, { align = 'left' } = {}) {
   ctx.save();
   ctx.font = `${Math.max(12, Math.round(size / 12) * 12)}px ${STICKER_FONT_FAMILY}`;
@@ -95,175 +93,58 @@ function crop(canvas, y, height) {
   return cropCanvasPixels(canvas, 0, y, canvas.width, height);
 }
 
-function createLayoutConfig(preview = false, bleedMm = DEFAULT_PRINT_BLEED_MM, cutSizeCompensationMm = DEFAULT_CUT_SIZE_COMPENSATION_MM) {
-  const scale = preview ? 0.2 : 1;
-  const spacing = printSpacing(bleedMm, cutSizeCompensationMm);
-  const cutTopFull = Math.ceil((20 + 2.1) * PRINT_PIXELS_PER_MM + spacing.outlineReservePixels);
-  const cutBottomFull = Math.floor((297 - 20 - 2.1) * PRINT_PIXELS_PER_MM - spacing.outlineReservePixels);
+// Always pack at print resolution. Rounding a thumbnail before packing shifts
+// the outer columns of the wide STD-13cm rows and can change which parts fit.
+function createLayoutConfig(bleedMm, cutSizeCompensationMm, cuteMode, modelScale) {
+  const compact = modelScale > 1;
+  const largeStandard = !cuteMode && compact;
+  const spacing = printSpacing(bleedMm, cutSizeCompensationMm, largeStandard);
   return {
-    preview: !!preview,
-    scale,
-    pageWidth: Math.round(PAGE_WIDTH * scale),
-    pageHeight: Math.round(PAGE_HEIGHT * scale),
-    padding: Math.round(PADDING * scale),
-    safeWidth: Math.round(SAFE_WIDTH * scale),
-    groupGap: Math.round(GROUP_GAP * scale),
-    faceGap: Math.round(spacing.faceGap * scale),
-    rowGap: Math.round(spacing.rowGap * scale),
-    inset: Math.round(spacing.inset * scale),
-    titleHeight: Math.round(TITLE_HEIGHT * scale),
-    labelHeight: Math.round(spacing.labelHeight * scale),
-    compactPadding: Math.round(COMPACT_PADDING * scale),
-    compactWidth: Math.round(COMPACT_WIDTH * scale),
-    compactGroupInset: Math.round(spacing.compactInset * scale),
-    compactGroupTitleHeight: Math.round(COMPACT_GROUP_TITLE_HEIGHT * scale),
-    cutTop: Math.ceil(cutTopFull * scale),
-    cutBottom: Math.floor(cutBottomFull * scale),
-    splitGap: Math.round(spacing.splitGap * scale),
-    bleedPixels: preview ? 0 : spacing.bleedPixels,
-    sizeCompensationPixels: preview ? 0 : spacing.sizeCompensationPixels,
-    outlineReservePixels: preview ? 0 : spacing.outlineReservePixels,
+    ...spacing, compact, largeStandard,
+    pageWidth: PAGE_WIDTH, pageHeight: PAGE_HEIGHT, padding: PADDING, safeWidth: SAFE_WIDTH,
+    groupGap: GROUP_GAP, titleHeight: TITLE_HEIGHT,
+    compactPadding: COMPACT_PADDING, compactWidth: COMPACT_WIDTH,
+    compactGroupInset: spacing.compactInset, compactGroupTitleHeight: COMPACT_GROUP_TITLE_HEIGHT,
+    cutTop: Math.ceil((20 + 2.1) * PRINT_PIXELS_PER_MM + spacing.outlineReservePixels),
+    cutBottom: Math.floor((297 - 20 - 2.1) * PRINT_PIXELS_PER_MM - spacing.outlineReservePixels),
   };
 }
 
-function combineFace(parts, partIndex, faceIndex, scale, split, layoutConfig) {
-  const key = `${partIndex}/${faceIndex}`;
-  const decor = parts[`${key}/0`];
-  const core = parts[`${key}/core`];
-  if (!decor || !core || decor.width !== core.width || decor.height !== core.height) {
-    throw new Error(`部件 ${key} 的内外层尺寸不一致，无法合并`);
-  }
-
-  if (layoutConfig?.preview) {
-    const combined = createCanvas(decor.width, decor.height);
-    const ctx = combined.getContext('2d');
-    ctx.drawImage(core, 0, 0);
-    ctx.drawImage(decor, 0, 0);
-    const image = scaleImage(combined, scale);
-    combined.width = combined.height = 1;
-    if (!split || faceIndex < 2) {
-      return { faceIndex, width: image.width, height: image.height, pieces: [{ image, y: 0 }] };
-    }
-    const half = Math.floor(image.height / 2);
-    const upper = crop(image, 0, half);
-    const lower = crop(image, half + 1, image.height - half - 1);
-    image.width = image.height = 1;
-    return {
-      faceIndex, width: upper.width, height: upper.height + layoutConfig.splitGap + lower.height,
-      pieces: [
-        { image: upper, y: 0 },
-        { image: lower, y: half + layoutConfig.splitGap },
-      ],
-    };
-  }
-
-  const coreImage = scaleImage(core, scale);
-  const decorImage = scaleImage(decor, scale);
-  // Assign printed pixels to one layer. In particular, alphaThreshold=1 can
-  // produce a legacy core beneath opaque decor; it must not be cut twice.
-  const coreCtx = coreImage.getContext('2d');
-  const corePixels = coreCtx.getImageData(0, 0, coreImage.width, coreImage.height);
-  const decorPixels = decorImage.getContext('2d').getImageData(0, 0, decorImage.width, decorImage.height).data;
-  for (let i = 3; i < corePixels.data.length; i += 4) {
-    if (decorPixels[i] > 128) corePixels.data[i] = 0;
-  }
-  coreCtx.putImageData(corePixels, 0, 0);
-
-  const width = coreImage.width;
-  const height = coreImage.height;
-  const sizeCompensationPixels = layoutConfig?.sizeCompensationPixels ?? 0;
-
-  if (!split || faceIndex < 2) {
-    const vectorPaths = traceCuteTorsoCutterPaths([core, decor], width, height, { exclusiveCore: true, sizeCompensationPixels })
-      ?? traceAssemblyHoleCutterPaths([core, decor], width, height, { exclusiveCore: true, scale, sizeCompensationPixels });
-    return { faceIndex, width, height, pieces: [{ coreImage, decorImage, vectorPaths, y: 0 }] };
-  }
-
-  // Equivalent to the legacy rotate90 + splitLimb, displayed upright: omit
-  // the same single center row and preserve each half's size.
-  const half = Math.floor(height / 2);
-  const lowerHeight = height - half - 1;
-  const upperCore = crop(coreImage, 0, half);
-  const upperDecor = crop(decorImage, 0, half);
-  const lowerCore = crop(coreImage, half + 1, lowerHeight);
-  const lowerDecor = crop(decorImage, half + 1, lowerHeight);
-  coreImage.width = coreImage.height = 1;
-  decorImage.width = decorImage.height = 1;
-  const splitGap = layoutConfig?.splitGap ?? SPLIT_GAP;
-  return {
-    faceIndex, width, height: half + splitGap + lowerHeight,
-    pieces: [
-      {
-        coreImage: upperCore, decorImage: upperDecor, y: 0,
-        vectorPaths: traceAssemblyHoleCutterPaths([core, decor], width, height,
-          { exclusiveCore: true, scale, cropRect: [0, 0, width, half], sizeCompensationPixels }),
-      },
-      {
-        coreImage: lowerCore, decorImage: lowerDecor, y: half + splitGap,
-        vectorPaths: traceAssemblyHoleCutterPaths([core, decor], width, height,
-          { exclusiveCore: true, scale, cropRect: [0, half + 1, width, lowerHeight], sizeCompensationPixels }),
-      },
-    ],
-  };
-}
-
-function prepareGroup(part, parts, scale, width, layoutConfig, allowReflow = false) {
-  const faceGap = layoutConfig?.faceGap ?? FACE_GAP;
-  const inset = layoutConfig?.inset ?? INSET;
-  const labelHeight = layoutConfig?.labelHeight ?? LABEL_HEIGHT;
-  const titleHeight = layoutConfig?.titleHeight ?? TITLE_HEIGHT;
-  const rowGap = layoutConfig?.rowGap ?? ROW_GAP;
-  let faceRows = part.rows;
-  const faceWidth = face => Math.floor(parts[`${part.index}/${face}/0`].width * scale);
-  const maxWidth = width - inset * 2;
-  if (allowReflow && faceRows.some(row => row.reduce((sum, face) => sum + faceWidth(face), 0) + faceGap * (row.length - 1) > maxWidth)) {
-    faceRows = [[]];
-    let occupiedWidth = 0;
-    for (const face of part.rows.flat()) {
-      let row = faceRows[faceRows.length - 1];
-      if (row.length && occupiedWidth + faceGap + faceWidth(face) > maxWidth) {
-        row = [];
-        faceRows.push(row);
-        occupiedWidth = 0;
-      }
-      occupiedWidth += (row.length ? faceGap : 0) + faceWidth(face);
-      row.push(face);
-    }
-  }
-  const rows = faceRows.map((indices) => {
-    const faces = indices.map((face) => combineFace(parts, part.index, face, scale, part.split, layoutConfig));
-    const rowWidth = faces.reduce((sum, face) => sum + face.width, 0) + faceGap * (faces.length - 1);
-    if (rowWidth > width - inset * 2) throw new Error(`${part.title} 超出 A4 布局，已保留原尺寸并停止生成`);
-    return { faces, width: rowWidth, height: Math.max(...faces.map((face) => face.height)) + labelHeight };
-  });
-  return {
-    ...part, rows, width,
-    height: titleHeight + rows.reduce((sum, row) => sum + row.height, 0) + rowGap * (rows.length - 1) + inset,
-  };
-}
-
-/** Keep all six faces inside the same part border, as in Minefigure cute10. */
+/** Keep all six faces inside the same part border, at their physical scale. */
 function prepareCompactPart(group, maxHeight, layoutConfig) {
   const { compactWidth, compactGroupInset, compactGroupTitleHeight, faceGap, rowGap, labelHeight } = layoutConfig;
   const faces = group.rows.flatMap(row => row.faces);
   const byIndex = new Map(faces.map(face => [face.faceIndex, face]));
-  const preferredRows = group.index === 0 ? [[2, 3, 4], [5, 0, 1]]
+  let preferredRows = group.index === 0 ? [[2, 3, 4], [5, 0, 1]]
     : group.index === 1 ? [[2, 4], [3, 5], [0, 1]]
       : [[2, 3], [4, 5], [0, 1]];
+  if (layoutConfig.largeStandard) {
+    // STD-13cm keeps the full 12-row limbs. Stack the end faces in a fifth
+    // column so the two arms and the two legs each fit side by side.
+    preferredRows = group.index === 0 ? [[2, 3], [4, 5], [0, 1]]
+      : group.index === 1 ? [[2, 4, 0], [3, 5, 1]]
+        : [[2, 3, 4, 5, [0, 1]]];
+  }
   const patterns = [preferredRows, [[2, 3, 4], [5, 0, 1]], [[2, 3, 4, 5, 0, 1]]];
   for (const pattern of patterns) {
     const rows = pattern.map(indices => {
-      const rowFaces = indices.map(index => byIndex.get(index));
+      const columns = indices.map(index => {
+        const stack = (Array.isArray(index) ? index : [index]).map(id => byIndex.get(id));
+        return {
+          stack, width: Math.max(...stack.map(face => face.width)),
+          height: stack.reduce((sum, face) => sum + face.height + labelHeight, 0) + rowGap * (stack.length - 1),
+        };
+      });
       return {
-        faces: rowFaces,
-        width: rowFaces.reduce((sum, face) => sum + face.width, 0) + faceGap * (rowFaces.length - 1),
-        height: Math.max(...rowFaces.map(face => face.height)) + labelHeight,
+        columns,
+        width: columns.reduce((sum, column) => sum + column.width, 0) + faceGap * (columns.length - 1),
+        height: Math.max(...columns.map(column => column.height)),
       };
     });
     const width = Math.max(...rows.map(row => row.width)) + compactGroupInset * 2;
     const height = compactGroupTitleHeight + rows.reduce((sum, row) => sum + row.height, 0)
       + rowGap * (rows.length - 1) + compactGroupInset;
-    if (width <= compactWidth && height <= maxHeight) return { title: group.title, rows, width, height };
+    if (width <= compactWidth && height <= maxHeight) return { index: group.index, title: group.title, rows, width, height };
   }
   throw new Error(`${group.title} 的六面分区无法放入 A4 切割安全区；部件尺寸保持不变`);
 }
@@ -300,114 +181,143 @@ function prepareCompactSheet(groups, startY, maxBottom, layoutConfig) {
   return { compactRows, groupsBottom };
 }
 
-function drawFace(printCtx, face, x, y, vectorPaths, layoutConfig) {
-  for (const piece of face.pieces) {
-    const pieceY = y + piece.y;
-    if (layoutConfig.preview) {
-      // Screen previews only need the face colors and socket holes. Print bleed
-      // and independent cutter masks are generated when an export is requested.
-      printCtx.fillStyle = '#f0f0f0';
-      printCtx.fillRect(x, pieceY, piece.image.width, piece.image.height);
-      printCtx.drawImage(piece.image, x, pieceY);
-      continue;
+// PNG, SVG and the 3D peel animation must use the same column and label offsets.
+function* placedFaces(rows, x, y, width, layoutConfig) {
+  const { labelHeight, faceGap, rowGap } = layoutConfig;
+  for (const row of rows) {
+    let columnX = x + Math.floor((width - row.width) / 2);
+    const columns = row.columns ?? row.faces.map(face => ({ stack: [face], width: face.width }));
+    for (const column of columns) {
+      let labelY = y;
+      for (const face of column.stack) {
+        const faceX = columnX + Math.floor((column.width - face.width) / 2);
+        yield { face, faceX, labelY, slotY: labelY + labelHeight };
+        labelY += face.height + labelHeight + rowGap;
+      }
+      columnX += column.width + faceGap;
     }
-    // Dilate the layers separately so outer colors win along shared edges,
-    // including where their bleeds overlap. Paint the gray backing only once;
-    // an opaque backing on the outer pass would erase the inner artwork.
-    pasteWithDilate(printCtx, piece.coreImage, [x, pieceY], layoutConfig.bleedPixels, [240, 240, 240, 255]);
-    pasteWithDilate(printCtx, piece.decorImage, [x, pieceY], layoutConfig.bleedPixels);
-    if (piece.vectorPaths) {
-      vectorPaths.push(...translateCutterPaths(piece.vectorPaths, x, pieceY));
-    } else if (piece.coreImage && piece.decorImage) {
-      // Trace each face individually with exact per-face cut size compensation.
-      const paths = traceCutterPaths([piece.coreImage, piece.decorImage], {
-        traceScale: 1, sizeCompensationPixels: layoutConfig.sizeCompensationPixels, ordered: false,
-      });
-      vectorPaths.push(...translateCutterPaths(paths, x, pieceY));
-    }
+    y += row.height + rowGap;
   }
 }
 
-function drawGroup(printCtx, group, x, y, height, vectorPaths, layoutConfig) {
-  const scale = layoutConfig?.scale ?? 1;
-  const inset = layoutConfig?.inset ?? INSET;
-  const titleHeight = layoutConfig?.titleHeight ?? TITLE_HEIGHT;
-  const labelHeight = layoutConfig?.labelHeight ?? LABEL_HEIGHT;
-  const faceGap = layoutConfig?.faceGap ?? FACE_GAP;
-  const rowGap = layoutConfig?.rowGap ?? ROW_GAP;
-
-  printCtx.save();
-  printCtx.strokeStyle = '#d4dde6';
-  printCtx.lineWidth = Math.max(1, Math.round(2 * scale));
-  printCtx.strokeRect(x, y, group.width, height);
-  printCtx.restore();
-  text(printCtx, group.title, x + inset, y + Math.round(14 * scale), Math.round(58 * scale));
-
-  let rowY = y + titleHeight;
-  for (const row of group.rows) {
-    let faceX = x + Math.floor((group.width - row.width) / 2);
-    for (const face of row.faces) {
-      text(printCtx, FACE_LABELS[face.faceIndex], faceX + face.width / 2, rowY, Math.round(40 * scale), { align: 'center' });
-      drawFace(printCtx, face, faceX, rowY + labelHeight, vectorPaths, layoutConfig);
-      faceX += face.width + faceGap;
+// Keep the preview lightweight. Scale each absolute slot once, and omit the
+// centre row between split halves just as the full-resolution cutter does.
+function drawPreviewFace(ctx, slot, core, decor) {
+  const combined = createCanvas(decor.width, decor.height);
+  const layers = combined.getContext('2d');
+  layers.drawImage(core, 0, 0);
+  layers.drawImage(decor, 0, 0);
+  const width = Math.floor(slot.width * PREVIEW_SCALE);
+  const heights = slot.pieces.map(piece => Math.floor(piece.height * PREVIEW_SCALE));
+  const image = resizeCanvasNearest(combined, width, slot.split ? heights[0] + heights[1] + 1 : heights[0]);
+  combined.width = combined.height = 1;
+  try {
+    ctx.fillStyle = '#f0f0f0';
+    for (const [index, piece] of slot.pieces.entries()) {
+      const x = Math.round(piece.x * PREVIEW_SCALE);
+      const y = Math.round(piece.y * PREVIEW_SCALE);
+      const tile = slot.split ? crop(image, index ? heights[0] + 1 : 0, heights[index]) : image;
+      ctx.fillRect(x, y, width, tile.height);
+      ctx.drawImage(tile, x, y);
+      if (tile !== image) tile.width = tile.height = 1;
     }
-    rowY += row.height + rowGap;
+  } finally {
+    image.width = image.height = 1;
   }
 }
 
-function drawCompactItem(printCtx, item, x, y, vectorPaths, layoutConfig) {
-  const { scale, compactGroupTitleHeight, labelHeight, faceGap, rowGap } = layoutConfig;
-  // Borders and labels are printed only; masks and vectors share face positions.
-  printCtx.save();
-  printCtx.strokeStyle = '#d4dde6';
-  printCtx.lineWidth = Math.max(1, Math.round(2 * scale));
-  printCtx.strokeRect(x, y, item.width, item.height);
-  printCtx.restore();
-  text(printCtx, item.title, x + item.width / 2, y + Math.round(10 * scale), 42 * scale, { align: 'center' });
-  let rowY = y + compactGroupTitleHeight;
-  for (const row of item.rows) {
-    let faceX = x + Math.floor((item.width - row.width) / 2);
-    for (const face of row.faces) {
-      text(printCtx, FACE_LABELS[face.faceIndex], faceX + face.width / 2, rowY, 34 * scale, { align: 'center' });
-      drawFace(printCtx, face, faceX, rowY + labelHeight, vectorPaths, layoutConfig);
-      faceX += face.width + faceGap;
+function drawPrintFace(ctx, slot, core, decor, vectorPaths, { bleedPixels, sizeCompensationPixels }) {
+  const coreImage = scaleImage(core, PRINT_SCALE);
+  const decorImage = scaleImage(decor, PRINT_SCALE);
+  try {
+    const { width, height } = coreImage;
+    const expectedHeight = slot.split ? slot.pieces[0].height + slot.pieces[1].height + 1 : slot.height;
+    if (width !== slot.width || height !== expectedHeight) throw new Error('贴纸尺寸与 A4 排版不一致');
+
+    // An opaque decor pixel owns its area and must not be cut twice.
+    const coreCtx = coreImage.getContext('2d');
+    const corePixels = coreCtx.getImageData(0, 0, width, height);
+    const decorPixels = decorImage.getContext('2d').getImageData(0, 0, width, height).data;
+    for (let i = 3; i < corePixels.data.length; i += 4) {
+      if (decorPixels[i] > 128) corePixels.data[i] = 0;
     }
-    rowY += row.height + rowGap;
+    coreCtx.putImageData(corePixels, 0, 0);
+
+    for (const piece of slot.pieces) {
+      const y = piece.kind === 'lower' ? height - piece.height : 0;
+      const inner = slot.split ? crop(coreImage, y, piece.height) : coreImage;
+      const outer = slot.split ? crop(decorImage, y, piece.height) : decorImage;
+      try {
+        // The outer layer wins wherever the two print bleeds overlap.
+        const offset = [piece.x, piece.y];
+        pasteWithDilate(ctx, inner, offset, bleedPixels, [240, 240, 240, 255]);
+        pasteWithDilate(ctx, outer, offset, bleedPixels);
+
+        const paths = traceCuteTorsoCutterPaths([core, decor], width, height, { exclusiveCore: true, sizeCompensationPixels })
+          ?? traceAssemblyHoleCutterPaths([core, decor], width, height, {
+            exclusiveCore: true, scale: PRINT_SCALE, cropRect: [0, y, width, piece.height], sizeCompensationPixels,
+          })
+          ?? traceCutterPaths([inner, outer], { traceScale: 1, sizeCompensationPixels, ordered: false });
+        vectorPaths.push(...translateCutterPaths(paths, piece.x, piece.y));
+      } finally {
+        if (slot.split) {
+          inner.width = inner.height = 1;
+          outer.width = outer.height = 1;
+        }
+      }
+    }
+  } finally {
+    coreImage.width = coreImage.height = 1;
+    decorImage.width = decorImage.height = 1;
   }
 }
 
-function drawCharacterGuides(ctx, skin, groupsBottom, cuteMode, layoutConfig) {
-  const scale = layoutConfig?.scale ?? 1;
-  const pageHeight = layoutConfig?.pageHeight ?? PAGE_HEIGHT;
-  const padding = layoutConfig?.padding ?? PADDING;
-  const rowGap = layoutConfig?.rowGap ?? ROW_GAP;
-  const faceGap = layoutConfig?.faceGap ?? FACE_GAP;
-  const groupGap = layoutConfig?.groupGap ?? GROUP_GAP;
-  const pageWidth = layoutConfig?.pageWidth ?? PAGE_WIDTH;
+function drawGroup(ctx, group, parts, vectorPaths, layoutConfig, preview) {
+  const scale = preview ? PREVIEW_SCALE : 1;
+  ctx.save();
+  ctx.strokeStyle = '#d4dde6';
+  ctx.lineWidth = Math.max(1, Math.round(2 * scale));
+  ctx.strokeRect(Math.round(group.x * scale), Math.round(group.y * scale),
+    Math.round(group.width * scale), Math.round(group.height * scale));
+  ctx.restore();
+  text(ctx, group.title, group.titleX * scale, group.titleY * scale, group.titleSize * scale, { align: group.titleAlign });
+  for (const slot of group.faces) {
+    const key = `${group.partIndex}/${slot.faceIndex}`;
+    const decor = parts[`${key}/0`];
+    const core = parts[`${key}/core`];
+    if (!decor || !core || decor.width !== core.width || decor.height !== core.height) {
+      throw new Error(`部件 ${key} 的内外层尺寸不一致，无法合并`);
+    }
+    text(ctx, slot.label, slot.labelX * scale, slot.labelY * scale, slot.labelSize * scale, { align: 'center' });
+    if (preview) drawPreviewFace(ctx, slot, core, decor);
+    else drawPrintFace(ctx, slot, core, decor, vectorPaths, layoutConfig);
+  }
+}
 
-  const labelHeight = Math.round(116 * scale);
-  const height = Math.min(Math.round(1000 * scale), pageHeight - padding - groupsBottom - rowGap - labelHeight);
-  if (height < Math.round(320 * scale)) throw new Error('A4 下方没有足够空间放置完整角色参考图');
+// Character guides are printed only on the full-resolution sheet.
+function drawCharacterGuides(ctx, skin, groupsBottom, cuteMode, { rowGap, faceGap }) {
+  const height = Math.min(1000, PAGE_HEIGHT - PADDING - groupsBottom - rowGap - GUIDE_LABEL_HEIGHT);
+  if (height < MIN_GUIDE_HEIGHT) throw new Error('A4 下方没有足够空间放置完整角色参考图');
   const width = Math.round(height * 0.56);
-  const y = pageHeight - padding - height - labelHeight;
+  const y = PAGE_HEIGHT - PADDING - height - GUIDE_LABEL_HEIGHT;
   const views = [
     { label: 'Front', direction: [0.35, 0.18, 1], screenLeft: 'RIGHT', screenRight: 'LEFT' },
     { label: 'Back', direction: [-0.35, 0.18, -1], screenLeft: 'LEFT', screenRight: 'RIGHT' },
   ];
   for (const [index, view] of views.entries()) {
-    const x = padding + index * (width + faceGap);
+    const x = PADDING + index * (width + faceGap);
     const image = renderSkinPreview({
       skin, outputSize: [width, height], camFront: view.direction,
       coreOpacity: 1, decorOpacity: 1, fitToBounds: true, unlit: true, cuteMode, voxelMode: true,
     });
     ctx.drawImage(image, x, y);
-    const sideSize = Math.min(Math.round(40 * scale), Math.floor(width / 7));
-    text(ctx, view.screenLeft, x + width / 4, y + height + Math.round(10 * scale), sideSize, { align: 'center' });
-    text(ctx, view.screenRight, x + width * 3 / 4, y + height + Math.round(10 * scale), sideSize, { align: 'center' });
-    text(ctx, view.label, x + width / 2, y + height + Math.round(64 * scale), Math.round(40 * scale), { align: 'center' });
+    const sideSize = Math.min(40, Math.floor(width / 7));
+    text(ctx, view.screenLeft, x + width / 4, y + height + 10, sideSize, { align: 'center' });
+    text(ctx, view.screenRight, x + width * 3 / 4, y + height + 10, sideSize, { align: 'center' });
+    text(ctx, view.label, x + width / 2, y + height + 64, 40, { align: 'center' });
   }
-  const infoX = padding + 2 * (width + faceGap) + groupGap;
-  return { x: infoX, y, width: pageWidth - padding - infoX, height: height + labelHeight };
+  const infoX = PADDING + 2 * (width + faceGap) + GROUP_GAP;
+  return { x: infoX, y, width: PAGE_WIDTH - PADDING - infoX, height: height + GUIDE_LABEL_HEIGHT };
 }
 
 /**
@@ -425,18 +335,21 @@ export function computeMergedSheetLayout({
   const bleedMm = normalizePrintBleedMm(inputBleed);
   const cutSizeCompensationMm = normalizeCutSizeCompensationMm(inputCompensation);
   const assemblySettings = normalizeAssemblySettings(inputSettings, cuteMode, modelScale);
-  const layoutConfig = createLayoutConfig(false, bleedMm, cutSizeCompensationMm);
-  const scale = 542 / (9 * PART_PIXELS_PER_UNIT);
+  const layoutConfig = createLayoutConfig(bleedMm, cutSizeCompensationMm, cuteMode, modelScale);
+  return layoutSheet(isSlim, cuteMode, modelScale, assemblySettings, layoutConfig);
+}
+
+function layoutSheet(isSlim, cuteMode, modelScale, assemblySettings, layoutConfig) {
   const groupWidth = Math.floor((layoutConfig.safeWidth - layoutConfig.groupGap) / 2);
   const maxWidth = groupWidth - layoutConfig.inset * 2;
-  const allowReflow = modelScale > 1 || bleedMm > DEFAULT_PRINT_BLEED_MM || cutSizeCompensationMm > 0;
+  const allowReflow = modelScale > 1 || layoutConfig.bleedPixels > DEFAULT_PRINT_BLEED_MM * PRINT_PIXELS_PER_MM || layoutConfig.sizeCompensationPixels > 0;
 
   const groups = PARTS.map(part => {
     const split = shouldSplitLimb(part.index, assemblySettings);
     const faceSize = faceIndex => {
       const raw = assemblyFaceSize(part.index, faceIndex, isSlim, cuteMode, modelScale);
-      const width = Math.max(1, Math.floor(raw.width * scale));
-      const fullHeight = Math.max(1, Math.floor(raw.height * scale));
+      const width = Math.max(1, Math.floor(raw.width * PRINT_SCALE));
+      const fullHeight = Math.max(1, Math.floor(raw.height * PRINT_SCALE));
       if (!split || faceIndex < 2) {
         return { faceIndex, width, height: fullHeight, split: false, upperHeight: fullHeight, lowerHeight: 0 };
       }
@@ -465,6 +378,7 @@ export function computeMergedSheetLayout({
     const rows = faceRows.map(indices => {
       const faces = indices.map(faceSize);
       const rowWidth = faces.reduce((sum, face) => sum + face.width, 0) + layoutConfig.faceGap * (faces.length - 1);
+      if (rowWidth > maxWidth) throw new Error(`${part.title} 超出 A4 布局，已保留原尺寸并停止生成`);
       return { faces, width: rowWidth, height: Math.max(...faces.map(face => face.height)) + layoutConfig.labelHeight };
     });
 
@@ -478,14 +392,16 @@ export function computeMergedSheetLayout({
   });
 
   const rowHeights = [0, 2, 4].map(index => Math.max(groups[index].height, groups[index + 1].height));
-  const compact = cuteMode && modelScale > 1;
+  const { compact } = layoutConfig;
   const startY = compact
-    ? Math.max(layoutConfig.compactPadding + Math.round(80 * layoutConfig.scale), layoutConfig.cutTop - layoutConfig.compactGroupTitleHeight - layoutConfig.labelHeight)
-    : Math.max(layoutConfig.padding + Math.round(180 * layoutConfig.scale), layoutConfig.cutTop - layoutConfig.titleHeight - layoutConfig.labelHeight);
+    ? Math.max(layoutConfig.compactPadding + 80, layoutConfig.cutTop - layoutConfig.compactGroupTitleHeight - layoutConfig.labelHeight)
+    : Math.max(layoutConfig.padding + 180, layoutConfig.cutTop - layoutConfig.titleHeight - layoutConfig.labelHeight);
   const maxBottom = Math.min(layoutConfig.cutBottom,
-    layoutConfig.pageHeight - layoutConfig.compactPadding - layoutConfig.rowGap - Math.round(436 * layoutConfig.scale));
+    layoutConfig.pageHeight - layoutConfig.compactPadding - layoutConfig.rowGap - MIN_GUIDE_HEIGHT - GUIDE_LABEL_HEIGHT);
   const compactSheet = compact ? prepareCompactSheet(groups, startY, maxBottom, layoutConfig) : null;
   const groupsBottom = compactSheet?.groupsBottom ?? startY + rowHeights.reduce((sum, height) => sum + height, 0) + layoutConfig.groupGap * 2;
+
+  if (groupsBottom > maxBottom) throw new Error('合并后的部件超出单张 A4，已保留实际尺寸并停止生成');
 
   const placedGroups = [];
   const faces = [];
@@ -501,70 +417,63 @@ export function computeMergedSheetLayout({
       width: boxWidth,
       height: boxHeight,
       titleX: isCompactBox ? x + boxWidth / 2 : x + layoutConfig.inset,
-      titleY: y + Math.round((isCompactBox ? 10 : 14) * layoutConfig.scale),
-      titleSize: Math.round((isCompactBox ? 42 : 58) * layoutConfig.scale),
+      titleY: y + (isCompactBox ? 10 : 14),
+      titleSize: (isCompactBox ? 42 : 58),
       titleAlign: isCompactBox ? 'center' : 'left',
       faces: [],
     };
-    let rowY = y + titleOffset;
-    for (const row of rows) {
-      let faceX = x + Math.floor((boxWidth - row.width) / 2);
-      for (const face of row.faces) {
-        const slotY = rowY + layoutConfig.labelHeight;
-        const pieces = face.split
-          ? [
-              {
-                kind: 'upper',
-                x: faceX,
-                y: slotY,
-                width: face.width,
-                height: face.upperHeight,
-                centerX: faceX + face.width / 2,
-                centerY: slotY + face.upperHeight / 2,
-              },
-              {
-                kind: 'lower',
-                x: faceX,
-                y: slotY + face.upperHeight + layoutConfig.splitGap,
-                width: face.width,
-                height: face.lowerHeight,
-                centerX: faceX + face.width / 2,
-                centerY: slotY + face.upperHeight + layoutConfig.splitGap + face.lowerHeight / 2,
-              },
-            ]
-          : [
-              {
-                kind: 'whole',
-                x: faceX,
-                y: slotY,
-                width: face.width,
-                height: face.height,
-                centerX: faceX + face.width / 2,
-                centerY: slotY + face.height / 2,
-              },
-            ];
-        const slot = {
-          partIndex,
-          faceIndex: face.faceIndex,
-          label: FACE_LABELS[face.faceIndex],
-          labelX: faceX + face.width / 2,
-          labelY: rowY,
-          labelSize: Math.round((isCompactBox ? 34 : 40) * layoutConfig.scale),
-          x: faceX,
-          y: slotY,
-          width: face.width,
-          height: face.height,
-          centerX: faceX + face.width / 2,
-          centerY: slotY + face.height / 2,
-          split: face.split,
-          pieces,
-        };
-        groupEntry.faces.push(slot);
-        faces.push(slot);
-        faceMap.set(`${partIndex}/${face.faceIndex}`, slot);
-        faceX += face.width + layoutConfig.faceGap;
-      }
-      rowY += row.height + layoutConfig.rowGap;
+    for (const { face, faceX, labelY, slotY } of placedFaces(rows, x, y + titleOffset, boxWidth, layoutConfig)) {
+      const pieces = face.split
+        ? [
+            {
+              kind: 'upper',
+              x: faceX,
+              y: slotY,
+              width: face.width,
+              height: face.upperHeight,
+              centerX: faceX + face.width / 2,
+              centerY: slotY + face.upperHeight / 2,
+            },
+            {
+              kind: 'lower',
+              x: faceX,
+              y: slotY + face.upperHeight + layoutConfig.splitGap,
+              width: face.width,
+              height: face.lowerHeight,
+              centerX: faceX + face.width / 2,
+              centerY: slotY + face.upperHeight + layoutConfig.splitGap + face.lowerHeight / 2,
+            },
+          ]
+        : [
+            {
+              kind: 'whole',
+              x: faceX,
+              y: slotY,
+              width: face.width,
+              height: face.height,
+              centerX: faceX + face.width / 2,
+              centerY: slotY + face.height / 2,
+            },
+          ];
+      const slot = {
+        partIndex,
+        faceIndex: face.faceIndex,
+        label: FACE_LABELS[face.faceIndex],
+        labelX: faceX + face.width / 2,
+        labelY,
+        labelSize: (isCompactBox ? 34 : 40),
+        x: faceX,
+        y: slotY,
+        width: face.width,
+        height: face.height,
+        centerX: faceX + face.width / 2,
+        centerY: slotY + face.height / 2,
+        split: face.split,
+        pieces,
+      };
+      groupEntry.faces.push(slot);
+      faces.push(slot);
+      faceMap.set(`${partIndex}/${face.faceIndex}`, slot);
     }
     placedGroups.push(groupEntry);
   };
@@ -574,8 +483,7 @@ export function computeMergedSheetLayout({
     for (const row of compactSheet.compactRows) {
       let boxX = layoutConfig.compactPadding + Math.floor((layoutConfig.compactWidth - row.width) / 2);
       for (const item of row.items) {
-        const partIndex = PARTS.find(p => p.title === item.title)?.index ?? 0;
-        recordBox(partIndex, item.title, item.rows, boxX, rowY, item.width, item.height, true);
+        recordBox(item.index, item.title, item.rows, boxX, rowY, item.width, item.height, true);
         boxX += item.width + layoutConfig.faceGap;
       }
       rowY += row.height + layoutConfig.rowGap;
@@ -626,73 +534,28 @@ export async function composeMergedPages(skin, {
   const bleedMm = normalizePrintBleedMm(inputBleed);
   const cutSizeCompensationMm = normalizeCutSizeCompensationMm(inputCompensation);
   const assemblySettings = normalizeAssemblySettings(inputSettings, cuteMode, modelScale);
-  const layoutConfig = createLayoutConfig(preview, bleedMm, cutSizeCompensationMm);
+  const layoutConfig = createLayoutConfig(bleedMm, cutSizeCompensationMm, cuteMode, modelScale);
+  const layout = layoutSheet(skin.isSlim, cuteMode, modelScale, assemblySettings, layoutConfig);
   onProgress?.(5, preview ? '正在快速生成预览贴纸...' : '正在准备内外层合并实验模式...');
   resolveVoxelConsistency(skin);
-  const rasterScale = preview ? 0.2 : 1;
+  const rasterScale = preview ? PREVIEW_SCALE : 1;
   const parts = generateParts(skin, alphaThreshold, { cuteMode, modelScale, assemblySettings, outerOnly: true, rasterScale });
-  const scale = (542 * layoutConfig.scale) / (9 * PART_PIXELS_PER_UNIT * rasterScale);
-  const groupWidth = Math.floor((layoutConfig.safeWidth - layoutConfig.groupGap) / 2);
-  const allowReflow = modelScale > 1 || bleedMm > DEFAULT_PRINT_BLEED_MM || cutSizeCompensationMm > 0;
-  const groups = [];
-  try {
-    for (const [index, part] of PARTS.entries()) {
-      await yieldToPage(signal);
-      onProgress?.(5 + (index + 1) / PARTS.length * 10, '正在准备贴纸部件...');
-      signal?.throwIfAborted();
-      groups.push(prepareGroup({ ...part, split: shouldSplitLimb(part.index, assemblySettings) }, parts, scale, groupWidth, layoutConfig, allowReflow));
-    }
-  } catch (error) {
-    disposeFaceImages(groups);
-    throw error;
-  } finally {
-    disposeStickerParts(parts);
-  }
-  const pageCanvases = [];
+  let pageCanvas;
   let complete = false;
   try {
-    const rowHeights = [0, 2, 4].map((index) => Math.max(groups[index].height, groups[index + 1].height));
-    const compact = cuteMode && modelScale > 1;
-    const startY = compact
-      ? Math.max(layoutConfig.compactPadding + Math.round(80 * layoutConfig.scale), layoutConfig.cutTop - layoutConfig.compactGroupTitleHeight - layoutConfig.labelHeight)
-      : Math.max(layoutConfig.padding + Math.round(180 * layoutConfig.scale), layoutConfig.cutTop - layoutConfig.titleHeight - layoutConfig.labelHeight);
-    const maxBottom = Math.min(layoutConfig.cutBottom,
-      layoutConfig.pageHeight - layoutConfig.compactPadding - layoutConfig.rowGap - Math.round(436 * layoutConfig.scale));
-    const compactSheet = compact ? prepareCompactSheet(groups, startY, maxBottom, layoutConfig) : null;
-    const groupsBottom = compactSheet?.groupsBottom ?? startY + rowHeights.reduce((sum, height) => sum + height, 0) + layoutConfig.groupGap * 2;
-    if (groupsBottom > maxBottom) {
-      throw new Error('合并后的部件超出单张 A4，已保留实际尺寸并停止生成');
-    }
-
-    const pageCanvas = createCanvas(layoutConfig.pageWidth, layoutConfig.pageHeight);
-    pageCanvases.push(pageCanvas);
+    onProgress?.(15, '正在准备贴纸部件...');
+    await yieldToPage(signal);
+    pageCanvas = createCanvas(Math.round(PAGE_WIDTH * rasterScale), Math.round(PAGE_HEIGHT * rasterScale));
     const vectorPaths = [];
     const printCtx = pageCanvas.getContext('2d');
     printCtx.fillStyle = '#ffffff';
-    printCtx.fillRect(0, 0, layoutConfig.pageWidth, layoutConfig.pageHeight);
+    printCtx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
 
-    if (compactSheet) {
-      let rowY = startY;
-      for (const [index, row] of compactSheet.compactRows.entries()) {
-        onProgress?.(20 + index / compactSheet.compactRows.length * 65, '正在排版 CUTE-10cm 贴纸...');
-        await yieldToPage(signal);
-        let faceX = layoutConfig.compactPadding + Math.floor((layoutConfig.compactWidth - row.width) / 2);
-        for (const item of row.items) {
-          drawCompactItem(printCtx, item, faceX, rowY, vectorPaths, layoutConfig);
-          faceX += item.width + layoutConfig.faceGap;
-        }
-        rowY += row.height + layoutConfig.rowGap;
-      }
-    } else {
-      let rowY = startY;
-      for (let row = 0; row < 3; row++) {
-        onProgress?.(20 + row * 20, preview ? '正在排版预览贴纸...' : `正在排版合并贴纸：第 ${row + 1} / 3 组...`);
-        await yieldToPage(signal);
-        for (let col = 0; col < 2; col++) {
-          drawGroup(printCtx, groups[row * 2 + col], layoutConfig.padding + col * (groupWidth + layoutConfig.groupGap), rowY, rowHeights[row], vectorPaths, layoutConfig);
-        }
-        rowY += rowHeights[row] + layoutConfig.groupGap;
-      }
+    // Release each enlarged face as soon as its artwork and paths are drawn.
+    for (const [index, group] of layout.groups.entries()) {
+      onProgress?.(20 + index / layout.groups.length * 65, '正在排版六面贴纸...');
+      await yieldToPage(signal);
+      drawGroup(printCtx, group, parts, vectorPaths, layoutConfig, preview);
     }
 
     if (!preview && cutSizeCompensationMm > 0) {
@@ -707,10 +570,12 @@ export async function composeMergedPages(skin, {
       onProgress?.(90, '正在渲染完整角色正面与背面参考图...');
       await yieldToPage(signal);
     }
-    const infoY = groupsBottom + layoutConfig.rowGap;
     const infoArea = preview
-      ? { x: layoutConfig.padding, y: infoY, width: layoutConfig.safeWidth, height: layoutConfig.pageHeight - layoutConfig.padding - infoY }
-      : drawCharacterGuides(printCtx, skin, groupsBottom, cuteMode, layoutConfig);
+      ? {
+        x: Math.round(layout.infoArea.x * rasterScale), y: Math.round(layout.infoArea.y * rasterScale),
+        width: Math.round(layout.infoArea.width * rasterScale), height: Math.floor(layout.infoArea.height * rasterScale),
+      }
+      : drawCharacterGuides(printCtx, skin, layout.groupsBottom, cuteMode, layoutConfig);
     onProgress?.(100, preview ? '预览贴纸已生成' : '合并完成：全部部件已排入 1 张 A4！');
     signal?.throwIfAborted();
     complete = true;
@@ -721,7 +586,7 @@ export async function composeMergedPages(skin, {
       cutterLayers: [],
       cutterTraceOptions: { vectorPaths },
       vectorCutterPaths: preview ? null : vectorPaths,
-      cutterViewBox: [layoutConfig.pageWidth, layoutConfig.pageHeight],
+      cutterViewBox: [pageCanvas.width, pageCanvas.height],
       infoArea,
       layoutMode: 'merged',
       cuteMode,
@@ -729,12 +594,12 @@ export async function composeMergedPages(skin, {
       bleedMm,
       cutSizeCompensationMm,
       assemblySettings,
-      title: `A4 1 · 全部部件（${cuteMode ? 'Cute · ' : ''}实验）`,
-      faceCount: 36,
+      title: `A4 1 · 全部部件（${layoutConfig.largeStandard ? 'std13cm · ' : cuteMode ? 'Cute · ' : ''}实验）`,
+      faceCount: layout.faces.length,
       isPreview: !!preview,
     }];
   } finally {
-    disposeFaceImages(groups);
-    if (!complete) for (const canvas of pageCanvases) canvas.width = canvas.height = 1;
+    disposeStickerParts(parts);
+    if (!complete && pageCanvas) pageCanvas.width = pageCanvas.height = 1;
   }
 }

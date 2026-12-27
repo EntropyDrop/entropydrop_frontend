@@ -21,5 +21,16 @@ export function projectHeightRuler(bounds: THREE.Box3, baseY: number, camera: TH
     const start = ticks[0], end = ticks[ticks.length - 1]
     const path = [`M${start.x},${start.y}L${end.x},${end.y}`,
         ...ticks.map(point => `M${point.x},${point.y}h${point.major ? 10 : 5}`)].join(' ')
-    return { path, labels: ticks.filter(point => point.major).map(point => ({ x: point.x + 14, y: point.y })) }
+    // Keep the physical half-centimetre ticks when the viewport is short or
+    // zoomed out. Thin only the numerals, reserving room for the total height.
+    const major = ticks.filter(point => point.major)
+    const minGap = Math.min(...major.slice(1).map((point, i) => Math.abs(point.y - major[i].y)))
+    const labelHeight = 12
+    const step = Math.max(1, Math.ceil(labelHeight / minGap))
+    const labels = major.map((point, cm) => ({
+        x: point.x + 14,
+        y: point.y,
+        visible: cm === heightCm || (cm % step === 0 && Math.abs(point.y - end.y) >= labelHeight),
+    }))
+    return { path, labels }
 }

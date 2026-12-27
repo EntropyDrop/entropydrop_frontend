@@ -1,10 +1,15 @@
 import * as THREE from 'three';
 import type { Vec3, BuildOptions, LimbSpec } from '../types/index.js';
-import { TokenRegistry, CUT_TOKEN, CUTTER_COLORS, WHITE } from './tokens.js';
-import { boxAt, cylinderZ, sphere, createBeveledBox } from './primitives.js';
+import { TokenRegistry, CUT_TOKEN, CUTTER_COLORS } from './tokens.js';
+import { boxAt, cylinderZ } from './primitives.js';
 import { createSolidBlock, createDecorCubes } from './skinBlocks.js';
 import { buildPartGeometry, type CutterWithToken } from './csg.js';
 import { yieldToEventLoop } from './manifoldCsg.js';
+import { bodyScale, standardPartOrigin, STANDARD_SPLIT_GAP } from './standard.js';
+import { CUTE_HEIGHT } from '../../../shared/characterProportions.js';
+import { shapeCuteGeometry } from './cute.js';
+import { ASSEMBLY_JOINTS, DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, MODEL_MM_PER_UNIT, normalizeAssemblySettings } from '../../../shared/assemblySettings.js';
+import { assemblyCutters } from './assembly.js';
 
 function disposeCutterList(cutters: Array<{ geometry?: THREE.BufferGeometry; visual?: THREE.BufferGeometry }>): void {
   const seen = new Set<THREE.BufferGeometry>();
@@ -14,10 +19,6 @@ function disposeCutterList(cutters: Array<{ geometry?: THREE.BufferGeometry; vis
   }
   for (const geometry of seen) geometry.dispose();
 }
-import { CUTE_HEIGHT } from '../../../shared/characterProportions.js';
-import { shapeCuteGeometry } from './cute.js';
-import { ASSEMBLY_JOINTS, DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, MODEL_MM_PER_UNIT, normalizeAssemblySettings } from '../../../shared/assemblySettings.js';
-import { assemblyCutters } from './assembly.js';
 
 export function taperProfile(vertices: Vec3[], _totalSteps: number, step: number): Vec3[] {
   const progress = step / 10;
@@ -38,11 +39,11 @@ export function buildHead(
   reg: TokenRegistry,
   opts: BuildOptions
 ): HeadBuildResult {
-  const headHeight = 14;
+  const position = standardPartOrigin(0);
   const includeDecor = opts.decor !== false;
 
   const block = createSolidBlock(
-    [0, 0, headHeight],
+    position,
     [8, 8, 8],
     [
       [8, 8],
@@ -61,7 +62,7 @@ export function buildHead(
   try {
     if (includeDecor) {
       decorGeoms.push(...createDecorCubes(
-        [0, 0, headHeight],
+        position,
         [8, 8, 8],
         [
           [8, 8],
@@ -81,11 +82,9 @@ export function buildHead(
 
     // All callers use the sticker's circular socket, including callers without
     // explicit assembly settings. Zero diameter leaves the bottom closed.
-    const scale = opts.modelScale ?? 1;
-    if (scale !== 1) for (const geometry of [block, ...decorGeoms]) {
-      geometry.translate(0, 0, -headHeight).scale(scale, scale, scale).translate(0, 0, headHeight);
-    }
-    return { block, decorGeoms, cutters: assemblyCutters(0, [0, 0, headHeight], opts) };
+    const scale = bodyScale(position, opts.modelScale, opts.cuteMode ? position[2] : undefined);
+    scale.apply([block, ...decorGeoms]);
+    return { block, decorGeoms, cutters: assemblyCutters(0, scale.center, opts) };
   } catch (error) {
     block.dispose();
     for (const geometry of decorGeoms) geometry.dispose();
@@ -107,7 +106,7 @@ export function buildTorso(
 ): TorsoBuildResult {
   const includeDecor = opts.decor !== false;
   const cute = !!opts.cuteMode;
-  const position: Vec3 = cute ? [0, 0, 0] : [0, 0, 4];
+  const position: Vec3 = cute ? [0, 0, 0] : standardPartOrigin(1);
   const size: Vec3 = [4, 8, cute ? CUTE_HEIGHT : 12];
   const block = createSolidBlock(
     position,
@@ -147,11 +146,14 @@ export function buildTorso(
       ));
     }
 
+    const scale = bodyScale(position, cute ? 1 : opts.modelScale);
     if (cute) {
       shapeCuteGeometry(block, true, false, opts.modelScale);
       for (const geometry of decorGeoms) shapeCuteGeometry(geometry, true, true, opts.modelScale);
+    } else {
+      scale.apply([block, ...decorGeoms]);
     }
-    return { block, decorGeoms, cutters: assemblyCutters(1, position, opts) };
+    return { block, decorGeoms, cutters: assemblyCutters(1, scale.center, opts) };
   } catch (error) {
     block.dispose();
     for (const geometry of decorGeoms) geometry.dispose();
@@ -167,14 +169,13 @@ export function limbSpecs(requested: Record<string, boolean>, isAlex: boolean, c
   const armEndOffset = isAlex ? 43 : 44;
   const rightArmEndOffset = isAlex ? 51 : 52;
   const armDecorScale: Vec3 = [4.5 / 4, isAlex ? 3.5 / 3 : 4.5 / 4, 12.5 / 12];
-  const armLocY = isAlex ? 5.5 : 6;
 
   const specs: LimbSpec[] = [];
   if (requested.leftArm) {
     specs.push({
       id: 'leftArm',
       name: 'left_arm',
-      position: [0, armLocY, 4],
+      position: standardPartOrigin(2, isAlex),
       entitySize: [4, armWidth, 12],
       faceOffsets: [
         [36, 52],
@@ -194,7 +195,7 @@ export function limbSpecs(requested: Record<string, boolean>, isAlex: boolean, c
     specs.push({
       id: 'rightArm',
       name: 'right_arm',
-      position: [0, -armLocY, 4],
+      position: standardPartOrigin(3, isAlex),
       entitySize: [4, armWidth, 12],
       faceOffsets: [
         [44, 20],
@@ -214,7 +215,7 @@ export function limbSpecs(requested: Record<string, boolean>, isAlex: boolean, c
     specs.push({
       id: 'leftLeg',
       name: 'left_leg',
-      position: [0, 2, -8],
+      position: standardPartOrigin(4),
       entitySize: [4, 4, 12],
       faceOffsets: [
         [20, 52],
@@ -234,7 +235,7 @@ export function limbSpecs(requested: Record<string, boolean>, isAlex: boolean, c
     specs.push({
       id: 'rightLeg',
       name: 'right_leg',
-      position: [0, -2, -8],
+      position: standardPartOrigin(5),
       entitySize: [4, 4, 12],
       faceOffsets: [
         [4, 20],
@@ -283,11 +284,12 @@ export async function buildLimb(
   opts: BuildOptions
 ): Promise<LimbBuildResult> {
   const includeDecor = opts.decor !== false;
-  const [lx, ly, lz] = spec.position;
   const modelScale = opts.modelScale ?? 1;
-  const splitGap = 0.01 * modelScale;
   const isArm = spec.name.endsWith('_arm');
   const cute = !!opts.cuteMode;
+  const scale = bodyScale(spec.position, cute ? 1 : modelScale);
+  const [lx, ly, lz] = scale.center;
+  const splitGap = STANDARD_SPLIT_GAP * (cute ? modelScale : 1);
   const settings = normalizeAssemblySettings(opts.assemblySettings, cute, modelScale);
   const split = isArm ? settings.splitArms : settings.splitLegs;
 
@@ -323,7 +325,7 @@ export async function buildLimb(
     const depth = settings.holeDepths[joint.id] / MODEL_MM_PER_UNIT;
     const jointRadius = DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM / MODEL_MM_PER_UNIT / 2;
     // Measure the same requested depth from each actual split face; do not count
-    // the cutter's outside extension or the scaled split gap as hole depth.
+    // the cutter's outside extension or the split gap as hole depth.
     const makeJoint = (upper: boolean): CutterWithToken & { label: string; color: string } => {
       const side = upper ? 1 : -1;
       const surfaceZ = lz + side * splitGap / 2;
@@ -339,7 +341,7 @@ export async function buildLimb(
     createdCutters.push(upperJoint);
     const lowerJoint = makeJoint(false);
     createdCutters.push(lowerJoint);
-    const connectorCutters = assemblyCutters(partIndex, spec.position, { ...opts, assemblySettings: settings });
+    const connectorCutters = assemblyCutters(partIndex, scale.center, { ...opts, assemblySettings: settings });
     createdCutters.push(...connectorCutters);
     const upperCutters = [upperSplit, upperJoint, ...connectorCutters];
     // An adjustable shoulder socket can cross the split or move into the lower
@@ -351,11 +353,13 @@ export async function buildLimb(
       ? createDecorCubes(spec.position, spec.entitySize, spec.faceOffsets, spec.decorScale, spec.decorOffset, pixels, width, reg)
       : [];
     if (cute) for (const geometry of allDecor) shapeCuteGeometry(geometry, false, true, modelScale);
+    else scale.apply(allDecor);
 
     const build = async (cutters: CutterWithToken[]) => {
       opts.signal?.throwIfAborted();
       const block = createSolidBlock(spec.position, spec.entitySize, spec.faceOffsets, pixels, width, reg);
       if (cute) shapeCuteGeometry(block, false, false, modelScale);
+      else scale.apply([block]);
       try {
         // Both halves start from the complete outer solid. Filtering cubes by
         // their centre drops portions of voxels that cross the split plane.
@@ -394,105 +398,4 @@ export async function buildLimb(
   }
 }
 
-export interface ConnectorBuildResult {
-  geometry: THREE.BufferGeometry;
-  cutters: Array<{ geometry: THREE.BufferGeometry; label: string; color: string }>;
-}
-
-/**
- * Port of mc_model.create_connector: builds short/long connector clip.
- */
-export async function buildConnector(short = true, location: Vec3 = [0, 0, 0], signal?: AbortSignal): Promise<ConnectorBuildResult> {
-  signal?.throwIfAborted();
-  const sphereOffset = 1.0;
-  const sphereRadius = 1.33;
-  const rectangleWidth = 1.25;
-  const rectangleHeight = short ? 1.9 : 3.0;
-
-  // Connectors have no matching sticker faces.
-  const tokens = [{ color: WHITE, opacity: 1, stickerCovered: false }];
-  const buildHalfMesh = async (halfLoc: Vec3) => {
-    signal?.throwIfAborted();
-    const boxGeom = boxAt(halfLoc, [rectangleWidth, rectangleHeight, rectangleWidth], 0);
-    const sphereGeom = sphere(
-      [halfLoc[0], halfLoc[1] - sphereOffset, halfLoc[2]],
-      sphereRadius,
-      32
-    );
-
-    const c1 = createBeveledBox(
-      [halfLoc[0], halfLoc[1] - sphereOffset - 0.7, halfLoc[2]],
-      [4.0, 3.0, 0.6],
-      0.9,
-      8
-    );
-    const c2 = boxAt(
-      [halfLoc[0], halfLoc[1] - sphereOffset - sphereRadius, halfLoc[2]],
-      [3.0, 1.0, 3.0],
-      0
-    );
-
-    const halfCutters = [
-      { geometry: c1, label: '弹性开槽', color: CUTTER_COLORS.split },
-      { geometry: c2, label: '端部切平', color: CUTTER_COLORS.split },
-    ];
-
-    try {
-      const geometry = await buildPartGeometry(boxGeom, [sphereGeom], tokens, halfCutters, 0, signal);
-      if (!geometry) throw new Error('连接件布尔结果为空');
-      return { geometry, cutters: halfCutters };
-    } catch (error) {
-      disposeCutterList(halfCutters);
-      throw error;
-    } finally {
-      boxGeom.dispose();
-      sphereGeom.dispose();
-    }
-  };
-
-  const rightHalfLoc: Vec3 = [
-    location[0] + rectangleWidth / 2,
-    location[1] - rectangleHeight / 2,
-    location[2],
-  ];
-  const leftHalfLoc: Vec3 = [
-    location[0] - rectangleWidth / 2,
-    location[1] - rectangleHeight / 2,
-    location[2],
-  ];
-
-  const right = await buildHalfMesh(rightHalfLoc);
-  let left: Awaited<ReturnType<typeof buildHalfMesh>>;
-  try {
-    await yieldToEventLoop(signal);
-    left = await buildHalfMesh(leftHalfLoc);
-  } catch (error) {
-    right.geometry.dispose();
-    disposeCutterList(right.cutters);
-    throw error;
-  }
-
-  const angle = (145 * Math.PI) / 180;
-  left.geometry.rotateZ(angle);
-  for (const c of left.cutters) {
-    c.geometry.rotateZ(angle);
-  }
-
-  let finalGeom: THREE.BufferGeometry | null;
-  try {
-    await yieldToEventLoop(signal);
-    finalGeom = await buildPartGeometry(right.geometry, [left.geometry], tokens, [], 0, signal);
-    if (!finalGeom) throw new Error('连接件合并结果为空');
-  } catch (error) {
-    disposeCutterList([...right.cutters, ...left.cutters]);
-    throw error;
-  } finally {
-    right.geometry.dispose();
-    left.geometry.dispose();
-  }
-
-  return {
-    geometry: finalGeom,
-    cutters: [...right.cutters, ...left.cutters],
-  };
-}
+export { buildConnector, type ConnectorBuildResult } from './roundConnector.js';

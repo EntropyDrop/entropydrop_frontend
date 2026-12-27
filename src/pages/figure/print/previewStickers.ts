@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { CUTE_HEIGHT, CUTE_SCALE, CUTE_TAPER, cuteTorsoSideNormal } from '../../../lib/minefigure/shared/characterProportions.js'
 import { cuteModelPose } from '../../../lib/minefigure/web_model/src/mcModel/cute'
+import { standardPartOrigin } from '../../../lib/minefigure/web_model/src/mcModel/standard'
 import {
     computeMergedSheetLayout,
     STICKER_FONT_FAMILY,
@@ -103,16 +104,6 @@ export function isStickerPartId(key: string): key is StickerPartId {
     return key in STICKER_PART_META
 }
 
-function standardBuiltCenter(partIndex: number, isSlim: boolean): [number, number, number] {
-    const armY = isSlim ? 5.5 : 6
-    if (partIndex === 0) return [0, 0, 14]
-    if (partIndex === 1) return [0, 0, 4]
-    if (partIndex === 2) return [0, armY, 4]
-    if (partIndex === 3) return [0, -armY, 4]
-    if (partIndex === 4) return [0, 2, -8]
-    return [0, -2, -8]
-}
-
 function buildPartFaceNormals(
     partId: StickerPartId,
     isSlim: boolean,
@@ -126,11 +117,11 @@ function buildPartFaceNormals(
 } {
     const { index: partIndex, half } = STICKER_PART_META[partId]
     if (!cuteMode) {
-        const center = standardBuiltCenter(partIndex, isSlim)
+        const center = standardPartOrigin(partIndex, isSlim, modelScale)
         const posePosition = new THREE.Vector3(...center)
         const expectedSamplePoint = posePosition.clone()
-        if (half === 'upper') expectedSamplePoint.z += 3
-        else if (half === 'lower') expectedSamplePoint.z -= 3
+        if (half === 'upper') expectedSamplePoint.z += 3 * modelScale
+        else if (half === 'lower') expectedSamplePoint.z -= 3 * modelScale
         return {
             normals: [
                 new THREE.Vector3(1, 0, 0),
@@ -228,7 +219,7 @@ function writeTriangleColor(track: MeshColorTrack, triIndex: number, usePrinted:
 /**
  * Renders the crisp white A4 backing paper texture matching `mergedComposer.js`
  * (group borders, part titles, face labels, and light gray empty die-cut slots,
- * including upper/lower split limb rectangles for STD-10cm).
+ * including upper/lower split limb rectangles for Standard sizes).
  */
 function createA4BackingTexture(layout: MergedSheetLayout, modelName: string): THREE.CanvasTexture | null {
     if (typeof document === 'undefined' || (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent))) {
@@ -312,7 +303,7 @@ function createA4BackingTexture(layout: MergedSheetLayout, modelName: string): T
 }
 
 /**
- * Extracts exact die-cut stickers for every body part (including split limb halves for STD-10cm),
+ * Extracts exact die-cut stickers for every body part (including split Standard limbs),
  * lays them out flat onto a white A4 sticker sheet matching the right-side `mergedComposer`
  * preview layout identically, and animates each sticker peeling up from its exact labeled A4 slot
  * onto the pure-white 3D blanks.

@@ -4,7 +4,7 @@ import { clamp01, smoothstep01, smoothWindow } from './figureAssemblyAnimation'
 
 /**
  * Grounded desktop action-figure assembly + 5-beat 9-joint FK articulation showcase
- * designed specifically for the frontend `/figure/3dprint` `STD-10cm` 3D preview:
+ * shared by the STD-10cm and STD-13cm previews on `/figure/3dprint`.
  *
  * - 100% grounded on the build plate (no mid-air thruster levitation).
  * - Strictly non-colliding joint ranges across all 45 body-part pairs (classic & slim).
@@ -43,7 +43,7 @@ export const STD10_SHOWCASE_REDUCED_CYCLE_MS = 34000
 //   0..20    (0.83s) : White blank kit + flat A4 sticker sheet hold (`p = 0`)
 //   20..140  (5.00s) : Forward stickers (0..0.46) + beam-free coaxial assembly (0.46..1.00)  [120 frames!]
 //   140..314 (7.25s) : Grounded 9-joint articulation showcase (neck -> arms/elbows -> walk strides -> hero pose)
-//   314..336 (0.92s) : Smooth return to standing pose + brief 10 cm height ruler reveal
+//   314..336 (0.92s) : Smooth return to standing pose + brief height ruler reveal
 //   336..456 (5.00s) : Reverse coaxial disassembly (1.00..0.46) + stickers return to A4 (0.46..0) [120 frames — 1:1 speed!]
 export const STD10_HOLD_END_FRAME = 20
 export const STD10_FORWARD_DURATION_FRAMES = 120
@@ -503,11 +503,11 @@ export interface Std10ShowcaseTimelineSample {
 }
 
 /**
- * Maps elapsed showcase wall time (ms) onto our balanced 19.0s STD-10cm loop:
+ * Maps elapsed showcase wall time (ms) onto the 19.0s Standard loop:
  * - `0..20`    : Pure-white blanks + flat A4 sheet hold (`p = 0`)
  * - `20..140`  : Forward stickers & coaxial assembly (`p: 0 -> 1` in 120 frames = 5.00s)
  * - `140..314` : Grounded 9-joint action-figure articulation showcase (`7.25s`)
- * - `314..336` : Smooth glide back to standing pose + brief 10 cm ruler reveal (`0.92s`)
+ * - `314..336` : Smooth glide back to standing pose + brief ruler reveal (`0.92s`)
  * - `336..456` : Reverse disassembly & stickers return (`p: 1 -> 0` in 120 frames = 5.00s — EXACT 1:1 speed!)
  */
 export function sampleStd10ShowcaseTimeline(elapsedMs: number, reducedMotion = false): Std10ShowcaseTimelineSample {
@@ -552,7 +552,7 @@ export function sampleStd10ShowcaseTimeline(elapsedMs: number, reducedMotion = f
         }
     }
 
-    // Phase 3: Smooth return to standing pose + brief 10 cm height ruler reveal (F314..F336)
+    // Phase 3: Smooth return to standing pose + brief height ruler reveal (F314..F336)
     if (frame < STD10_REVERSE_START_FRAME) {
         const relaxT = smoothWindow(frame, STD10_ARTICULATION_END_FRAME, STD10_REVERSE_START_FRAME - 6)
         const rulerOp = smoothWindow(frame, STD10_REVERSE_START_FRAME - 10, STD10_REVERSE_START_FRAME - 4)

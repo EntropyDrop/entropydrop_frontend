@@ -49,7 +49,7 @@ export interface BuildOptions {
   isAlex?: boolean;
   cuteMode?: boolean;
   modelType?: string;
-  /** Body size relative to Cute7; applied before sockets, never to connectors. */
+  /** Body size relative to Standard or Cute7, applied before cutting sockets. */
   modelScale?: number;
   /** Fill missing base texels from neighbours; false leaves an untextured white surface. */
   fillTransparentBase?: boolean;
