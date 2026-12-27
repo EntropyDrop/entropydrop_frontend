@@ -11,7 +11,6 @@ export interface CloudPet {
     schema_version: 1
     config: PetConfigUnion
     revision: number
-    is_public: boolean
     is_mine: boolean
     is_primary: boolean
     creator: string | null
@@ -23,15 +22,14 @@ export interface CloudPet {
 
 export interface PetList {
     items: CloudPet[]
-    primary: Pick<CloudPet, 'id' | 'name'> | null
     page: number
     page_size: number
     total: number
-    usage: { total: number, public: number, limit: number, public_limit: number } | null
+    usage: { total: number, limit: number } | null
 }
 
 export function choosePrimary(pet: CloudPet) {
-    return petRequest<Pick<CloudPet, 'is_primary'> & Pick<PetList, 'primary'>>('/' + pet.id + '/primary', 'PUT', {
+    return petRequest<Pick<CloudPet, 'is_primary'>>('/' + pet.id + '/primary', 'PUT', {
         primary: !pet.is_primary, revision: pet.revision,
     })
 }
@@ -40,7 +38,6 @@ export function explain(error: unknown, current: LangData) {
     const text = current.petLibrary
     switch (error instanceof Error ? error.message : error) {
         case 'pet_limit': return text.quota
-        case 'pet_public_limit': return text.publicQuota
         case 'pet_changed': return text.conflict
         case 'pet_unavailable': return text.unavailable
         case 'login_required': return text.login
@@ -64,7 +61,7 @@ export async function petRequest<T>(suffix: string, method = 'GET', body?: objec
     return data as T
 }
 
-// Callers are keyed by account. Never display a previous filter or a private record
+// Callers are keyed by account. Never display a previous filter or another viewer’s likes
 // while navigating, even if two requests finish out of order.
 export function usePetResource<T>(suffix: string | null) {
     const [generation, setGeneration] = useState(0)

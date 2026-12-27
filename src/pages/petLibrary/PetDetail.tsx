@@ -5,6 +5,7 @@ import type { LangData } from '../../constants/lang'
 import { speciesPath } from '../../utils/petRoute'
 import { Dialog } from './Dialog'
 import { LivePet } from './Preview'
+import { SpacePetLaunch } from './SpacePet'
 import { choosePrimary, explain, petRequest, usePetResource, type CloudPet } from './api'
 
 interface Props {
@@ -23,7 +24,7 @@ export function PetDetail({ current, id, close, session }: Props) {
     return <Details current={current} initial={data} close={close} session={session} />
 }
 
-type Action = 'rename' | 'visibility' | 'delete'
+type Action = 'rename' | 'delete'
 function Details({ current, initial, session, close }: Omit<Props, 'id'> & { initial: CloudPet }) {
     const t = current.petLibrary
     const c = current.collection
@@ -34,7 +35,6 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
     const [error, setError] = useState('')
     const [notice, setNotice] = useState('')
     const [link, setLink] = useState('')
-    const visibility = pet.is_public ? t.hide : t.publish
     const dirty = pet !== initial
     const done = () => close(dirty || !!error)
 
@@ -63,8 +63,7 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
                 const result = await petRequest<Pick<CloudPet, 'likes' | 'liked'>>(path + '/like', 'PUT', { liked: !pet.liked })
                 setPet({ ...pet, ...result })
             } else {
-                const fields = action === 'rename' ? { name: name.trim() } : { is_public: !pet.is_public }
-                const changed = await petRequest<CloudPet>(path, 'PATCH', { ...fields, revision })
+                const changed = await petRequest<CloudPet>(path, 'PATCH', { name: name.trim(), revision })
                 setPet(changed)
                 setNotice(t.total)
                 setTask(undefined)
@@ -82,12 +81,12 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
     }
 
     if (task) {
-        const label = task === 'rename' ? c.btnRename : task === 'delete' ? c.btnDelete : visibility
+        const label = task === 'rename' ? c.btnRename : c.btnDelete
         return <Dialog key={task} current={current} title={pet.name} close={() => choose()} busy={busy}>
             <form onSubmit={e => { e.preventDefault(); void act(task) }}>
                 {task === 'rename' ? <label>{c.name}
                     <input required maxLength={32} autoComplete="off" value={name} onChange={e => setName(e.target.value)} data-focus />
-                </label> : <p>{task === 'delete' ? t.remove : pet.is_public ? t.hideHint : t.publishHint}</p>}
+                </label> : <p>{t.remove}</p>}
                 {error && <p role="alert">{error}</p>}
                 <div className="vp-actions">
                     <button type="button" data-focus={task !== 'rename' ? '' : undefined} className="vp-btn" disabled={busy} onClick={() => choose()}>{current.modal.cancel}</button>
@@ -101,26 +100,26 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
         <LivePet design={pet} current={current} />
         <div className="vp-byline">
             <span>{current.pet.species[pet.species]} · {pet.creator ? '@' + pet.creator : current.figurePrint.unknownPublisher}</span>
-            {pet.is_mine ? <span>{pet.is_public ? c.public : c.private} · ♥ {pet.likes}</span>
+            {pet.is_mine ? <span>♥ {pet.likes}</span>
                 : <LikeButton current={current} pet={pet} busy={busy}
                     onClick={() => session ? void act('like') : setNotice(t.login)} />}
         </div>
-        {pet.is_mine && <div className="vp-companion">
-            <span>{t.primaryHint}</span>
-            <button className="vp-btn" type="button" disabled={busy} onClick={() => void act('primary')}>
-                <Icon icon="pixelarticons:crown" aria-hidden="true" />{pet.is_primary ? t.unsetPrimary : t.setPrimary}
-            </button>
-        </div>}
         <div className="vp-actions">
             {pet.is_mine && <>
                 <Link to={speciesPath(pet.species) + '?edit=' + pet.id} className="vp-btn vp-main">{current.nav.edit}</Link>
                 <button className="vp-btn" type="button" onClick={() => choose('rename')}>{c.btnRename}</button>
-                <button className="vp-btn" type="button" onClick={() => choose('visibility')}>{visibility}</button>
             </>}
-            {pet.is_public && <button type="button" className="vp-btn" onClick={share}>{c.share}</button>}
+            <button type="button" className="vp-btn" onClick={share}>{c.share}</button>
             {pet.is_mine && <button className="vp-btn vp-danger vp-icon" type="button" aria-label={c.btnDelete}
                 onClick={() => choose('delete')}><Icon icon="pixelarticons:trash" aria-hidden="true" /></button>}
         </div>
+        {pet.is_mine && <div className="vp-space-option">
+            <label title={t.followHint}>
+                <input type="checkbox" checked={pet.is_primary} disabled={busy} onChange={() => void act('primary')} />
+                {t.follow}
+            </label>
+            {pet.is_primary && <SpacePetLaunch current={current} id={pet.id} />}
+        </div>}
         {link && <input aria-label={c.share} className="vp-share" readOnly value={link} onFocus={e => e.target.select()} />}
         {notice && <p role="status">{notice}</p>}
         {error && <p role="alert">{error}</p>}

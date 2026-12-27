@@ -172,6 +172,9 @@ const pixelarticons = {
     "frame": {
       "body": "<g fill=\"currentColor\"><g clip-path=\"url(#SVGHcSWxdhd)\"><path d=\"M5 2h2v20H5zm12 0h2v20h-2z\"/><path d=\"M2 5h20v2H2zm0 12h20v2H2z\"/><path d=\"M5 2h2v20H5zm12 0h2v11h-2z\"/><path d=\"M2 5h20v2H2zm0 12h11v2H2zm13 0h6v2h-6z\"/><path d=\"M17 15h2v6h-2z\"/></g><defs><clipPath id=\"SVGHcSWxdhd\"><path fill=\"#fff\" d=\"M0 0h24v24H0z\"/></clipPath></defs></g>"
     },
+    "gamepad": {
+      "body": "<g fill=\"currentColor\"><path d=\"M4 4h16v2H4zm0 14h16v2H4zM2 6h2v12H2zm18 0h2v12h-2zM8 9h2v6H8z\"/><path d=\"M6 11h6v2H6zm8-2h2v2h-2zm2 4h2v2h-2z\"/></g>"
+    },
     "gift": {
       "body": "<path fill=\"currentColor\" d=\"M4 6h16v2H4zM2 8h2v4H2zm2 4h16v2H4zm16-4h2v4h-2zM6 4h2v2H6zm2-2h3v2H8zm3 2h2v2h-2zm2-2h3v2h-3zm3 2h2v2h-2zM4 14h2v6H4zm2 6h12v2H6zm12-6h2v6h-2zm-7-6h2v4h-2zm0 6h2v6h-2z\"/>"
     },

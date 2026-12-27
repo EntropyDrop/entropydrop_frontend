@@ -11,7 +11,7 @@ import { explain, petRequest, usePetResource, type CloudPet } from './api'
 type Selected = Pick<CloudPet, 'schema_version' | 'species' | 'config' | 'id' | 'name'>
 type Choice = { owner_id: string, pet: Selected | null }
 
-export function SpacePetLaunch({ current, id, world = SPACE_DEFAULT_ENTRANCE_WORLD, className = 'vp-btn vp-main' }: {
+export function SpacePetLaunch({ current, id, world = SPACE_DEFAULT_ENTRANCE_WORLD, className = 'vp-together' }: {
     current: LangData, id: string, world?: SpaceEntranceWorld, className?: string
 }) {
     const [busy, setBusy] = useState(false)
@@ -57,10 +57,10 @@ export function SpacePetLaunch({ current, id, world = SPACE_DEFAULT_ENTRANCE_WOR
 export function WorldPet({ current, world, session }: { current: LangData, world: SpaceEntranceWorld, session: string }) {
     const { data } = usePetResource<Choice>('/primary')
     if (!data?.pet || data.owner_id !== session) return null
-    return <div className="flex items-center gap-3 flex-wrap bg-black/60 border border-amber-300/35 px-4 py-2 text-sm text-amber-200">
-        <Icon icon="pixelarticons:crown" aria-hidden="true" />
+    return <div className="inline-flex flex-wrap items-center gap-2 text-sm text-white/80">
+        <Icon icon={'pixelarticons:pet-' + data.pet.species} aria-hidden="true" />
         <bdi className="break-all">{data.pet.name}</bdi>
         <SpacePetLaunch current={current} id={data.pet.id} world={world}
-            className="inline-flex items-center gap-2 text-white min-h-10 px-3 cursor-pointer bg-[#3c8527] hover:bg-[#4ea632]" />
+            className="inline-flex items-center gap-1 min-h-10 cursor-pointer text-[#b4e99c] hover:underline" />
     </div>
 }

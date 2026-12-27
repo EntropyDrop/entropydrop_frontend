@@ -50,7 +50,7 @@ function SavePet({ current, species, config, existing }: {
                 <label>{current.collection.name}
                     <input data-focus required maxLength={32} value={name} onChange={e => setName(e.target.value)} autoComplete="off" />
                 </label>
-                <p>{existing?.is_public ? t.editPublic : t.hint}</p>
+                <p>{existing ? t.editPublic : t.hint}</p>
                 {error && <p role="alert">{error}</p>}
                 <div className="vp-actions">
                     {existing && <button type="button" className="vp-btn" disabled={busy || !name.trim()} onClick={() => void save(true)}>{t.copy}</button>}
@@ -99,7 +99,6 @@ function SiteWorkshop({ current, editing, species, session }: {
             {existing && <div className="vp-editing">
                 <Link to="/pet/mine">← {current.nav.myPets}</Link>
                 <bdi>{existing.name}</bdi>
-                <span>{existing.is_public ? current.collection.public : current.collection.private}</span>
             </div>}
         </>}
         footer={<Footer current={current} />}
