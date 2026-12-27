@@ -535,3 +535,63 @@
 .figure-header-select::picker-icon {
   display: none;
 }
+
+/* Desktop scrolls with the site header so the gallery can use the full
+   window. On phones keep the site menu above the list and the skin dialog. */
+.discovery-list {
+  padding-block-start: 7rem;
+}
+
+@media (width < 40rem) {
+  .discovery-list {
+    position: absolute;
+    inset: 4rem 0 0;
+    max-block-size: calc(100dvh - 4rem);
+    padding-block-start: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+.discovery-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(10.25rem, 46%), 1fr));
+  gap: 1.25rem clamp(0.75rem, 2cqi, 1.5rem);
+}
+
+.discovery-preview {
+  block-size: clamp(8.25rem, 36cqi, 10.25rem);
+
+  /* Reserve the site header, toolbar, captions, gaps and a bottom gutter.
+     Aim for two rows with a wrapped toolbar and three with a single line. */
+  @media (width >= 40rem) {
+    block-size: clamp(7.5rem, calc((100dvh - 21.75rem) / 2), 10.25rem);
+
+    @container (min-width: 55rem) {
+      block-size: clamp(7.5rem, calc((100dvh - 22.5rem) / 3), 10.25rem);
+    }
+  }
+}
+
+.discovery-grid button {
+  scroll-margin-block: 8rem 0.75rem;
+
+  @container (min-width: 55rem) {
+    scroll-margin-block-start: 4.75rem;
+  }
+}
+
+.discovery-toolbar :is(button, select):focus-visible {
+  outline: 2px solid #b7f29d;
+  outline-offset: 1px;
+}
+
+/* A pinned two-line toolbar can obscure an entire row in phone landscape. */
+@media (height < 25rem) {
+  .discovery-toolbar {
+    position: static;
+  }
+
+  .discovery-grid button {
+    scroll-margin-block-start: 0.5rem;
+  }
+}

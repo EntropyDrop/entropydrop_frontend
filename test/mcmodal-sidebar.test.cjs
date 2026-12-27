@@ -6,6 +6,7 @@ const { build } = require('esbuild');
 const { JSDOM } = require('jsdom');
 const React = require('react');
 const { createRoot } = require('react-dom/client');
+const { BrowserRouter, Routes, Route } = require('react-router-dom');
 
 const projectRoot = path.resolve(__dirname, '..');
 
@@ -13,7 +14,7 @@ const compiled = build({
     stdin: {
         contents: `
             export { MCModal } from './src/components/MCModal';
-            export { MCModalSidebar } from './src/components/MCModalSidebar';
+            export { useDiscoverySelection } from './src/pages/discovery/useDiscoverySelection';
             export { default as current } from './src/constants/locales/en';
         `,
         resolveDir: projectRoot,
@@ -24,7 +25,7 @@ const compiled = build({
     platform: 'node',
     format: 'cjs',
     jsx: 'automatic',
-    external: ['react', 'react/jsx-runtime', 'react-dom'],
+    external: ['react', 'react/jsx-runtime', 'react-dom', 'react-router-dom'],
     define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify('https://api.example.test') },
     plugins: [{
         name: 'mcmodal-sidebar-leaf-stubs',
@@ -179,7 +180,7 @@ async function setupEnv(fetchHandler, token = 'test-token') {
         document: window.document,
         requests,
         flush,
-        render: element => React.act(async () => { root.render(element); }),
+        render: element => React.act(async () => { root.render(React.createElement(BrowserRouter, { window }, element)); }),
         async close() {
             await React.act(async () => { root.unmount(); });
             global.window = previous.window;
@@ -269,201 +270,128 @@ test('MCModal hides parent comparison when source details are forbidden, missing
     }
 });
 
-test('MCModalSidebar: clicking a skin in the Author sidebar while parent passes a brief stub without creator does not crash or flash Unknown, and isolates virtual collections across authors', async () => {
-    const skinA2Detail = deferred();
-    const skinBobDetail = deferred();
-
+test('MCModal links the whole author card to CollectionPage and Back restores the discovery skin', async () => {
+    const skin = makeLog('skin-a1', { id: 'alice #1', username: 'Alice' });
     const env = await setupEnv(async url => {
         if (url.pathname === '/api/users/me') return json({ id: 'viewer-1', username: 'Viewer' });
-        if (url.pathname === '/api/logs/skin-a1') return json(makeLog('skin-a1', { id: 'u-alice', username: 'Alice' }));
-        if (url.pathname === '/api/logs/skin-a2') return skinA2Detail.promise;
-        if (url.pathname === '/api/logs/skin-bob') return skinBobDetail.promise;
-        if (url.pathname.endsWith('/collections') && url.pathname.startsWith('/api/logs/')) return json([]);
-        if (url.pathname.endsWith('/derived')) return json({ items: [] });
-        if (url.pathname.endsWith('/public_collections')) return json({ items: [], total: 0, total_pages: 1 });
-
-        if (url.pathname === '/api/users/u-alice/collections') {
-            return json({
-                original_items: [{ id: 'creations_public', name: 'My Creations (Public)', user_id: 'u-alice', item_count: 2, is_public: true }],
-                items: [{ id: 'col-fav', name: 'Alice Favorites', user_id: 'u-alice', item_count: 1, is_public: true }],
-                total_pages: 1,
-            });
-        }
-        if (url.pathname === '/api/users/u-bob/collections') {
-            return json({
-                original_items: [{ id: 'creations_public', name: 'My Creations (Public)', user_id: 'u-bob', item_count: 1, is_public: true }],
-                items: [],
-                total_pages: 1,
-            });
-        }
-        if (url.pathname === '/api/collections/items') {
-            const colId = url.searchParams.get('collection_id');
-            const uid = url.searchParams.get('user_id');
-            if (colId === 'creations_public' && uid === 'u-alice') {
-                return json({
-                    items: [
-                        { id: 'ci-1', name: 'Alice Skin 1', type: 'aigc_image_to_skin', log_id: 'skin-a1', data: { id: 'skin-a1', result: 'https://cdn.example.test/skin-a1.png' } },
-                        { id: 'ci-2', name: 'Alice Skin 2', type: 'aigc_image_to_skin', log_id: 'skin-a2', data: { id: 'skin-a2', result: 'https://cdn.example.test/skin-a2.png' } },
-                    ],
-                    total_pages: 1,
-                });
-            }
-            if (colId === 'col-fav' && uid === 'u-alice') {
-                return json({
-                    items: [
-                        { id: 'ci-3', name: 'Bob Masterpiece', type: 'aigc_image_to_skin', log_id: 'skin-bob', data: { id: 'skin-bob', result: 'https://cdn.example.test/skin-bob.png' } },
-                    ],
-                    total_pages: 1,
-                });
-            }
-            if (colId === 'creations_public' && uid === 'u-bob') {
-                return json({
-                    items: [
-                        { id: 'ci-4', name: 'Bob Creation Only', type: 'aigc_image_to_skin', log_id: 'skin-bob', data: { id: 'skin-bob', result: 'https://cdn.example.test/skin-bob.png' } },
-                    ],
-                    total_pages: 1,
-                });
-            }
-        }
-        return json({});
+        if (url.pathname === '/api/logs/skin-a1') return json(skin);
+        return json({ items: [], total: 0 });
     });
 
     function DiscoveryHarness() {
-        // Mirrors DiscoveryPage.tsx: initial brief selection and onItemSelect stub with no `creator` field.
-        const [selected, setSelected] = React.useState({
-            id: 'skin-a1',
-            result: '',
-            is_public: true,
-            prompt: '',
-        });
-        return React.createElement(env.MCModal, {
-            embedded: true,
-            item: selected,
-            textureUrl: selected.result,
-            current: env.current,
-            closeModal() {},
-            onItemSelect: id => setSelected({ id, result: '', is_public: true, prompt: '' }),
+        const { selected, select } = env.useDiscoverySelection();
+        return selected && React.createElement(env.MCModal, {
+            item: selected, textureUrl: selected.result, current: env.current,
+            closeModal: () => select(null),
         });
     }
-
-    const clickText = async text => {
-        const match = Array.from(env.document.querySelectorAll('div, span, button'))
-            .findLast(el => el.textContent.trim() === text);
-        assert.ok(match, `Expected clickable element containing "${text}"`);
-        await React.act(async () => {
-            match.dispatchEvent(new env.window.MouseEvent('click', { bubbles: true }));
-        });
-        await env.flush();
-    };
 
     try {
-        await env.render(React.createElement(DiscoveryHarness));
+        const { window, document } = env;
+        window.history.replaceState(null, '', '/skin/?view=list&id=skin-a1');
+        await env.render(React.createElement(Routes, null,
+            React.createElement(Route, { path: '/skin/', element: React.createElement(DiscoveryHarness) }),
+            React.createElement(Route, { path: '/skin/collection/:userId', element: 'Collection page' }),
+        ));
         await env.flush();
-
-        // Open Author sidebar by clicking Author card ("Alice").
-        await clickText('Alice');
-        assert.ok(env.document.body.textContent.includes('My Creations (Public)'));
-        assert.ok(env.document.body.textContent.includes('Alice Favorites'));
-
-        // Expand Alice's "My Creations (Public)" and click "Alice Skin 2".
-        await clickText('My Creations (Public)');
-        assert.ok(env.document.body.textContent.includes('Alice Skin 2'));
-
-        const aliceCollectionCallsBefore = env.requests.filter(r => r.url.pathname === '/api/users/u-alice/collections').length;
-        assert.equal(aliceCollectionCallsBefore, 1);
-
-        // Clicking "Alice Skin 2" triggers onItemSelect -> sets selected without `creator` while /api/logs/skin-a2 is pending!
-        await clickText('Alice Skin 2');
-
-        // Sidebar must NOT crash, must NOT flash "Unknown", and must keep Alice's expanded folder visible.
-        assert.ok(env.document.body.textContent.includes('Alice'), 'Sidebar keeps displaying Alice while skin-a2 details load');
-        assert.equal(env.document.body.textContent.includes('Unknown'), false, 'Sidebar does not flash Unknown during same-author transition');
-        assert.ok(env.document.body.textContent.includes('Alice Skin 2'), 'Expanded folder remains open');
-
-        // Resolve skin-a2 (also authored by Alice): zero redundant refetch of Alice's collections.
-        await React.act(async () => {
-            skinA2Detail.resolve(json(makeLog('skin-a2', { id: 'u-alice', username: 'Alice' })));
-        });
+        const card = document.querySelector('[data-avatar]').closest('a');
+        assert.equal(card.getAttribute('href'), '/skin/collection/alice%20%231');
+        assert.match(card.textContent, /Author.*Alice/);
+        assert.ok(card.querySelector('[data-icon="pixelarticons:arrow-right"]'));
+        await React.act(async () => card.querySelector('[data-avatar]').click());
         await env.flush();
-        assert.equal(
-            env.requests.filter(r => r.url.pathname === '/api/users/u-alice/collections').length,
-            1,
-            'Same-author navigation does not refetch author collections',
-        );
-
-        // Now expand "Alice Favorites" and click "Bob Masterpiece" (authored by Bob).
-        await clickText('Alice Favorites');
-        assert.ok(env.document.body.textContent.includes('Bob Masterpiece'));
-        await clickText('Bob Masterpiece');
+        assert.equal(window.location.pathname, '/skin/collection/alice%20%231');
+        assert.equal(document.body.textContent, 'Collection page');
+        assert.ok(!env.requests.some(({ url }) => url.pathname.startsWith('/api/users/') && url.pathname.endsWith('/collections')));
 
         await React.act(async () => {
-            skinBobDetail.resolve(json(makeLog('skin-bob', { id: 'u-bob', username: 'Bob' })));
+            const back = new Promise(resolve => window.addEventListener('popstate', resolve, { once: true }));
+            window.history.back();
+            await back;
         });
         await env.flush();
-
-        // Sidebar header updates to Bob and resets virtual creations_public items cache so Alice's items never leak into Bob's folder.
-        assert.ok(env.document.body.textContent.includes('Bob'));
-        assert.equal(env.document.body.textContent.includes('Alice Skin 1'), false);
-        await clickText('My Creations (Public)');
-        assert.ok(env.document.body.textContent.includes('Bob Creation Only'));
-        assert.equal(env.document.body.textContent.includes('Alice Skin 1'), false);
-    } finally {
-        await env.close();
-    }
+        assert.equal(window.location.search, '?view=list&id=skin-a1');
+        assert.equal(document.querySelector('[data-testid="preview"]').dataset.texture, skin.result);
+        assert.ok(document.querySelector('a[href="/skin/collection/alice%20%231"]'));
+    } finally { await env.close(); }
 });
 
-test('MCModalSidebar: handles missing or null creator safely without crashing', async () => {
+test('Found In still opens in the sidebar and switching skins never links to the previous author', async () => {
+    const bob = deferred();
     const env = await setupEnv(async url => {
         if (url.pathname === '/api/users/me') return json({ id: 'viewer-1', username: 'Viewer' });
-        if (url.pathname === '/api/logs/orphan') {
-            const orphan = makeLog('orphan', undefined);
-            delete orphan.creator;
-            return json(orphan);
+        if (url.pathname === '/api/logs/skin-a1') return json(makeLog('skin-a1'));
+        if (url.pathname === '/api/logs/skin-bob') return bob.promise;
+        if (url.pathname === '/api/logs/skin-a1/public_collections') {
+            return json({
+                items: [{ id: 'col-fav', name: 'Favorites', user_id: 'curator', item_count: 2, is_public: true }],
+                total_pages: 1, total: 1,
+            });
+        }
+        if (url.pathname === '/api/collections/items' && url.searchParams.get('collection_id') === 'col-fav'
+            && url.searchParams.get('user_id') === 'curator') {
+            return json({
+                items: [{ id: 'ci-3', name: 'Bob Masterpiece', log_id: 'skin-bob', data: { id: 'skin-bob', result: '/bob.png' } }],
+                total_pages: 1,
+            });
         }
         return json({ items: [], total: 0, total_pages: 1 });
     });
 
-    try {
-        // 1. Direct MCModalSidebar render when item.creator is undefined
-        await env.render(React.createElement(env.MCModalSidebar, {
-            sidebarType: 'author',
-            item: { id: 'brief-only', result: '', prompt: '', is_public: true },
-            collections: [],
-            expandedCols: [],
-            itemsByCol: {},
-            isLoadingNav: false,
-            toggleCollection() {},
-            handleItemSelect() {},
-            setShowSidebar() {},
-            colPage: 1,
-            colTotalPages: 1,
-            onLoadMore() {},
-            itemsPageByCol: {},
-            itemsTotalPagesByCol: {},
-            onLoadMoreItems() {},
-            current: env.current,
-        }));
-        assert.ok(env.document.body.textContent.includes('Unknown'));
+    function DiscoveryHarness() {
+        const [id, setId] = React.useState('skin-a1');
+        return React.createElement(env.MCModal, {
+            embedded: true, item: { id, result: '', is_public: true, prompt: '' },
+            textureUrl: '', current: env.current, closeModal() {}, onItemSelect: setId,
+        });
+    }
 
-        // 2. Full MCModal when API payload omits creator completely and user clicks Author card
-        await env.render(React.createElement(env.MCModal, {
-            embedded: true,
-            item: { id: 'orphan', result: '', prompt: '', is_public: true },
-            textureUrl: '',
-            current: env.current,
-            closeModal() {},
-        }));
+    const clickText = async text => {
+        const match = [...env.document.querySelectorAll('div, span, button')].findLast(el => el.textContent.trim() === text);
+        assert.ok(match, `Expected clickable element containing "${text}"`);
+        await React.act(async () => match.click());
         await env.flush();
+    };
+    const authorLink = () => env.document.querySelector('a[href^="/skin/collection/"]');
 
-        const authorLabel = Array.from(env.document.querySelectorAll('div'))
-            .find(el => el.textContent.trim() === 'Author');
-        assert.ok(authorLabel, 'Author card renders with fallback Unknown');
+    try {
+        await env.render(React.createElement(DiscoveryHarness));
+        await env.flush();
+        assert.equal(authorLink().getAttribute('href'), '/skin/collection/u-alice');
+        await clickText('Found In');
+        await clickText('Favorites');
+        await clickText('Bob Masterpiece');
+        assert.equal(authorLink(), null, 'no stale author while details load');
         await React.act(async () => {
-            authorLabel.dispatchEvent(new env.window.MouseEvent('click', { bubbles: true }));
+            bob.resolve(json(makeLog('skin-bob', { id: 'u-bob', username: 'Bob' })));
         });
         await env.flush();
-        assert.ok(env.document.body.textContent.includes('Unknown'));
-    } finally {
-        await env.close();
-    }
+        assert.equal(authorLink().getAttribute('href'), '/skin/collection/u-bob');
+        assert.match(authorLink().textContent, /Bob/);
+        assert.ok(!env.document.body.textContent.includes('Favorites'));
+        assert.equal(env.window.location.pathname, '/skin/');
+    } finally { await env.close(); }
+});
+
+test('MCModal shows a static author card without a creator ID', async () => {
+    const orphan = makeLog('orphan');
+    delete orphan.creator;
+    const missingId = makeLog('no-id', { id: null, username: 'Former author' });
+    const env = await setupEnv(async url => {
+        if (url.pathname === '/api/logs/orphan') return json(orphan);
+        if (url.pathname === '/api/logs/no-id') return json(missingId);
+        return json({ items: [], total: 0, total_pages: 1 });
+    });
+    try {
+        for (const skin of [orphan, missingId]) {
+            await env.render(React.createElement(env.MCModal, {
+                embedded: true, item: skin, textureUrl: skin.result, current: env.current, closeModal() {},
+            }));
+            await env.flush();
+            const avatar = env.document.querySelector('[data-avatar]');
+            assert.ok(avatar.parentElement.textContent.includes(skin.creator?.username || 'Unknown'));
+            assert.equal(avatar.closest('a, button'), null);
+            assert.equal(avatar.parentElement.querySelector('[data-icon="pixelarticons:arrow-right"]'), null);
+        }
+    } finally { await env.close(); }
 });

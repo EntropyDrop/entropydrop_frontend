@@ -243,6 +243,61 @@ test('Discovery selection uses one modal, preserves URL parameters and follows b
     } finally { await env.close(); }
 });
 
+test('Discovery list keeps paging in reach and returns focus to the opened skin', async () => {
+    const pages = [];
+    const secondPage = deferred();
+    const env = await setup(async url => {
+        if (!String(url).includes('/search')) return json(skin('four'));
+        const page = new URL(url).searchParams.get('page');
+        pages.push(page);
+        if (page === '2') return secondPage.promise;
+        return json({ items: ['one', 'two', 'three', 'four'].map(skin), total: 25 });
+    });
+    try {
+        await env.render(React.createElement(MemoryRouter, { initialEntries: ['/skin/?view=list'] },
+            React.createElement(env.DiscoveryPage, { current: env.current })));
+        const list = env.node.querySelector('ul[aria-label="Search Results"]');
+        const cards = [...list.querySelectorAll('li > button')];
+        // JSDOM has no layout. Simulate two rows of two cards.
+        [...list.children].forEach((item, i) => Object.defineProperty(item, 'offsetTop', { value: Math.floor(i / 2) * 160 }));
+        const press = key => env.window.document.activeElement.dispatchEvent(new env.window.KeyboardEvent('keydown', { key, bubbles: true }));
+        cards[0].focus();
+        press('ArrowRight');
+        press('ArrowDown');
+        assert.equal(env.window.document.activeElement, cards[3]);
+        const scroller = list.closest('.custom-scrollbar');
+        scroller.scrollTop = 160;
+        await React.act(() => cards[3].click());
+        assert.equal(env.node.querySelector('[data-modal]').dataset.modal, 'four');
+        await click(env, 'close skin');
+        assert.equal(env.window.document.activeElement, cards[3]);
+        assert.equal(scroller.scrollTop, 160);
+
+        const prev = env.node.querySelector('nav button[aria-label="Prev"]');
+        const next = env.node.querySelector('nav button[aria-label="Next"]');
+        assert.ok(next.compareDocumentPosition(list) & env.window.Node.DOCUMENT_POSITION_FOLLOWING);
+        // Only the loaded grid needs realignment if the desktop header is offscreen.
+        const workspace = list.parentElement;
+        const alignments = [];
+        workspace.getBoundingClientRect = () => ({ top: workspace.querySelector('ul') ? -200 : 0 });
+        workspace.scrollIntoView = options => alignments.push(options.block);
+        next.focus();
+        await React.act(() => prev.click());
+        await React.act(() => next.click());
+        assert.deepEqual(alignments, []);
+        assert.equal(next.getAttribute('aria-disabled'), 'true');
+        await React.act(() => next.click());
+        await React.act(() => secondPage.resolve(json({ items: [skin('last')], total: 25 })));
+        assert.equal(scroller.scrollTop, 0);
+        assert.deepEqual(alignments, ['start']);
+        assert.equal(env.window.document.activeElement, next);
+        assert.ok(env.node.querySelector('button[aria-label="Open skin last"]'));
+        assert.equal(next.getAttribute('aria-disabled'), 'true');
+        assert.equal(prev.getAttribute('aria-disabled'), 'false');
+        assert.deepEqual(pages, ['1', '2']);
+    } finally { await env.close(); }
+});
+
 test('Discover ignores out-of-order search results and reuses criteria across views', async () => {
     const calls = []; let state;
     const env = await setup((url, options) => { const work = deferred(); calls.push({ url: new URL(url), options, work }); return work.promise; });

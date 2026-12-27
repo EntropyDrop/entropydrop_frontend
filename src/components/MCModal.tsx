@@ -5,9 +5,10 @@ import { useAuthSession } from '../hooks/useAuthSession'
 import { Icon } from '@iconify/react'
 import { useCallback, useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
-import type { GenerationLogItem, SkinModalItem } from '../types/log'
-import { MCModalSidebar } from './MCModalSidebar'
+import type { SkinModalItem } from '../types/log'
+import { MCModalSidebar, type SidebarType } from './MCModalSidebar'
 import { DerivedSkinDiffButton } from './SkinDiffDialog'
 import { MCModalPreview } from './MCModalPreview'
 import { SkinPreviewStars } from './SkinPreviewStars'
@@ -60,11 +61,37 @@ export interface MCModalProps {
     embedded?: boolean
 }
 
+function AuthorCard({ creator }: { creator: SkinModalItem['creator'] }) {
+    const authorId = String(creator?.id ?? '').trim()
+    const cardClass = 'flex items-center gap-2 p-2 border bg-white/5 border-white/10'
+    const content = (
+        <>
+            <SkinAvatarImage
+                textureUrl={creator?.skin_url}
+                fallbackSrc={creator?.avatar_url}
+                alt=""
+                className="w-8 h-8 bg-[#222] border border-white/10 group-hover:border-[#4ea632]/40 transition-colors shrink-0"
+                framed={false}
+            />
+            <div className="min-w-0 flex-1 font-pixel-hans">
+                <div className="text-white/60 text-[9px] uppercase tracking-widest mb-0.5">Author</div>
+                <div className="text-sm text-white/90 group-hover:text-[#84c96b] transition-colors truncate">{creator?.username || 'Unknown'}</div>
+            </div>
+        </>
+    )
+    if (!authorId) return <div className={cardClass}>{content}</div>
+    return (
+        <Link
+            to={`/skin/collection/${encodeURIComponent(authorId)}`}
+            className={`${cardClass} group no-underline transition-colors hover:bg-white/10 hover:border-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#84c96b]`}
+        >
+            {content}
+            <Icon icon="pixelarticons:arrow-right" aria-hidden="true" className="shrink-0 text-white/60 group-hover:text-[#84c96b] transition-colors" />
+        </Link>
+    )
+}
+
 export function MCModal({ item: initialItem, closeModal: close, textureUrl: initialTextureUrl, onEdit, onAiEdit, current, onItemSelect, embedded }: MCModalProps) {
-
-
-
-
     const { failedId, item, setItem, textureUrl, setTextureUrl, isLoadingDetails, parentItem, isParentDeleted, isNotFound,
         derivedCount, relatedCollectionsCount, setRelatedCollectionsCount, loadDetails } = useSkinDetails(initialItem, initialTextureUrl);
     const handleEditImage = (src?: string) => {
@@ -459,8 +486,8 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
         }
     }, [item.is_public]);
 
-    const [showSidebar, setShowSidebar] = useState(false);
-    const [sidebarType, setSidebarType] = useState<'author' | 'containing' | 'derived'>('author');
+    const [sidebarType, setSidebarType] = useState<SidebarType | null>(null);
+    const showSidebar = sidebarType !== null;
     const [collections, setCollections] = useState<Collection[]>([]);
     const [expandedCols, setExpandedCols] = useState<string[]>([]);
     const [colPage, setColPage] = useState(1);
@@ -470,31 +497,16 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
     const [itemsTotalPagesByCol, setItemsTotalPagesByCol] = useState<{ [id: string]: number }>({});
     const [isLoadingNav, setIsLoadingNav] = useState(false);
 
-    const lastSidebarContext = useRef<{ type: string; id: string } | null>(null);
+    const lastSidebarContext = useRef<{ type: SidebarType; id: string } | null>(null);
     const sidebarAbortRef = useRef<AbortController | null>(null);
     const reportRef = useRef<HTMLDivElement>(null);
     const reportButtonRef = useRef<HTMLButtonElement>(null);
 
-    const hasCreatorIdentity = Boolean(item.creator?.id || item.creator?.username);
-    const [loadedCreator, setLoadedCreator] = useState<GenerationLogItem['creator'] | null>(
-        () => hasCreatorIdentity ? item.creator! : null
-    );
-    useEffect(() => {
-        if (hasCreatorIdentity) {
-            setLoadedCreator(item.creator!);
-        } else if (!isLoadingDetails) {
-            setLoadedCreator(null);
-        }
-    }, [hasCreatorIdentity, item.creator, isLoadingDetails]);
     useLayoutEffect(() => {
         // A derived list and its signed texture URLs belong to one viewer session.
-        setShowSidebar(false);
+        setSidebarType(null);
         return () => sidebarAbortRef.current?.abort();
     }, [authSession]);
-
-    const activeCreator = hasCreatorIdentity ? item.creator! : (isLoadingDetails ? loadedCreator : null);
-    const activeAuthorId = activeCreator?.id ? String(activeCreator.id) : undefined;
-    const activeAuthorName = activeCreator?.username || 'Unknown';
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -588,11 +600,11 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
     }, [item.id, authSession]);
 
     const fetchCollections = useCallback(async (pageNum: number = 1) => {
-        if (sidebarType === 'derived') {
-            if (!item.id) return;
-            const isSame = lastSidebarContext.current?.type === sidebarType && lastSidebarContext.current?.id === item.id;
-            if (isSame) return;
+        if (!sidebarType || !item.id) return;
+        const isSame = lastSidebarContext.current?.type === sidebarType && lastSidebarContext.current.id === item.id;
+        if (isSame && pageNum === 1) return;
 
+        if (sidebarType === 'derived') {
             sidebarAbortRef.current?.abort();
             const controller = new AbortController();
             sidebarAbortRef.current = controller;
@@ -631,26 +643,6 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
             return;
         }
 
-        const currentId = sidebarType === 'author' ? activeAuthorId : item.id;
-        if (!currentId) {
-            if (!isLoadingDetails) {
-                sidebarAbortRef.current?.abort();
-                sidebarAbortRef.current = null;
-                lastSidebarContext.current = null;
-                setCollections([]);
-                setExpandedCols([]);
-                setItemsByCol({});
-                setItemsPageByCol({});
-                setItemsTotalPagesByCol({});
-                setColPage(1);
-                setColTotalPages(1);
-                setIsLoadingNav(false);
-            }
-            return;
-        }
-
-        const isSame = lastSidebarContext.current?.type === sidebarType && lastSidebarContext.current?.id === currentId;
-        if (isSame && pageNum === 1) return;
         if (pageNum > 1 && loadingMoreColsRef.current) return;
 
         let controller = sidebarAbortRef.current;
@@ -677,13 +669,10 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
             setItemsTotalPagesByCol({});
             setColPage(1);
             setColTotalPages(1);
-            lastSidebarContext.current = { type: sidebarType, id: currentId };
+            lastSidebarContext.current = { type: sidebarType, id: item.id };
         }
         try {
-            const url = sidebarType === 'author'
-                ? `/api/users/${encodeURIComponent(currentId)}/collections?page=${pageNum}&page_size=12`
-                : `/api/logs/${encodeURIComponent(currentId)}/public_collections?page=${pageNum}&page_size=12`;
-
+            const url = `/api/logs/${encodeURIComponent(item.id)}/public_collections?page=${pageNum}&page_size=12`;
             const res = await apiFetch(url, { signal });
             if (!res.ok) {
                 if (!signal.aborted && pageNum === 1) lastSidebarContext.current = null;
@@ -694,12 +683,9 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
             const fetchedItems = data.items || [];
 
             setCollections(prev => {
-                if (pageNum === 1) {
-                    return sidebarType === 'author' ? [...(data.original_items || []), ...fetchedItems] : fetchedItems;
-                } else {
-                    const seen = new Set(prev.map(c => c.id));
-                    return [...prev, ...fetchedItems.filter((c: Collection) => !seen.has(c.id))];
-                }
+                if (pageNum === 1) return fetchedItems;
+                const seen = new Set(prev.map(c => c.id));
+                return [...prev, ...fetchedItems.filter((c: Collection) => !seen.has(c.id))];
             });
             setColTotalPages(data.total_pages || 1);
             setColPage(pageNum);
@@ -714,7 +700,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                 setIsLoadingNav(false);
             }
         }
-    }, [sidebarType, item.id, activeAuthorId, isLoadingDetails, current.mcmodal.allDerived]);
+    }, [sidebarType, item.id, current.mcmodal.allDerived]);
 
     useEffect(() => {
         if (showSidebar) {
@@ -722,13 +708,8 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
         }
     }, [showSidebar, fetchCollections]);
 
-    const toggleSidebar = (type: 'author' | 'containing' | 'derived') => {
-        if (showSidebar && sidebarType === type) {
-            setShowSidebar(false);
-        } else {
-            setSidebarType(type);
-            setShowSidebar(true);
-        }
+    const toggleSidebar = (type: SidebarType) => {
+        setSidebarType(previous => previous === type ? null : type);
     };
 
     const fetchMyCollections = useCallback(async (pageNum: number = 1) => {
@@ -921,10 +902,9 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
         if (loadingColItemsRef.current.has(colId)) return;
         const signal = sidebarAbortRef.current?.signal;
         const targetCol = collections.find(c => c.id === colId);
-        const userId = targetCol?.user_id != null ? String(targetCol.user_id) : (sidebarType === 'author' ? activeAuthorId : undefined);
-        const fallbackId = userId || (currentUser?.id != null ? String(currentUser.id) : undefined);
+        const userId = targetCol?.user_id ?? currentUser?.id;
 
-        if (!fallbackId) {
+        if (userId == null) {
             console.error("user_id is missing for collection item fetch");
             return;
         }
@@ -932,7 +912,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
         loadingColItemsRef.current.add(colId);
         setLoadingColItems(prev => ({ ...prev, [colId]: true }));
         try {
-            const url = `/api/collections/items?collection_id=${encodeURIComponent(colId)}&user_id=${encodeURIComponent(fallbackId)}&page=${pageNum}&page_size=12`;
+            const url = `/api/collections/items?collection_id=${encodeURIComponent(colId)}&user_id=${encodeURIComponent(userId)}&page=${pageNum}&page_size=12`;
             const res = await apiFetch(url, { signal });
             if (!res.ok) return;
             const data = await apiResponseJson(res).catch(() => null);
@@ -1002,17 +982,11 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
 
     const handleItemSelect = async (logId: string) => {
         if (!logId) return;
-        if (logId === item.id) {
-            if (window.innerWidth < 1024) setShowSidebar(false);
-            return;
+        if (logId !== item.id) {
+            if (onItemSelect) onItemSelect(logId);
+            else await loadDetails(logId);
         }
-        if (onItemSelect) {
-            onItemSelect(logId);
-            if (window.innerWidth < 1024) setShowSidebar(false);
-            return;
-        }
-        await loadDetails(logId);
-        if (window.innerWidth < 1024) setShowSidebar(false);
+        if (window.innerWidth < 1024) setSidebarType(null);
     };
 
     const handleLike = async () => {
@@ -1193,13 +1167,12 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                 </div>
                             ) : (
                                 <>
-                                    {/* Author Collections Sidebar */}
+                                    {/* Found In / Derived */}
                                     <AnimatePresence>
                                         {showSidebar && (
                                             <MCModalSidebar
                                                 sidebarType={sidebarType}
                                                 item={item}
-                                                authorName={activeAuthorName}
                                                 parentItem={parentItem}
                                                 collections={collections}
                                                 expandedCols={expandedCols}
@@ -1210,7 +1183,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                 renderDiff={isLoggedIn && !isLoadingDetails ? (before, after) => (
                                                     <DerivedSkinDiffButton key={item.id} before={before} after={after} current={current} compact />
                                                 ) : undefined}
-                                                setShowSidebar={setShowSidebar}
+                                                onClose={() => setSidebarType(null)}
                                                 colPage={colPage}
                                                 colTotalPages={colTotalPages}
                                                 onLoadMore={() => fetchCollections(colPage + 1)}
@@ -1458,23 +1431,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                     <>
                                                         {item.id && (
                                                             <div className="flex flex-col gap-2">
-                                                                {/* Author Card */}
-                                                                <div
-                                                                    onClick={() => toggleSidebar('author')}
-                                                                    className={`flex items-center gap-2 p-2 border cursor-pointer transition-all group ${showSidebar && sidebarType === 'author' ? 'bg-[#4ea632]/5 border-[#4ea632]/30' : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20'}`}
-                                                                >
-                                                                    <SkinAvatarImage
-                                                                        textureUrl={item.creator?.skin_url}
-                                                                        fallbackSrc={item.creator?.avatar_url}
-                                                                        alt={item.creator?.username || "Avatar"}
-                                                                        className="w-8 h-8 bg-[#222] border border-white/10 group-hover:border-[#4ea632]/40 transition-colors shrink-0"
-                                                                        framed={false}
-                                                                    />
-                                                                    <div className="min-w-0 flex-1">
-                                                                        <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest mb-0.5">Author</div>
-                                                                        <div className="text-sm font-pixel-hans text-white/90 group-hover:text-[#4ea632] transition-colors truncate">{item.creator?.username || "Unknown"}</div>
-                                                                    </div>
-                                                                </div>
+                                                                <AuthorCard creator={item.creator} />
 
                                                                 {/* Derived From (if exists) */}
                                                                 {parentItem && parentItem.id === item.parent && (
@@ -1515,29 +1472,30 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                                 {/* Found In & Derived: 2-Column Side-by-Side Grid */}
                                                                 <div className="grid grid-cols-2 gap-2">
                                                                     {/* Containing Collections Card */}
-                                                                    <div
+                                                                    <button type="button"
                                                                         onClick={() => toggleSidebar('containing')}
-                                                                        className={`flex items-center gap-2 p-2 border cursor-pointer transition-all group min-w-0 ${showSidebar && sidebarType === 'containing' ? 'bg-[#4ea632]/5 border-[#4ea632]/30' : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20'}`}
+                                                                        aria-expanded={sidebarType === 'containing'}
+                                                                        className={`flex items-center text-left gap-2 p-2 border cursor-pointer transition-all group min-w-0 ${sidebarType === 'containing' ? 'bg-[#4ea632]/5 border-[#4ea632]/30' : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20'}`}
                                                                     >
-                                                                        <div className="w-7 h-7 bg-[#222] flex items-center justify-center border border-white/10 overflow-hidden group-hover:border-[#4ea632]/40 transition-colors shrink-0">
+                                                                        <span className="w-7 h-7 bg-[#222] flex items-center justify-center border border-white/10 overflow-hidden group-hover:border-[#4ea632]/40 transition-colors shrink-0">
                                                                             <Icon icon="pixelarticons:folder" className="text-base text-white/40 group-hover:text-[#4ea632] transition-colors" />
-                                                                        </div>
-                                                                        <div className="min-w-0 flex-1">
-                                                                            <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest mb-0.5 truncate">Found In</div>
-                                                                            <div className="text-xs font-pixel-hans text-white/90 group-hover:text-[#4ea632] transition-colors truncate">{current.mcmodal.relatedCollections}</div>
-                                                                        </div>
+                                                                        </span>
+                                                                        <span className="min-w-0 flex-1 flex flex-col">
+                                                                            <span className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest mb-0.5 truncate">Found In</span>
+                                                                            <span className="text-xs font-pixel-hans text-white/90 group-hover:text-[#4ea632] transition-colors truncate">{current.mcmodal.relatedCollections}</span>
+                                                                        </span>
                                                                         {relatedCollectionsCount !== null && (
                                                                             <span className="text-[10px] text-white/40 font-pixel-hans group-hover:text-[#4ea632] transition-colors shrink-0">
                                                                                 {relatedCollectionsCount}
                                                                             </span>
                                                                         )}
-                                                                    </div>
+                                                                    </button>
 
                                                                     {/* Derived Card */}
                                                                     <button type="button"
                                                                         onClick={() => toggleSidebar('derived')}
-                                                                        aria-expanded={showSidebar && sidebarType === 'derived'}
-                                                                        className={`flex items-center text-left gap-2 p-2 border cursor-pointer transition-all group min-w-0 ${showSidebar && sidebarType === 'derived' ? 'bg-[#4ea632]/5 border-[#4ea632]/30' : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20'}`}
+                                                                        aria-expanded={sidebarType === 'derived'}
+                                                                        className={`flex items-center text-left gap-2 p-2 border cursor-pointer transition-all group min-w-0 ${sidebarType === 'derived' ? 'bg-[#4ea632]/5 border-[#4ea632]/30' : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20'}`}
                                                                     >
                                                                         <span className="w-7 h-7 bg-[#222] flex items-center justify-center border border-white/10 overflow-hidden group-hover:border-[#4ea632]/40 transition-colors shrink-0">
                                                                             <Icon icon="pixelarticons:git-merge" className="text-base text-white/40 group-hover:text-[#4ea632] transition-colors" />

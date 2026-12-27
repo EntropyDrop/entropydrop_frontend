@@ -5,7 +5,7 @@ import { useSaveLicensePreview } from './edit/useSaveLicensePreview'
 import { PageContainer } from '../components/PageContainer';
 import { Icon } from '@iconify/react'
 import { useState, useEffect, useRef, useMemo, useCallback, type ChangeEvent } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { type LangData } from '../constants/lang'
 import { MC } from '../components/MC'
 import { SkinPreviewStars } from '../components/SkinPreviewStars'
@@ -185,6 +185,8 @@ function getUniqueColors(imageData: ImageData): string[] {
 interface EditPageProps {
     current: LangData
 }
+
+const emptyActionClass = 'flex items-center justify-center gap-2 px-6 py-3 text-white font-pixel-hans text-xs no-underline cursor-pointer transition-colors shadow-lg border border-black active:translate-y-px'
 
 export function EditPage({ current }: EditPageProps) {
     const location = useLocation();
@@ -1082,20 +1084,28 @@ export function EditPage({ current }: EditPageProps) {
                         />
 
                         {isEmptyModel ? (
-                            <div className="flex flex-col items-center gap-4 z-20">
-                                <div className="flex flex-col sm:flex-row items-center gap-3">
-                                    <button
-                                        onClick={() => navigate('/skin/')}
-                                        className="px-6 py-3 bg-[#3c8527] hover:bg-[#4ea632] text-white font-pixel-hans text-xs cursor-pointer flex items-center gap-2 transition-all shadow-lg border border-black active:translate-y-px"
+                            <div className="flex flex-col items-center gap-4 px-3 z-20">
+                                <div className="flex flex-col sm:flex-row sm:flex-wrap justify-center gap-3">
+                                    <Link
+                                        to="/skin/"
+                                        className={`${emptyActionClass} bg-[#3c8527] hover:bg-[#4ea632]`}
                                     >
-                                        <Icon icon="pixelarticons:search" className="text-base" />
+                                        <Icon icon="pixelarticons:search" aria-hidden="true" className="text-base" />
                                         {current.edit.discoverSkins}
-                                    </button>
-                                    <button
-                                        onClick={() => document.getElementById('import-input')?.click()}
-                                        className="px-6 py-3 bg-zinc-800 hover:bg-zinc-700 text-white font-pixel-hans text-xs cursor-pointer flex items-center gap-2 transition-all shadow-lg border border-black active:translate-y-px"
+                                    </Link>
+                                    <Link
+                                        to="/skin/collection"
+                                        className={`${emptyActionClass} bg-zinc-800 hover:bg-zinc-700`}
                                     >
-                                        <Icon icon="pixelarticons:upload" className="text-base" />
+                                        <Icon icon="pixelarticons:folder" aria-hidden="true" className="text-base" />
+                                        {current.figurePrint.chooseCollection}
+                                    </Link>
+                                    <button
+                                        type="button"
+                                        onClick={() => document.getElementById('import-input')?.click()}
+                                        className={`${emptyActionClass} bg-zinc-800 hover:bg-zinc-700`}
+                                    >
+                                        <Icon icon="pixelarticons:upload" aria-hidden="true" className="text-base" />
                                         {current.edit.importTitle}
                                     </button>
                                 </div>

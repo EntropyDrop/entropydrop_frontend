@@ -24,7 +24,7 @@ const compiled = build({
     } }],
 }).then(result => result.outputFiles[0].text);
 
-async function mount({ isPro = true, parent = null, previewFails = false, confirmImport = true, onUpload } = {}) {
+async function mount({ isPro = true, parent = null, previewFails = false, startEmpty = false, confirmImport = true, onUpload } = {}) {
     const dom = new JSDOM('<div id="root"></div>', { url: 'https://app.example.test/skin/edit' });
     const { window } = dom;
     window.localStorage.setItem('token', 'editor-user');
@@ -113,7 +113,7 @@ async function mount({ isPro = true, parent = null, previewFails = false, confir
             for (const load of imageLoads.splice(0)) load();
         });
     };
-    if (!parent) {
+    if (!parent && !startEmpty) {
         await env.pickImport();
         if (confirmImport) await click(env, env.current.edit.confirmImport);
     }
@@ -130,6 +130,18 @@ async function click(env, text) {
         await new Promise(resolve => setImmediate(resolve));
     });
 }
+
+test('empty editor offers Collections alongside Discover and local import', async () => {
+    const env = await mount({ startEmpty: true });
+    try {
+        assert.equal(env.node.querySelector('a[href="/skin/"]').textContent, env.current.edit.discoverSkins);
+        assert.ok(env.node.textContent.includes(env.current.edit.importTitle));
+        const link = env.node.querySelector('a[href="/skin/collection"]');
+        assert.equal(link.textContent, env.current.figurePrint.chooseCollection);
+        await React.act(async () => link.click());
+        assert.ok(env.node.querySelector('[data-collections-page]'));
+    } finally { await env.close(); }
+});
 
 for (const isPro of [false, true]) {
     test(`editor public imports preserve source rights for ${isPro ? 'Pro' : 'Free'} accounts`, async () => {
@@ -202,6 +214,7 @@ test('import requires upload/edit confirmation and allows canceling then choosin
         assert.equal(env.node.querySelector('[role="dialog"]'), null);
         await env.pickImport();
         await click(env, env.current.edit.confirmImport);
+        assert.equal(env.node.querySelector('a[href="/skin/collection"]'), null);
         await click(env, env.current.edit.publish);
         assert.equal(env.node.textContent.includes(env.current.skinLicense.sourceTitle), false);
         await click(env, env.current.edit.saveAsPrivate);

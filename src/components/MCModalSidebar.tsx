@@ -7,10 +7,11 @@ import { Skin2DImg } from './Skin2DImg'
 import type { ReactNode } from 'react'
 import type { SavedSkin } from './SkinDiffDialog'
 
+export type SidebarType = 'containing' | 'derived'
+
 interface MCModalSidebarProps {
-    sidebarType: 'author' | 'containing' | 'derived';
+    sidebarType: SidebarType;
     item: SkinModalItem;
-    authorName?: string;
     parentItem?: GenerationLogItem | null;
     collections: Collection[];
     expandedCols: string[];
@@ -19,7 +20,7 @@ interface MCModalSidebarProps {
     toggleCollection: (id: string) => void;
     handleItemSelect: (id: string) => void;
     renderDiff?: (before: SavedSkin, after: SavedSkin) => ReactNode;
-    setShowSidebar: (show: boolean) => void;
+    onClose: () => void;
     colPage: number;
     colTotalPages: number;
     onLoadMore: () => void;
@@ -33,7 +34,6 @@ interface MCModalSidebarProps {
 export function MCModalSidebar({
     sidebarType,
     item,
-    authorName,
     parentItem,
     collections,
     expandedCols,
@@ -42,7 +42,7 @@ export function MCModalSidebar({
     toggleCollection,
     handleItemSelect,
     renderDiff,
-    setShowSidebar,
+    onClose,
     colPage,
     colTotalPages,
     onLoadMore,
@@ -52,8 +52,6 @@ export function MCModalSidebar({
     onLoadMoreItems,
     current
 }: MCModalSidebarProps) {
-    const resolvedAuthorName = item.creator?.username || authorName || 'Unknown';
-
     return (
         <motion.div
             initial={{ width: 0, opacity: 0 }}
@@ -64,16 +62,12 @@ export function MCModalSidebar({
         >
             <div className="p-4 border-b border-white/5 flex justify-between items-center bg-black/20">
                 <div className="flex items-center gap-2 min-w-0">
-                    <Icon icon={sidebarType === 'author' ? "pixelarticons:user" : sidebarType === 'derived' ? "pixelarticons:git-merge" : "pixelarticons:folder"} className="text-base text-[#4ea632] shrink-0" />
+                    <Icon icon={sidebarType === 'derived' ? "pixelarticons:git-merge" : "pixelarticons:folder"} className="text-base text-[#4ea632] shrink-0" />
                     <span className="font-pixel-hans text-[11px] text-white/90 truncate">
-                        {sidebarType === 'author'
-                            ? resolvedAuthorName
-                            : sidebarType === 'derived'
-                                ? (current.mcmodal?.allDerived || '')
-                                : (current.mcmodal?.relatedCollections || '')}
+                        {sidebarType === 'derived' ? current.mcmodal.allDerived : current.mcmodal.relatedCollections}
                     </span>
                 </div>
-                <button onClick={() => setShowSidebar(false)} className="text-white/40 hover:text-white transition-colors cursor-pointer shrink-0">
+                <button onClick={onClose} className="text-white/40 hover:text-white transition-colors cursor-pointer shrink-0">
                     <Icon icon="pixelarticons:arrow-left" className="text-lg" />
                 </button>
             </div>

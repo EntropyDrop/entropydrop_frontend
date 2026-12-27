@@ -983,7 +983,7 @@ test('FE-STU-13 & CONTRACT-3: MCModal preserves checkboxes across tab switches a
         platform: 'node',
         format: 'cjs',
         jsx: 'automatic',
-        external: ['react', 'react/jsx-runtime', 'react-dom'],
+        external: ['react', 'react/jsx-runtime', 'react-dom', 'react-router-dom'],
         define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify('https://api.example.test') },
         plugins: [{
             name: 'mcmodal-stubs',
@@ -1071,13 +1071,13 @@ test('FE-STU-13 & CONTRACT-3: MCModal preserves checkboxes across tab switches a
 
     try {
         await React.act(async () => {
-            root.render(React.createElement(mod.exports.MCModal, {
+            root.render(React.createElement(MemoryRouter, null, React.createElement(mod.exports.MCModal, {
                 embedded: true,
                 item: { id: 'skin-1', result: 'https://cdn.example.test/s1.png', prompt: '', is_public: true },
                 textureUrl: 'https://cdn.example.test/s1.png',
                 current: mod.exports.current,
                 closeModal() {},
-            }));
+            })));
             await new Promise(r => setImmediate(r));
         });
 
@@ -1477,9 +1477,8 @@ test('FE-STU-13: MCModalSidebar disables Load More buttons while loading collect
     try {
         await React.act(async () => {
             root.render(React.createElement(mod.exports.MCModalSidebar, {
-                sidebarType: 'author',
+                sidebarType: 'containing',
                 item: { id: 's1', result: '', prompt: '', is_public: true },
-                authorName: 'Alice',
                 collections: [{ id: 'c1', name: 'Col 1', item_count: 20, is_public: true }],
                 expandedCols: ['c1'],
                 itemsByCol: { c1: [{ id: 'i1', name: 'Item 1', type: 'human_upload', log_id: 's1', data: { id: 's1', result: '/a.png' } }] },
@@ -1487,7 +1486,7 @@ test('FE-STU-13: MCModalSidebar disables Load More buttons while loading collect
                 loadingColItems: { c1: true },
                 toggleCollection() {},
                 handleItemSelect() {},
-                setShowSidebar() {},
+                onClose() {},
                 colPage: 1,
                 colTotalPages: 2,
                 onLoadMore() {},
