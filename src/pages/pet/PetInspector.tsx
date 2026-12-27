@@ -24,6 +24,7 @@ export interface PetFieldOverride {
     readonly hidden?: boolean
     readonly legend?: string
     readonly hint?: string
+    readonly action?: ReactNode
 }
 
 interface PetInspectorProps {
@@ -195,6 +196,7 @@ export function PetInspector({
                                     if (override?.hidden) return null
                                     // Shared settings use one pet value but separate radio groups in each tab.
                                     const fieldId = `${uid}-${tab.id}-${group.key}`
+                                    const legendId = override?.action ? `${fieldId}-legend` : undefined
                                     const isColor = group.items[0]?.[0]?.startsWith('#') ?? false
                                     const currentValue = String(petRecord[group.key] ?? '')
                                     const legendText = override?.legend ?? speciesLocale.groups[group.key] ?? group.label
@@ -207,9 +209,14 @@ export function PetInspector({
                                     const customColorLabel = formatPetTemplate(petT.inspector.customColor, { label: legendText })
 
                                     return (
-                                        <fieldset key={group.key} className="m-0 p-0 border-0 min-w-0">
-                                            <legend className="p-0 mb-2 text-xs font-semibold text-white/90">
-                                                {legendText}
+                                        <fieldset key={group.key} aria-labelledby={legendId} className="m-0 p-0 border-0 min-w-0">
+                                            <legend className="w-full p-0 mb-2 text-xs font-semibold text-white/90">
+                                                {override?.action ? (
+                                                    <span className="flex flex-wrap items-center justify-between gap-2">
+                                                        <span id={legendId}>{legendText}</span>
+                                                        {override.action}
+                                                    </span>
+                                                ) : legendText}
                                             </legend>
 
                                             {isColor ? (

@@ -5,6 +5,13 @@ export function petRouteKey(pathname: string): string {
     return /^\/pet\/(dog|cat)\/*$/i.test(pathname) ? '/pet' : pathname
 }
 
+// The shared Edit tab must keep the current species and any cloud edit/remix.
+export function petNavTarget(path: string, location: Pick<Location, 'pathname' | 'search' | 'hash'>) {
+    const { pathname, search, hash } = location
+    return path === '/pet/edit' && petRouteKey(pathname) === '/pet'
+        ? { pathname, search, hash } : path
+}
+
 export function resolveSpeciesFromLocation(pathname: string, search: string): PetSpecies {
     const normalizedPath = pathname.toLowerCase().replace(/\/+$/, '')
     if (normalizedPath === '/pet/cat' || normalizedPath.startsWith('/pet/cat/')) {

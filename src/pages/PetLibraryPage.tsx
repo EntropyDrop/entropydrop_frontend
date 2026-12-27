@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Icon } from '@iconify/react'
-import { presetDog } from '@entropydrop/voxel-pet/dog'
-import { presetCat } from '@entropydrop/voxel-pet/cat'
 import type { LangData } from '../constants/lang'
 import { Footer } from '../components/Footer'
 import { SEO } from '../components/SEO'
@@ -10,26 +8,10 @@ import { PageContainer } from '../components/PageContainer'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { speciesPath } from '../utils/petRoute'
 import { explain, petRequest, usePetResource, type CloudPet, type PetList } from './petLibrary/api'
-import { Thumbnail, useThumbnails, type Design } from './petLibrary/Preview'
+import { FirstPets, Thumbnail } from './petLibrary/Preview'
+import { useThumbnails } from './petLibrary/useThumbnails'
 import { PetDetail, LikeButton } from './petLibrary/PetDetail'
 import './petLibrary/library.css'
-
-const starters: Design[] = [
-    { id: 'dog', species: 'dog', config: presetDog('corgi') },
-    { id: 'cat', species: 'cat', config: presetCat('orange-tabby') },
-]
-
-function FirstPets({ current }: { current: LangData }) {
-    const images = useThumbnails(starters)
-    return <div className="vp-starters">{starters.map(design =>
-        <Link to={speciesPath(design.species)} key={design.id}>
-            <Thumbnail design={design} url={images[design.id]} current={current} />
-            <span>{design.species === 'dog' ? current.petLibrary.newDog : current.petLibrary.newCat}
-                <Icon icon="pixelarticons:arrow-right" aria-hidden="true" />
-            </span>
-        </Link>
-    )}</div>
-}
 
 type Props = { current: LangData, mine?: boolean }
 
@@ -96,9 +78,11 @@ function Library({ current, mine, session }: Props & { session: string | null })
                     <Icon icon={mine ? 'pixelarticons:image-new' : 'pixelarticons:folder'} aria-hidden="true" />
                     {mine ? current.nav.discover : current.nav.myPets}
                 </Link>
-                {!mine && <Link className="vp-btn vp-main" to={species === 'cat' ? '/pet/cat' : '/pet/dog'}>
+                {!mine && (import.meta.env.DEV ? <Link className="vp-btn vp-main" to="/pet/generate">
+                    <Icon icon="pixelarticons:camera" aria-hidden="true" />{current.pet.fromPhoto.title}
+                </Link> : <Link className="vp-btn vp-main" to={species === 'cat' ? '/pet/cat' : '/pet/dog'}>
                     <Icon icon="pixelarticons:plus" aria-hidden="true" />{c.btnCreate}
-                </Link>}
+                </Link>)}
                 {mine && !locked && (['dog', 'cat'] as const).map(kind => <Link className="vp-btn vp-main" key={kind} to={speciesPath(kind)}>
                     <Icon icon={'pixelarticons:pet-' + kind} aria-hidden="true" />
                     {kind === 'dog' ? t.newDog : t.newCat}
@@ -169,17 +153,21 @@ function Grid({ current, items, mine, busy, open, like, cache }: Props & {
                 <Thumbnail design={pet} current={current} url={images[pet.id]} />
                 <span className="vp-species"><Icon icon={'pixelarticons:pet-' + pet.species} aria-hidden="true" />
                     {current.pet.species[pet.species]}</span>
+                {mine && <span className={'vp-visibility' + (pet.is_public ? '' : ' vp-private')}>
+                    <Icon icon={pet.is_public ? 'pixelarticons:globe' : 'pixelarticons:lock'} aria-hidden="true" />
+                    {pet.is_public ? current.collection.public : current.collection.private}
+                </span>}
             </button>
             <div className="vp-meta">
                 <div className={mine ? 'vp-owner-name' : undefined}>
                     <bdi title={pet.name}>{pet.name}</bdi>
-                    {mine && pet.is_primary && <span role="img" aria-label={current.petLibrary.companion} title={current.petLibrary.companion}>
+                    {mine && pet.is_public && pet.is_primary && <span role="img" aria-label={current.petLibrary.companion} title={current.petLibrary.companion}>
                         <Icon icon="pixelarticons:gamepad" aria-hidden="true" />
                     </span>}
                     {!mine && <bdi>{pet.creator ? '@' + pet.creator : current.figurePrint.unknownPublisher}</bdi>}
                 </div>
-                {pet.is_mine ? <span className="vp-heart"><Icon icon="pixelarticons:heart" aria-hidden="true" />{pet.likes}</span>
-                    : <LikeButton pet={pet} current={current} busy={busy} onClick={() => like(pet)} />}
+                {pet.is_public && (pet.is_mine ? <span className="vp-heart"><Icon icon="pixelarticons:heart" aria-hidden="true" />{pet.likes}</span>
+                    : <LikeButton pet={pet} current={current} busy={busy} onClick={() => like(pet)} />)}
             </div>
             {mine && <div className="vp-manage">
                 <Link className="vp-btn" to={speciesPath(pet.species) + '?edit=' + pet.id}>

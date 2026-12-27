@@ -115,11 +115,11 @@ VITE_UMAMI_SCRIPT_URL=https://cloud.umami.is/script.js
 
 ### Voxel Pet Workshop
 
-Open [Discover pets](http://localhost:5173/pet/discover) to search public designs by pet or creator, filter by species and sort by publication or likes. Select a card to inspect the animated pet and copy its public link. Signed-in viewers can like other creators' pets.
+Open [Discover pets](http://localhost:5173/pet/discover) to browse other creators' public designs, filter by species and sort by publication or likes. Select a pet to inspect its animation, license and source. **Remix** opens a licensed design in the workshop. Saving a remix creates a new pet linked to the original and retains its usage restrictions.
 
-Each account can save up to **30 pets** across cats and dogs. **Save to my pets** makes the pet's name, your public display name and the design settings visible in discovery immediately. Copies are public and use another slot. Edits update the same design. The original photo and unsaved workshop drafts stay on your device. In [My pets](http://localhost:5173/pet/mine), you can edit, rename, share or delete a saved pet. Deletion frees a slot.
+Each account can save up to **30 pets** across cats and dogs. Free accounts save public pets after confirming the sharing license. Pro members can also save privately, and new Pro designs default to private. Copies use a separate slot and preserve the original. In [My pets](http://localhost:5173/pet/mine), you can edit, rename, publish, make private or delete a pet. Publishing requires confirmation of CC BY-NC 4.0 sharing and makes the pet's name, your display name and the design settings public. Making a pet private removes it from discovery and clears its Space companion selection. Previously granted licenses remain valid. If Pro expires, existing private pets stay private. You can view, publish or delete them. Saving further changes privately requires an active Pro membership.
 
-In **Manage**, check **Follow me in Space** to bring one pet along. Selecting another replaces the previous choice. Only you see the companion in the game. Return to the game window to refresh it. Use **Explore Space together** for the default world or pick a world on the Space introduction page. During online maintenance the action passes the current appearance to the offline client in the same tab. The short-lived transfer excludes account credentials and is removed on receipt.
+For a public pet, open **Manage** and check **Follow me in Space**. The [profile page](http://localhost:5173/profile) shows your selected companion. Selecting another replaces the previous choice. Only you see the companion in the game. Return to the game window to refresh it. Use **Explore Space together** for the default world or pick a world on the Space introduction page. During online maintenance the action passes the current appearance to the offline client in the same tab. The short-lived transfer excludes account credentials and is removed on receipt.
 
 Run `node scripts/export-space-pet.mjs` to regenerate the sibling Space client's lazy module after changing pet meshes or animation. The script also accepts an output directory. It excludes the editor and uses the host's Three.js. Run `node scripts/render-pet-cover.mjs` with Chrome to reproduce the static homepage meadow from the two workshop models.
 
@@ -158,8 +158,22 @@ its paw once, then moves its head against the paw while the camera stays still.
 Each species has its own 60-step undo history and local save. Changing species
 retains the editing session. Reloading restores the design. The first visit
 can read standalone saves on the same origin. Signed-in users can save editable
-designs to **My Pets**. These designs are public. Expressions and camera
+designs to **My Pets** and choose when to publish. Expressions and camera
 settings stay in the preview.
+
+In development, **Pets → Generate** opens [Photo to Pet](http://localhost:5173/pet/generate).
+Upload a photo of one cat or dog, preview the result, then save or open it in
+the workshop. The last 12 successful generations are visible only to their
+creator and can be reopened without another charge. **Pets → Edit** opens
+the manual workshop, where you can switch species and still use **From Photo**
+beside **Randomize**. The browser sends a reduced image without camera metadata
+when you confirm generation. Each request costs 5 credits for one editable
+design. Reopening a pending result resumes the same request. A failed job
+refunds the charge. Publishing a design never publishes its source photo.
+This tool appears when creating a pet. Choose a photo you have permission to
+use. The license for a photo design depends on your plan when you submit the
+job. New manual designs default to original works. Edits preserve the existing
+license, and remixes inherit the rights available to the person making the copy.
 
 Use **Randomize** to try a new design. The preview reveals the new pet in
 tiles as the camera turns. With reduced motion enabled, it switches instantly.

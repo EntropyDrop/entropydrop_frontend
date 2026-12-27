@@ -34,6 +34,38 @@ export default {
         storageFailed: "이 기기에 변경 사항을 저장하지 못했습니다. 공방을 나가면 변경 사항이 사라질 수 있습니다.",
         saveFailed: "저장에 실패했습니다. 다시 시도하세요.",
     },
+    fromPhoto: {
+        heading: "사진으로 펫 만들기",
+        intro: "고양이나 강아지 사진으로 자유롭게 편집할 수 있는 3D 픽셀 펫을 만들어 보세요.",
+        example: "생성 예시",
+        changeView: "각도 변경",
+        original: "원본 사진",
+        pixelPet: "픽셀 펫",
+        breeds: { shiba: "검은 시바견", ragdoll: "랙돌", aussie: "오시" },
+        views: { front: "정면으로 앉은 모습", angled: "비스듬히 앉은 모습", stand: "서 있는 모습" },
+        result: "내 펫",
+        edit: "공방에서 열기",
+        recent: "최근 생성한 펫",
+        empty: "생성한 펫이 여기에 표시됩니다.",
+        another: "다른 사진 선택",
+        manual: "직접 만들기",
+        drop: "여기에 사진을 끌어다 놓으세요",
+        title: "사진으로 만들기",
+        resume: "결과 보기",
+        login: "사진으로 반려동물을 만들려면 로그인하세요.",
+        help: "사용 권한이 있는 사진 중 고양이나 강아지 한 마리만 선명하게 나온 사진을 선택하세요. 축소된 사진을 전송해 분석하며 작품만 공개할 수 있습니다.",
+        generate: "한 마리 생성 · 5 크레딧",
+        waiting: "대기 중…",
+        ahead: "앞에 {count}개 작업 대기 중",
+        working: "털 색상과 얼굴, 귀를 맞추는 중…",
+        pending: "창을 닫아도 결과 보기에서 추가 비용 없이 불러올 수 있습니다.",
+        insufficient: "5 크레딧이 필요합니다.",
+        unavailable: "서비스를 사용할 수 없습니다. 크레딧은 차감되지 않았습니다.",
+        busy: "대기열이 가득 찼습니다. 작업이 끝날 때까지 기다려 주세요.",
+        notPet: "고양이나 강아지 한 마리를 인식하지 못해 5 크레딧을 돌려드렸습니다.",
+        refunded: "생성에 실패해 5 크레딧을 돌려드렸습니다.",
+        applied: "생성 완료. 편집하거나 실행을 취소할 수 있습니다.",
+    },
     photo: {
         title: "사진에서 털색 추출",
         help: "강아지 정면 사진에서 두 눈과 코끝을 차례로 표시하세요. 사진은 기기에서만 처리하며 체형, 눈 색, 액세서리, 직접 칠한 픽셀은 유지됩니다.",
@@ -120,6 +152,7 @@ export default {
         },
     },
     inspector: {
+        applyRagdoll: '랙돌 외형 적용',
         title: '외형 설정',
         tabsLabel: '설정 분류',
         tabs: {
@@ -341,6 +374,7 @@ export default {
     },
     cat: {
         groups: {
+            face: '얼굴형',
             head: '머리 너비',
             cheeks: '볼살',
             muzzle: '주둥이',
@@ -357,6 +391,10 @@ export default {
             accessoryColor: '액세서리 색',
         },
         options: {
+            face: {
+                classic: '클래식',
+                ragdoll: '랙돌',
+            },
             head: {
                 narrow: '좁게',
                 standard: '기본',

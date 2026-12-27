@@ -34,6 +34,38 @@ export default {
         storageFailed: "No se pudieron guardar los cambios en este dispositivo. Podrías perderlos al salir.",
         saveFailed: "No se pudo guardar el diseño. Inténtalo de nuevo.",
     },
+    fromPhoto: {
+        heading: "De foto a mascota",
+        intro: "Convierte una foto de tu gato o perro en una mascota de píxeles en 3D que puedes editar.",
+        example: "Ejemplos",
+        changeView: "Cambiar vista",
+        original: "Foto",
+        pixelPet: "Mascota píxel",
+        breeds: { shiba: "Shiba negro", ragdoll: "Ragdoll", aussie: "Pastor australiano" },
+        views: { front: "Sentado de frente", angled: "Sentado de tres cuartos", stand: "De pie" },
+        result: "Tu mascota",
+        edit: "Abrir en el taller",
+        recent: "Creaciones recientes",
+        empty: "Aquí aparecerán las mascotas que generes.",
+        another: "Elegir otra foto",
+        manual: "Crear a mano",
+        drop: "Suelta una foto aquí",
+        title: "Desde foto",
+        resume: "Ver resultado",
+        login: "Inicia sesión para crear una mascota a partir de una foto.",
+        help: "Elige una foto nítida de un solo gato o perro que tengas permiso para usar. Se enviará una copia reducida para analizarla. Solo se puede publicar el modelo.",
+        generate: "Crear 1 mascota · 5 créditos",
+        waiting: "En cola…",
+        ahead: "{count} tareas por delante",
+        working: "Ajustando pelaje, cara y orejas…",
+        pending: "Puedes cerrar esta ventana y volver a ver el resultado sin coste adicional.",
+        insufficient: "Necesitas 5 créditos.",
+        unavailable: "Servicio no disponible. No se han cobrado créditos.",
+        busy: "Cola llena. Espera a que termine una tarea.",
+        notPet: "No se pudo identificar un solo gato o perro. Se han devuelto 5 créditos.",
+        refunded: "Error al crear. Se han devuelto 5 créditos.",
+        applied: "Tu mascota está lista. Puedes editarla o deshacer el cambio.",
+    },
     photo: {
         title: "Pelaje de foto",
         help: "Elige una foto frontal del perro. Marca los ojos y después la nariz. La foto se procesa en tu dispositivo. Se conservan el cuerpo, los ojos, los accesorios y los píxeles pintados a mano.",
@@ -120,6 +152,7 @@ export default {
         },
     },
     inspector: {
+        applyRagdoll: 'Usar aspecto de ragdoll',
         title: 'Personalización',
         tabsLabel: 'Categorías de personalización',
         tabs: {
@@ -341,6 +374,7 @@ export default {
     },
     cat: {
         groups: {
+            face: 'Forma de la cara',
             head: 'Ancho de la cabeza',
             cheeks: 'Mejillas',
             muzzle: 'Hocico',
@@ -357,6 +391,10 @@ export default {
             accessoryColor: 'Color del accesorio',
         },
         options: {
+            face: {
+                classic: 'Clásica',
+                ragdoll: 'Ragdoll',
+            },
             head: {
                 narrow: 'Estrecha',
                 standard: 'Normal',

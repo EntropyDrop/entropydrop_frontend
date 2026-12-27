@@ -70,6 +70,7 @@ async function fixture(check, notifications = [], history = [], options = {}) {
             if (name === 'recharts') return new Proxy({}, { get: () => () => null });
             if (name === '@iconify/react') return { Icon: ({ icon }) => React.createElement('span', { 'data-icon': icon }) };
             if (name === 'react-router-dom') return {
+                useLocation: () => window.location,
                 useNavigate: () => navigate,
                 useSearchParams: () => [new URLSearchParams(), () => {}],
                 Link: ({ to, children, ...props }) => React.createElement('a', { href: to, ...props }, children),

@@ -34,6 +34,38 @@ export default {
         storageFailed: "この端末に変更を保存できませんでした。工房を離れると変更が失われる可能性があります。",
         saveFailed: "保存に失敗しました。もう一度お試しください。",
     },
+    fromPhoto: {
+        heading: "写真からペットを作成",
+        intro: "猫や犬の写真から、自由に編集できる3Dドット絵のペットを作れます。",
+        example: "生成例",
+        changeView: "角度を変える",
+        original: "元の写真",
+        pixelPet: "ピクセルペット",
+        breeds: { shiba: "黒柴", ragdoll: "ラグドール", aussie: "オゥシー" },
+        views: { front: "正面から見たおすわり", angled: "斜めから見たおすわり", stand: "立ち姿" },
+        result: "あなたのペット",
+        edit: "工房で開く",
+        recent: "最近作成したペット",
+        empty: "作成したペットがここに表示されます。",
+        another: "別の写真を選ぶ",
+        manual: "自分で作る",
+        drop: "ここに写真をドロップ",
+        title: "写真から作成",
+        resume: "結果を見る",
+        login: "写真からペットを作るにはログインしてください。",
+        help: "猫か犬が1匹だけ写った鮮明な写真で、使用する権利のあるものを選んでください。縮小した画像を送信して解析します。公開されるのはペットの作品だけです。",
+        generate: "1匹を作成 · 5クレジット",
+        waiting: "順番待ち…",
+        ahead: "前に{count}件待機中",
+        working: "毛色や顔、耳の形を合わせています…",
+        pending: "閉じても「結果を見る」から追加料金なしで再開できます。",
+        insufficient: "作成には5クレジット必要です。",
+        unavailable: "現在利用できません。クレジットは消費されていません。",
+        busy: "キューがいっぱいです。処理の完了をお待ちください。",
+        notPet: "猫または犬を1匹だけ検出できませんでした。5クレジットを返却しました。",
+        refunded: "作成に失敗し、5クレジットを返却しました。",
+        applied: "ペットができました。編集や取り消しができます。",
+    },
     photo: {
         title: "写真から毛色を取る",
         help: "犬の正面写真を選び、両目と鼻先を順に指定します。写真は端末内で処理され、体型、目の色、アクセサリー、手塗りの部分は変わりません。",
@@ -120,6 +152,7 @@ export default {
         },
     },
     inspector: {
+        applyRagdoll: 'ラグドールの外見を適用',
         title: 'カスタマイズ',
         tabsLabel: 'パラメータ分類',
         tabs: {
@@ -341,6 +374,7 @@ export default {
     },
     cat: {
         groups: {
+            face: '顔の形',
             head: '頭の幅',
             cheeks: 'ほっぺ',
             muzzle: 'マズル',
@@ -357,6 +391,10 @@ export default {
             accessoryColor: 'アクセサリーの色',
         },
         options: {
+            face: {
+                classic: 'クラシック',
+                ragdoll: 'ラグドール',
+            },
             head: {
                 narrow: '狭め',
                 standard: '標準',

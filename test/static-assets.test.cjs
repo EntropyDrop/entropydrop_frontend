@@ -53,7 +53,7 @@ test('all blog article images are valid and none in public/articles/images/ are 
     assert.deepEqual(orphaned, [], `Unused files in public/articles/images/: ${orphaned.join(', ')}`);
 });
 
-test('all site images in public/images/ are referenced and all /images/ code refs resolve', () => {
+test('all site images in public/images/ are referenced and site and article image URLs resolve', () => {
     const imagesDir = join(publicDir, 'images');
     const sourceFiles = [
         ...walkFiles(join(projectRoot, 'src')),
@@ -62,16 +62,16 @@ test('all site images in public/images/ are referenced and all /images/ code ref
 
     const referenced = new Set();
     const missing = [];
-    const literalPattern = /\/images\/([^"'`\s)?#]+)/g;
+    // Photo to Pet reuses originals from the articles directory.
+    const literalPattern = /\/((?:articles\/)?images)\/([^"'`\s)?#]+)/g;
 
     for (const file of sourceFiles) {
         const content = readFileSync(file, 'utf8');
-        for (const match of content.matchAll(literalPattern)) {
-            const filename = match[1];
+        for (const [url, folder, filename] of content.matchAll(literalPattern)) {
             if (filename.includes('${')) continue;
-            referenced.add(filename);
-            if (!existsSync(join(imagesDir, filename))) {
-                missing.push(`${relative(projectRoot, file)}: /images/${filename}`);
+            if (folder === 'images') referenced.add(filename);
+            if (!existsSync(join(publicDir, folder, filename))) {
+                missing.push(`${relative(projectRoot, file)}: ${url}`);
             }
         }
     }

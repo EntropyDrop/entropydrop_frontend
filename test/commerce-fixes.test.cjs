@@ -385,7 +385,9 @@ test('FE-COM-1 & FE-COM-4: App redirects /figure?postId=... to /figure/discussio
         }],
     });
 
-    const dom = new JSDOM('<div id="root"></div>', { url: 'https://entropydrop.com/figure?postId=abc123' });
+    // RouteReadySignal needs a frame. Without it the route error boundary can
+    // swallow an exception after the URL changes but before the page is usable.
+    const dom = new JSDOM('<div id="root"></div>', { url: 'https://entropydrop.com/figure?postId=abc123', pretendToBeVisual: true });
     const prev = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
     global.window = dom.window;
     global.document = dom.window.document;
@@ -439,6 +441,7 @@ test('FE-COM-1 & FE-COM-4: App redirects /figure?postId=... to /figure/discussio
         await React.act(async () => new Promise(r => setTimeout(r, 20)));
         assert.equal(observed.path, '/figure/discussions');
         assert.equal(observed.search, '?postId=abc123');
+        assert.ok(dom.window.document.querySelector('[data-page="FigurePage"]'));
     } finally {
         await React.act(async () => root.unmount());
         global.window = prev.window;
@@ -448,7 +451,7 @@ test('FE-COM-1 & FE-COM-4: App redirects /figure?postId=... to /figure/discussio
     }
 
     // Also verify trailing-slash /space/intro/ enforces English lock
-    const dom2 = new JSDOM('<div id="root"></div>', { url: 'https://entropydrop.com/space/intro/' });
+    const dom2 = new JSDOM('<div id="root"></div>', { url: 'https://entropydrop.com/space/intro/', pretendToBeVisual: true });
     global.window = dom2.window;
     global.document = dom2.window.document;
     global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -492,6 +495,7 @@ test('FE-COM-1 & FE-COM-4: App redirects /figure?postId=... to /figure/discussio
         await React.act(async () => new Promise(r => setTimeout(r, 20)));
         assert.equal(observed.layoutLang, 'en');
         assert.equal(dom2.window.document.documentElement.lang, 'en');
+        assert.ok(dom2.window.document.querySelector('[data-page="SpacePage"]'));
     } finally {
         await React.act(async () => root2.unmount());
         global.window = prev.window;

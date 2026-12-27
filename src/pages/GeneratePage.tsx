@@ -6,10 +6,11 @@ import { useLatestRequest } from '../hooks/useLatestRequest'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { PageContainer } from '../components/PageContainer';
 import { Footer } from '../components/Footer';
-import { useState, useEffect, useRef, useCallback, useLayoutEffect, useEffectEvent, lazy, Suspense } from 'react'
+import { useState, useEffect, useRef, useCallback, useLayoutEffect, useEffectEvent } from 'react'
 import { Icon } from '@iconify/react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { getGoogleSignInLocale, type LangData } from '../constants/lang'
+import type { LangData } from '../constants/lang'
+import { GenerationSignIn } from './GenerationSignIn'
 import { SEO } from '../components/SEO'
 import { Skin2D } from '../components/utils'
 import { LoadingSpinner } from '../components/LoadingPlaceholder'
@@ -23,7 +24,6 @@ import { formatDate } from '../utils/date'
 import { generationModelLabel, generationModelParams, preferredGenerationModel, resolveGenerationModel, type GenerationModelOption } from '../utils/generationModels'
 
 const MCModal = lazyPreview(() => import('../components/MCModal').then(m => m.MCModal))
-const GoogleSignInButton = lazy(() => import('../components/GoogleSignInButton').then(m => ({ default: m.GoogleSignInButton })))
 
 interface GeneratePageProps {
     current: LangData
@@ -1581,45 +1581,6 @@ export function GeneratePage({ current }: GeneratePageProps) {
 }
 
 function GuestGenerateGate({ current }: { current: LangData }) {
-    const [loggingIn, setLoggingIn] = useState(false)
-    const [loginError, setLoginError] = useState('')
-    const pendingRef = useRef<AbortController | null>(null)
-
-    useEffect(() => () => pendingRef.current?.abort(), [])
-
-    const handleGoogleLogin = async ({ credential }: { credential?: string }) => {
-        if (!credential || loggingIn) return
-        pendingRef.current?.abort()
-        const controller = new AbortController()
-        pendingRef.current = controller
-        setLoggingIn(true)
-        setLoginError('')
-        try {
-            const response = await apiFetch('/api/auth/google', {
-                method: 'POST',
-                signal: controller.signal,
-                skipGlobalError: true,
-                body: JSON.stringify({ token: credential }),
-            })
-            if (!response.ok) throw new Error(current.figurePrint.commissionOrder.loginFailed)
-            const data = await apiResponseJson(response)
-            if (controller.signal.aborted) return
-            if (typeof data?.access_token !== 'string' || !data.access_token) {
-                throw new Error(current.figurePrint.commissionOrder.loginFailed)
-            }
-            localStorage.setItem('token', data.access_token)
-            window.dispatchEvent(new Event('auth-token-updated'))
-        } catch {
-            if (!controller.signal.aborted) {
-                setLoginError(current.figurePrint.commissionOrder.loginFailed)
-            }
-        } finally {
-            if (!controller.signal.aborted) {
-                setLoggingIn(false)
-            }
-        }
-    }
-
     return (
         <PageContainer
             alignItems="items-start"
@@ -1691,26 +1652,7 @@ function GuestGenerateGate({ current }: { current: LangData }) {
                             {current.generate.loginPrompt}
                         </p>
                     </div>
-                    {loggingIn ? (
-                        <p role="status" className="m-0 text-xs text-white/75">
-                            {current.figurePrint.loggingIn}
-                        </p>
-                    ) : (
-                        <Suspense fallback={<p className="m-0 text-xs text-white/60">{current.user.googleSignInLoading}</p>}>
-                            <GoogleSignInButton
-                                onSuccess={handleGoogleLogin}
-                                onError={() => setLoginError(current.figurePrint.commissionOrder.loginFailed)}
-                                locale={getGoogleSignInLocale(current.lang)}
-                                configErrorText={current.user.googleSignInUnavailable}
-                                loadingText={current.user.googleSignInLoading}
-                            />
-                        </Suspense>
-                    )}
-                    {loginError && (
-                        <p role="alert" className="m-0 text-xs text-amber-300">
-                            {loginError}
-                        </p>
-                    )}
+                    <GenerationSignIn current={current} />
                 </div>
 
                 <div className="flex flex-wrap items-center justify-center gap-3">

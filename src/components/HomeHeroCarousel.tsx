@@ -6,6 +6,7 @@ import type { LangData } from '../constants/lang'
 export interface HomeHeroCarouselProps {
     data: LangData['home']['carousels']['hero']
     fontClass: string
+    petPhotoAction?: { text: string; link: string }
 }
 
 interface SlideItem {
@@ -23,7 +24,7 @@ interface SlideItem {
 
 const ctaClass = 'inline-flex min-h-9 items-center justify-center gap-1.5 px-2.5 py-1.5 text-center font-bold text-xs md:gap-2 md:px-5 md:py-2.5 md:text-sm border backdrop-blur-md transition-all active:scale-95 no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
 
-export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
+export function HomeHeroCarousel({ data, fontClass, petPhotoAction }: HomeHeroCarouselProps) {
     const navigate = useNavigate()
 
     const slides: SlideItem[] = [
@@ -46,8 +47,8 @@ export function HomeHeroCarousel({ data, fontClass }: HomeHeroCarouselProps) {
             desc: data.pet.desc,
             image: '/images/home_carousel_pet.webp',
             imageAlt: data.pet.imageAlt,
-            ctaText: data.pet.ctaText,
-            ctaLink: '/pet/discover',
+            ctaText: petPhotoAction?.text ?? data.pet.ctaText,
+            ctaLink: petPhotoAction?.link ?? '/pet/discover',
             accentColor: 'amber'
         },
         {

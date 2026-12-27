@@ -1022,9 +1022,9 @@
   }
 }
 
-/* Desktop already has the species switcher in the site's second navigation row. */
+/* Only hide this switcher when desktop navigation provides separate species links. */
 @media (min-width: 64rem) {
-  .pet-workshop .pet-species {
+  .pet-workshop .pet-species.pet-compact-only {
     display: none;
   }
 }

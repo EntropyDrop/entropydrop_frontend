@@ -45,6 +45,7 @@ function compileBundle(mockViewport = false) {
                     export * from './src/pages/pet/petHistory';
                     export * from './src/pages/pet/petStorage';
                     export * from './src/pages/pet/petProject';
+                    export { canRemix, viewerRights, publicCompanion, offlineAppearance } from './src/pages/petLibrary/api';
                     export * from './src/pages/pet/dogCoat';
                     export { default as en } from './src/constants/locales/en';
                     export { presetDog } from '@entropydrop/voxel-pet/dog';
@@ -95,6 +96,19 @@ async function loadHelpers() {
     });
     return { ...module.exports, dom };
 }
+
+test('Pets Edit retains an active cat, dog or remix without copying unrelated route state', async () => {
+    const { petNavTarget, dom } = await loadHelpers();
+    try {
+        for (const pathname of ['/pet/dog', '/pet/cat/']) {
+            const location = { pathname, search: '?remix=example', hash: '#preview' };
+            const link = petNavTarget('/pet/edit', { ...location, state: { transient: true } });
+            assert.deepEqual({ ...link }, location);
+            assert.equal(petNavTarget('/pet/generate', location), '/pet/generate');
+        }
+        assert.equal(petNavTarget('/pet/edit', { pathname: '/pet/generate' }), '/pet/edit');
+    } finally { dom.window.close(); }
+});
 
 test('resolveSpeciesFromLocation maps /pet/dog, /pet/cat, and ?species query fallback accurately', async () => {
     const { resolveSpeciesFromLocation, speciesPath, petRouteKey, dom } = await loadHelpers();
@@ -258,6 +272,75 @@ test('petStorage isolates dog and cat keys, sanitizes invalid values, and preser
     } finally {
         dom.window.close();
     }
+});
+
+test('visitors can remix only licensed public designs and never inherit creator-only rights', async () => {
+    const { canRemix, viewerRights, dom } = await loadHelpers();
+    try {
+        const original = { is_mine: true, is_public: false, license: { code: 'entropydrop-commercial-1.0', public_license: null } };
+        assert.equal(canRemix(original), true);
+        assert.equal(viewerRights(original), original.license.code);
+        const legacy = { ...original, is_mine: false, is_public: true };
+        assert.equal(canRemix(legacy), false);
+        assert.equal(viewerRights(legacy), 'unknown');
+        const published = { ...legacy, license: { ...legacy.license, public_license: 'cc-by-nc-4.0' } };
+        assert.equal(canRemix(published), true);
+        assert.equal(viewerRights(published), 'cc-by-nc-4.0');
+        assert.equal(canRemix({ ...published, is_public: false }), false);
+    } finally { dom.window.close(); }
+});
+
+test('profile and Space require a public companion and the offline transfer excludes identity', async () => {
+    const { publicCompanion, offlineAppearance, dom } = await loadHelpers();
+    try {
+        const pet = { id: 'pet-id', name: 'Snow', schema_version: 1, species: 'cat', config: { preset: 'calico' }, is_public: true };
+        const choice = { owner_id: 'owner', pet };
+        assert.equal(publicCompanion(choice, 'owner'), pet);
+        for (const is_public of [false, undefined, 'true', 1]) {
+            const invalid = { ...choice, pet: { ...pet, is_public } };
+            assert.equal(publicCompanion(invalid, 'owner'), null);
+            assert.throws(() => offlineAppearance(invalid, 'owner', pet.id, 'nonce'), /pet_changed/);
+        }
+        assert.throws(() => offlineAppearance(choice, 'other', pet.id, 'nonce'), /pet_changed/);
+        assert.throws(() => offlineAppearance(choice, 'owner', 'changed', 'nonce'), /pet_changed/);
+        const { expires, ...appearance } = offlineAppearance(choice, 'owner', pet.id, 'nonce');
+        assert.ok(expires > Date.now() && expires <= Date.now() + 120000);
+        assert.deepEqual(appearance, { nonce: 'nonce', is_public: true, species: 'cat', schema_version: 1, config: pet.config });
+    } finally { dom.window.close(); }
+});
+
+test('photo provenance tracks each draft, edits and undo without entering model JSON', async () => {
+    const {
+        createHistoryState, applyHistoryEdit, previewHistoryDraft, undoHistory, redoHistory,
+        presetDog, presetCat, loadSavedDog, loadSavedCat, saveSavedDog, saveSavedCat, photoJob, withPhotoJob, dom,
+    } = await loadHelpers();
+    try {
+        const files = new Map();
+        const save = (k, text) => files.set(k, text);
+        const read = key => files.get(key);
+        const dog = presetDog('corgi');
+        let state = createHistoryState(dog);
+        state = applyHistoryEdit(state, withPhotoJob(dog, 'job-a', 'cc-by-nc-4.0'));
+        assert.equal(state.past.length, 1, 'identical model with a new source is still a new edit');
+        state = previewHistoryDraft(state, 'legScale', 135);
+        state = applyHistoryEdit(state, { ...state.current, ears: 'folded' });
+        assert.equal(photoJob(state.current).id, 'job-a');
+        saveSavedDog(state.current, save);
+        saveSavedCat(withPhotoJob(presetCat('calico'), 'job-b', 'entropydrop-commercial-1.0'), save);
+        const restored = loadSavedDog(read);
+        assert.equal(photoJob(restored).code, 'cc-by-nc-4.0');
+        assert.equal(photoJob(restored).id, 'job-a');
+        assert.equal(photoJob(loadSavedCat(read)).id, 'job-b');
+        assert.deepEqual(JSON.parse(JSON.stringify(restored)), { ...dog, legScale: 135, ears: 'folded' });
+        state = applyHistoryEdit(state, presetDog('shiba'));
+        assert.equal(photoJob(state.current), undefined);
+        state = undoHistory(state);
+        assert.equal(photoJob(state.current).id, 'job-a');
+        state = redoHistory(state);
+        saveSavedDog(state.current, save);
+        assert.equal(photoJob(loadSavedDog(read)), undefined);
+        assert.equal(photoJob(loadSavedCat(read)).id, 'job-b');
+    } finally { dom.window.close(); }
 });
 
 test('same-origin standalone saves are read-only fallbacks and malformed storage is safe', async () => {
@@ -701,5 +784,49 @@ test('Pet workshop keeps CSS strictly scoped and never imports standalone voxel_
     for (const page of ['HomePage.tsx', 'DiscoveryPage.tsx', 'FigurePage.tsx']) {
         const pageSource = readFileSync(path.join(projectRoot, 'src/pages', page), 'utf8');
         assert.doesNotMatch(pageSource, /voxel-pet|PetPage/, `${page} must not import PetPage or voxel-pet`);
+    }
+});
+
+test('Photo to Pet opens on the Ragdoll and every breed has three local views without WebGL', async () => {
+    const { en, dom } = await loadHelpers();
+    const { outputFiles } = await build({
+        entryPoints: [path.join(projectRoot, 'src/pages/petLibrary/PhotoExamples.tsx')],
+        bundle: true, write: false, format: 'cjs', jsx: 'automatic', packages: 'external',
+    });
+    const mod = { exports: {} };
+    vm.runInNewContext(outputFiles[0].text, {
+        module: mod, exports: mod.exports,
+        require: id => id === '@iconify/react' ? { Icon: () => null } : require(id),
+    });
+    const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
+    global.window = dom.window;
+    global.document = dom.window.document;
+    global.IS_REACT_ACT_ENVIRONMENT = true;
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    try {
+        await React.act(() => root.render(React.createElement(mod.exports.PhotoExamples, { current: en })));
+        assert.equal(host.querySelector('.pg-pair').dataset.breed, 'ragdoll');
+        assert.equal(host.querySelector('.pg-pair img').getAttribute('src'), '/articles/images/cat_original.webp');
+        for (const button of host.querySelectorAll('.pg-breeds button')) {
+            await React.act(() => button.click());
+            assert.equal(button.getAttribute('aria-pressed'), 'true');
+            const photo = host.querySelector('.pg-pair img').getAttribute('src');
+            assert.equal(photo, button.querySelector('img').getAttribute('src'));
+            assert.ok(readFileSync(path.join(projectRoot, 'public', photo)).length > 0);
+            const breed = host.querySelector('.pg-pair').dataset.breed;
+            for (const view of ['front', 'angled', 'stand']) {
+                const url = host.querySelector('.pg-model img').getAttribute('src');
+                assert.equal(url, `/images/pet-examples/${breed}-${view}.webp`);
+                assert.equal(readFileSync(path.join(projectRoot, 'public', url)).toString('ascii', 8, 12), 'WEBP');
+                await React.act(() => host.querySelector('.pg-turn').click());
+            }
+        }
+    } finally {
+        await React.act(() => root.unmount());
+        global.window = previous.window;
+        global.document = previous.document;
+        global.IS_REACT_ACT_ENVIRONMENT = previous.act;
+        dom.window.close();
     }
 });

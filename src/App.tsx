@@ -37,6 +37,7 @@ const SpaceLoginPage = lazy(() => import('./pages/SpaceLoginPage').then(m => ({ 
 const SpacePage = lazy(() => import('./pages/SpacePage').then(m => ({ default: m.SpacePage })))
 const PetPage = lazy(() => import('./pages/PetPage').then(m => ({ default: m.PetPage })))
 const PetLibraryPage = lazy(() => import('./pages/PetLibraryPage'))
+const PetGeneratePage = import.meta.env.DEV ? lazy(() => import('./pages/PetGeneratePage')) : null
 const TerrainLabPage = import.meta.env.DEV
   ? lazy(() => import('./pages/TerrainLabPage').then(m => ({ default: m.TerrainLabPage })))
   : () => null
@@ -74,7 +75,7 @@ function FigureRedirect() {
 
 function PetRedirect() {
   const location = useLocation()
-  const basePath = new URLSearchParams(location.search).has('species')
+  const basePath = /^\/pet\/edit\/*$/i.test(location.pathname) || new URLSearchParams(location.search).has('species')
     ? speciesPath(resolveSpeciesFromLocation(location.pathname, location.search)) : '/pet/discover'
   return <Navigate to={`${basePath}${location.search}${location.hash}`} replace />
 }
@@ -182,6 +183,8 @@ function AppContent({ currentLangData: preferredLangData, lang, setLang, isAuto,
         <Route path="/pet" element={<PetRedirect />} />
         <Route path="/pet/discover" element={<PetLibraryPage current={currentLangData} />} />
         <Route path="/pet/mine" element={<PetLibraryPage current={currentLangData} mine />} />
+        {PetGeneratePage && <Route path="/pet/generate" element={<PetGeneratePage current={currentLangData} />} />}
+        <Route path="/pet/edit" element={<PetRedirect />} />
         <Route path="/pet/dog" element={<PetPage current={currentLangData} />} />
         <Route path="/pet/cat" element={<PetPage current={currentLangData} />} />
         <Route path="/pet/*" element={<PetRedirect />} />

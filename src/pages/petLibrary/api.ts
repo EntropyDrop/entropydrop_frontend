@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { LangData } from '../../constants/lang'
+import type { SkinLicense } from '../../types/log'
 import { apiFetch, apiResponseJson } from '../../utils/api'
 import type { PetSpecies } from '../../utils/petRoute'
 import type { PetConfigUnion } from '../pet/PetViewportStage'
@@ -12,12 +13,43 @@ export interface CloudPet {
     config: PetConfigUnion
     revision: number
     is_mine: boolean
+    is_public: boolean
     is_primary: boolean
+    source_type: 'image-to-pet' | 'human-edited'
+    parent_id: string | null
+    license: SkinLicense
     creator: string | null
     likes: number
     liked: boolean
     updated_at: string
     published_at: string | null
+}
+
+export function canRemix(pet: CloudPet) {
+    return pet.is_mine || (pet.is_public && pet.license.public_license === 'cc-by-nc-4.0')
+}
+
+// The creator's commercial license never transfers to a visitor.
+export function viewerRights(pet: CloudPet) {
+    return pet.is_mine ? pet.license.code : pet.license.public_license ?? 'unknown'
+}
+
+type Selected = Pick<CloudPet, 'schema_version' | 'species' | 'config' | 'id' | 'name' | 'is_public'>
+export type CompanionChoice = { owner_id: string, pet: Selected | null }
+
+export function publicCompanion(choice: CompanionChoice | undefined, session: string | null) {
+    if (!session || choice?.pet?.is_public !== true || choice.owner_id !== session) return null
+    return choice.pet
+}
+
+// Use only the freshly checked appearance. Never hand off names, IDs or credentials.
+export function offlineAppearance(choice: CompanionChoice, session: string | null, id: string, nonce: string) {
+    const pet = publicCompanion(choice, session)
+    if (!pet || pet.id !== id) throw new Error('pet_changed')
+    return {
+        nonce, expires: Date.now() + 120000, species: pet.species, is_public: pet.is_public,
+        schema_version: pet.schema_version, config: pet.config,
+    }
 }
 
 export interface PetList {
@@ -40,6 +72,10 @@ export function explain(error: unknown, current: LangData) {
         case 'pet_limit': return text.quota
         case 'pet_changed': return text.conflict
         case 'pet_unavailable': return text.unavailable
+        case 'private_pet': return text.publicNotice
+        case 'pet_private_pro_required': return current.edit.privateProRequired
+        case 'pet_remix_forbidden': return current.skinLicense.publicUnknown
+        case 'invalid_photo_job': return text.photoUnavailable
         case 'login_required': return text.login
         case 'invalid_pet': return current.pet.files.invalid
         default: return current.common.requestFailed

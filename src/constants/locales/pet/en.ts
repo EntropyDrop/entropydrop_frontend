@@ -34,6 +34,38 @@ export default {
         storageFailed: "Couldn’t save your changes on this device. You may lose them if you leave.",
         saveFailed: "Could not download the design. Please try again.",
     },
+    fromPhoto: {
+        heading: "Photo to Pet",
+        intro: "Turn a photo of your cat or dog into an editable 3D pixel pet.",
+        example: "Examples",
+        changeView: "Change view",
+        original: "Photo",
+        pixelPet: "Pixel pet",
+        breeds: { shiba: "Black Shiba", ragdoll: "Ragdoll", aussie: "Aussie" },
+        views: { front: "Sitting, front view", angled: "Sitting, angled view", stand: "Standing" },
+        result: "Your pet",
+        edit: "Open in workshop",
+        recent: "Recent generations",
+        empty: "Pets you generate will appear here.",
+        another: "Choose another photo",
+        manual: "Create by hand",
+        drop: "Drop a photo here",
+        title: "From Photo",
+        resume: "View result",
+        login: "Sign in to create a pet from a photo.",
+        help: "Choose a clear photo of one cat or dog that you have permission to use. We send a smaller copy for processing. Only your editable design can be published.",
+        generate: "Generate 1 pet · 5 credits",
+        waiting: "Waiting for a worker…",
+        ahead: "{count} jobs ahead",
+        working: "Matching coat, face and ears…",
+        pending: "You can close this window. Reopen it to load your result at no extra cost.",
+        insufficient: "You need 5 credits to generate a pet.",
+        unavailable: "The photo service is offline. No credits were charged.",
+        busy: "Your queue is full. Wait for a job to finish.",
+        notPet: "We couldn’t identify a single cat or dog. Your 5 credits were refunded.",
+        refunded: "Generation failed. Your 5 credits were refunded.",
+        applied: "Your pet is ready to edit. Undo to restore your previous design.",
+    },
     photo: {
         title: "Photo coat",
         help: "Choose a front-facing dog photo. Mark both eyes, then the nose. The photo stays on this device. Your dog keeps its shape, eyes, accessories and hand-painted pixels.",
@@ -120,6 +152,7 @@ export default {
         },
     },
     inspector: {
+        applyRagdoll: 'Apply Ragdoll look',
         title: 'Customization',
         tabsLabel: 'Customization categories',
         tabs: {
@@ -341,6 +374,7 @@ export default {
     },
     cat: {
         groups: {
+            face: 'Face Shape',
             head: 'Head Width',
             cheeks: 'Cheeks',
             muzzle: 'Muzzle',
@@ -357,6 +391,10 @@ export default {
             accessoryColor: 'Accessory Color',
         },
         options: {
+            face: {
+                classic: 'Classic',
+                ragdoll: 'Ragdoll',
+            },
             head: {
                 narrow: 'Narrow',
                 standard: 'Standard',

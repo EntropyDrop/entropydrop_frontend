@@ -63,3 +63,16 @@
 .vp-editing a { color: #b4e99c; }
 .vp-editing bdi { font-weight: bold; overflow-wrap: anywhere; }
 .pet-workshop .pet-header .pet-cloud { margin-inline-start: auto; color: #bef3a7; border-color: #59834c; }
+.pet-dialog .vp-license { margin-top: .85rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.pet-dialog .vp-license > * + * { margin-top: .8rem; }
+.pet-dialog .vp-license :is(label,p,summary) { font-size: .82rem; line-height: 1.5; }
+.pet-dialog .vp-license p { margin-block-end: 0; }
+.pet-dialog .vp-pro-note { color: #f5cc7b; font-size: .78rem; }
+.pet-dialog .vp-license > div p { margin: 0; }
+.pet-dialog .vp-license summary { color: #bfc6bf; cursor: pointer; }
+.pet-dialog .vp-license label:has(input[type=checkbox]) {
+  display: flex; gap: .65rem; align-items: flex-start; cursor: pointer;
+}
+.pet-dialog .vp-license input[type=checkbox] {
+  width: 1rem; height: 1rem; min-block-size: 0; margin-top: .15rem; padding: 0; flex: none;
+}

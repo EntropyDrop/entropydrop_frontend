@@ -7,7 +7,8 @@ import { useSkinAvatar } from '../hooks/useSkinAvatar'
 import { Icon } from '@iconify/react'
 import { useState, useRef, useId, useEffect, lazy, Suspense, useTransition } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { petNavTarget } from '../utils/petRoute'
 import { getGoogleSignInLocale, getIntlLocale, type LangData, type LangKey } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
 import { revokeAuthSession } from '../utils/authClient'
@@ -82,6 +83,7 @@ export function UserMenu({ current }: UserMenuProps) {
     const notifTrigger = useRef<HTMLButtonElement>(null)
     const notifId = useId()
     const navigate = useNavigate()
+    const location = useLocation()
 
     const [isNotifOpen, setIsNotifOpen] = useState(false)
     const [notifications, setNotifications] = useState<NotificationInfo[]>([])
@@ -530,7 +532,7 @@ export function UserMenu({ current }: UserMenuProps) {
                             <div key={label} className="border-t border-white/10">
                                 <span className="text-white/70 text-[10px] uppercase px-4 py-1 block">{label}</span>
                                 {items.map(item => (
-                                    <Link key={item.key} to={item.path} onClick={() => setIsOpen(false)}
+                                    <Link key={item.key} to={petNavTarget(item.path, location)} onClick={() => setIsOpen(false)}
                                         className="py-2 pl-6 pr-4 text-white/90 hover:bg-white/10 no-underline text-xs flex items-center gap-3">
                                         <Icon icon={item.icon} className="text-sm shrink-0" /> {current.nav[item.key]}
                                     </Link>

@@ -2,6 +2,7 @@ import { Icon } from '@iconify/react'
 import { useState, useEffect, type ReactNode } from 'react'
 
 import { Link, useLocation } from 'react-router-dom'
+import { petNavTarget } from '../utils/petRoute'
 import { UserMenu } from './UserMenu'
 import { ErrorModal } from './ErrorModal'
 import { ProfileSetup } from './ProfileSetup'
@@ -150,8 +151,9 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
                             {/* Second-Level Sub-Navigation */}
                             <div className="relative z-[9999] hidden lg:flex gap-5 sm:gap-7 shrink-0 pointer-events-auto items-center h-8">
                                 {activeSubNavItems.map((item) => {
+                                    const target = petNavTarget(item.path, location)
                                     const isActive = isPetSection
-                                        ? normalizedPath.toLowerCase() === item.path
+                                        ? typeof target !== 'string' || normalizedPath.toLowerCase() === item.path
                                         : item.path === '/skin/'
                                         ? (location.pathname === '/skin/' || location.pathname === '/skin')
                                         : (location.pathname === item.path || location.pathname.startsWith(item.path + '/'))
@@ -159,7 +161,7 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
                                     return (
                                         <Link
                                             key={item.key}
-                                            to={item.path}
+                                            to={target}
                                             aria-current={isActive ? 'page' : undefined}
                                             className={`group flex items-center gap-2 text-white transition-all no-underline transform hover:scale-105 active:scale-95 ${isActive ? 'opacity-100' : 'opacity-65 hover:opacity-100'
                                                 }`}

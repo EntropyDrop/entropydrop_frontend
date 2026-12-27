@@ -61,6 +61,11 @@
 .vp-thumb span { font-size: .8rem; }
 .vp-species { position: absolute; inset: .5rem auto auto .5rem; font-size: .72rem; gap: .25rem; background: #19211fd9; padding: .25rem .45rem; }
 .vp-species svg { font-size: .95rem; }
+.vp-visibility {
+  position: absolute; inset: .5rem .5rem auto auto; display: flex; align-items: center;
+  gap: .3rem; font-size: .72rem; color: #d4fac3; background: #172d17ed; padding: .25rem .45rem;
+}
+.vp-visibility.vp-private { color: #ffedcb; background: #362d22ed; }
 .vp-meta { padding: .75rem .9rem; gap: .25rem; }
 .vp-meta > div { min-width: 0; }
 .vp-meta bdi { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: bold; }
@@ -85,6 +90,9 @@ button.vp-heart:hover, .vp-heart[aria-pressed=true] { color: #ff9e98; }
 .pet-dialog .vp-motion { display: flex; align-items: center; gap: .7rem; margin-top: .85rem; }
 .pet-dialog .vp-motion select { flex: 1; }
 .vp-byline { font-size: .875rem; color: #ccd2c9; overflow-wrap: anywhere; padding-block: .75rem; border-bottom: 1px solid #343934; }
+.vp-origin { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; margin-top: .8rem; color: #e0e5dc; font-size: .82rem; }
+.vp-origin a { color: #b4e99c; }
+.pet-dialog .vp-private-note { font-size: .8rem; margin-bottom: 0; }
 .vp-share { width: 100%; margin-block-start: .7rem; }
 .vp-pager { justify-content: center; font-variant-numeric: tabular-nums; gap: 1rem; }
 .vp-notice { font-size: .9rem; background: #243620; color: #c0eeac; padding: .75rem 1rem; }
@@ -105,6 +113,7 @@ button.vp-heart:hover, .vp-heart[aria-pressed=true] { color: #ff9e98; }
   .vp-tools .vp-btn, .vp-filters :is(button,select) { padding-inline: .6rem; font-size: .8rem; }
 }
 @container pets (width < 32rem) {
+  .vp-visibility { inset: .25rem .25rem auto auto; font-size: .68rem; gap: .2rem; padding: .2rem .3rem; }
   .vp-species { font-size: 0; gap: 0; padding: .24rem; inset: .25rem auto auto .25rem; }
   .vp-thumb { aspect-ratio: 1.22; }
   .vp-thumb img { transform: scale(1.13); }

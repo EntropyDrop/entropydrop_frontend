@@ -34,6 +34,38 @@ export default {
         storageFailed: "未能在此设备上保存更改。离开工坊后，更改可能会丢失。",
         saveFailed: "存档下载失败，请重试。",
     },
+    fromPhoto: {
+        heading: "照片生成宠物",
+        intro: "用猫咪或狗狗的照片，生成一只可以编辑的 3D 像素宠物。",
+        example: "生成示例",
+        changeView: "换个角度",
+        original: "原图",
+        pixelPet: "像素宠物",
+        breeds: { shiba: "黑柴", ragdoll: "布偶猫", aussie: "澳牧" },
+        views: { front: "正面坐姿", angled: "侧前方坐姿", stand: "站姿" },
+        result: "你的宠物",
+        edit: "在工坊中打开",
+        recent: "最近生成",
+        empty: "你生成的宠物会出现在这里。",
+        another: "换一张照片",
+        manual: "手动创建",
+        drop: "将照片拖到这里",
+        title: "从照片生成",
+        resume: "查看生成结果",
+        login: "登录后即可用照片生成宠物。",
+        help: "请选择你有权使用的清晰照片，画面中只保留一只猫或狗。系统会上传缩小后的图片进行识别，发布时只展示宠物作品。",
+        generate: "生成 1 只宠物 · 5 积分",
+        waiting: "正在排队…",
+        ahead: "前面还有 {count} 个任务",
+        working: "正在匹配毛色、脸型和耳朵…",
+        pending: "可以关闭窗口，稍后点「查看生成结果」继续，不会重复扣费。",
+        insufficient: "积分不足，生成一次需要 5 积分。",
+        unavailable: "照片识别服务暂不可用，未扣积分。",
+        busy: "队列已满，请等当前任务完成。",
+        notPet: "没能识别出单只猫或狗，已退回 5 积分。",
+        refunded: "生成失败，已退回 5 积分。",
+        applied: "宠物已生成，可以继续编辑，也可以撤销。",
+    },
     photo: {
         title: "照片取色",
         help: "选一张狗狗正面照，依次点两只眼睛和鼻尖。只在本机取毛色，保留体型、眼色、配饰和手涂像素。",
@@ -120,6 +152,7 @@ export default {
         },
     },
     inspector: {
+        applyRagdoll: '套用布偶猫造型',
         title: '造型参数',
         tabsLabel: '参数分类',
         tabs: {
@@ -341,6 +374,7 @@ export default {
     },
     cat: {
         groups: {
+            face: '脸型',
             head: '头宽',
             cheeks: '脸颊',
             muzzle: '口鼻',
@@ -357,6 +391,10 @@ export default {
             accessoryColor: '配饰颜色',
         },
         options: {
+            face: {
+                classic: '经典',
+                ragdoll: '布偶',
+            },
             head: {
                 narrow: '偏窄',
                 standard: '标准',

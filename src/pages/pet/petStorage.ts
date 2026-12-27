@@ -2,6 +2,7 @@ import { presetDog, readDogJSON, type DogConfig } from '@entropydrop/voxel-pet/d
 import { presetCat, readCatJSON, type CatConfig } from '@entropydrop/voxel-pet/cat'
 import { readLocal, savePreference } from '../../utils/browserStorage'
 import type { PetSpecies } from '../../utils/petRoute'
+import { photoJob, withPhotoJob } from './petHistory'
 
 export const PET_STORAGE_KEYS: Readonly<Record<PetSpecies, string>> = {
     dog: 'voxelPet.dog.v1',
@@ -19,7 +20,10 @@ export function loadPetFromStorage<T extends { preset: string }>(
         const raw = read(key)
         const pet = raw ? parseJson(raw) : null
         // A single-item array can pass a property lookup through string coercion.
-        if (pet && typeof pet.preset === 'string') return pet
+        if (raw && pet && typeof pet.preset === 'string') {
+            const job = JSON.parse(raw)?._photoJob
+            return typeof job?.id === 'string' && job.id ? withPhotoJob(pet, job.id, job.code) : pet
+        }
     } catch {
         // Storage or a previous save format may be unavailable.
     }
@@ -32,7 +36,9 @@ export function savePetToStorage<T>(
     save: WritePet = savePreference,
 ): boolean {
     try {
-        return save(key, JSON.stringify(value)) !== false
+        // Store the job and this exact draft atomically, retaining the v1 config format.
+        const job = value && typeof value === 'object' ? photoJob(value) : undefined
+        return save(key, JSON.stringify(job ? { ...value, _photoJob: job } : value)) !== false
     } catch {
         return false
     }

@@ -10,8 +10,13 @@ export const TOP_NAV_ITEMS = [
 
 export const PET_NAV_ITEMS = [
     { key: 'discover', icon: 'pixelarticons:image-new', path: '/pet/discover' },
-    { key: 'petDog', icon: 'pixelarticons:pet-dog', path: '/pet/dog' },
-    { key: 'petCat', icon: 'pixelarticons:pet-cat', path: '/pet/cat' },
+    ...(import.meta.env?.DEV ? [
+        { key: 'generate', icon: 'pixelarticons:camera', path: '/pet/generate' },
+        { key: 'edit', icon: 'pixelarticons:edit', path: '/pet/edit' },
+    ] as const : [
+        { key: 'petDog', icon: 'pixelarticons:pet-dog', path: '/pet/dog' },
+        { key: 'petCat', icon: 'pixelarticons:pet-cat', path: '/pet/cat' },
+    ] as const),
     { key: 'myPets', icon: 'pixelarticons:folder', path: '/pet/mine' },
 ] as const
 

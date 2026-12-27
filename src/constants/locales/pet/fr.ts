@@ -34,6 +34,38 @@ export default {
         storageFailed: "Impossible d’enregistrer vos modifications sur cet appareil. Vous risquez de les perdre en quittant l’atelier.",
         saveFailed: "Échec du téléchargement. Réessayez.",
     },
+    fromPhoto: {
+        heading: "Un animal à partir d’une photo",
+        intro: "Transformez une photo de votre chat ou de votre chien en animal pixélisé en 3D que vous pouvez modifier.",
+        example: "Exemples",
+        changeView: "Changer de vue",
+        original: "Photo",
+        pixelPet: "Animal pixel",
+        breeds: { shiba: "Shiba noir", ragdoll: "Ragdoll", aussie: "Berger australien" },
+        views: { front: "Assis de face", angled: "Assis de trois quarts", stand: "Debout" },
+        result: "Votre animal",
+        edit: "Ouvrir dans l’atelier",
+        recent: "Créations récentes",
+        empty: "Les animaux que vous créez apparaîtront ici.",
+        another: "Choisir une autre photo",
+        manual: "Créer à la main",
+        drop: "Déposez une photo ici",
+        title: "Depuis une photo",
+        resume: "Voir le résultat",
+        login: "Connectez-vous pour créer un animal à partir d’une photo.",
+        help: "Choisissez une photo nette d’un seul chat ou chien que vous avez le droit d’utiliser. Une copie réduite sera envoyée pour analyse. Seul le modèle peut être publié.",
+        generate: "Créer 1 animal · 5 crédits",
+        waiting: "En attente…",
+        ahead: "{count} tâches avant la vôtre",
+        working: "Ajustement du pelage, du visage et des oreilles…",
+        pending: "Fermez cette fenêtre et retrouvez votre résultat sans frais supplémentaires.",
+        insufficient: "Il faut 5 crédits.",
+        unavailable: "Service indisponible. Aucun crédit débité.",
+        busy: "File pleine. Attendez la fin d’une tâche.",
+        notPet: "Impossible d’identifier un seul chat ou chien. 5 crédits remboursés.",
+        refunded: "Échec de la création. 5 crédits remboursés.",
+        applied: "Votre animal est prêt. Vous pouvez le modifier ou annuler.",
+    },
     photo: {
         title: "Pelage sur photo",
         help: "Sur une photo du chien de face, marquez les deux yeux puis la truffe. La photo reste sur cet appareil. Le corps, les yeux, les accessoires et les pixels peints à la main sont conservés.",
@@ -120,6 +152,7 @@ export default {
         },
     },
     inspector: {
+        applyRagdoll: 'Appliquer le style ragdoll',
         title: 'Personnalisation',
         tabsLabel: 'Catégories de personnalisation',
         tabs: {
@@ -341,6 +374,7 @@ export default {
     },
     cat: {
         groups: {
+            face: 'Forme du visage',
             head: 'Largeur de la tête',
             cheeks: 'Joues',
             muzzle: 'Museau',
@@ -357,6 +391,10 @@ export default {
             accessoryColor: "Couleur de l'accessoire",
         },
         options: {
+            face: {
+                classic: 'Classique',
+                ragdoll: 'Ragdoll',
+            },
             head: {
                 narrow: 'Étroite',
                 standard: 'Normale',

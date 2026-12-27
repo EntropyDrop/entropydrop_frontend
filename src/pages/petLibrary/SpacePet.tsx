@@ -6,10 +6,7 @@ import {
     SPACE_DEFAULT_ENTRANCE_WORLD, SPACE_LAUNCH_UNDER_MAINTENANCE,
     spaceOfflineWorldLaunchUrl, spaceWorldLaunchUrl, type SpaceEntranceWorld,
 } from '../../utils/spaceWorlds'
-import { explain, petRequest, usePetResource, type CloudPet } from './api'
-
-type Selected = Pick<CloudPet, 'schema_version' | 'species' | 'config' | 'id' | 'name'>
-type Choice = { owner_id: string, pet: Selected | null }
+import { explain, offlineAppearance, petRequest, publicCompanion, usePetResource, type CompanionChoice } from './api'
 
 export function SpacePetLaunch({ current, id, world = SPACE_DEFAULT_ENTRANCE_WORLD, className = 'vp-together' }: {
     current: LangData, id: string, world?: SpaceEntranceWorld, className?: string
@@ -31,16 +28,11 @@ export function SpacePetLaunch({ current, id, world = SPACE_DEFAULT_ENTRANCE_WOR
         setBusy(true)
         setError('')
         try {
-            const { owner_id, pet } = await petRequest<Choice>('/primary', 'GET', undefined, controller.signal)
+            const choice = await petRequest<CompanionChoice>('/primary', 'GET', undefined, controller.signal)
             if (controller.signal.aborted) return
-            if (!pet || pet.id !== id || owner_id !== getAuthSessionKey()) throw new Error('pet_changed')
-            // The offline client consumes a short-lived copy in the same tab. Neither
-            // the URL nor the world save contains the pet, its ID or any credentials.
             const nonce = crypto.randomUUID()
-            sessionStorage.setItem('space.offline.pet.v1', JSON.stringify({
-                nonce, expires: Date.now() + 120000, species: pet.species,
-                schema_version: pet.schema_version, config: pet.config,
-            }))
+            const appearance = offlineAppearance(choice, getAuthSessionKey(), id, nonce)
+            sessionStorage.setItem('space.offline.pet.v1', JSON.stringify(appearance))
             location.assign(spaceOfflineWorldLaunchUrl(world) + '#pet=' + nonce)
         } catch (reason) {
             if (!controller.signal.aborted) setError(explain(reason, current))
@@ -55,12 +47,13 @@ export function SpacePetLaunch({ current, id, world = SPACE_DEFAULT_ENTRANCE_WOR
 }
 
 export function WorldPet({ current, world, session }: { current: LangData, world: SpaceEntranceWorld, session: string }) {
-    const { data } = usePetResource<Choice>('/primary')
-    if (!data?.pet || data.owner_id !== session) return null
+    const { data } = usePetResource<CompanionChoice>('/primary')
+    const pet = publicCompanion(data, session)
+    if (!pet) return null
     return <div className="inline-flex flex-wrap items-center gap-2 text-sm text-white/80">
-        <Icon icon={'pixelarticons:pet-' + data.pet.species} aria-hidden="true" />
-        <bdi className="break-all">{data.pet.name}</bdi>
-        <SpacePetLaunch current={current} id={data.pet.id} world={world}
+        <Icon icon={'pixelarticons:pet-' + pet.species} aria-hidden="true" />
+        <bdi className="break-all">{pet.name}</bdi>
+        <SpacePetLaunch current={current} id={pet.id} world={world}
             className="inline-flex items-center gap-1 min-h-10 cursor-pointer text-[#b4e99c] hover:underline" />
     </div>
 }

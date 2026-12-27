@@ -6,8 +6,10 @@ import { SkinAvatarImage } from '../components/SkinAvatarImage'
 import type { LangData } from '../constants/lang'
 import { useCurrentUser, type CurrentUser } from '../hooks/useCurrentUser'
 import { apiFetch, apiResponseJson } from '../utils/api'
+import { explain, publicCompanion, usePetResource, type CompanionChoice } from './petLibrary/api'
 
 const ProfileSkinPreview = lazy(() => import('../components/ProfileSkinPreview').then(m => ({ default: m.ProfileSkinPreview })))
+const ProfilePetPreview = lazy(() => import('./petLibrary/Preview').then(m => ({ default: m.ProfilePetPreview })))
 
 export function ProfilePage({ current }: { current: LangData }) {
     const { user, setUser, isLoading, profileUnavailable, refresh } = useCurrentUser()
@@ -30,11 +32,29 @@ export function ProfilePage({ current }: { current: LangData }) {
                     <div className="grid min-w-0 gap-4">
                         <GoogleAccountDetails user={user} current={current} />
                         <CharacterSettings key={user.id} user={user} current={current} onReset={setUser} />
+                        <CompanionSettings key={'pet-' + user.id} user={user} current={current} />
                     </div>
                 </div>
             )}
         </PageContainer>
     )
+}
+
+function CompanionSettings({ user, current }: { user: CurrentUser, current: LangData }) {
+    const { data, error } = usePetResource<CompanionChoice>('/primary')
+    const pet = publicCompanion(data, user.id)
+    return <section aria-labelledby="companion-title" className="grid gap-3 border border-white/10 bg-black/25 p-4">
+        <h2 id="companion-title" className="m-0 text-sm text-white">{current.petLibrary.companion}</h2>
+        {pet && <>
+            <Suspense fallback={null}><ProfilePetPreview design={pet} /></Suspense>
+            <bdi className="break-all text-sm">{pet.name}</bdi>
+        </>}
+        <p className="m-0 text-xs leading-relaxed text-white/65">
+            {error ? explain(error, current) : pet ? current.petLibrary.followHint : current.petLibrary.publicNotice}
+        </p>
+        <Link className="text-sm text-emerald-200 underline underline-offset-4 hover:text-white"
+            to={pet ? '/pet/mine?view=' + pet.id : '/pet/mine'}>{pet ? current.petLibrary.manage : current.nav.myPets}</Link>
+    </section>
 }
 
 function CharacterSettings({ user, current, onReset }: { user: CurrentUser; current: LangData; onReset: (user: CurrentUser) => void }) {

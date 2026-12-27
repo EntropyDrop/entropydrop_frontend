@@ -34,6 +34,38 @@ export default {
         storageFailed: "無法在此裝置上儲存變更。離開工坊後，變更可能會遺失。",
         saveFailed: "存檔下載失敗，請重試。",
     },
+    fromPhoto: {
+        heading: "照片生成寵物",
+        intro: "用貓咪或狗狗的照片，生成一隻可以編輯的 3D 像素寵物。",
+        example: "生成範例",
+        changeView: "換個角度",
+        original: "原圖",
+        pixelPet: "像素寵物",
+        breeds: { shiba: "黑柴", ragdoll: "布偶貓", aussie: "澳牧" },
+        views: { front: "正面坐姿", angled: "側前方坐姿", stand: "站姿" },
+        result: "你的寵物",
+        edit: "在工坊中開啟",
+        recent: "最近生成",
+        empty: "你生成的寵物會顯示在這裡。",
+        another: "換一張照片",
+        manual: "手動建立",
+        drop: "將照片拖曳到這裡",
+        title: "從照片生成",
+        resume: "查看生成結果",
+        login: "登入後即可用照片生成寵物。",
+        help: "請選擇你有權使用的清晰照片，畫面中只保留一隻貓或狗。系統會上傳縮小後的圖片進行辨識，發佈時只展示寵物作品。",
+        generate: "生成 1 隻寵物 · 5 積分",
+        waiting: "正在排隊…",
+        ahead: "前面還有 {count} 個任務",
+        working: "正在比對毛色、臉型和耳朵…",
+        pending: "可關閉視窗，稍後按「查看生成結果」繼續，不會重複扣費。",
+        insufficient: "積分不足，生成一次需要 5 積分。",
+        unavailable: "照片辨識服務暫時無法使用，未扣積分。",
+        busy: "佇列已滿，請等目前任務完成。",
+        notPet: "無法辨識出單隻貓或狗，已退回 5 積分。",
+        refunded: "生成失敗，已退回 5 積分。",
+        applied: "寵物已生成，可以繼續編輯或復原。",
+    },
     photo: {
         title: "照片取色",
         help: "選一張狗狗正面照，依序點兩隻眼睛和鼻尖。只在本機取毛色，保留體型、眼色、配飾和手繪像素。",
@@ -120,6 +152,7 @@ export default {
         },
     },
     inspector: {
+        applyRagdoll: '套用布偶貓造型',
         title: '造型參數',
         tabsLabel: '參數分類',
         tabs: {
@@ -341,6 +374,7 @@ export default {
     },
     cat: {
         groups: {
+            face: '臉型',
             head: '頭寬',
             cheeks: '臉頰',
             muzzle: '口鼻',
@@ -357,6 +391,10 @@ export default {
             accessoryColor: '配件顏色',
         },
         options: {
+            face: {
+                classic: '經典',
+                ragdoll: '布偶',
+            },
             head: {
                 narrow: '偏窄',
                 standard: '標準',

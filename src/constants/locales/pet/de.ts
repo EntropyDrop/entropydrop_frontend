@@ -34,6 +34,38 @@ export default {
         storageFailed: "Die Änderungen konnten auf diesem Gerät nicht gespeichert werden. Beim Verlassen der Werkstatt können sie verloren gehen.",
         saveFailed: "Download fehlgeschlagen. Versuche es erneut.",
     },
+    fromPhoto: {
+        heading: "Vom Foto zum Haustier",
+        intro: "Verwandle ein Foto deiner Katze oder deines Hundes in ein 3D-Pixeltier, das du bearbeiten kannst.",
+        example: "Beispiele",
+        changeView: "Ansicht wechseln",
+        original: "Foto",
+        pixelPet: "Pixeltier",
+        breeds: { shiba: "Schwarzer Shiba", ragdoll: "Ragdoll", aussie: "Aussie" },
+        views: { front: "Sitzend von vorn", angled: "Sitzend von schräg vorn", stand: "Stehend" },
+        result: "Dein Tier",
+        edit: "In der Werkstatt öffnen",
+        recent: "Zuletzt erstellt",
+        empty: "Hier erscheinen die Tiere, die du erstellst.",
+        another: "Anderes Foto wählen",
+        manual: "Selbst gestalten",
+        drop: "Foto hier ablegen",
+        title: "Aus Foto",
+        resume: "Ergebnis ansehen",
+        login: "Melde dich an, um ein Tier aus einem Foto zu erstellen.",
+        help: "Wähle ein klares Foto, das du verwenden darfst. Es sollte nur eine Katze oder einen Hund zeigen. Eine verkleinerte Kopie wird analysiert. Nur das Modell kann veröffentlicht werden.",
+        generate: "1 Tier erstellen · 5 Credits",
+        waiting: "In der Warteschlange…",
+        ahead: "Noch {count} Aufträge vor dir",
+        working: "Fell, Gesicht und Ohren werden angepasst…",
+        pending: "Du kannst das Fenster schließen und das Ergebnis später kostenlos laden.",
+        insufficient: "Du brauchst 5 Credits.",
+        unavailable: "Dienst nicht verfügbar. Keine Credits abgezogen.",
+        busy: "Warteschlange voll. Warte auf den Abschluss eines Auftrags.",
+        notPet: "Keine einzelne Katze oder kein einzelner Hund erkannt. 5 Credits zurückerstattet.",
+        refunded: "Erstellung fehlgeschlagen. 5 Credits zurückerstattet.",
+        applied: "Dein Tier ist fertig. Du kannst es bearbeiten oder die Aktion rückgängig machen.",
+    },
     photo: {
         title: "Fell aus Foto",
         help: "Wähle ein Hundefoto von vorn. Markiere beide Augen und dann die Nase. Das Foto bleibt auf diesem Gerät. Körper, Augen, Zubehör und selbst bemalte Pixel bleiben erhalten.",
@@ -120,6 +152,7 @@ export default {
         },
     },
     inspector: {
+        applyRagdoll: 'Ragdoll-Look anwenden',
         title: 'Anpassung',
         tabsLabel: 'Anpassungskategorien',
         tabs: {
@@ -341,6 +374,7 @@ export default {
     },
     cat: {
         groups: {
+            face: 'Gesichtsform',
             head: 'Kopfbreite',
             cheeks: 'Wangen',
             muzzle: 'Schnauze',
@@ -357,6 +391,10 @@ export default {
             accessoryColor: 'Zubehörfarbe',
         },
         options: {
+            face: {
+                classic: 'Klassisch',
+                ragdoll: 'Ragdoll',
+            },
             head: {
                 narrow: 'Schmal',
                 standard: 'Normal',

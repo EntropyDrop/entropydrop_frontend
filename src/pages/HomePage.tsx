@@ -103,6 +103,10 @@ function ScrollReveal({
 export function HomePage({ current }: HomePageProps) {
     const data = current.home
     const workshop = data.carousels.hero.pet
+    // Match the generator route in App.tsx for both homepage placements.
+    const petPhotoAction = import.meta.env.DEV
+        ? { text: current.pet.fromPhoto.title, link: '/pet/generate' }
+        : undefined
     const fontClass = current.fontClass || 'font-pixel-hans'
 
     return (
@@ -160,7 +164,7 @@ export function HomePage({ current }: HomePageProps) {
 
                     {/* Hero Product Carousel */}
                     <ScrollReveal delay={120} y={12} className="w-full mt-2 sm:mt-3">
-                        <HomeHeroCarousel data={data.carousels.hero} fontClass={fontClass} />
+                        <HomeHeroCarousel data={data.carousels.hero} fontClass={fontClass} petPhotoAction={petPhotoAction} />
                     </ScrollReveal>
                 </section>
 
@@ -329,25 +333,33 @@ export function HomePage({ current }: HomePageProps) {
 
                 <HomeSkinWaterfall current={current} />
 
-                <section id="section-pet" aria-labelledby="home-pet-title" className="w-full scroll-mt-20">
-                    <ScrollReveal className="grid overflow-hidden border border-white/15 bg-[#131913]/95 md:grid-cols-2">
-                        <img className="h-full w-full object-cover aspect-video md:aspect-auto" loading="lazy"
+                <section id="section-pet" aria-labelledby="home-pet-title" className="@container w-full scroll-mt-20">
+                    <ScrollReveal className="grid items-center border border-white/15 bg-[#131913]/95 @4xl:grid-cols-2">
+                        {/* The empty bottom strip is reserved for the carousel caption. */}
+                        <img className="aspect-[20/9] h-auto w-full object-cover object-top @4xl:aspect-[2/1]" loading="lazy"
                             decoding="async" width="1600" height="900" src="/images/home_carousel_pet.webp" alt={workshop.imageAlt} />
-                        <div className="flex flex-col items-start justify-center gap-4 p-5 sm:p-8 lg:p-10">
-                            <span className="flex items-center gap-2 text-amber-300 text-sm font-bold">
-                                <Icon icon="pixelarticons:pet-dog" aria-hidden="true" />{workshop.badge}
-                            </span>
+                        <div className="flex flex-col items-start justify-center gap-4 p-5 sm:p-8 @4xl:p-6 @5xl:p-8">
+                            <div className="flex w-full flex-wrap items-center justify-between gap-2 text-sm font-bold">
+                                <span className="flex items-center gap-2 text-amber-300">
+                                    <Icon icon="pixelarticons:pet-cat" aria-hidden="true" />{workshop.badge}
+                                </span>
+                                <Link className="flex min-h-6 items-center gap-1 no-underline hover:underline text-white/80" to="/pet/discover">
+                                    {workshop.ctaText}<Icon icon="pixelarticons:arrow-right" aria-hidden="true" />
+                                </Link>
+                            </div>
                             <h2 id="home-pet-title" className="m-0 text-2xl lg:text-4xl font-bold text-white">{workshop.title}</h2>
                             <p className="m-0 text-sm leading-relaxed text-white/80">{workshop.intro}</p>
-                            <div className="flex flex-wrap gap-3 text-sm font-bold">
-                                <Link className="flex items-center gap-2 px-4 py-3 no-underline bg-amber-300 hover:bg-amber-200 text-black" to="/pet/dog">
+                            <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 text-sm font-bold">
+                                {petPhotoAction && (
+                                    <Link className="flex items-center justify-center gap-2 px-4 py-3 no-underline bg-amber-300 hover:bg-amber-200 text-black @max-md:w-full" to={petPhotoAction.link}>
+                                        <Icon icon="pixelarticons:camera" aria-hidden="true" />{petPhotoAction.text}
+                                    </Link>
+                                )}
+                                <Link className={`flex items-center gap-2 py-3 no-underline ${petPhotoAction ? 'text-amber-100 hover:underline' : 'px-4 bg-amber-300 hover:bg-amber-200 text-black'}`} to="/pet/dog">
                                     <Icon icon="pixelarticons:pet-dog" aria-hidden="true" />{current.petLibrary.newDog}
                                 </Link>
-                                <Link className="flex items-center gap-2 px-4 py-3 no-underline border border-amber-200/50 hover:border-amber-200 text-amber-100" to="/pet/cat">
+                                <Link className={`flex items-center gap-2 py-3 no-underline text-amber-100 ${petPhotoAction ? 'hover:underline' : 'px-4 border border-amber-200/50 hover:border-amber-200'}`} to="/pet/cat">
                                     <Icon icon="pixelarticons:pet-cat" aria-hidden="true" />{current.petLibrary.newCat}
-                                </Link>
-                                <Link className="flex items-center gap-1 py-3 no-underline hover:underline text-white" to="/pet/discover">
-                                    {current.petLibrary.title}<Icon icon="pixelarticons:arrow-right" aria-hidden="true" />
                                 </Link>
                             </div>
                         </div>

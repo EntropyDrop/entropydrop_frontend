@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { speciesPath } from '../../utils/petRoute'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@iconify/react'
 import * as dog from '@entropydrop/voxel-pet/dog'
 import * as cat from '@entropydrop/voxel-pet/cat'
@@ -6,59 +8,13 @@ import type { WorkshopHandle } from '@entropydrop/voxel-pet/workshop'
 import type { LangData } from '../../constants/lang'
 import type { PetConfigUnion } from '../pet/PetViewportStage'
 import type { CloudPet } from './api'
+import { callbacks, release, useThumbnails, type Design } from './useThumbnails'
 
-export type Design = Pick<CloudPet, 'id' | 'species' | 'config'>
-
-const callbacks = { onZoom() {}, onCamera() {}, onError() {}, initialAnimation: 'none' }
-function release(canvas: HTMLCanvasElement, handle: WorkshopHandle<PetConfigUnion> | null) {
-    handle?.dispose()
-    if (handle && !canvas.isConnected) canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
-}
-
-// Use a short-lived renderer per species, never a WebGL context or animation loop per card.
-// One snapshot per frame keeps the search and pagination controls responsive.
-export function useThumbnails(designs: readonly Design[], cache?: Map<string, string>) {
-    const [images, setImages] = useState<Record<string, string>>({})
-    useEffect(() => {
-        const urls: Record<string, string> = {}
-        const queue = designs.filter(design => {
-            const cached = cache?.get(JSON.stringify(design.config))
-            if (cached) urls[design.id] = cached
-            return !cached
-        }).sort((a, b) => a.species.localeCompare(b.species))
-        if (Object.keys(urls).length) setImages({ ...urls })
-        if (!queue.length) return
-        let canvas: HTMLCanvasElement
-        let kind: Design['species'] | undefined
-        let handle: WorkshopHandle<PetConfigUnion> | null = null
-        function dispose() {
-            if (handle) release(canvas, handle)
-            handle = null
-        }
-        function next() {
-            const design = queue.shift()
-            if (!design) return dispose()
-            if (design.species !== kind) {
-                dispose()
-                kind = design.species
-                canvas = document.createElement('canvas')
-                handle = (kind === 'dog' ? dog : cat).createViewport(canvas, callbacks)
-            }
-            try {
-                urls[design.id] = handle?.thumbnails([design.config])[0] || ''
-                if (cache && urls[design.id]) {
-                    // Cache only for this account and page lifetime, at most three pages.
-                    if (cache.size >= 36) cache.delete(cache.keys().next().value!)
-                    cache.set(JSON.stringify(design.config), urls[design.id])
-                }
-            } catch { urls[design.id] = '' }
-            setImages({ ...urls })
-            frame = requestAnimationFrame(next)
-        }
-        let frame = requestAnimationFrame(next)
-        return () => { cancelAnimationFrame(frame); dispose() }
-    }, [designs, cache])
-    return images
+export function ProfilePetPreview({ design }: { design: Design }) {
+    const designs = useMemo(() => [design], [design])
+    const images = useThumbnails(designs)
+    return images[design.id] ? <img src={images[design.id]} width={320} height={200} alt=""
+        className="h-40 w-full bg-zinc-900 object-contain" /> : null
 }
 
 export function Thumbnail({ design, url, current }: { design: Design, url?: string, current: LangData }) {
@@ -69,7 +25,7 @@ export function Thumbnail({ design, url, current }: { design: Design, url?: stri
     </div>
 }
 
-export function LivePet({ design, current }: { design: CloudPet, current: LangData }) {
+export function LivePet({ design, current }: { design: Pick<CloudPet, 'name' | 'species' | 'config'>, current: LangData }) {
     const { species, config } = design
     const canvas = useRef<HTMLCanvasElement>(null)
     const viewport = useRef<WorkshopHandle<PetConfigUnion> | null>(null)
@@ -111,4 +67,21 @@ export function LivePet({ design, current }: { design: CloudPet, current: LangDa
             </select>
         </label>
     </>
+}
+
+const starters: Design[] = [
+    { id: 'dog', species: 'dog', config: dog.presetDog('corgi') },
+    { id: 'cat', species: 'cat', config: cat.presetCat('orange-tabby') },
+]
+
+export function FirstPets({ current }: { current: LangData }) {
+    const images = useThumbnails(starters)
+    return <div className="vp-starters">{starters.map(design =>
+        <Link to={speciesPath(design.species)} key={design.id}>
+            <Thumbnail design={design} url={images[design.id]} current={current} />
+            <span>{design.species === 'dog' ? current.petLibrary.newDog : current.petLibrary.newCat}
+                <Icon icon="pixelarticons:arrow-right" aria-hidden="true" />
+            </span>
+        </Link>
+    )}</div>
 }

@@ -38,12 +38,14 @@ import type { ReactNode } from 'react'
 import type { PetHost } from './pet/petHost'
 import {
     applyHistoryEdit,
+    withPhotoJob,
     canRedo,
     canUndo,
     commitHistoryDraft,
     createHistoryState,
     previewHistoryDraft,
     redoHistory,
+    samePetConfig,
     undoHistory,
     type PetHistoryState,
 } from './pet/petHistory'
@@ -88,10 +90,11 @@ const DOG_FACE_PANEL_GROUPS = pickDogGroups([
     'head', 'muzzle', 'eyeMode', 'eyes', 'leftEye', 'nose', 'accessory', 'accessoryColor',
 ])
 
-export function PetWorkshop({ current, host, seo, footer, initialProject, accountTools }: {
+export function PetWorkshop({ current, host, seo, footer, initialProject, accountTools, photoTool }: {
     current: { pet: PetLocale, fontClass: string }
     host?: PetHost
     initialProject?: PetProject
+    photoTool?: (apply: (project: PetProject, jobId: string, licenseCode: string) => void) => ReactNode
     accountTools?: (species: PetSpecies, pet: PetConfigUnion) => ReactNode
     seo?: ReactNode
     footer?: ReactNode
@@ -321,6 +324,8 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
         if (species === 'cat') {
             const solid = activeCat.pattern === 'solid'
             const tufted = activeCat.ears === 'tufted'
+            const ragdoll = presetCat('ragdoll')
+            const isRagdoll = samePetConfig(activeCat, ragdoll)
             const patternHint = solid
                 ? (tufted ? petT.hints.catSolidTufted : petT.hints.catSolidNoAccent)
                 : distinctColors(activeCat.coat, activeCat.accent)
@@ -328,6 +333,23 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
                     : petT.hints.catLowContrast
 
             return {
+                face: {
+                    action: (
+                        <button
+                            type="button"
+                            className="pet-tool-btn"
+                            aria-disabled={isRagdoll || undefined}
+                            onClick={() => {
+                                if (isRagdoll) return
+                                viewportRef.current?.prepareRandomize(ragdoll)
+                                setCatHistory(prev => applyHistoryEdit(prev, ragdoll))
+                                announce(petT.files.opened)
+                            }}
+                        >
+                            {petT.inspector.applyRagdoll}
+                        </button>
+                    ),
+                },
                 accent: {
                     hidden: solid && !tufted,
                     legend: solid && tufted ? petT.cat.groups.accentEarTip : petT.cat.groups.accent,
@@ -372,7 +394,7 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
                 hidden: activeDog.accessory === 'none',
             },
         }
-    }, [species, activeCat, activeDog, petT])
+    }, [species, activeCat, activeDog, petT, announce])
 
     const handleOpenProject = (project: PetProject) => {
         commitDraft()
@@ -383,6 +405,20 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
         }
         if (species !== project.species) void navigate(speciesPath(project.species))
         else viewportRef.current?.reset()
+    }
+
+    const applyPhoto = (project: PetProject, jobId: string, licenseCode: string) => {
+        commitDraft()
+        if (project.species === species) viewportRef.current?.prepareRandomize(project.pet)
+        if (project.species === 'dog') {
+            const next = withPhotoJob(project.pet, jobId, licenseCode)
+            setDogHistory(prev => applyHistoryEdit(prev, next))
+        } else {
+            const next = withPhotoJob(project.pet, jobId, licenseCode)
+            setCatHistory(prev => applyHistoryEdit(prev, next))
+        }
+        if (species !== project.species) void navigate(speciesPath(project.species))
+        announce(petT.fromPhoto.applied)
     }
 
     const handleSelectOption = useCallback((key: string, value: string) => {
@@ -508,7 +544,8 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
                             {species === 'cat' ? petT.catTitle : petT.dogTitle}
                         </h1>
                     </div>
-                    {!initialProject && <nav aria-label={petT.species.switcherLabel} className="pet-species">
+                    {!initialProject && <nav aria-label={petT.species.switcherLabel}
+                        className={photoTool ? 'pet-species' : 'pet-species pet-compact-only'}>
                         {(['dog', 'cat'] as const).map(kind => (
                             <Link
                                 key={kind}
@@ -535,6 +572,7 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
                             <Icon icon="pixelarticons:shuffle" aria-hidden="true" className="text-base text-[#a6df7a]" />
                             <span>{petT.toolbar.randomize}</span>
                         </button>
+                        {!host && !initialProject && photoTool?.(applyPhoto)}
                         {host && <PetFiles
                             fixedSpecies={initialProject?.species}
                             host={host}
