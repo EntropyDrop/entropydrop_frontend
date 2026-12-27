@@ -577,27 +577,35 @@ function updateCue({ cue, maps }, anim, t, dark) {
 // covering an ear, vanishing edge-on or dragging the camera framing.
 const viewPart = new THREE.Box3();
 const viewLocal = new THREE.Matrix4();
+const viewProjection = new THREE.Matrix4();
 const cueCenter = new THREE.Vector3();
 const cueSize = new THREE.Vector3();
 
 function placeCue({ rig, anchor, cue }, camera) {
   if (!cue.visible) return;
+  // A near ear can project farther out than the cue's anchor. Measure
+  // the complete silhouette on screen, then return to the anchor depth.
+  rig.updateWorldMatrix(false, true);
+  viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   let edge = -Infinity;
   rig.traverse(mesh => {
     if (!mesh.isMesh) return;
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-    viewLocal.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld);
+    viewLocal.multiplyMatrices(viewProjection, mesh.matrixWorld);
     viewPart.copy(mesh.geometry.boundingBox).applyMatrix4(viewLocal);
     edge = Math.max(edge, viewPart.max.x);
   });
   const unit = rig.matrixWorld.getMaxScaleOnAxis();
   anchor.updateWorldMatrix(true, false);
-  cueCenter.setFromMatrixPosition(anchor.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
-  cueCenter.x = edge + 1.25 * unit;
+  cueCenter.setFromMatrixPosition(anchor.matrixWorld).applyMatrix4(viewProjection);
+  cueCenter.x = edge;
+  cueCenter.applyMatrix4(camera.projectionMatrixInverse);
+  cueCenter.x += 1.25 * unit;
   cueCenter.y += cue.position.y * unit;
   // A manually zoomed close-up can leave no room for a whole symbol.
-  if (cueCenter.x + 1.05 * unit > camera.right || cueCenter.y + 1.3 * unit > camera.top ||
-      cueCenter.x - 1.05 * unit < camera.left || cueCenter.y - 1.3 * unit < camera.bottom) {
+  if (camera.isOrthographicCamera && (
+      cueCenter.x + 1.05 * unit > camera.right || cueCenter.y + 1.3 * unit > camera.top ||
+      cueCenter.x - 1.05 * unit < camera.left || cueCenter.y - 1.3 * unit < camera.bottom)) {
     cue.visible = false;
     return;
   }
@@ -641,7 +649,7 @@ function scowlPose(rig, style) {
   };
 }
 
-export function createExpressionOverlay(model, { petKind, options } = {}) {
+export function createExpressionOverlay(model, { petKind, options, continuous = false } = {}) {
   const kind = petKind ?? (model?.name === 'VoxelCat' ? 'cat' : 'dog');
   const cat = kind === 'cat';
   const group = new THREE.Group();
@@ -686,8 +694,9 @@ export function createExpressionOverlay(model, { petKind, options } = {}) {
 
   function updateAuto(dt, actionChanged) {
     // Explicit action changes start their face and cue immediately, even
-    // for two actions sharing a face (e.g. tilt and grab).
-    if (actionChanged) selectFace(automaticFace());
+    // for two actions sharing a face (e.g. tilt and grab). Continuous
+    // input such as follow speed shares the interaction dwell and hold.
+    if (actionChanged && !continuous) selectFace(automaticFace());
     const next = automaticFace(context);
     if (next !== candidate) {
       candidate = next;
@@ -719,6 +728,22 @@ export function createExpressionOverlay(model, { petKind, options } = {}) {
     dirty = true;
     draw();
   }
+  function project(mesh, x, y, perspective) {
+    const offset = (mesh.position.z - parts.front) / ray.z;
+    // Perspective rays converge at the camera. The decal must shrink as
+    // it moves towards the lens to keep the exact same projected bounds.
+    const scale = perspective ? 1 - offset : 1;
+    mesh.position.x = x * scale + ray.x * offset;
+    mesh.position.y = y * scale + ray.y * offset;
+    mesh.scale.set(scale, scale, 1);
+  }
+  function alignToHead() {
+    parts.rig.updateWorldMatrix(true, false);
+    group.matrix.copy(parts.rig.matrixWorld);
+    // A companion's model and overlay share a translated, scaled parent.
+    if (group.parent) group.matrix.premultiply(inverse.copy(group.parent.matrixWorld).invert());
+    group.matrixWorldNeedsUpdate = true;
+  }
   function draw(camera) {
     if (!parts || disposed) return;
     group.visible = active !== 'normal';
@@ -732,32 +757,33 @@ export function createExpressionOverlay(model, { petKind, options } = {}) {
       dirty = false;
     }
     updateCue(parts, mode === 'auto' && !reduced ? anim : 'none', cueTime, dark);
-    parts.rig.updateWorldMatrix(true, false);
-    group.matrix.copy(parts.rig.matrixWorld);
-    group.matrixWorldNeedsUpdate = true;
+    alignToHead();
 
-    // The overlay sits in front of the moving eyelids. Project each decal
-    // along the orthographic view ray so the two original cells stay covered
-    // even at the default three-quarter view or when the head tilts.
-    if (camera?.isOrthographicCamera) {
-      camera.getWorldDirection(ray).negate();
-      ray.transformDirection(inverse.copy(group.matrix).invert());
-      if (ray.z < .09) {
+    // Project from the moving eyelids in head space, even when the host
+    // rotates the whole pet or uses a perspective follow camera.
+    const perspective = camera?.isPerspectiveCamera;
+    if (perspective || camera?.isOrthographicCamera) {
+      inverse.copy(parts.rig.matrixWorld).invert();
+      if (perspective) {
+        camera.getWorldPosition(ray).applyMatrix4(inverse);
+        ray.z -= parts.front;
+      } else {
+        camera.getWorldDirection(ray).negate().transformDirection(inverse);
+      }
+      if (ray.z < (perspective ? Math.max(.11, ray.length() * .09) : .09)) {
         group.visible = false;
         return;
       }
       placeCue(parts, camera);
       for (const { side, mesh, blush, y, cheekY } of parts.eyes) {
-        const offset = (mesh.position.z - parts.front) / ray.z;
-        mesh.position.x = side * 2 + ray.x * offset;
-        mesh.position.y = y + ray.y * offset;
-        const cheekOffset = (blush.position.z - parts.front) / ray.z;
-        blush.position.x = side * 2.5 + ray.x * cheekOffset;
-        blush.position.y = cheekY + ray.y * cheekOffset;
+        project(mesh, side * 2, y, perspective);
+        project(blush, side * 2.5, cheekY, perspective);
       }
     }
   }
 
+  // Scene bounds can include invisible descendants before the first expression.
+  if (parts) alignToHead();
   syncPalette(model, options ?? model?.userData);
   return {
     group,

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { workshopPetPlugin } from './scripts/space-pet.mjs'
 import { publicInfo } from './scripts/public-info'
 import tailwindcss from '@tailwindcss/vite'
 import { devTutorialLevel } from '../entropydrop_space/client/tools/dev-tutorial-level.mjs'
@@ -118,6 +119,7 @@ export default defineConfig({
     validateAnalyticsBuild(),
     publicInfo(),
     spaceDevMount(),
+    workshopPetPlugin(),
     devTutorialLevel({ root: spaceClientRoot }),
     react(),
     tailwindcss(),

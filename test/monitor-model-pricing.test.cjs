@@ -109,6 +109,57 @@ async function withMonitor(audits, check, reviews = [], options = {}) {
     }
 }
 
+test('Monitor combines generation totals, filters before paging and keeps pet receipts read-only', async () => {
+    const queries = [];
+    const skin = { kind: 'skin', id: 'same-id', mode: 'aigc_image_to_skin', status: 'pending' };
+    const pet = {
+        kind: 'pet', id: 'same-id', mode: 'image_to_pet', status: 'failed', error_msg: 'not_a_single_pet',
+        created_at: '2026-01-01T00:00:00Z', finished_at: '2026-01-01T00:01:02Z',
+        credits_charged: 5, credits_refunded: true,
+    };
+    await withMonitor([], async ({ node, current }) => {
+        assert.match(node.textContent, /Pet queue unavailable/);
+        assert.match(node.textContent, /Total 13.*Pets 7/);
+        assert.match(node.textContent, /Total 6.*Pets 3/);
+        const panel = node.querySelector('#tasks');
+        const rows = panel.querySelectorAll('tbody tr');
+        assert.equal(rows.length, 2);
+        assert.ok(rows[0].querySelector('button[title="Force Delete Skin"]'));
+        assert.equal(rows[1].querySelector('button[title="Force Delete Skin"]'), null);
+        assert.ok(rows[1].textContent.includes(current.pet.fromPhoto.heading));
+        assert.match(rows[1].textContent, /5 credits refunded.*not_a_single_pet.*1m 2s/);
+        const click = label => React.act(() => [...panel.querySelectorAll('button')]
+            .find(b => b.textContent.startsWith(label)).click());
+        await click('Next');
+        await click('Pets');
+        assert.equal(panel.querySelector('button[aria-pressed="true"]').textContent, 'Pets1');
+        assert.doesNotMatch(panel.textContent, /Clear failed skin tasks/);
+        assert.match(panel.textContent, /Read only/);
+        await click('Skins');
+        assert.match(panel.textContent, /Clear failed skin tasks/);
+        assert.doesNotMatch(panel.textContent, /Read only/);
+        assert.deepEqual(queries, [['all', 1], ['all', 2], ['pet', 1], ['skin', 1]]);
+    }, [], {
+        onRequest(url) {
+            if (url === '/api/monitor/stats') return Response.json({
+                pet_queue_available: false, queue_stats: {}, workers: [], summary: {},
+                history: [{ gen_regular: 4, gen_pro: 2, gen_pet: 7 }],
+                history_24h: [{ gen_regular: 1, gen_pro: 2, gen_pet: 3 }],
+            });
+            if (!url.startsWith('/api/monitor/unfinished?')) return;
+            const params = new URL(url, 'https://example.test').searchParams;
+            const kind = params.get('kind');
+            const page = Number(params.get('page'));
+            queries.push([kind, page]);
+            const counts = { skin: 10, pet: 1 };
+            return Response.json({
+                counts, page, total_count: kind === 'all' ? 11 : counts[kind], total_pages: kind === 'all' ? 2 : 1,
+                items: [skin, pet].filter(task => kind === 'all' || task.kind === kind),
+            });
+        },
+    });
+});
+
 test('Monitor saves prices, switches and display priorities for every model and restores them on reload', async () => {
     await withMonitor([], async ({ node, root, window, prices, writes, MonitorPage, current }) => {
         const pageText = node.textContent;

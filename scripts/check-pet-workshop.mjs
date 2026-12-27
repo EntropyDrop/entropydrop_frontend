@@ -6,7 +6,7 @@ import { ANIMATION_OPTIONS as dogOptions, presetDog } from '@entropydrop/voxel-p
 import { ANIMATION_OPTIONS as catOptions, presetCat } from '@entropydrop/voxel-pet/cat'
 import { EXPRESSION_OPTIONS } from '@entropydrop/voxel-pet/workshop'
 
-const motionIds = options => options.map(([id]) => id).filter(id => id !== 'none').sort()
+const motionIds = options => options.map(([id]) => id).filter(id => id !== 'none' && id !== 'grab').sort()
 const catMotions = motionIds(catOptions)
 const dogMotions = motionIds(dogOptions)
 
@@ -36,13 +36,6 @@ async function check(page, origin) {
     await page.addInitScript(() => {
         localStorage.setItem('lang', 'en')
         localStorage.setItem('isAuto', 'false')
-        // Read local joint angles through Three's scene observer. Neither a
-        // translated model nor a surprised face can make these change.
-        window.__THREE_DEVTOOLS__ = new EventTarget()
-        window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail }) => {
-            if (detail.isScene) window.petLegs = () =>
-                ['LegFL', 'LegFR'].map(name => detail.getObjectByName(name).rotation.x)
-        })
     })
 
     const editor = kind => page.locator(`.pet-header a[aria-current="page"][href="/pet/${kind}"]`).waitFor({ state: 'attached' })
@@ -95,29 +88,29 @@ async function check(page, origin) {
     )
     const reset = page.locator('.pet-reset')
 
-    async function checkGrab(kind, previous) {
+    async function checkHands(kind, previous) {
         await canvas.scrollIntoViewIfNeeded()
         const { x, y, width, height } = await canvas.boundingBox()
         const axis = page.locator('.pet-axes path').first()
         const rest = await axis.getAttribute('d')
         const centered = () => page.mouse.move(x + width / 2, y + height / 2)
         const corner = () => page.mouse.move(x + width * .09, y + height * .22)
-        const held = page.locator('.pet-stage[data-motion=grab][data-expression=surprised]')
         const resting = page.locator(`.pet-stage[data-motion="${previous}"][data-expression=normal]`)
         await resting.waitFor()
-        const legs = await page.evaluate(() => window.petLegs())
         await centered()
+        await page.locator('canvas:is([data-pet-hand=palm],[data-pet-hand=point])').waitFor()
+        assert.match(await canvas.evaluate(el => getComputedStyle(el).cursor), /^url\(/)
         await page.mouse.down()
-        // A deliberate long press also lifts the pet without a drag.
-        if (previous === 'idle') await held.waitFor()
+        await page.locator('canvas[data-pet-hand=press]').waitFor()
+        if (previous === 'idle') await page.locator('canvas[data-pet-hand=stroke]').waitFor()
         await corner()
-        await held.waitFor()
-        await page.waitForFunction(rest => window.petLegs().some((angle, i) => Math.abs(angle - rest[i]) > .04), legs)
-        assert.equal(await axis.getAttribute('d'), rest, kind + ' moves without orbiting')
+        await page.locator('canvas[data-pet-hand=stroke]').waitFor()
+        assert.ok(await resting.isVisible(), kind + ' keeps manual pose during a stroke')
+        assert.equal(await axis.getAttribute('d'), rest, kind + ' stroke does not orbit')
         await page.mouse.move(x - 10, y)
         await page.mouse.up()
+        await page.locator('.pet-stage-canvas:not([data-pet-hand])').waitFor()
         await resting.waitFor()
-        await page.waitForFunction(rest => window.petLegs().every((angle, i) => Math.abs(angle - rest[i]) < .001), legs)
 
         // Crossing the pet after starting on the background still orbits.
         await corner()
@@ -130,22 +123,33 @@ async function check(page, origin) {
     }
 
     async function checkReactions(kind) {
-        await checkGrab(kind, 'none')
+        await checkHands(kind, 'none')
         const saved = await storage(kind)
         const automatic = motion.locator('button[value=auto]')
         const stage = page.locator('.pet-stage')
         const pair = (name, face) => page.locator(`.pet-stage[data-motion="${name}"][data-expression="${face}"]`).waitFor()
         await page.emulateMedia({ reducedMotion: 'no-preference' })
         await idle.click()
-        await checkGrab(kind, 'idle')
+        await checkHands(kind, 'idle')
         await automatic.click()
         await pair('idle', 'normal')
-        await canvas.press('Enter')
+        const { x, y, width, height } = await canvas.boundingBox()
+        await page.mouse.move(x + width / 2, y + height / 2)
+        await page.locator('canvas[data-pet-hand]').waitFor()
+        await page.waitForTimeout(850)
+        assert.equal(await stage.getAttribute('data-motion'), 'idle', 'Hover should not start an action')
+        await page.mouse.down()
+        await page.mouse.move(x + width / 2 + 24, y + height / 2)
+        await page.locator('canvas[data-pet-hand=stroke]').waitFor()
+        await page.mouse.up()
         await page.locator('.pet-stage:not([data-motion=idle]):not([data-motion=none])').waitFor()
-        const gesture = await stage.getAttribute('data-motion')
-        const faces = kind === 'cat' ? { knead: 'happy', happy: 'love' } : { hug: 'love', happy: 'happy', beg: 'teary' }
-        assert.ok(Object.hasOwn(faces, gesture), kind + ' head response ' + gesture)
-        assert.equal(await stage.getAttribute('data-expression'), faces[gesture])
+        assert.notEqual(await stage.getAttribute('data-motion'), 'grab')
+        await canvas.press('Enter')
+        await pair('happy', kind === 'cat' ? 'love' : 'happy')
+        await page.keyboard.down('Space')
+        assert.equal(await stage.getAttribute('data-motion'), 'happy')
+        await page.keyboard.up('Space')
+        await pair(kind === 'cat' ? 'knead' : 'pant', 'happy')
         assert.equal(await active(motion), 'auto')
         assert.equal(await active(expression), 'auto')
         await expression.locator('button[value=surprised]').click()
@@ -209,6 +213,27 @@ async function check(page, origin) {
         await page.goto(origin + '/pet/cat')
         await page.locator('.pet-header a.pet-from-photo').click({ timeout: 30_000 })
         await page.waitForURL(origin + '/pet/generate')
+        const model = page.locator('.pg-model canvas[aria-hidden=false]')
+        await page.locator('.pg-model img').waitFor()
+        assert.equal(await page.locator('.pg-model canvas').count(), 0)
+        await page.emulateMedia({ reducedMotion: 'no-preference' })
+        for (const id of ['ragdoll', 'shiba']) {
+            if (id === 'shiba') await page.locator('.pg-breeds button').first().click()
+            await model.waitFor()
+            assert.equal(await page.locator('.pg-preview .pg-row button').count(), 0)
+            assert.equal(await page.locator('.pg-pair').getAttribute('data-breed'), id)
+            const frame = await model.screenshot()
+            await page.waitForTimeout(500)
+            assert.ok(!frame.equals(await model.screenshot()), id + ' should move')
+            await model.press('Escape')
+            await page.waitForTimeout(150)
+            const paused = await model.screenshot()
+            await page.waitForTimeout(350)
+            assert.ok(paused.equals(await model.screenshot()), id + ' should hold its pose')
+            await model.press('Escape')
+        }
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        await page.locator('.pg-model img').waitFor()
     }
     await page.goto(origin + '/pet?species=cat&ref=check#workshop')
     await editor('cat')
@@ -436,7 +461,7 @@ async function check(page, origin) {
     assert.equal(await apps.getByText('Coming soon', { exact: true }).count(), 4)
     assert.equal(await apps.locator('a, button').count(), 0)
     assert.deepEqual(errors, [])
-    console.log('Passed routes, toolbar, customization scrolling, pet dragging and orbit, motion and expression controls, random transitions, reduced motion, editing, undo, mobile, storage and WebGL fallback checks.')
+    console.log('Passed routes, toolbar, customization scrolling, pixel gloves, petting and orbit, motion and expression controls, random transitions, reduced motion, editing, undo, mobile, storage and WebGL fallback checks.')
 }
 
 let browser

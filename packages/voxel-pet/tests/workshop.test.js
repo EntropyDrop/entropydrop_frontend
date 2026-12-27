@@ -7,7 +7,9 @@ import { buildDog, disposeDog } from '../src/model.js';
 import { createDogPhysicsRig } from '../src/physics_rig.js';
 import { createEditorSession } from '../src/editor-session.js';
 import { repaint } from '../src/voxel.js';
-import { framePet, standingBounds, INITIAL_AZIMUTH, INITIAL_ELEVATION } from '../src/framing.js';
+import { framePet, framePreview, standingBounds, INITIAL_AZIMUTH, INITIAL_ELEVATION } from '../src/framing.js';
+import { createPlayer as dogPlayer } from '../src/viewport.js';
+import { createPlayer as catPlayer } from '../cat_editor/src/viewport.js';
 import { PRESETS as cats, presetCat } from '../cat_editor/src/config.js';
 import { normalizeCat } from '../cat_editor/src/normalize.js';
 import { buildCat, disposeCat } from '../cat_editor/src/model.js';
@@ -233,6 +235,46 @@ for (const [kind, presets, preset, build, dispose] of [
       dispose(model);
       dispose(ref);
     }
+  });
+
+  test(kind+' preview keeps the same camera through poses, pickup and release', () => {
+    const dog = kind === 'dog';
+    const model = build(preset(dog ? 'shiba' : 'ragdoll'));
+    const { center, size } = standingBounds(model);
+    const player = (dog ? dogPlayer : catPlayer)(model, 'idle');
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 60);
+    const view = new THREE.Matrix4();
+    const part = new THREE.Box3(), transform = new THREE.Matrix4();
+    const frame = (aspect, yaw, zoom) => {
+      framePreview(camera, model, center, size, aspect, yaw, INITIAL_ELEVATION, zoom);
+      return view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    };
+    const normal = frame(1, INITIAL_AZIMUTH, 1).clone();
+    const span = camera.top - camera.bottom;
+    frame(1, INITIAL_AZIMUTH, 2);
+    assert.ok(Math.abs((camera.top - camera.bottom) * 2 - span) < 1e-6);
+    assert.ok(!frame(1, .8, 1).equals(normal));
+    assert.ok(!frame(.65, INITIAL_AZIMUTH, 1).equals(normal));
+    const actions = dog ? ['grab', 'walk', 'roll', 'spin', 'hug'] : ['grab', 'walk', 'roll', 'groom'];
+    for (const [aspect, yaw, zoom] of [[1, INITIAL_AZIMUTH, 1], [.65, .8, 1.35]]) {
+      const fixed = frame(aspect, yaw, zoom).clone();
+      for (const action of ['idle', ...actions, 'idle']) {
+        player.play(action);
+        for (let i = 0; i < 60; i++) {
+          player.update(.04, { enabled:false });
+          assert.ok(frame(aspect, yaw, zoom).equals(fixed), action + ' moved the preview camera');
+          if (zoom !== 1) continue;
+          model.updateMatrixWorld(true);
+          model.traverse(node => {
+            if (!node.isMesh) return;
+            part.copy(node.geometry.boundingBox).applyMatrix4(transform.multiplyMatrices(view, node.matrixWorld));
+            assert.ok(Math.max(part.max.x, part.max.y, -part.min.x, -part.min.y) < 1, action + ' cropped ' + node.name);
+          });
+        }
+      }
+    }
+    player.dispose?.();
+    dispose(model);
   });
 
   test(kind+' thumbnails and normal framing keep every part in view at common aspect ratios', () => {

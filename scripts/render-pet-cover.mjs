@@ -11,7 +11,7 @@ const source = await build({
             import * as T from 'three'
             import { buildCat, buildCatAnimations } from '@entropydrop/voxel-pet/cat'
             import { buildDog, buildDogAnimations } from '@entropydrop/voxel-pet/dog'
-            import { designs } from './scripts/pet-photo-designs.mjs'
+            import { designs } from './src/pages/petLibrary/photoDesigns.ts'
             globalThis.cover = { T, designs, buildCat, buildCatAnimations, buildDog, buildDogAnimations }`,
         resolveDir: process.cwd(),
     },
@@ -68,7 +68,7 @@ async function render(urls) {
     scene.add(sun, front, fill, new T.HemisphereLight('#e2f3ff', '#ffe4d1', 1.38))
 
     function portrait(preset, buildModel, animations, pose, time, yaw, x, size) {
-        const model = buildModel(designs.find(pet => pet.preset === preset))
+        const model = buildModel(designs[preset])
         const clip = animations(model, pose)[pose]
         const mixer = new T.AnimationMixer(model)
         mixer.clipAction(clip).play()

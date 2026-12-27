@@ -101,8 +101,8 @@ export function UserMenu({ current }: UserMenuProps) {
                 .catch(() => undefined)
             setUser(null)
             setIsOpen(false)
-            // Redirect to / (Discovery) on logout if we are on a protected page
-            const protectedRoutes = ['/skin/orders', '/skin/collection', '/skin/monitor', '/skin/generate']
+            // Return to Discovery when the session ends on a protected page.
+            const protectedRoutes = ['/skin/orders', '/skin/collection', '/monitor', '/skin/generate']
             const isProtected = protectedRoutes.some(route => 
                 window.location.pathname === route || window.location.pathname.startsWith(route + '/')
             )
@@ -532,7 +532,7 @@ export function UserMenu({ current }: UserMenuProps) {
                             <div key={label} className="border-t border-white/10">
                                 <span className="text-white/70 text-[10px] uppercase px-4 py-1 block">{label}</span>
                                 {items.map(item => {
-                                    const target = petNavTarget(item.path, location)
+                                    const target = petNavTarget(item.path, location, user?.id)
                                     const active = items === PET_NAV_ITEMS && isPetNavCurrent(target, location.pathname)
                                     return (
                                         <Link key={item.key} to={target} onClick={() => setIsOpen(false)}
@@ -567,7 +567,7 @@ export function UserMenu({ current }: UserMenuProps) {
                             {user.is_admin && (
                                 <>
                                     <button
-                                        onClick={() => { setIsOpen(false); navigate('/skin/monitor'); }}
+                                        onClick={() => { setIsOpen(false); navigate('/monitor'); }}
                                         className="w-full px-4 py-2.5 text-left text-green-400 hover:bg-green-500/10 hover:text-green-300 transition-colors text-xs border-none cursor-pointer flex items-center gap-3"
                                     >
                                         <Icon icon="pixelarticons:device-tv" /> {current.nav.monitor}

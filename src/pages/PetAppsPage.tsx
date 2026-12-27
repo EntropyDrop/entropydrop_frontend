@@ -1,4 +1,5 @@
 import { Icon } from '@iconify/react'
+import { DiscordUpdatesLink } from '../components/DiscordUpdatesLink'
 import { Footer } from '../components/Footer'
 import { PageContainer } from '../components/PageContainer'
 import { SEO } from '../components/SEO'
@@ -23,9 +24,12 @@ export default function PetAppsPage({ current }: { current: LangData }) {
     ]
     return <PageContainer className={'pet-apps ' + current.fontClass} bg="bg-[#101110]">
         <SEO title={t.title} description={t.intro} />
-        <div className="pet-apps-heading">
-            <h1><Icon icon="pixelarticons:device-laptop" aria-hidden="true" />{t.title}</h1>
-            <p>{t.intro}</p>
+        <div className="pet-apps-heading flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0 flex-[1_1_28rem]">
+                <h1><Icon icon="pixelarticons:device-laptop" aria-hidden="true" />{t.title}</h1>
+                <p>{t.intro}</p>
+            </div>
+            <DiscordUpdatesLink current={current} />
         </div>
         <div className="pet-apps-grid">
             {apps.map(({ id, name, pet, installUrl }) => <article key={id}>

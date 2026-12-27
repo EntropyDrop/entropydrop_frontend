@@ -255,6 +255,18 @@ test('credit direction filters before pagination and resets the page', async () 
     }, [], history);
 });
 
+test('admin menu opens the shared monitor and logout leaves the protected route', async () => {
+    await fixture(async ({ render, click, navigations }) => {
+        await render('UserMenu');
+        await click(document.querySelector('button[aria-label="CampaignUser"]'));
+        await click(document.querySelector('[data-icon="pixelarticons:device-tv"]').closest('button'));
+        assert.deepEqual(navigations, ['/monitor']);
+        window.history.replaceState(null, '', navigations[0]);
+        await React.act(() => { window.dispatchEvent(new window.Event('logout')); });
+        assert.deepEqual(navigations, ['/monitor', '/skin/']);
+    });
+});
+
 test('forum notification click navigates to /figure/discussions?postId=... and logout guards double clicks', async () => {
     let finishRevoke;
     const notifications = [

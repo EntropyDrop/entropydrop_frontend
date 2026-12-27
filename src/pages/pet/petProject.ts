@@ -3,6 +3,7 @@ import { normalizeCat, type CatConfig } from '@entropydrop/voxel-pet/cat'
 import { readDogConfig } from '@entropydrop/voxel-pet/photo'
 
 export type PetProject = { species: 'dog', pet: DogConfig } | { species: 'cat', pet: CatConfig }
+export type ApplyPhoto = (project: PetProject, jobId: string, licenseCode: string, isPublic?: boolean | null) => void
 export const MAX_PROJECT_BYTES = 64 * 1024
 
 // Storage recovery tolerates bad fields. Opening a file must be all-or-nothing.

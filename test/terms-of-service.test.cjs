@@ -10,6 +10,8 @@ const compiled = build({
         export { renderToStaticMarkup } from 'react-dom/server';
         export { MemoryRouter } from 'react-router-dom';
         export { TermsOfServicePage } from './src/pages/TermsOfServicePage';
+        export { PrivacyPolicyPage } from './src/pages/PrivacyPolicyPage';
+        export { PetPolicyNotice } from './src/pages/petLibrary/PetPolicyNotice';
         export { ShippingRefundPolicyPage } from './src/pages/ShippingRefundPolicyPage';
         export { PublicPage } from './src/pages/PublicPage';
         export { Footer } from './src/components/Footer';
@@ -26,6 +28,30 @@ const compiled = build({
 });
 
 for (const [lang, pick] of [['en', m => m.en], ['zh', m => m.zh]]) {
+    test(`${lang}: pet notices lead to the photo privacy and publication terms`, async () => {
+        const m = await compiled;
+        const current = pick(m);
+        const notice = m.renderToStaticMarkup(m.createElement(m.PetPolicyNotice, { current, message: current.petLibrary.publishNotice }));
+        assert.ok(notice.includes(current.petLibrary.publishNotice));
+        for (const [path, page, policy] of [['tos', m.TermsOfServicePage, current.termsOfService],
+            ['privacy', m.PrivacyPolicyPage, current.privacyPolicy]]) {
+            const url = '/skin/' + path + '#pets';
+            assert.ok(notice.includes(`href="${url}"`));
+            const html = m.renderToStaticMarkup(m.createElement(m.MemoryRouter, { initialEntries: [url] },
+                m.createElement(page, { current })));
+            assert.equal(html.split('id="pets"').length, 2);
+            const section = policy.sections.find(item => item.anchor === 'pets');
+            assert.ok(html.includes(section.title));
+            if (path === 'tos') {
+                assert.match(section.content, lang === 'en' ? /Generation alone publishes nothing/ : /生成不会自动发布宠物/);
+                assert.match(section.content, lang === 'en' ? /commercial license does not transfer/ : /商用许可不会转移/);
+            } else {
+                assert.match(section.content, lang === 'en' ? /Unclaimed copies expire after 15 minutes/ : /未领取的副本会在 15 分钟后过期/);
+                assert.match(section.content, lang === 'en' ? /does not erase the separate generation record/ : /不会一并删除独立的生成记录/);
+            }
+        }
+    });
+
     test(`${lang}: the Terms of Service contain the 3D printing section without a separate agreement step`, async () => {
         const m = await compiled; const current = pick(m);
         const html = m.renderToStaticMarkup(m.createElement(m.MemoryRouter, { initialEntries: ['/skin/tos'] },

@@ -1,8 +1,10 @@
 import { Raycaster } from 'three';
 
+const ray = new Raycaster();
+
 // Follow the rig so ears, articulated paws and individual tail segments keep
 // their identity after a pose change, even when viewed from behind.
-function zoneFor(part) {
+function zoneFor(part, splitEars) {
   for (let node = part; node; node = node.parent) {
     switch (node.name) {
       case 'Nose':
@@ -12,6 +14,8 @@ function zoneFor(part) {
       case 'Mouth throat':
       case 'JawRig':
       case 'TongueRig': return 'nose';
+      case 'EarL':
+      case 'EarR': return splitEars ? 'ear' : 'head';
       case 'HeadRig': return 'head';
       case 'LegFL': return 'pawL';
       case 'LegFR': return 'pawR';
@@ -22,13 +26,12 @@ function zoneFor(part) {
   return null;
 }
 
-export function pickPetZone(model, camera, ndcX, ndcY) {
+export function pickPetZone(model, camera, ndcX, ndcY, splitEars = false) {
   if (!model || !camera || !Number.isFinite(ndcX) || !Number.isFinite(ndcY)
       || Math.abs(ndcX) > 1 || Math.abs(ndcY) > 1) return null;
 
   model.updateWorldMatrix(true, true);
   camera.updateWorldMatrix(true, false);
-  const ray = new Raycaster();
   ray.layers.mask = camera.layers.mask;
   ray.setFromCamera({ x: ndcX, y: ndcY }, camera);
   // Raycaster alone includes hidden branches. Restrict the hit list to the
@@ -38,7 +41,7 @@ export function pickPetZone(model, camera, ndcX, ndcY) {
   for (const { object, face, point } of ray.intersectObjects(meshes, false)) {
     const material = Array.isArray(object.material) ? object.material[face.materialIndex] : object.material;
     if (!material?.visible || (material.transparent && material.opacity === 0)) continue;
-    if (Math.abs(point.project(camera).z) <= 1) return zoneFor(object);
+    if (Math.abs(point.project(camera).z) <= 1) return zoneFor(object, splitEars);
   }
   return null;
 }

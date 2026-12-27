@@ -1,50 +1,125 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon } from '@iconify/react'
+import { createViewport as createCat } from '@entropydrop/voxel-pet/cat'
+import { createViewport as createDog } from '@entropydrop/voxel-pet/dog'
+import type { WorkshopHandle } from '@entropydrop/voxel-pet/workshop'
 import type { LangData } from '../../constants/lang'
+import type { PetConfigUnion } from '../pet/PetViewportStage'
+import { usePetFeedback } from '../pet/usePetFeedback'
+import { designs } from './photoDesigns'
+import { callbacks, release } from './useThumbnails'
 
-const photos = {
-    shiba: '/articles/images/dog_original.webp',
-    ragdoll: '/articles/images/cat_original.webp',
-    aussie: '/images/pet-examples/aussie.jpg',
-}
-type Breed = keyof typeof photos
-const views = ['front', 'angled', 'stand'] as const
+const examples = {
+    shiba: {
+        photo: '/articles/images/dog_original.webp', design: designs.shiba, create: createDog,
+        greeting: { zone: 'paw' },
+    },
+    ragdoll: {
+        photo: '/articles/images/cat_original.webp', design: designs.ragdoll, create: createCat,
+        // Listen to each side while keeping the blue irises and natural blink.
+        greeting: { zone: 'nose', expression: 'normal' },
+    },
+} as const
+type Breed = keyof typeof examples
+const preference = '(prefers-reduced-motion: reduce)'
 
-// The comparison uses workshop renders from scripts/render-pet-examples.mjs.
-// Only the user's own results need a running 3D viewport and animation controls.
 export function PhotoExamples({ current }: { current: LangData }) {
     const t = current.pet.fromPhoto
     const [breed, setBreed] = useState<Breed>('ragdoll')
-    const [index, setIndex] = useState(0)
-    const view = views[index]
+    const [reduced, setReduced] = useState(() => !!window.matchMedia?.(preference).matches)
+    const [ready, setReady] = useState(false)
+    const canvas = useRef<HTMLCanvasElement>(null)
+    const { onGesture, feedback } = usePetFeedback()
     const label = t.breeds[breed]
+    const description = label + ' · ' + t.pixelPet
+
+    useEffect(() => {
+        const media = window.matchMedia?.(preference)
+        const changed = () => {
+            setReady(false)
+            setReduced(!!media?.matches)
+        }
+        media?.addEventListener('change', changed)
+        return () => media?.removeEventListener('change', changed)
+    }, [])
+
+    useEffect(() => {
+        const element = canvas.current
+        if (!element) return
+        const { create, design, greeting } = examples[breed]
+        let announced = false
+        const handle: WorkshopHandle<PetConfigUnion> | null = create(element, {
+            ...callbacks, initialAnimation: 'auto', wheelZoom: false, onGesture,
+            onError(message) {
+                announced = false
+                if (message) setReady(false)
+            },
+            onCamera() {
+                if (!announced) setReady(true)
+                announced = true
+            },
+        })
+        if (!handle) return
+        handle.toggleGrid(false)
+        handle.setBackdrop('light')
+        handle.update(design)
+        // At eye level the Ragdoll's raised tail stays behind its head during the tilt.
+        handle.setCamera(.24, breed === 'ragdoll' ? .01 : .12, 1.04)
+        handle.setAnimation('auto', { rest: 'sit', greeting })
+
+        let visible = true
+        let paused = false
+        const togglePause = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape' || event.repeat) return
+            paused = !paused
+            handle.setPaused(paused || !visible)
+        }
+        element.addEventListener('keydown', togglePause)
+        const observer = typeof IntersectionObserver === 'undefined' ? null :
+            new IntersectionObserver(([entry]) => {
+                visible = entry.isIntersecting
+                handle.setPaused(paused || !visible)
+            })
+        observer?.observe(element)
+        return () => {
+            element.removeEventListener('keydown', togglePause)
+            observer?.disconnect()
+            release(element, handle)
+        }
+    }, [breed, reduced, onGesture])
+
+    function select(id: Breed) {
+        if (id === breed) return
+        setReady(false)
+        setBreed(id)
+    }
+
     return <>
         <div className="pg-row">
             <h2 id="pg-preview-title"><Icon icon="pixelarticons:image" aria-hidden="true" />{t.example}</h2>
-            <button type="button" className="vp-btn pg-turn" onClick={() => setIndex(i => (i + 1) % views.length)}>
-                <Icon icon="pixelarticons:reload" aria-hidden="true" />{t.changeView}
-            </button>
         </div>
         <div className="pg-pair" data-breed={breed}>
             <figure>
-                <img src={photos[breed]} alt={label} width={breed === 'aussie' ? 960 : 600}
-                    height={breed === 'aussie' ? 720 : 600} />
+                <img src={examples[breed].photo} alt={label} width={600} height={600} />
                 <figcaption>{t.original}</figcaption>
             </figure>
             <figure className="pg-model">
-                <img src={`/images/pet-examples/${breed}-${view}.webp`} alt={label + ' · ' + t.views[view]}
-                    width={600} height={600} />
+                {!reduced && <canvas key={breed} ref={canvas} aria-label={description} aria-hidden={!ready}
+                    aria-keyshortcuts="Escape" tabIndex={ready ? 0 : -1} />}
+                {feedback}
+                {!ready && <img src={`/images/pet-examples/${breed}-front.webp`} alt={description}
+                    width={600} height={600} />}
                 <figcaption>{t.pixelPet}</figcaption>
             </figure>
             <span aria-hidden="true"><Icon icon="pixelarticons:arrow-right" /></span>
         </div>
         <div className="pg-breeds" role="group" aria-labelledby="pg-preview-title">
-            {(['shiba', 'ragdoll', 'aussie'] as const).map(id =>
-                <button key={id} type="button" className="vp-btn" aria-pressed={breed === id} onClick={() => setBreed(id)}>
-                    <img src={photos[id]} alt="" width={36} height={36} fetchPriority="low" />
+            {(['shiba', 'ragdoll'] as const).map(id =>
+                <button key={id} type="button" className="vp-btn" aria-pressed={breed === id} onClick={() => select(id)}>
+                    <img src={examples[id].photo} alt="" width={36} height={36} fetchPriority="low" />
                     {t.breeds[id]}
                 </button>)}
         </div>
-        <span className="sr-only" role="status">{label} · {t.views[view]}</span>
+        <span className="sr-only" role="status">{description}</span>
     </>
 }

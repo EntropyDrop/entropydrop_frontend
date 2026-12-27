@@ -191,6 +191,47 @@ async function setupEnv(fetchHandler, token = 'test-token') {
     };
 }
 
+test('MCModal keeps preview licenses viewer-specific and collapses details when the skin changes', async () => {
+    const license = { code: 'entropydrop-commercial-1.0', public_license: 'cc-by-nc-4.0' };
+    const skins = [
+        makeLog('other', undefined, { license }),
+        makeLog('own', { id: 'viewer-1', username: 'Viewer' }, { license }),
+        makeLog('legacy', undefined, { license: { code: 'unknown', public_license: null } }),
+        makeLog('private', undefined, { license, is_public: false }),
+    ];
+    const env = await setupEnv(async url => {
+        if (url.pathname === '/api/users/me') return json({ id: 'viewer-1', username: 'Viewer' });
+        return json(skins.find(skin => url.pathname === '/api/logs/' + skin.id) ?? { items: [], total: 0 });
+    });
+    const open = async item => {
+        await env.render(React.createElement(env.MCModal, {
+            embedded: true, item, current: env.current, textureUrl: item.result, closeModal() {},
+        }));
+        await env.flush();
+    };
+    const copy = env.current.mcmodal;
+    const toggle = () => [...env.document.querySelectorAll('button')].find(b => b.textContent === copy.licenseViewDetails);
+    const terms = () => env.document.querySelector('a[href="https://creativecommons.org/licenses/by-nc/4.0/"]');
+    try {
+        await open(skins[0]);
+        assert.ok(env.document.body.textContent.includes(copy.publicNonCommercialDescription));
+        assert.ok(!env.document.body.textContent.includes(copy.creatorCommercialDescription));
+        await React.act(async () => toggle().click());
+        assert.ok(env.document.body.textContent.includes(copy.otherUserNoCommercial));
+        assert.equal(terms().target, '_blank');
+        await open(skins[1]);
+        assert.equal(toggle().getAttribute('aria-expanded'), 'false');
+        assert.equal(terms(), null);
+        assert.ok(env.document.body.textContent.includes(copy.creatorCommercialDescription));
+        await open(skins[2]);
+        assert.ok(env.document.body.textContent.includes(copy.licenseUnknownDescription));
+        await React.act(async () => toggle().click());
+        assert.equal(terms(), null);
+        await open(skins[3]);
+        assert.equal(toggle(), undefined);
+    } finally { await env.close(); }
+});
+
 test('MCModal compares the saved parent and immediate children in place, retries failures and clears the dialog on logout', async () => {
     const target = makeLog('child', undefined, { parent: 'source' });
     let first = true;

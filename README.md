@@ -52,6 +52,9 @@ Exposing actual system operations and financials directly to the community to ma
 - **Open Roadmap:** Tracks software evolution milestones, data synthesis improvements, and protocol releases.
 - **Technical Articles:** Built-in Markdown reader serving our latest research (e.g., Flux2 Klein LoRA fine-tuning methodologies, deep dives into skin UV spatial parameters, and backend scaling boundaries).
 
+### 5. Admin Monitor (`/monitor`)
+Administrators can open **Monitor** from the account menu to track skin and pet generation jobs. Existing bookmarks under `/skin/monitor` redirect to `/monitor` with their query string and fragment intact.
+
 ---
 
 ## 🛠️ Technology Stack
@@ -117,13 +120,17 @@ VITE_UMAMI_SCRIPT_URL=https://cloud.umami.is/script.js
 
 [Pets → Apps](http://localhost:5173/pet/apps) lists macOS, Android, Windows and Codex Pets. Each platform shows **Coming soon** until you add its public `installUrl` in `src/pages/PetAppsPage.tsx`. The page works without a sign-in or WebGL.
 
-Open [Discover pets](http://localhost:5173/pet/discover) to browse public designs, including your own. Filter by species or sort by publication date or likes. Open a pet to inspect its license and source. Drag the pet to pick it up, or drag the background to orbit. Scroll or pinch to zoom and use the reset button to restore the default view. The preview remembers your camera angle and zoom across pets. Choose **Auto** to interact with the pet or pick a motion from the floating controls. **Remix** opens a licensed design in the workshop. Saving a remix creates a new pet linked to the original and retains its usage restrictions.
+Open [Discover pets](http://localhost:5173/pet/discover) to browse public designs, including your own. Filter by species or sort by publication date or likes. Open a pet to inspect its license and source. Drag the background to orbit. Scroll or pinch to zoom and use the reset button to restore the default view. The preview remembers your camera angle and zoom across pets. Choose **Auto** to tap or stroke your pet, or pick a motion from the floating controls. A white pixel glove appears when you move the pointer over the pet. **Remix** opens a licensed design in the workshop. Saving a remix creates a new pet linked to the original and retains its usage restrictions.
 
-Each account can save up to **30 pets** across cats and dogs. Free accounts save public pets after confirming the sharing license. Pro members can also save privately, and new Pro designs default to private. Copies use a separate slot and preserve the original. Choose visibility when you first save a pet. [My pets](http://localhost:5173/pet/mine) lets you edit, rename or delete it. Visibility stays fixed. A public save requires confirmation of CC BY-NC 4.0 sharing and makes the pet's name, your display name and the design settings public. If Pro expires, existing private pets stay private. You can view or delete them and renew Pro to resume editing.
+Each account can save up to **30 pets** across cats and dogs. Free accounts save public pets. Pro members can also save privately, and new Pro designs default to private. Copies use a separate slot and preserve the original. Choose visibility when you first save a pet. [My pets](http://localhost:5173/pet/mine) lets you edit, rename or delete it. Visibility stays fixed. Saving a public pet shares the design under CC BY-NC 4.0 and makes the pet's name, your display name and the design settings public. The save dialog shows the license and links to its terms without a separate checkbox. If Pro expires, existing private pets stay private. You can view or delete them and renew Pro to resume editing.
 
-For a public pet, open **Manage** and check **Follow me in Space**. The [profile page](http://localhost:5173/profile) shows your selected companion. Selecting another replaces the previous choice. Only you see the companion in the game. Return to the game window to refresh it. Use **Explore Space together** for the default world or pick a world on the Space introduction page. During online maintenance the action passes the current appearance to the offline client in the same tab. The short-lived transfer excludes account credentials and is removed on receipt.
+When signed in, **My pets** opens `/pet/{userId}` using the same case-sensitive account ID as skin collections. The old `/pet/mine` shortcut preserves filters and previews. Use **Share pet page** beside the heading to send the full public list without filters. Only the owner sees private pets, storage usage and management controls. Visitors can open a creator's page from the name in a pet preview. Sharing from inside the preview still links to that single pet.
 
-Run `node scripts/export-space-pet.mjs` to regenerate the sibling Space client's lazy module after changing pet meshes or animation. The script also accepts an output directory. It excludes the editor and uses the host's Three.js. Run `node scripts/render-pet-cover.mjs` with Chrome to reproduce the static homepage meadow from the two workshop models.
+For a public pet, open **Manage** and check **Set as primary pet**. Your primary pet appears on your [profile](http://localhost:5173/profile) and follows you in Space. Selecting another replaces the previous choice. Only you see the pet in the game. Return to the game window to refresh it. Select **Explore Space together** in the pet preview to open the [Space introduction page](http://localhost:5173/space/intro) and choose a world. During online maintenance, launching a world with your pet passes its current appearance to the offline client in the same tab. The short-lived transfer excludes account credentials and is removed on receipt.
+
+Keep pet meshes, motions, expressions and automatic reactions in `packages/voxel-pet`. Both dev servers and the online and offline Space builds read the workshop's scene-only companion directly when the two checkouts are siblings. Space provides its own WebGPU renderer, camera, world position and movement speed. The shared Vite plugin watches the workshop inputs and keeps Three.js external. Before distributing Space without the frontend checkout, run `node scripts/export-space-pet.mjs` here to refresh its generated fallback. Do not edit that bundle by hand.
+
+Run `node scripts/render-pet-cover.mjs` with Chrome to reproduce the homepage artwork. The live examples and artwork share the Ragdoll and Black Shiba in `src/pages/petLibrary/photoDesigns.ts`. Run `node scripts/render-pet-examples.mjs` to render the front-view fallback for each pet and both **Create by hand** cards.
 
 Discovery and cloud saves require the account API under `/api/pets`. The API returns total usage, the save limit and a revision for each record. A conflicting edit must be resolved by reopening the pet or saving a new copy. Run `node scripts/export-pet-schema.mjs` to generate the API allowlist from the engine when model fields change. Keep schema versions in sync. The optional `scripts/check-pet-library.mjs` browser test requires the isolated API test harness and exercises two temporary accounts.
 
@@ -134,19 +141,19 @@ The shared viewport requires WebGL 2. Editing and saving remain available
 if the preview cannot start. Scroll the **Motions** and **Expressions** rows
 independently by swiping, dragging the scrollbar or using the page arrows.
 On desktop, scroll the **Customization** options independently of the preview.
-Drag the background to orbit. Drag the pet to pick it up and release to put it back.
-Both rows start on **Auto**. Tap the head, muzzle, front paws, body or tail
-to get different responses. Tap a front paw and a dog offers to shake while
-a cat bats at your hand. Hover over a part for 0.7 seconds to get the same
-response, or focus the preview and press Enter to pet the head.
-The pet finishes the gesture and rests for at least three seconds. After
-9–16 seconds of quiet it may stretch, investigate or do another small action.
+Drag the background to orbit and pinch with two fingers to zoom.
+Both rows start on **Auto**. Tap the head, ears, muzzle, front paws, body or
+tail to get different responses. Hold a finger down or slide it across the
+pet to stroke it. Try tapping a front paw to see a dog offer to shake
+or a cat bat at your hand. With the preview focused,
+press Enter to tap the head or Space to stroke it.
+After 9–16 seconds of quiet the pet may stretch, investigate or do another small action.
 
 With **Motions** on **Auto**, choosing an expression prompts a fitting gesture.
 With **Expressions** on **Auto**, the face follows the motion. Choose both
 manually to keep a specific combination. Choose **Idle** for a quiet preview
 or press the active motion again to stop. With reduced motion enabled, playback
-waits for an explicit choice and hover and spontaneous gestures stay off.
+waits for an explicit choice and spontaneous gestures stay off.
 For dogs, **Jump for a Hug** lifts both hind paws off the ground while
 **Beg** keeps them planted. **Auto** pairs the jump with heart eyes.
 
@@ -167,12 +174,17 @@ settings stay in the preview.
 
 In development, open [Photo to Pet](http://localhost:5173/pet/generate) from **Pets → Generate**
 or select **From Photo** next to **Randomize** when creating a pet in the workshop.
+The examples play in the workshop viewport. Drag the background to orbit, or tap and stroke the pet to see how it reacts. With the preview focused, press Escape to pause or resume. Reduced motion and devices without WebGL use a static front view.
+
+Choose **Visibility** before generating. Free members can save public designs. Pro members default to private and can select public. The choice follows the generation through history, edits and local drafts. You can revise this choice until the first save. A design becomes public only when you save it with **Public** selected.
 Upload a photo of one cat or dog, preview the result, then save or open it in
 the workshop. The last 12 successful generations are visible only to their
 creator and can be reopened without another charge. **Pets → Edit** opens
 the manual workshop, where you can switch species.
-The browser sends a reduced image without camera metadata
-when you confirm generation. Each request costs 5 credits for one editable
+Photo to Pet uses the skin generator’s image processing.
+The browser fits the whole photo on a white 768 × 768 canvas and encodes a JPEG
+of at most 480 KiB without camera metadata. Only this copy is uploaded when
+you confirm generation. Each request costs 5 credits for one editable
 design. Reopening a pending result resumes the same request. A failed job
 refunds the charge. Publishing a design never publishes its source photo.
 This tool appears when creating a pet. Choose a photo you have permission to
@@ -187,6 +199,8 @@ Use **Undo** to return to the previous design. In the dog workshop, choose
 
 - `npm run test:pet` checks the shared package, routing, storage, saved designs,
   painting, photo sampling, grooming during shape edits and the component lifecycle.
+- `node scripts/check-pet-generation-hints.mjs` checks the license card, queue estimates,
+  Pro priority and job status on desktop and mobile using local API fixtures.
 - `npm run test:pet:browser` starts a temporary loopback Vite server and tests
   the real editor in headless Chrome. It checks the menus, local draft recovery,
   randomization and editing when WebGL is unavailable. After `npm run build`,

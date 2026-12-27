@@ -76,8 +76,8 @@ export function createPlayer(model, initial, previous) {
       proximity = null;
       lastContext = neutral;
       rig.setState(name, options);
-      if (name === 'grab' && options?.immediate) {
-        // Reduced motion shows just the settled pose. The rig caps each
+      if ((name === 'grab' || name === 'sit') && options?.immediate) {
+        // Start with the settled pose. The rig caps each
         // integration step at 60 ms, so advance it in small increments.
         for (let i = 0; i < 6; i++) rig.update(.05);
       }

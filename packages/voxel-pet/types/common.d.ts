@@ -90,7 +90,9 @@ export interface WorkshopCallbacks {
   onNeckView?(enabled: boolean): void;
   onFaceView?(enabled: boolean): void;
   onPlayback?(motion: string, expression: ExpressionId, ready: boolean): void;
+  onGesture?(gesture: 'tap' | 'stroke', clientX: number, clientY: number): void;
   interactive?: boolean;
+  wheelZoom?: boolean;
   initialAnimation?: string;
 }
 
@@ -100,9 +102,13 @@ export interface WorkshopHandle<TPet = Record<string, unknown>> {
   thumbnails(pets: readonly TPet[]): string[];
   reset(): void;
   setBackdrop(theme: StageTheme): void;
-  setAnimation(name: string): void;
+  setAnimation(name: string, options?: {
+    rest?: 'sit' | 'idle';
+    greeting?: { zone: 'paw' | 'nose'; expression?: ExpressionId };
+  }): void;
   getCustomView(): { azimuth: number; elevation: number; zoom: number } | null;
   setCamera(azimuth: number, elevation: number, zoom?: number): void;
+  setPaused(paused: boolean): void;
   setExpression(id: ExpressionId): void;
   toggleGrid(visible: boolean): void;
   toggleScale(enabled: boolean): void;

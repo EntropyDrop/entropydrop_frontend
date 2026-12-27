@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { getIntlLocale, type LangData } from '../constants/lang'
 import type { useCheckoutReturn, useCheckoutStart } from '../hooks/useCheckout'
@@ -8,16 +8,19 @@ const notice = 'shrink-0 flex flex-wrap items-center gap-x-4 gap-y-2 border p-3 
 const amber = 'border-amber-400/30 bg-amber-400/10 text-amber-200'
 const retryButton = 'min-h-9 px-3 border border-current cursor-pointer font-bold focus-visible:outline-2 focus-visible:outline-offset-2'
 
-export function PaymentNotice({ current, payment, message }: {
+export function PaymentNotice({ current, payment, message, maintenanceAction }: {
     current: LangData
     payment: ReturnType<typeof usePaymentStatus>
     message: string
+    maintenanceAction?: ReactNode
 }) {
     if (payment.status === 'available') return null
+    const action = payment.status === 'maintenance' ? maintenanceAction : null
     return (
         <div className={`${notice} ${amber}`} role="status">
-            <span>{payment.status === 'checking' ? current.checkout.checking
+            <span className={action ? 'flex-[1_1_24rem]' : undefined}>{payment.status === 'checking' ? current.checkout.checking
                 : payment.status === 'unavailable' ? current.checkout.unavailable : message}</span>
+            {action}
             {payment.status === 'unavailable' && (
                 <button type="button" className={retryButton} onClick={payment.retry}>{current.figurePrint.retry}</button>
             )}

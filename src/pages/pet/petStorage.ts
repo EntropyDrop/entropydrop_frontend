@@ -22,7 +22,7 @@ export function loadPetFromStorage<T extends { preset: string }>(
         // A single-item array can pass a property lookup through string coercion.
         if (raw && pet && typeof pet.preset === 'string') {
             const job = JSON.parse(raw)?._photoJob
-            return typeof job?.id === 'string' && job.id ? withPhotoJob(pet, job.id, job.code) : pet
+            return typeof job?.id === 'string' && job.id ? withPhotoJob(pet, job.id, job.code, job.isPublic) : pet
         }
     } catch {
         // Storage or a previous save format may be unavailable.

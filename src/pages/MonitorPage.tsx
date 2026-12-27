@@ -4,6 +4,7 @@ import { useLatestRequest } from '../hooks/useLatestRequest'
 import { useVisiblePolling } from '../hooks/useVisiblePolling'
 import { PageContainer } from '../components/PageContainer';
 import { MonitorDigitalCheckouts } from '../components/MonitorDigitalCheckouts'
+import { MonitorGenerationChart, type GenerationCounts } from '../components/MonitorGenerationChart'
 import { MonitorModelFeedbackChart } from '../components/MonitorModelFeedbackChart'
 import { MonitorAccountTools } from '../components/MonitorAccountTools'
 import { MonitorAccountPurgeTools } from '../components/MonitorAccountPurgeTools'
@@ -21,6 +22,7 @@ import {
 
 interface MonitorStats {
   timestamp: string;
+  pet_queue_available?: boolean | null;
   queue_stats: Record<string, {
     count: number;
     started_count: number;
@@ -52,19 +54,13 @@ interface MonitorStats {
     total_users: number;
     total_members: number;
   };
-  history: Array<{
+  history: Array<GenerationCounts & {
     date: string;
     total_users: number;
     total_pro: number;
     active_users: number;
-    gen_regular: number;
-    gen_pro: number;
   }>;
-  history_24h: Array<{
-    time: string;
-    gen_regular: number;
-    gen_pro: number;
-  }>;
+  history_24h: Array<GenerationCounts & { time: string }>;
 }
 
 interface BackendInstance {
@@ -149,9 +145,10 @@ export function MonitorPage({ current }: MonitorPageProps) {
   const [backendHistoryLoading, setBackendHistoryLoading] = useState(true)
   const [backendHistoryError, setBackendHistoryError] = useState(false)
 
-  // Unfinished logs additions
+  type TaskKind = 'all' | 'skin' | 'pet'
   interface UnfinishedLogItem {
     id: string;
+    kind: 'skin' | 'pet';
     prompt: string | null;
     mode: string;
     status: string;
@@ -159,6 +156,9 @@ export function MonitorPage({ current }: MonitorPageProps) {
     model_version: string | null;
     aux_model_version: string | null;
     created_at: string | null;
+    finished_at: string | null;
+    credits_charged: number;
+    credits_refunded: boolean;
     user_id: string | null;
     user_email: string | null;
     user_username: string | null;
@@ -166,6 +166,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
   }
   interface UnfinishedData {
     items: UnfinishedLogItem[];
+    counts?: { skin: number; pet: number };
     total_count: number;
     page: number;
     page_size: number;
@@ -173,7 +174,11 @@ export function MonitorPage({ current }: MonitorPageProps) {
   }
 
   const [unfinishedData, setUnfinishedData] = useState<UnfinishedData | null>(null)
+  const [taskKind, setTaskKind] = useState<TaskKind>('all')
   const [loadingUnfinished, setLoadingUnfinished] = useState(true)
+  const [unfinishedError, setUnfinishedError] = useState(false)
+  const taskCounts = unfinishedData?.counts
+  const showPets = stats?.pet_queue_available != null || Boolean(taskCounts?.pet) || taskKind !== 'all'
   const [page, setPage] = useState(1)
   const [now, setNow] = useState(new Date())
   const [selectedErrorMsg, setSelectedErrorMsg] = useState<string | null>(null)
@@ -314,7 +319,9 @@ export function MonitorPage({ current }: MonitorPageProps) {
     setBackendHistoryError(false)
     setBackendHistoryLoading(isAdmin)
     setUnfinishedData(null)
+    setTaskKind('all')
     setLoadingUnfinished(isAdmin)
+    setUnfinishedError(false)
     setPage(1)
     setSubAuditData(null)
     setLoadingSubAudit(false)
@@ -793,26 +800,29 @@ export function MonitorPage({ current }: MonitorPageProps) {
   const fetchUnfinished = useCallback(async (p: number) => {
     if (!canPoll) return
     const ticket = unfinishedRequests.begin()
+    setLoadingUnfinished(true)
     try {
-      const response = await apiFetch(`/api/monitor/unfinished?page=${p}&page_size=10`, {
+      const response = await apiFetch(`/api/monitor/unfinished?page=${p}&page_size=10&kind=${taskKind}`, {
         signal: ticket.signal,
         auth: 'required',
         skipGlobalError: true,
       })
       if (!ticket.isCurrent()) return
       if (handleAuthFailure(response.status)) return
-      if (response.ok) {
-        const data = await response.json().catch(() => null)
-        if (ticket.isCurrent() && data) setUnfinishedData(data)
-      }
-    } catch (e) {
-      if (ticket.isCurrent()) console.error('Failed to fetch unfinished logs', e)
+      if (!response.ok) throw new Error()
+      const data: UnfinishedData = await response.json()
+      if (!ticket.isCurrent()) return
+      setUnfinishedData(data)
+      setPage(data.page ?? p)
+      setUnfinishedError(false)
+    } catch {
+      if (ticket.isCurrent()) setUnfinishedError(true)
     } finally {
       if (ticket.isCurrent()) setLoadingUnfinished(false)
     }
-  }, [canPoll, unfinishedRequests, handleAuthFailure])
+  }, [canPoll, unfinishedRequests, handleAuthFailure, taskKind])
 
-  useVisiblePolling(() => fetchUnfinished(page), 60_000, canPoll ? `${authSession}:${page}` : null)
+  useVisiblePolling(() => fetchUnfinished(page), 15_000, canPoll ? `${authSession}:${taskKind}:${page}` : null)
 
   const fetchSubAudits = useCallback(async (p = subAuditPage, filter = subAuditStatusFilter, query = subAuditSearch) => {
     if (!canPoll) return
@@ -985,9 +995,9 @@ export function MonitorPage({ current }: MonitorPageProps) {
         const count = data.deleted_count || 0
         setDeleteMessage({
           type: 'success',
-          text: isZh 
-            ? `成功软删除所有发生错误的生成任务（共 ${count} 个），相关 S3 资源已加入清理队列。` 
-            : `Successfully soft-deleted all failed tasks (${count} items), S3 resources queued for deletion.`
+          text: isZh
+            ? `已软删除 ${count} 个失败的皮肤任务，相关 S3 资源已加入清理队列。`
+            : `Soft-deleted ${count} failed skin tasks. S3 resources queued for deletion.`
         })
         // Refresh data
         void fetchStats()
@@ -999,9 +1009,9 @@ export function MonitorPage({ current }: MonitorPageProps) {
         if (isCdnPending) {
           setDeleteMessage({
             type: 'success',
-            text: isZh 
-              ? '失败任务已标记删除，CDN 缓存清理中...' 
-              : 'Failed tasks marked for deletion, CDN withdrawal in progress...'
+            text: isZh
+              ? '失败的皮肤任务已标记删除，CDN 缓存清理中...'
+              : 'Failed skin tasks marked for deletion, CDN withdrawal in progress...'
           })
           void fetchStats()
           void fetchUnfinished(1)
@@ -1023,10 +1033,10 @@ export function MonitorPage({ current }: MonitorPageProps) {
     }
   }
 
-  const calculateWaitTime = (createdAtStr: string | null) => {
-    if (!createdAtStr) return 'N/A'
-    const created = new Date(createdAtStr).getTime()
-    const diff = now.getTime() - created
+  const calculateElapsedTime = (log: UnfinishedLogItem) => {
+    if (!log.created_at || (log.status === 'failed' && !log.finished_at)) return '—'
+    const created = new Date(log.created_at).getTime()
+    const diff = (log.finished_at ? new Date(log.finished_at) : now).getTime() - created
     if (isNaN(diff) || diff < 0) return '0s'
     
     const secs = Math.floor(diff / 1000)
@@ -1077,6 +1087,8 @@ export function MonitorPage({ current }: MonitorPageProps) {
         return current.monitor.modeImageEdit
       case 'aigc_image_to_skin':
         return current.monitor.modeImageToSkin
+      case 'image_to_pet':
+        return current.pet.fromPhoto.heading
       case 'aigc_text_to_skin':
         return current.monitor.modeTextToSkin
       case 'aigc_image_edit_to_skin':
@@ -1388,6 +1400,14 @@ export function MonitorPage({ current }: MonitorPageProps) {
           </div>
         </section>
 
+        {stats?.pet_queue_available === false && (
+          <div role="status" className="border border-amber-400/30 bg-amber-400/10 p-3 text-xs text-amber-200">
+            {isZh
+              ? '宠物队列暂时无法连接。实时队列和节点统计仅包含皮肤任务，宠物生成记录仍可查看。'
+              : 'Pet queue unavailable. Live queue and worker counts cover skins only. Pet generation records are still available.'}
+          </div>
+        )}
+
         {/* Stats Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 shrink-0">
           <StatCard
@@ -1429,7 +1449,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
         </div>
 
         {/* Charts Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 shrink-0 h-[300px]">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 shrink-0 auto-rows-[300px]">
           <div className="bg-white/5 border border-white/10 p-4 flex flex-col gap-4">
             <h3 className={`text-white/60 text-sm m-0 flex items-center gap-2 ${current.fontClass}`}>
               <Icon icon="pixelarticons:group" /> User Growth (7 Days)
@@ -1489,64 +1509,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
             </div>
           </div>
 
-          <div className="bg-white/5 border border-white/10 p-4 flex flex-col gap-4">
-            <h3 className={`text-white/60 text-sm m-0 flex items-center gap-2 ${current.fontClass}`}>
-              <Icon icon="pixelarticons:image" /> Daily Generations (7 Days)
-            </h3>
-            <div className="flex-1 min-h-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={stats?.history || []}>
-                  <defs>
-                    <linearGradient id="colorReg" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#60a5fa" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#60a5fa" stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="colorGenPro" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#34d399" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#34d399" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" vertical={false} />
-                  <XAxis
-                    dataKey="date"
-                    stroke="#ffffff40"
-                    fontSize={10}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <YAxis
-                    stroke="#ffffff40"
-                    fontSize={10}
-                    tickLine={false}
-                    axisLine={false}
-                  />
-                  <Tooltip
-                    contentStyle={{ backgroundColor: '#1a1a1a', border: '1px solid #333', fontSize: '10px' }}
-                    itemStyle={{ fontSize: '10px' }}
-                  />
-                  <Legend verticalAlign="top" height={36} iconType="circle" wrapperStyle={{ fontSize: '10px', textTransform: 'uppercase' }} />
-                  <Area
-                    type="monotone"
-                    dataKey="gen_regular"
-                    name="Regular Gen"
-                    stroke="#60a5fa"
-                    fillOpacity={1}
-                    fill="url(#colorReg)"
-                    strokeWidth={2}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="gen_pro"
-                    name="Pro Gen"
-                    stroke="#34d399"
-                    fillOpacity={1}
-                    fill="url(#colorGenPro)"
-                    strokeWidth={2}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
+          <MonitorGenerationChart current={current} data={stats?.history ?? []} showPets={showPets} />
         </div>
 
         {/* 7-day Daily Active Users Chart */}
@@ -1596,65 +1559,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
           </div>
         </div>
 
-        {/* 24h Hourly Generations Chart */}
-        <div className="bg-white/5 border border-white/10 p-4 flex flex-col gap-4 shrink-0 h-[250px]">
-          <h3 className={`text-white/60 text-sm m-0 flex items-center gap-2 ${current.fontClass}`}>
-            <Icon icon="pixelarticons:loader" /> Hourly Generations (Last 24h)
-          </h3>
-          <div className="flex-1 min-h-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={stats?.history_24h || []}>
-                <defs>
-                  <linearGradient id="colorReg24" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="colorPro24" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#ffffff10" vertical={false} />
-                <XAxis
-                  dataKey="time"
-                  stroke="#ffffff40"
-                  fontSize={8}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <YAxis
-                  stroke="#ffffff40"
-                  fontSize={10}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <Tooltip
-                  contentStyle={{ backgroundColor: '#1a1a1a', border: '1px solid #333', fontSize: '10px' }}
-                  itemStyle={{ fontSize: '10px' }}
-                />
-                <Legend verticalAlign="top" height={30} iconType="circle" wrapperStyle={{ fontSize: '10px', textTransform: 'uppercase' }} />
-                <Area
-                  type="stepAfter"
-                  dataKey="gen_regular"
-                  name="Reg Gen (H)"
-                  stroke="#3b82f6"
-                  fillOpacity={1}
-                  fill="url(#colorReg24)"
-                  strokeWidth={1}
-                />
-                <Area
-                  type="stepAfter"
-                  dataKey="gen_pro"
-                  name="Pro Gen (H)"
-                  stroke="#8b5cf6"
-                  fillOpacity={1}
-                  fill="url(#colorPro24)"
-                  strokeWidth={1}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+        <MonitorGenerationChart current={current} data={stats?.history_24h ?? []} showPets={showPets} hourly />
 
         {/* Per-Model User Quality Feedback & Approval Rate Chart */}
         <MonitorModelFeedbackChart current={current} isZh={isZh} />
@@ -1702,7 +1607,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
                 </div>
               ) : (
                 stats?.workers.map(worker => (
-                  <div key={worker.name} className={`bg-white/5 border ${worker.state === 'busy' ? 'border-yellow-500/30 bg-yellow-500/5' : 'border-white/5'} p-4 flex flex-col gap-3 transition-all hover:border-white/20 ${!worker.is_active ? 'opacity-40 grayscale' : ''}`}>
+                  <div key={`${worker.name}:${worker.queues.join(',')}`} className={`bg-white/5 border ${worker.state === 'busy' ? 'border-yellow-500/30 bg-yellow-500/5' : 'border-white/5'} p-4 flex flex-col gap-3 transition-all hover:border-white/20 ${!worker.is_active ? 'opacity-40 grayscale' : ''}`}>
                     <div className="flex justify-between items-start">
                       <div className="flex flex-col">
                         <span className="text-white font-mono text-sm flex items-center gap-2">
@@ -1752,34 +1657,60 @@ export function MonitorPage({ current }: MonitorPageProps) {
         </div>
 
         {/* Unfinished Generations Section */}
-        <div className="bg-white/5 border border-white/10 p-4 sm:p-6 flex flex-col gap-4 shrink-0">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/5 pb-4">
-            <div className="flex items-center gap-2.5">
+        <div id="tasks" className="bg-white/5 border border-white/10 p-4 sm:p-6 flex flex-col gap-4 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/5 pb-4">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Icon icon="pixelarticons:loader" className="text-xl text-green-500 animate-spin" />
-              <h3 className={`text-white text-base m-0 ${current.fontClass}`}>
+              <h3 id="task-heading" className={`text-white text-base m-0 ${current.fontClass}`}>
                 {isZh ? '未完成/失败的生成任务' : 'Unfinished & Failed Tasks'}
               </h3>
-              {unfinishedData && (
+              {!showPets && unfinishedData && (
                 <span className="px-2 py-0.5 bg-green-500/10 border border-green-500/20 text-green-500 text-[10px] uppercase font-mono font-bold tracking-wider rounded">
                   {isZh ? `待处理/失败: ${unfinishedData.total_count}` : `Active/Failed: ${unfinishedData.total_count}`}
                 </span>
               )}
             </div>
             
-            <div className="flex items-center gap-2 self-end sm:self-auto">
-              <button
-                onClick={() => setShowDeleteAllFailedModal(true)}
-                className="px-3 h-8 flex items-center justify-center gap-2 bg-red-500/10 border border-red-500/20 text-red-400 hover:text-white hover:bg-red-500/20 hover:border-red-500 hover:shadow-lg transition-all active:scale-95 text-xs font-mono font-bold uppercase cursor-pointer"
-                title={isZh ? '一键软删除所有发生错误的生成任务' : 'Soft delete all failed generation tasks'}
-              >
-                <Icon icon="pixelarticons:trash" />
-                {isZh ? '清理失败任务' : 'Clear Failed'}
-              </button>
+            {showPets && (
+              <div role="group" aria-label={isZh ? '任务类型' : 'Task type'} className="flex flex-wrap gap-1 text-xs">
+                {(['all', 'skin', 'pet'] as const).map(kind => (
+                  <button
+                    key={kind}
+                    type="button"
+                    aria-pressed={taskKind === kind}
+                    onClick={() => {
+                      if (taskKind === kind) return
+                      setTaskKind(kind)
+                      setPage(1)
+                      setUnfinishedData(null)
+                      setUnfinishedError(false)
+                      setLoadingUnfinished(true)
+                    }}
+                    className="min-h-8 px-3 border border-white/10 bg-white/5 text-white/70 hover:text-white aria-pressed:border-green-400/50 aria-pressed:bg-green-400/10 aria-pressed:text-green-300 cursor-pointer"
+                  >
+                    {kind === 'all' ? current.petLibrary.all : current.nav[kind]}
+                    {taskCounts && <span className="ml-2 font-mono">{kind === 'all' ? taskCounts.skin + taskCounts.pet : taskCounts[kind]}</span>}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              {taskKind !== 'pet' && taskCounts?.skin !== 0 && (
+                <button
+                  onClick={() => setShowDeleteAllFailedModal(true)}
+                  className="px-3 h-8 flex items-center justify-center gap-2 bg-red-500/10 border border-red-500/20 text-red-400 hover:text-white hover:bg-red-500/20 hover:border-red-500 hover:shadow-lg transition-all active:scale-95 text-xs font-mono font-bold uppercase cursor-pointer"
+                >
+                  <Icon icon="pixelarticons:trash" />
+                  {isZh ? '清理失败的皮肤任务' : 'Clear failed skin tasks'}
+                </button>
+              )}
 
               <button 
                 onClick={() => fetchUnfinished(page)}
                 disabled={loadingUnfinished}
                 className="w-8 h-8 flex items-center justify-center bg-white/5 border border-white/10 text-white/60 hover:text-white hover:bg-white/10 hover:border-white/20 transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                aria-label={isZh ? '刷新任务列表' : 'Refresh list'}
                 title={isZh ? '刷新任务列表' : 'Refresh list'}
               >
                 <Icon icon="pixelarticons:reload" className={loadingUnfinished ? 'animate-spin text-green-500' : ''} />
@@ -1807,9 +1738,9 @@ export function MonitorPage({ current }: MonitorPageProps) {
             </div>
           )}
 
-
-
-          {loadingUnfinished && !unfinishedData ? (
+          {unfinishedError ? (
+            <p role="status" className="text-sm text-red-300">{current.common.requestFailed}</p>
+          ) : loadingUnfinished && !unfinishedData ? (
             <div className="flex items-center justify-center p-12 bg-white/5 border border-dashed border-white/10 opacity-30">
               <Icon icon="pixelarticons:reload" className="text-4xl text-green-500 animate-spin" />
             </div>
@@ -1820,30 +1751,37 @@ export function MonitorPage({ current }: MonitorPageProps) {
             </div>
           ) : (
             <div className="flex flex-col gap-4">
-              <div className="w-full overflow-x-auto custom-scrollbar">
-                <table className="w-full min-w-[800px] border-collapse text-left font-mono">
+              <div role="region" aria-labelledby="task-heading" tabIndex={0} className="w-full overflow-x-auto custom-scrollbar">
+                <table aria-labelledby="task-heading" className="w-full min-w-[960px] border-collapse text-left font-mono [&_th]:pr-3 [&_td]:pr-3">
                   <thead>
                     <tr className="border-b border-white/10 text-white/40 text-[11px] uppercase tracking-wider">
-                      <th className="pb-3 pl-2 font-semibold">{isZh ? '任务 ID' : 'Task ID'}</th>
-                      <th className="pb-3 font-semibold">{isZh ? '类型' : 'Mode'}</th>
-                      <th className="pb-3 font-semibold">{isZh ? '状态' : 'Status'}</th>
-                      <th className="pb-3 font-semibold">{isZh ? '提交状态' : 'Submit State'}</th>
-                      <th className="pb-3 font-semibold">{isZh ? '错误原因' : 'Error Reason'}</th>
-                      <th className="pb-3 font-semibold">{isZh ? '用户信息' : 'User Info'}</th>
-                      <th className="pb-3 font-semibold">{isZh ? '创建时间' : 'Created At'}</th>
-                      <th className="pb-3 font-semibold text-right">{isZh ? '等待时间' : 'Wait Time'}</th>
-                      <th className="pb-3 pr-2 font-semibold text-right w-20">{isZh ? '操作' : 'Actions'}</th>
+                      <th scope="col" className="pb-3 pl-2 font-semibold">{isZh ? '任务 ID' : 'Task ID'}</th>
+                      <th scope="col" className="pb-3 font-semibold">{isZh ? '类型' : 'Mode'}</th>
+                      <th scope="col" className="pb-3 font-semibold">{isZh ? '状态' : 'Status'}</th>
+                      <th scope="col" className="pb-3 font-semibold">{isZh ? '提交状态' : 'Submit State'}</th>
+                      <th scope="col" className="pb-3 font-semibold">{isZh ? '错误原因' : 'Error Reason'}</th>
+                      <th scope="col" className="pb-3 font-semibold">{isZh ? '用户信息' : 'User Info'}</th>
+                      <th scope="col" className="pb-3 font-semibold">{isZh ? '创建时间' : 'Created At'}</th>
+                      <th scope="col" className="pb-3 font-semibold text-right">{isZh ? '耗时' : 'Elapsed'}</th>
+                      <th scope="col" className="pb-3 pr-2 font-semibold text-right w-20">{isZh ? '操作' : 'Actions'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5 text-[12px] text-white/80">
                     {unfinishedData.items.map(log => (
-                      <tr key={log.id} className="hover:bg-white/5 transition-colors group">
-                        <td className="py-3 pl-2 text-green-400 font-bold group-hover:text-green-300 transition-colors">
+                      <tr key={`${log.kind}:${log.id}`} className="hover:bg-white/5 transition-colors group">
+                        <th scope="row" className="py-3 pl-2 text-green-400 font-bold group-hover:text-green-300 transition-colors">
                           {log.id}
-                        </td>
+                        </th>
                         <td className="py-3 text-white/70">
                           <div className="flex flex-col">
-                            <span>{getModeLabel(log.mode)}</span>
+                            <span className={log.kind === 'pet' ? 'text-amber-300' : ''}>{getModeLabel(log.mode)}</span>
+                            {log.kind === 'pet' && log.credits_charged > 0 && (
+                              <span className="text-[11px] text-white/60">
+                                {log.credits_refunded
+                                  ? (isZh ? `已退 ${log.credits_charged} 积分` : `${log.credits_charged} credits refunded`)
+                                  : (isZh ? `已扣 ${log.credits_charged} 积分` : `${log.credits_charged} credits charged`)}
+                              </span>
+                            )}
                             {(log.model_version || log.aux_model_version) && (
                               <span className="text-[10px] text-white/40 font-mono mt-0.5 select-none" title={`Model: ${log.model_version || 'N/A'} | Aux: ${log.aux_model_version || 'N/A'}`}>
                                 {log.model_version || '-'}{log.aux_model_version ? ` / ${log.aux_model_version}` : ''}
@@ -1865,14 +1803,15 @@ export function MonitorPage({ current }: MonitorPageProps) {
                         </td>
                         <td className="py-3 max-w-[200px]">
                           {log.error_msg ? (
-                            <div 
+                            <button
+                              type="button"
                               onClick={() => setSelectedErrorMsg(log.error_msg)}
-                              className="text-red-400 hover:text-red-300 cursor-pointer flex items-center gap-1 group/err text-[11px] select-none"
+                              className="min-h-6 max-w-full text-red-400 hover:text-red-300 cursor-pointer flex items-center gap-1 group/err text-[11px] select-none"
                               title={isZh ? '点击查看完整错误信息' : 'Click to view full error details'}
                             >
                               <Icon icon="pixelarticons:warning-box" className="text-xs shrink-0 text-red-500/80" />
                               <span className="truncate border-b border-dashed border-red-500/30 group-hover/err:border-red-400/60 font-mono">{log.error_msg}</span>
-                            </div>
+                            </button>
                           ) : (
                             <span className="text-white/20">-</span>
                           )}
@@ -1895,16 +1834,21 @@ export function MonitorPage({ current }: MonitorPageProps) {
                           {log.created_at ? new Date(log.created_at).toLocaleString() : 'N/A'}
                         </td>
                         <td className="py-3 text-right text-green-400 font-bold font-mono tracking-tight">
-                          {calculateWaitTime(log.created_at)}
+                          {calculateElapsedTime(log)}
                         </td>
                         <td className="py-3 pr-2 text-right">
-                          <button
-                            onClick={() => setDeletingId(log.id)}
-                            className="w-7 h-7 inline-flex items-center justify-center bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500 hover:border-red-500 hover:text-white transition-all active:scale-95 rounded cursor-pointer"
-                            title={isZh ? '强制删除皮肤' : 'Force Delete Skin'}
-                          >
-                            <Icon icon="pixelarticons:trash" className="text-sm" />
-                          </button>
+                          {log.kind === 'pet' ? (
+                            <span className="text-white/60 text-[11px]">{isZh ? '只读' : 'Read only'}</span>
+                          ) : (
+                            <button
+                              onClick={() => setDeletingId(log.id)}
+                              className="w-7 h-7 inline-flex items-center justify-center bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500 hover:border-red-500 hover:text-white transition-all active:scale-95 rounded cursor-pointer"
+                              title={isZh ? '强制删除皮肤' : 'Force Delete Skin'}
+                              aria-label={`${isZh ? '强制删除皮肤' : 'Force Delete Skin'} ${log.id}`}
+                            >
+                              <Icon icon="pixelarticons:trash" className="text-sm" />
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -1913,7 +1857,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
               </div>
 
               {unfinishedData.total_pages > 1 && (
-                <div className="flex items-center justify-between border-t border-white/5 pt-4 text-xs font-mono">
+                <div className="flex flex-wrap gap-3 items-center justify-between border-t border-white/5 pt-4 text-xs font-mono">
                   <div className="text-white/40">
                     {isZh ? (
                       <>共 <span className="text-white font-bold">{unfinishedData.total_count}</span> 项 • 第 <span className="text-white font-bold">{page}</span>/{unfinishedData.total_pages} 页</>
@@ -1922,7 +1866,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
                     )}
                   </div>
                   
-                  <div className="flex gap-1.5">
+                  <div className="flex flex-wrap gap-1.5">
                     <button
                       onClick={() => setPage(p => Math.max(1, p - 1))}
                       disabled={page === 1}
@@ -3000,18 +2944,16 @@ export function MonitorPage({ current }: MonitorPageProps) {
               </div>
               <div className="flex flex-col gap-1">
                 <h4 className={`text-white text-base m-0 ${current.fontClass}`}>
-                  {isZh ? '确认要清除所有失败任务吗？' : 'Confirm Bulk Purge'}
+                  {isZh ? '清理所有失败的皮肤任务？' : 'Clear all failed skin tasks?'}
                 </h4>
                 <p className="text-white/60 text-xs leading-relaxed mt-1">
                   {isZh ? (
                     <>
-                      您正在请求<strong>一键软删除所有发生错误/失败的生成任务</strong>。
-                      这将把所有状态为失败的任务标记为删除，清理数据库记录，并<b>物理擦除</b> S3 中的源图与结果图等相关文件。此操作不可逆！
+                      所有失败的皮肤任务都会被标记为已删除，S3 中对应的源图和结果图将被<strong>永久删除</strong>。宠物生成记录会保留。
                     </>
                   ) : (
                     <>
-                      Are you sure you want to <strong>soft-delete all failed/error tasks</strong>?
-                      This will mark all tasks with 'failed' status as deleted, clean database records, and <b>physically erase</b> associated source and result files from Amazon S3. This action is irreversible.
+                      This marks all failed skin tasks as deleted and <strong>permanently removes</strong> their source and result files from Amazon S3. Pet generation records are preserved.
                     </>
                   )}
                 </p>
@@ -3036,7 +2978,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
                 ) : (
                   <Icon icon="pixelarticons:trash" />
                 )}
-                {isZh ? '确认清除' : 'CONFIRM PURGE ALL'}
+                {isZh ? '确认清除' : 'Clear failed skin tasks'}
               </button>
             </div>
           </div>

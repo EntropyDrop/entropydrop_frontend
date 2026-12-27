@@ -5,6 +5,7 @@ import { PRESETS, presetCat } from '../src/config.js';
 import { buildCat, disposeCat } from '../src/model.js';
 import { buildCatAnimations, createFloorProbe } from '../src/animations.js';
 import { createCatPlayer } from '../src/player.js';
+import { createPlayer } from '../src/viewport.js';
 
 globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {} }) }) };
 const cats = Object.keys(PRESETS).map(presetCat);
@@ -14,6 +15,60 @@ const extremes = [
   { ...presetCat('tuxedo'), body:'munchkin', legScale:95, bodyScale:70, accessory:'bandana' },
   { ...presetCat('siamese'), legScale:155, bodyScale:145, accessory:'bandana' },
 ];
+
+test('bat can switch forepaws without moving the support paw off the floor or changing the default reach', () => {
+  for (const cat of [...cats, ...extremes]) {
+    const model = buildCat(cat);
+    const player = createCatPlayer(model);
+    const { duration } = buildCatAnimations(model, 'bat').bat;
+    const floor = createFloorProbe(model);
+    const left = createFloorProbe(model, model.getObjectByName('LegFL'));
+    const right = createFloorProbe(model, model.getObjectByName('LegFR'));
+    const pad = side => model.getObjectByName('Front leg ' + side).getWorldPosition(new Vector3());
+    const peak = duration * .402;
+    player.play('bat', { immediate: true, time: peak });
+    const expected = pad('L');
+    assert.ok(left() > .8 && right() < .01);
+    player.play('bat', { shakeSide: -1 });
+    for (let i = 0; i < 30; i++) {
+      player.update(peak / 30);
+      assert.ok(floor() >= -.001, cat.preset + ' paw switch');
+    }
+    const actual = pad('R');
+    actual.x *= -1;
+    assert.ok(actual.distanceTo(expected) < 1e-5, cat.preset + ' mirrored reach');
+    assert.ok(right() > .8);
+    for (let i = 0; i < 100; i++) {
+      player.update(duration / 100);
+      assert.ok(floor() >= -.001 && left(false) < .01, cat.preset + ' planted left forepaw');
+    }
+    player.play('bat');
+    player.update(peak);
+    assert.ok(pad('L').distanceTo(expected) < 1e-5 && right() < .01, cat.preset + ' original clip');
+    player.dispose();
+    disposeCat(model);
+  }
+});
+
+test('an interrupted roll and a workshop rebuild preserve the requested paw', () => {
+  const model = buildCat(presetCat('calico'));
+  const player = createPlayer(model, 'roll');
+  player.update(player.reactionDuration / 2);
+  player.play('bat', { shakeSide: -1 });
+  assert.ok(player.reactionDuration >= 3.1);
+  player.update(.36);
+  player.update(1);
+  const state = player.snapshot();
+  assert.equal(state.shakeSide, -1);
+  const edited = buildCat(presetCat('british'));
+  const restored = createPlayer(edited, 'bat', state);
+  assert.ok(createFloorProbe(edited, edited.getObjectByName('LegFR'))() > .8);
+  assert.ok(createFloorProbe(edited, edited.getObjectByName('LegFL'))() < .01);
+  player.dispose();
+  restored.dispose();
+  disposeCat(model);
+  disposeCat(edited);
+});
 
 test('the washing arm stays rigid through lift, wipe, lick, loop and release', () => {
   for (const cat of [...cats,...extremes]) {

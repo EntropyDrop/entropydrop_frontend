@@ -11,7 +11,8 @@ const { PET_TEST_MINT: mint, PET_TEST_MAPLE: maple, PET_TEST_MINT_PRO_UNTIL: pro
 assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(api) && mint && maple && Date.parse(proUntil) > Date.now(),
     'Run via the isolated pet test server')
 const server = await createServer({
-    server: { host: '127.0.0.1', port: 0, open: false },
+    // A background edit must not reload the page in the middle of a save or an account switch.
+    server: { host: '127.0.0.1', port: 0, open: false, hmr: false, watch: null },
     cacheDir: 'node_modules/.vite-library-check', logLevel: 'error',
 })
 let browser
@@ -79,15 +80,15 @@ try {
         })
         if (expectedStatus) assert.equal(response.status, expectedStatus, method + ' ' + path)
         else assert.ok(response.ok, path + ': ' + response.status)
-        return response.json()
+        return response.status === 204 ? undefined : response.json()
     }
     const list = page.locator('.vp-grid')
     const dialog = page.getByRole('dialog').last() // Delete confirmation opens over the live preview.
     const visibility = dialog.getByRole('combobox', { name: 'Visibility' })
     const privateOption = visibility.locator('option[value="private"]')
-    const follow = dialog.getByRole('checkbox', { name: 'Follow me in Space', exact: true })
-    const together = dialog.getByText('Explore Space together', { exact: true })
-    const marker = list.locator('[aria-label="Space companion"] svg')
+    const follow = dialog.getByRole('checkbox', { name: 'Set as primary pet', exact: true })
+    const together = dialog.getByRole('link', { name: 'Explore Space together', exact: true })
+    const marker = list.locator('[aria-label="Primary pet"] svg')
     const close = async () => { await button('Close', dialog).click(); await dialog.waitFor({ state: 'hidden' }) }
     const canvas = dialog.locator('.vp-stage canvas')
     const motion = dialog.locator('.vp-motion')
@@ -101,15 +102,43 @@ try {
         const el = document.querySelector('.vp-stage canvas')
         return el?.clientWidth && el.width === el.clientWidth && el.height === el.clientHeight
     })
+    const previewSize = () => dialog.evaluate(el => [el.offsetWidth, el.offsetHeight])
     async function expectFixedVisibility() {
         await canvas.waitFor()
         assert.equal(await visibility.count(), 0)
         assert.equal(await button('Publish', dialog).count(), 0)
         assert.equal(await button('Make private', dialog).count(), 0)
     }
+    async function checkPreviewLicense({ owner, publicLicense }) {
+        const details = dialog.locator('.vp-detail-scroll')
+        const terms = details.locator('a[href="https://creativecommons.org/licenses/by-nc/4.0/"]')
+        await details.getByText('License', { exact: true }).waitFor()
+        assert.equal(await details.getByText('CC BY-NC 4.0', { exact: true }).count(), Number(publicLicense))
+        assert.equal(await terms.count(), 0)
+        const toggle = button('View details', details)
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+        await toggle.press('Enter')
+        await details.locator('a[href="/skin/tos#pets"]').waitFor()
+        assert.equal(await details.locator('a[href="/skin/privacy#pets"]').count(), 1)
+        assert.equal(await terms.count(), Number(publicLicense))
+        assert.equal(await details.getByText('Original creator rights', { exact: true }).count(), Number(owner))
+        await button('Hide details', details).click()
+        await details.locator('a[href="/skin/tos#pets"]').waitFor({ state: 'detached' })
+    }
     async function checkSocialLayout(owner = false) {
         await button('Share', social).waitFor()
         assert.equal(await social.getByRole('button').count(), owner ? 1 : 2, 'No favorite or self-like button')
+        assert.ok(await social.evaluate(row => {
+            const [heart, share] = row.children
+            const a = heart.getBoundingClientRect()
+            const b = share.getBoundingClientRect()
+            const style = getComputedStyle(heart)
+            const normal = getComputedStyle(share)
+            return Math.abs(a.width - b.width) < 1 && a.height === b.height && a.y === b.y
+                && style.borderBottomWidth === normal.borderBottomWidth
+                && (heart.matches('[aria-pressed=true]') || (style.backgroundColor === normal.backgroundColor
+                    && style.borderBottomColor === normal.borderBottomColor))
+        }), 'Like count and share have matching panels, including the owner’s read-only count')
         assert.ok(await social.evaluate(row => {
             const panel = row.closest('.vp-detail-info').getBoundingClientRect()
             const actions = row.getBoundingClientRect()
@@ -122,11 +151,16 @@ try {
                 })
         }), 'Social actions stay reachable at the bottom right, clear of the motion controls')
     }
+    async function expectPublicSave(action = 'Save to my pets') {
+        await dialog.getByRole('link', { name: 'CC BY-NC 4.0 terms' }).waitFor()
+        await dialog.getByText(/By saving publicly/).waitFor()
+        assert.equal(await dialog.locator('input[type=checkbox]').count(), 0)
+        assert.ok(await button(action, dialog).isEnabled())
+    }
     async function expectPublicOnly() {
-        await dialog.getByRole('checkbox').waitFor()
+        await expectPublicSave()
         assert.equal(await visibility.inputValue(), 'public')
         assert.ok(await privateOption.isDisabled())
-        assert.ok(await button('Save to my pets', dialog).isDisabled())
     }
     const waitThumbnails = count => page.waitForFunction(n =>
         [...document.querySelectorAll('.vp-grid img')].filter(el => el.naturalWidth > 0).length === n, count)
@@ -135,6 +169,14 @@ try {
         return panel.clientWidth > 0 && panel.scrollWidth <= panel.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth
     }))
 
+    for (const [path, heading] of [['tos', '7.1'], ['privacy', '5.1']]) {
+        await page.goto(origin + '/skin/' + path + '#pets')
+        await page.waitForFunction(prefix => {
+            const title = document.querySelector('#pets h2')
+            const top = title?.getBoundingClientRect().top
+            return title?.textContent.startsWith(prefix) && top >= document.querySelector('header').getBoundingClientRect().bottom && top < innerHeight
+        }, heading)
+    }
     await page.goto(origin + '/pet')
     await page.getByText('No public pets yet').waitFor()
     await account(mint)
@@ -145,6 +187,8 @@ try {
     assert.equal(await page.locator('.pet-files, .pet-header .pet-primary, input[id$="-legacy-scale"]').count(), 0)
     await button('Save to my pets').click()
     assert.equal(await visibility.inputValue(), 'private')
+    assert.equal(await dialog.getByText(/By saving publicly/).count(), 0)
+    assert.equal(await dialog.locator('a[href="/skin/tos#pets"], a[href="/skin/privacy#pets"]').count(), 2)
     assert.equal(await dialog.getByRole('combobox').count(), 1)
     assert.equal(await dialog.getByText('Source of this work').count(), 0)
     assert.ok(await privateOption.isEnabled())
@@ -152,6 +196,8 @@ try {
     await snap('save')
     await button('Save to my pets', dialog).click()
     await button('Cinnamon', list).waitFor()
+    assert.equal(page.url(), origin + '/pet/Mint')
+    await page.locator('header a[href="/pet/Mint"][aria-current="page"]').first().waitFor()
     assert.equal(await page.locator('.vp-quota strong').innerText(), '1 / 30')
     await list.getByText('Private', { exact: true }).waitFor()
     assert.equal(await page.locator('.vp-crown, .vp-companion, .vp-space-option').count(), 0)
@@ -168,6 +214,7 @@ try {
     await waitForPreview()
     assert.equal(await follow.count() + await button('Share', dialog).count(), 0)
     assert.equal(await social.count(), 0)
+    await checkPreviewLicense({ owner: true, publicLicense: false })
     await snap('private')
     await dialog.getByRole('link', { name: 'Edit', exact: true }).click()
     await button('Save changes').click()
@@ -189,8 +236,7 @@ try {
     await button('Save to my pets').click()
     await dialog.getByRole('textbox').fill('Hazel')
     await visibility.selectOption('public')
-    assert.ok(await button('Save to my pets', dialog).isDisabled())
-    await dialog.getByRole('checkbox').check()
+    await expectPublicSave()
     await button('Save to my pets', dialog).click()
     await button('Hazel', list).click()
     await expectFixedVisibility()
@@ -207,10 +253,17 @@ try {
     assert.equal(published.name, 'Hazel')
     assert.equal(published.license.public_license, 'cc-by-nc-4.0')
     console.log('PASS private creation, custom coat, public licensing and discovery including own public pets')
+    await checkPreviewLicense({ owner: true, publicLicense: true })
     await checkSocialLayout(true)
     assert.match(await social.innerText(), /\b0\b/)
+    assert.deepEqual(await previewSize(), [964, 760], 'Match MCModal without its optional sidebar')
+    await page.setViewportSize({ width: 1360, height: 768 })
+    await waitForPreview()
+    assert.deepEqual(await previewSize(), [964, 736], 'Short desktop windows keep 16px above and below')
+    await page.setViewportSize({ width: 1360, height: 930 })
     await follow.click()
     await together.waitFor()
+    assert.equal(await together.getAttribute('href'), '/space/intro')
     assert.deepEqual((await apiCall(mint, '/primary', 'GET')).pet.config, draft)
     assert.equal((await apiCall(maple, '/primary', 'GET')).pet, null)
     assert.equal((await apiCall(maple, '', 'GET')).items[0].is_primary, false)
@@ -223,6 +276,7 @@ try {
     await marker.waitFor()
     await page.goto(origin + '/profile')
     const profile = page.locator('[aria-labelledby="companion-title"]')
+    await profile.getByRole('heading', { name: 'Primary pet', exact: true }).waitFor()
     await profile.getByText('Hazel', { exact: true }).waitFor()
     await profile.locator('img').waitFor()
     await snap('profile')
@@ -240,7 +294,7 @@ try {
     assert.ok(await profilePreview.evaluate(el => el.isConnected), 'Changing the companion must keep the preview')
     await close()
     await marker.waitFor()
-    console.log('PASS subtle Space companion marker and owner-only controls')
+    console.log('PASS primary pet marker, profile and owner-only controls')
     await button('Hazel', list).click()
     const renamePreview = await canvas.elementHandle()
     await waitForPreview()
@@ -275,9 +329,8 @@ try {
     await page.locator('input[name$="-ears"][value="folded"] + label').click()
     const edited = { ...draft, ears: 'folded' }
     await button('Save changes').click()
-    assert.ok(await button('Save changes', dialog).isDisabled())
+    await expectPublicSave('Save changes')
     assert.equal(await visibility.count(), 0)
-    await dialog.getByRole('checkbox').check()
     await button('Save changes', dialog).click()
     await button('Toffee', list).waitFor()
     assert.deepEqual(updates.map(change => change.name), ['Cinnamon II', 'Toffee', 'Toffee'])
@@ -297,6 +350,44 @@ try {
     assert.equal(copy.license.code, saved.license.code)
     assert.equal((await apiCall(maple, '?q=Toffee+II', 'GET')).total, 0)
     assert.equal((await apiCall(mint, '?scope=mine', 'GET')).usage.total, 2)
+    await page.goto(origin + '/pet/mine?q=Toffee&species=dog#pets')
+    await page.waitForURL(origin + '/pet/Mint?q=Toffee&species=dog#pets')
+    await button('Toffee II', list).waitFor()
+    await page.evaluate(() => {
+        Object.defineProperty(navigator, 'share', {
+            configurable: true, value: async data => { window.sharedPage = data },
+        })
+    })
+    await button('Share pet page').click()
+    const shared = await page.evaluate(() => window.sharedPage)
+    assert.equal(shared.url, origin + '/pet/Mint')
+    assert.ok(shared.title.includes('@Mint'))
+    await page.evaluate(() => {
+        Object.defineProperty(navigator, 'share', { configurable: true, value: undefined })
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable: true, value: { writeText: async url => { window.copiedUrl = url } },
+        })
+    })
+    await button('Share pet page').click()
+    await page.getByText('Link copied to clipboard').waitFor()
+    assert.equal(await page.evaluate(() => window.copiedUrl), shared.url)
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
+    await button('Share pet page').click()
+    assert.equal(await page.locator('input.vp-share').inputValue(), shared.url)
+    await account(null)
+    await page.goto(origin + '/pet/Unknown')
+    await page.getByText('This pet page is unavailable.').waitFor()
+    assert.equal(await list.count(), 0)
+    await page.goto(shared.url + '?scope=mine')
+    await page.locator('.vp-heading h1').filter({ hasText: '@Mint' }).waitFor()
+    await button('Toffee', list).waitFor()
+    assert.equal(await list.locator('li').count(), 1)
+    assert.equal(await page.locator('.vp-quota, .vp-manage, .vp-visibility, .vp-liked').count(), 0)
+    assert.equal(await button('Toffee II', list).count(), 0)
+    await page.setViewportSize({ width: 320, height: 760 })
+    await checkWidth()
+    await page.setViewportSize({ width: 1360, height: 930 })
+    await account(mint)
     await button('Toffee II', list).click()
     await button('Delete', dialog).click()
     await button('Delete', dialog).click()
@@ -320,13 +411,22 @@ try {
     }
     console.log('PASS all 36 engine presets round-trip via API')
     await account(maple)
+    // Account changes must keep the URL pinned to the original public owner.
+    await page.locator('.vp-heading h1').filter({ hasText: '@Mint' }).waitFor()
+    await button('Like · Toffee', list).waitFor()
+    assert.equal(await list.locator('li').count(), 1)
+    assert.equal(await page.locator('.vp-quota, .vp-manage, .vp-liked').count(), 0)
+    await page.locator('.vp-tools a[href="/pet/Maple"]').click()
+    await page.waitForURL(origin + '/pet/Maple')
+    console.log('PASS share clean profile URL, guest privacy, signed-in visitor and account switch')
     await waitThumbnails(8)
     await page.getByRole('link', { name: 'Create a cat', exact: true }).click()
     await button('Save to my pets').click()
+    await dialog.getByRole('textbox').fill('   ')
+    assert.ok(await button('Save to my pets', dialog).isDisabled())
     await dialog.getByRole('textbox').fill('Peach')
     await expectPublicOnly()
     await snap('free-save')
-    await dialog.getByRole('checkbox').check()
     await button('Save to my pets', dialog).click()
     await button('Peach', list).click()
     await expectFixedVisibility()
@@ -346,11 +446,10 @@ try {
     await dialog.getByRole('textbox').fill('Peach II')
     assert.equal(await visibility.count(), 0)
     const publicCopy = button('Save a public copy', dialog)
-    assert.ok(await publicCopy.isDisabled())
-    assert.ok(await button('Save changes', dialog).isDisabled())
+    await expectPublicSave('Save a public copy')
+    assert.ok(await button('Save changes', dialog).isEnabled())
     assert.equal(await button('Save a private copy', dialog).count(), 0)
     await snap('free-copy')
-    await dialog.getByRole('checkbox').check()
     await publicCopy.click()
     await button('Peach II', list).waitFor()
     const publicPets = (await apiCall(maple, '?scope=mine&q=Peach', 'GET')).items
@@ -366,13 +465,13 @@ try {
         await button(name, list).waitFor({ state: 'detached' })
     }
     await waitThumbnails(8)
-    console.log('PASS free account requires public consent and can only create public copies')
+    console.log('PASS free accounts save public pets and copies without a separate checkbox')
     for (const name of ['corgi', 'calico']) {
         await button(name, list).click()
         await follow.click()
         await together.waitFor()
         await close()
-        await list.locator('li').filter({ has: button(name, page) }).locator('[aria-label="Space companion"] svg').waitFor()
+        await list.locator('li').filter({ has: button(name, page) }).locator('[aria-label="Primary pet"] svg').waitFor()
         assert.equal(await marker.count(), 1)
     }
     assert.equal((await apiCall(maple, '/primary', 'GET')).pet.name, 'calico')
@@ -380,6 +479,7 @@ try {
     await page.goto(origin + '/pet/discover')
     await waitThumbnails(9)
     await button('Toffee', list).waitFor()
+    assert.equal(await list.getByRole('link', { name: '@Mint' }).getAttribute('href'), '/pet/Mint')
     await snap('discover')
     await button('Cat', page.locator('.vp-switch')).click()
     await waitThumbnails(4)
@@ -401,6 +501,7 @@ try {
     await button('Toffee', list).click()
     await expectFixedVisibility()
     assert.equal(await dialog.getByRole('checkbox').count(), 0)
+    await checkPreviewLicense({ owner: false, publicLicense: true })
     await checkSocialLayout()
     const detailLike = button('Like · Toffee', social)
     assert.equal(await detailLike.getAttribute('aria-pressed'), 'true')
@@ -420,8 +521,22 @@ try {
     await button('Share', social).click()
     assert.equal(await page.evaluate(() => window.sharedPetUrl), origin + '/pet/discover?view=' + saved.id)
     assert.equal(await motion.locator('button[value=none]').getAttribute('aria-pressed'), 'true')
+    assert.equal(await motion.locator('option[value=grab]').count(), 0)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
     await motion.locator('button[value=auto]').click()
     assert.equal(await motion.locator('button[value=auto]').getAttribute('aria-pressed'), 'true')
+    await waitForPreview()
+    await canvas.hover()
+    await dialog.locator('canvas[data-pet-hand]').waitFor()
+    assert.match(await canvas.evaluate(el => getComputedStyle(el).cursor), /^url\(/)
+    await page.mouse.down()
+    await dialog.locator('canvas[data-pet-hand=press]').waitFor()
+    const box = await canvas.boundingBox()
+    await page.mouse.move(box.x + box.width / 2 + 26, box.y + box.height / 2)
+    await dialog.locator('canvas[data-pet-hand=stroke]').waitFor()
+    await dialog.locator('.pet-touch-mark[data-gesture=stroke]').waitFor({ state: 'attached' })
+    await page.mouse.up()
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await motion.locator('select').selectOption('hug')
     assert.equal(await motion.locator('select').inputValue(), 'hug')
     await motion.locator('button[value=walk]').click()
@@ -436,7 +551,6 @@ try {
     assert.equal(await dialog.locator('select').count(), 1)
     await dialog.getByText('Non-commercial use', { exact: true }).waitFor()
     await expectPublicOnly()
-    await dialog.getByRole('checkbox').check()
     await snap('remix')
     await button('Save to my pets', dialog).click()
     await button('Nougat', list).waitFor()
@@ -455,6 +569,7 @@ try {
     await account(null)
     await page.goto(origin + '/pet/discover?view=' + saved.id)
     await expectFixedVisibility()
+    assert.equal(await dialog.getByRole('link', { name: '@Mint' }).getAttribute('href'), '/pet/Mint')
     assert.equal(await button('Delete', dialog).count(), 0)
     assert.equal(await dialog.getByRole('checkbox').count(), 0)
     await button('Share', dialog).waitFor()
@@ -472,6 +587,7 @@ try {
         if (width === 390) await snap('phone')
         await button('Toffee', list).click()
         await waitForPreview()
+        assert.deepEqual(await previewSize(), width < 640 ? [width, 844 - 64] : [402, 844])
         assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && el.clientWidth <= innerWidth))
         assert.ok(await motion.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
         await checkSocialLayout()
@@ -480,8 +596,8 @@ try {
     }
     console.log('PASS discovery, filters, like, link, live viewport and mobile widths')
     await account(mint)
-    await page.goto(origin + '/pet/mine')
-    await button('Toffee', list).click()
+    await page.goto(origin + '/pet/mine?view=' + saved.id)
+    await page.waitForURL(origin + '/pet/Mint?view=' + saved.id)
     await button('Delete', dialog).click()
     await button('Cancel', dialog).click()
     await button('Delete', dialog).click()
@@ -502,6 +618,21 @@ try {
     await workshop.locator('a[href="/pet/cat"]').click()
     await page.locator('.pet-stage-canvas').waitFor()
     console.log('PASS homepage carousel, workshop entry and pet links')
+    const legacy = await apiCall(mint, '', 'POST', {
+        name: 'Legacy', species: 'dog', schema_version: 1, config: draft,
+    })
+    assert.ok(legacy.is_public && legacy.license.public_license === null)
+    await account(mint)
+    await page.goto(origin + '/pet/dog?edit=' + legacy.id)
+    await button('Save changes').click()
+    await dialog.getByText(/reuse permissions unverified/).waitFor()
+    assert.equal(await dialog.getByText(/By saving publicly/).count(), 0)
+    await button('Save changes', dialog).click()
+    await button('Legacy', list).waitFor()
+    const preserved = await apiCall(mint, '/' + legacy.id, 'GET')
+    assert.equal(preserved.license.public_license, null)
+    await apiCall(mint, '/' + legacy.id + '?revision=' + preserved.revision, 'DELETE', undefined, 204)
+    console.log('PASS editing a legacy public design grants no new license')
     if (output) {
         await account(maple)
         await page.evaluate(() => sessionStorage.setItem('testLanguage', 'zh-hans'))
@@ -510,7 +641,7 @@ try {
         await waitThumbnails(8)
         await snap('my-pets-zh')
         await button('calico', list).click()
-        const chosen = dialog.getByRole('checkbox', { name: '在 Space 里跟随我', exact: true })
+        const chosen = dialog.getByRole('checkbox', { name: '设为主宠物', exact: true })
         await chosen.waitFor()
         assert.ok(await chosen.isChecked())
         await waitForPreview()

@@ -1,4 +1,5 @@
 import { getGoogleSignInLocale, type LangData } from '../constants/lang'
+import { DISCORD_INVITE_URL } from '../constants/community'
 import { useSkinDetails } from './mcmodal/useSkinDetails'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuthSession } from '../hooks/useAuthSession'
@@ -11,6 +12,7 @@ import type { SkinModalItem } from '../types/log'
 import { MCModalSidebar, type SidebarType } from './MCModalSidebar'
 import { DerivedSkinDiffButton } from './SkinDiffDialog'
 import { MCModalPreview } from './MCModalPreview'
+import { PreviewLicenseCard } from './PreviewLicenseCard'
 import { SkinPreviewStars } from './SkinPreviewStars'
 import { MCModalDropdown } from './MCModalDropdown'
 import { Skin2DImg } from './Skin2DImg'
@@ -211,9 +213,6 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
     );
     const isAuthor = Boolean(!item.id || isOwner);
     const canSetMinecraftSkin = Boolean(isOwner && item.result && item.is_public === true);
-    const licenseCode = item.license?.code || 'unknown';
-    const publicLicense = item.license?.public_license;
-    const hasCreatorCommercialLicense = isOwner && licenseCode === 'entropydrop-commercial-1.0';
     const [isEditingName, setIsEditingName] = useState(false);
     const [editedName, setEditedName] = useState('');
     const [hasFeedback, setHasFeedback] = useState(false);
@@ -222,7 +221,6 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
     const [isSettingSkin, setIsSettingSkin] = useState(false);
     const [skinSuccess, setSkinSuccess] = useState(false);
     const [skinError, setSkinError] = useState('');
-    const [isLicenseExpanded, setIsLicenseExpanded] = useState(false);
 
     const itemIdRef = useRef(item.id);
     const activeTabRef = useRef(activeTab);
@@ -324,101 +322,6 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                 setIsSettingSkin(false);
             }
         }
-    };
-
-    const renderLicenseInfo = () => {
-        if (!item.id || !item.license || !item.is_public) return null;
-
-        const hasPublicLicense = publicLicense === 'cc-by-nc-4.0';
-        const isLicenseUnknown = !hasCreatorCommercialLicense && !hasPublicLicense;
-        const mainDescription = isLicenseUnknown
-            ? current.mcmodal.licenseUnknownDescription
-            : hasCreatorCommercialLicense
-                ? current.mcmodal.creatorCommercialDescription
-                : current.mcmodal.publicNonCommercialDescription;
-        const hasDetailedNotices = hasPublicLicense || Boolean(current.mcmodal.thirdPartyRightsNotice);
-
-        return (
-            <div className={`border p-2.5 flex flex-col gap-2 transition-all ${isLicenseUnknown
-                ? 'bg-orange-500/5 border-orange-500/20'
-                : hasCreatorCommercialLicense
-                    ? 'bg-emerald-500/5 border-emerald-500/20'
-                    : 'bg-blue-500/5 border-blue-500/20'
-                }`}>
-                <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-xs font-pixel-hans uppercase tracking-wider text-white/70 font-semibold">
-                        <Icon icon="pixelarticons:shield" className="text-sm shrink-0" />
-                        <span>{current.mcmodal.licenseTitle}</span>
-                    </div>
-                    <span className={`text-xs font-pixel-hans px-2 py-0.5 border font-bold ${isLicenseUnknown
-                        ? 'text-orange-300 border-orange-500/30 bg-orange-500/10'
-                        : hasCreatorCommercialLicense
-                            ? 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10'
-                            : 'text-blue-300 border-blue-500/30 bg-blue-500/10'
-                        }`}>
-                        {isLicenseUnknown
-                            ? current.mcmodal.licenseUnknown
-                            : hasCreatorCommercialLicense
-                                ? current.mcmodal.creatorCommercialLicense
-                                : 'CC BY-NC 4.0'}
-                    </span>
-                </div>
-
-                <p className="m-0 text-xs leading-relaxed text-white/90 font-pixel-hans">
-                    {mainDescription}
-                </p>
-
-                {hasDetailedNotices && (
-                    <>
-                        <button
-                            type="button"
-                            aria-expanded={isLicenseExpanded}
-                            onClick={() => setIsLicenseExpanded(prev => !prev)}
-                            className="flex items-center justify-between text-[11px] text-white/50 hover:text-white/80 transition-colors pt-1.5 border-t border-white/5 cursor-pointer font-pixel-hans w-full text-left"
-                        >
-                            <span>{isLicenseExpanded ? current.mcmodal.licenseHideDetails : current.mcmodal.licenseViewDetails}</span>
-                            <Icon icon={isLicenseExpanded ? "pixelarticons:chevron-up" : "pixelarticons:chevron-down"} className="text-sm shrink-0" />
-                        </button>
-
-                        <AnimatePresence initial={false}>
-                            {isLicenseExpanded && (
-                                <motion.div
-                                    initial={{ opacity: 0, height: 0 }}
-                                    animate={{ opacity: 1, height: 'auto' }}
-                                    exit={{ opacity: 0, height: 0 }}
-                                    transition={{ duration: 0.2 }}
-                                    className="flex flex-col gap-2 overflow-hidden pt-1"
-                                >
-                                    {hasPublicLicense && licenseCode === 'entropydrop-commercial-1.0' && (
-                                        <p className="m-0 text-[11px] leading-relaxed text-amber-300/80 font-pixel-hans">
-                                            {isOwner
-                                                ? current.mcmodal.publicDoesNotGrantCommercial
-                                                : current.mcmodal.otherUserNoCommercial}
-                                        </p>
-                                    )}
-
-                                    {hasPublicLicense && (
-                                        <a
-                                            href="https://creativecommons.org/licenses/by-nc/4.0/"
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="text-xs text-blue-300 hover:text-blue-200 font-pixel-hans underline underline-offset-2 flex items-center gap-1 w-fit"
-                                        >
-                                            <Icon icon="pixelarticons:external-link" className="text-xs shrink-0" />
-                                            <span>{current.mcmodal.viewLicenseTerms}</span>
-                                        </a>
-                                    )}
-
-                                    <p className="m-0 pt-1.5 border-t border-white/5 text-[10px] leading-relaxed text-white/40 font-pixel-hans">
-                                        {current.mcmodal.thirdPartyRightsNotice}
-                                    </p>
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
-                    </>
-                )}
-            </div>
-        );
     };
 
     const renderEditableName = (label: string, value: string, isItalic = false) => {
@@ -566,7 +469,6 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
         setIsSettingSkin(false);
         setSkinSuccess(false);
         setSkinError('');
-        setIsLicenseExpanded(false);
     }, [item.id, authSession, mySelectionRequests]);
 
     useEffect(() => {
@@ -1570,7 +1472,14 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                                 </div>
                                                             )}
 
-                                                            {renderLicenseInfo()}
+                                                            {item.id && item.license && item.is_public && (
+                                                                <PreviewLicenseCard
+                                                                    key={`${item.id}:${authSession}`}
+                                                                    current={current}
+                                                                    license={item.license}
+                                                                    isOwner={isOwner}
+                                                                />
+                                                            )}
 
                                                             <div className="flex flex-col gap-1 mt-1.5">
                                                                 <div
@@ -1650,7 +1559,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                                     <div className="text-xs font-pixel-hans text-white/40 leading-relaxed border-t border-white/5 pt-2 mt-1">
                                                                         <span>{current.mcmodal.discordPrompt}</span>
                                                                         <a
-                                                                            href="https://discord.gg/zxd8RjUyYt"
+                                                                            href={DISCORD_INVITE_URL}
                                                                             target="_blank"
                                                                             rel="noreferrer"
                                                                             className="text-[#5865F2] hover:underline inline-flex items-center gap-0.5 shrink-0"

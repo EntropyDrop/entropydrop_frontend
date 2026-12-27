@@ -18,6 +18,55 @@ function setup(kind, random = () => 0) {
 
 for (const [kind, clips] of [['cat', cats], ['dog', dogs]]) {
   const names = new Set(clips.map(([name]) => name));
+  test(kind + ' distinguishes a tap from a stroke on each body part', () => {
+    const { player, reactions, plays } = setup(kind);
+    for (const zone of ['head', 'ear', 'nose', 'pawL', 'pawR', 'body', 'tail']) {
+      const pair = new Set();
+      for (const gesture of ['tap', 'stroke']) {
+        assert.equal(reactions.interact(player, 'auto', zone, gesture), true);
+        const [motion, side] = plays.at(-1);
+        assert.ok(names.has(motion) && !['grab', 'none', 'idle'].includes(motion));
+        assert.equal(motion, reactions.motion);
+        assert.equal(side, zone === 'pawR' ? -1 : 1);
+        assert.ok(EXPRESSION_OPTIONS.some(([id]) => id === resolveAutoExpression(kind, motion)));
+        pair.add(motion);
+      }
+      assert.equal(pair.size, 2, zone);
+    }
+    assert.equal(reactions.interact(player, 'auto', null, 'tap'), false);
+    assert.equal(reactions.interact(player, 'auto', 'head', 'drag'), false);
+  });
+
+  test(kind + ' explicit gestures interrupt ambient activity and cooldown without replaying or extending a contact', () => {
+    const { player, reactions, plays, advance } = setup(kind);
+    reactions.reset(player, 'auto', 'sit');
+    advance(10);
+    assert.equal(reactions.resting, false);
+    assert.equal(reactions.interact(player, 'auto', 'pawL', 'tap'), true);
+    const paw = kind === 'cat' ? 'bat' : 'shake';
+    assert.deepEqual(plays.at(-1), [paw, 1]);
+    assert.equal(reactions.interact(player, 'auto', 'pawR', 'tap'), true);
+    assert.deepEqual(plays.at(-1), [paw, -1]);
+    const count = plays.length;
+    for (let i = 0; i < 7; i++) {
+      advance(.5, false);
+      assert.equal(reactions.interact(player, 'auto', 'pawR', 'tap'), false);
+    }
+    assert.equal(plays.length, count);
+    advance(.11);
+    assert.equal(reactions.motion, 'sit');
+    assert.equal(reactions.ready, false);
+    assert.equal(reactions.interact(player, 'auto', 'head', 'stroke'), true);
+    assert.equal(resolveAutoExpression(kind, reactions.motion), 'happy');
+    advance(3.7);
+    assert.equal(reactions.motion, 'sit');
+    reactions.reset(player, 'sleepy');
+    for (const gesture of ['tap', 'stroke']) {
+      reactions.interact(player, 'sleepy', 'tail', gesture);
+      assert.ok(['loaf', 'sleep'].includes(reactions.motion));
+    }
+  });
+
   test(kind + ' matches every locked face to a real gesture and respects the lock on touch', () => {
     for (const [face] of EXPRESSION_OPTIONS) {
       if (face === 'auto' || face === 'normal') continue;
@@ -65,6 +114,22 @@ for (const [kind, clips] of [['cat', cats], ['dog', dogs]]) {
     assert.equal(reactions.ready, true);
     reactions.touch(player, 'auto', 'nose');
     assert.equal(resolveAutoExpression(kind, reactions.motion), 'surprised');
+  });
+
+  test(kind + ' returns to the selected comparison pose after greeting or interruption', () => {
+    const { player, reactions, advance } = setup(kind);
+    reactions.reset(player, 'auto', 'sit');
+    reactions.touch(player, 'auto', kind === 'cat' ? 'nose' : 'paw');
+    assert.equal(reactions.motion, kind === 'cat' ? 'listen' : 'shake');
+    assert.equal(resolveAutoExpression(kind, reactions.motion), kind === 'cat' ? 'surprised' : 'wink');
+    assert.equal(reactions.resting, false);
+    advance(3.7);
+    assert.equal(reactions.motion, 'sit');
+    assert.equal(reactions.resting, true);
+    reactions.reset(player);
+    assert.equal(reactions.motion, 'sit');
+    reactions.reset(player, 'auto', 'idle');
+    assert.equal(reactions.motion, 'idle');
   });
 
   test(kind + ' waits for quiet, suppresses ambient activity during edits and avoids repeating gestures', () => {

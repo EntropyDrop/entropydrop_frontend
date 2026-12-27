@@ -1,4 +1,5 @@
 import { PolicyBrandHeader } from '../components/PolicyBrandHeader'
+import { PolicySections } from '../components/PolicySections'
 import { type LangData } from '../constants/lang'
 
 interface PrivacyPolicyPageProps {
@@ -18,14 +19,7 @@ export function PrivacyPolicyPage({ current }: PrivacyPolicyPageProps) {
                 </h1>
 
                 <div className="flex flex-col gap-10">
-                    {data.sections.map((sec, index) => (
-                        <div key={index}>
-                            <h2 className="text-xl font-bold mb-4">{sec.title}</h2>
-                            <p className="text-gray-800 whitespace-pre-wrap text-base">
-                                {sec.content}
-                            </p>
-                        </div>
-                    ))}
+                    <PolicySections sections={data.sections} />
                 </div>
 
                 <footer className="mt-20 pt-8 border-t border-gray-200 text-sm text-gray-500">

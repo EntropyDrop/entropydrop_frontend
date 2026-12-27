@@ -1,16 +1,19 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import type { LangData } from '../constants/lang'
+import { GeneratedLicenseCard } from '../components/GeneratedLicenseCard'
+import { GenerationQueueNotice } from '../components/GenerationQueueNotice'
+import { GenerationVisibility } from '../components/GenerationVisibility'
 import { PageContainer } from '../components/PageContainer'
 import { SEO } from '../components/SEO'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { formatDate } from '../utils/date'
-import { speciesPath, type PetSpecies } from '../utils/petRoute'
+import { petLibraryPath, speciesPath, type PetSpecies } from '../utils/petRoute'
 import { GenerationSignIn } from './GenerationSignIn'
 import { withPhotoJob } from './pet/petHistory'
 import { parsePetProject } from './pet/petProject'
-import { usePetResource } from './petLibrary/api'
+import { petRequest, usePetResource } from './petLibrary/api'
 import { PhotoExamples } from './petLibrary/PhotoExamples'
 import { FirstPets, LivePet, Thumbnail } from './petLibrary/Preview'
 import { SavePet } from './petLibrary/SavePet'
@@ -19,9 +22,30 @@ import { useThumbnails, type Design } from './petLibrary/useThumbnails'
 import './petLibrary/library.css'
 import './petLibrary/generate.css'
 
-type Result = Design & { code: string }
-type History = { items: { id: string, created_at: string, license: { code: string },
+type Result = Design & { code: string, isPublic?: boolean | null }
+type History = { items: { id: string, created_at: string, license: { code: string }, is_public?: boolean | null,
     result: { species: PetSpecies, config: object } }[] }
+
+// The preview is for a new job. After submission the receipt provides the actual position.
+function PetQueuePreview({ current, isPro }: { current: LangData, isPro: boolean }) {
+    type Queue = { queued_count: number, estimated_minutes: number | null }
+    const [queue, setQueue] = useState<Queue>()
+    useEffect(() => {
+        const controller = new AbortController()
+        let timer: number | undefined
+        async function refresh() {
+            const status = await petRequest<Queue>('/photo-jobs/queue-status', 'GET', undefined, controller.signal)
+                .catch(() => undefined)
+            if (controller.signal.aborted) return
+            setQueue(status)
+            timer = window.setTimeout(refresh, 30000)
+        }
+        void refresh()
+        return () => { controller.abort(); window.clearTimeout(timer) }
+    }, [])
+    return queue && <GenerationQueueNotice current={current} isPro={isPro}
+        count={queue.queued_count} estimatedMinutes={queue.estimated_minutes} />
+}
 
 export default function PetGeneratePage({ current }: { current: LangData }) {
     const session = useAuthSession()
@@ -39,7 +63,7 @@ function Generator({ current, session }: { current: LangData, session: string | 
         const project = parsePetProject(JSON.stringify(item.result.config))
         if (project?.species !== item.result.species) return []
         return [{ id: item.id, species: project.species, config: project.pet,
-            code: item.license.code, date: item.created_at }]
+            code: item.license.code, isPublic: item.is_public, date: item.created_at }]
     }) ?? [], [history.data])
     const thumbs = useThumbnails(recent)
 
@@ -52,13 +76,14 @@ function Generator({ current, session }: { current: LangData, session: string | 
     }
 
     const job = usePetPhoto({
-        current, session, open: true,
-        apply(project, id, code) {
-            showResult({ id, code, species: project.species, config: project.pet })
+        current, session,
+        apply(project, id, code, isPublic) {
+            showResult({ id, code, isPublic, species: project.species, config: project.pet })
             history.reload()
         },
     })
     const busy = !!job.requestId || !!job.phase
+    const { isPro, isPrivate } = job.visibility
 
     function select(file?: File) {
         if (!session || busy || !file) return
@@ -92,7 +117,7 @@ function Generator({ current, session }: { current: LangData, session: string | 
                             select(event.dataTransfer.files[0])
                         }}>
                         <input id="pg-file" type="file" name="file" accept="image/jpeg,image/png,image/webp"
-                            disabled={busy} aria-describedby="pg-help" onChange={event => {
+                            disabled={busy} onChange={event => {
                                 select(event.currentTarget.files?.[0])
                                 event.currentTarget.value = ''
                             }} />
@@ -100,18 +125,28 @@ function Generator({ current, session }: { current: LangData, session: string | 
                             <><Icon icon="pixelarticons:image-plus" aria-hidden="true" />
                                 <span className="pg-drop-hint">{t.drop}</span></>}
                         <span className="pg-choose">{job.photo ? t.another : current.pet.photo.choose}</span>
-                        {!job.photo && <small>JPG · PNG · WebP · ≤ 20 MB</small>}
+                        {!job.photo && <small>JPG · PNG · WebP</small>}
                     </label> : <div className="pg-guest">
                         <Icon icon="pixelarticons:camera" aria-hidden="true" />
                         <p>{t.login}</p>
                         <GenerationSignIn current={current} />
                     </div>}
-                    <p id="pg-help">{t.help}</p>
                     {job.error && <p role="alert">{job.error}</p>}
+                    {!result && !job.requestId && <>
+                        <GenerationVisibility current={current} {...job.visibility} />
+                        {job.userId && <>
+                            <GeneratedLicenseCard current={current} isPublic={!isPrivate} isPro={isPro} hasParent={false}
+                                code={isPro ? 'entropydrop-commercial-1.0' : 'cc-by-nc-4.0'} onUpgrade={() => navigate('/pro')} />
+                            <PetQueuePreview key={String(isPro)} current={current} isPro={isPro} />
+                        </>}
+                    </>}
+                    {!result && !job.requestId && job.retryProfile && <button type="button" className="vp-btn" onClick={job.retryProfile}>
+                        {current.common.requestFailed} · {current.collection.retry}
+                    </button>}
                     {job.requestId && job.error
                         ? <button className="vp-btn" type="button" onClick={job.retry}>{current.collection.retry}</button>
                         : !result && <button className="vp-btn vp-main pg-submit" type="submit"
-                            disabled={!session || !job.photo || busy}>
+                            disabled={!job.photo || job.visibility.disabled}>
                             <Icon icon={busy ? 'pixelarticons:clock' : 'pixelarticons:zap'} aria-hidden="true" />
                             {busy ? current.generate.btnGenerating : t.generate}
                         </button>}
@@ -125,26 +160,31 @@ function Generator({ current, session }: { current: LangData, session: string | 
                         </div>
                         {result ? <LivePet key={result.id} current={current}
                             design={{ ...result, name: current.pet.species[result.species] }} />
-                            : <div className="pg-wait" role="status">
-                                <Icon icon="pixelarticons:reload" className="motion-safe:animate-spin" aria-hidden="true" />
-                                {job.phase || current.generate.btnGenerating}
+                            : <div className="pg-wait">
+                                {typeof job.phase === 'object'
+                                    ? <GenerationQueueNotice current={current} isPro={isPro} count={job.phase.ahead}
+                                        positionLabel={job.phase.ahead ? t.ahead.replace('{count}', String(job.phase.ahead)) : t.waiting} />
+                                    : <div role="status" className="flex flex-col items-center gap-3">
+                                        <Icon icon="pixelarticons:reload" className="text-[2.6rem] text-[#a6df7a] motion-safe:animate-spin" aria-hidden="true" />
+                                        {job.phase || current.generate.btnGenerating}
+                                    </div>}
                             </div>}
                     </> : <PhotoExamples current={current} />}
                     {result && <div className="pg-actions">
                         <button className="vp-btn" type="button" onClick={() => void navigate(speciesPath(result.species), {
-                            state: { petPhoto: { id: result.id, config: result.config, code: result.code } },
+                            state: { petPhoto: { id: result.id, config: result.config, code: result.code, isPublic: result.isPublic } },
                         })}>
                             <Icon icon="pixelarticons:edit" aria-hidden="true" />{t.edit}
                         </button>
                         <SavePet className="vp-btn vp-main" key={result.id} current={current} species={result.species}
-                            config={withPhotoJob(result.config, result.id, result.code)} />
+                            config={withPhotoJob(result.config, result.id, result.code, result.isPublic)} />
                     </div>}
                 </section>
             </div>
             <aside className="pg-history" aria-labelledby="pg-history-title">
                 <div className="pg-row">
                     <h2 id="pg-history-title"><Icon icon="pixelarticons:book-open" aria-hidden="true" />{t.recent}</h2>
-                    <Link className="pg-link" to="/pet/mine"><Icon icon="pixelarticons:folder" aria-hidden="true" />{current.nav.myPets}</Link>
+                    <Link className="pg-link" to={petLibraryPath(job.userId)}><Icon icon="pixelarticons:folder" aria-hidden="true" />{current.nav.myPets}</Link>
                 </div>
                 {history.error ? <div className="pg-empty">
                     <p role="alert">{current.common.requestFailed}</p>

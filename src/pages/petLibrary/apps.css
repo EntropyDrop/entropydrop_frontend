@@ -12,7 +12,7 @@
   font-size: clamp(1.3rem, 3cqi, 1.7rem);
   line-height: 1.2;
 }
-.pet-apps-heading svg { color: #a6df7a; flex: none; }
+.pet-apps-heading h1 svg { color: #a6df7a; flex: none; }
 .pet-apps-heading p { margin: .55rem 0 0; color: #bfc4be; font-size: .95rem; }
 
 .pet-apps-grid {

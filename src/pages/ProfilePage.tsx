@@ -6,6 +6,7 @@ import { SkinAvatarImage } from '../components/SkinAvatarImage'
 import type { LangData } from '../constants/lang'
 import { useCurrentUser, type CurrentUser } from '../hooks/useCurrentUser'
 import { apiFetch, apiResponseJson } from '../utils/api'
+import { petLibraryPath } from '../utils/petRoute'
 import { explain, publicCompanion, usePetResource, type CompanionChoice } from './petLibrary/api'
 
 const ProfileSkinPreview = lazy(() => import('../components/ProfileSkinPreview').then(m => ({ default: m.ProfileSkinPreview })))
@@ -53,7 +54,7 @@ function CompanionSettings({ user, current }: { user: CurrentUser, current: Lang
             {error ? explain(error, current) : current.petLibrary.followHint}
         </p>}
         <Link className="text-sm text-emerald-200 underline underline-offset-4 hover:text-white"
-            to={pet ? '/pet/mine?view=' + pet.id : '/pet/mine'}>{pet ? current.petLibrary.manage : current.nav.myPets}</Link>
+            to={petLibraryPath(user.id) + (pet ? '?view=' + pet.id : '')}>{pet ? current.petLibrary.manage : current.nav.myPets}</Link>
     </section>
 }
 

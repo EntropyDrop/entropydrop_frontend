@@ -5,7 +5,7 @@ import { PRESETS as dogs, presetDog } from '../src/config.js';
 import { buildDog, disposeDog } from '../src/model.js';
 import { PRESETS as cats, presetCat } from '../cat_editor/src/config.js';
 import { buildCat, disposeCat } from '../cat_editor/src/model.js';
-import { framePet, standingBounds, INITIAL_AZIMUTH, INITIAL_ELEVATION } from '../src/framing.js';
+import { framePet, framePreview, standingBounds, INITIAL_AZIMUTH, INITIAL_ELEVATION } from '../src/framing.js';
 import { createTapTracker, pickPetZone } from '../src/pet-touch.js';
 
 globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {} }) }) };
@@ -26,18 +26,28 @@ for (const [kind, presets, preset, build, dispose, nose] of [
         const point = new Box3().setFromObject(part(name)).getCenter(new Vector3());
         point.y += up * model.scale.y;
         point.project(camera);
-        assert.equal(pickPetZone(model, camera, point.x, point.y), expected, id + ' ' + name);
+        const legacy = expected === 'ear' ? 'head' : expected;
+        assert.equal(pickPetZone(model, camera, point.x, point.y), legacy, id + ' ' + name);
+        assert.equal(pickPetZone(model, camera, point.x, point.y, true), expected, id + ' ' + name);
       }
 
       frame(INITIAL_AZIMUTH, INITIAL_ELEVATION, 1, 1.33);
-      check('EarR', 'head');
+      check('EarR', 'ear');
       check(nose, 'nose');
       check('Front leg R', 'pawR');
       assert.equal(pickPetZone(model, camera, -.99, .99), null);
 
+      for (const [yaw, ear] of [[INITIAL_AZIMUTH, 'EarR'], [-INITIAL_AZIMUTH, 'EarL']]) {
+        framePreview(camera, model, center, size, 1.3, yaw, INITIAL_ELEVATION, 1);
+        check(ear, 'ear');
+        check(nose, 'nose');
+      }
+
       frame(0, 0, .8, .8);
       check('Head', 'head', 1);
-      check('EarL', 'head');
+      // Some folded ears are partly behind the forehead at this angle.
+      const ear = new Box3().setFromObject(part('EarL')).getCenter(new Vector3()).project(camera);
+      assert.equal(pickPetZone(model, camera, ear.x, ear.y), 'head');
       check('Front leg L', 'pawL');
       check('Front leg R', 'pawR');
       frame(Math.PI, 0, .7, 1.67);
@@ -58,6 +68,26 @@ for (const [kind, presets, preset, build, dispose, nose] of [
     }
   });
 }
+
+test('the preview leaves air between ears for orbit and respects occlusion by the skull', () => {
+  const camera = new OrthographicCamera(-1, 1, 1, -1, .1, 60);
+  for (const [model, dispose] of [[buildDog(presetDog('pug')), disposeDog], [buildCat(presetCat('siamese')), disposeCat]]) {
+    const { center, size } = standingBounds(model);
+    framePreview(camera, model, center, size, 1, 0, 0, 1);
+    const bounds = name => new Box3().setFromObject(model.getObjectByName(name));
+    const left = bounds('EarL');
+    const gap = left.getCenter(new Vector3());
+    gap.x = 0;
+    gap.y = (left.max.y + bounds('Head').max.y) / 2;
+    assert.ok(new Box3().setFromObject(model).containsPoint(gap));
+    gap.project(camera);
+    assert.equal(pickPetZone(model, camera, gap.x, gap.y, true), null);
+    // From straight ahead a pug's folded ear starts behind its head.
+    const p = left.getCenter(new Vector3()).project(camera);
+    assert.equal(pickPetZone(model, camera, p.x, p.y, true), model.name === 'VoxelPup' ? 'head' : 'ear');
+    dispose(model);
+  }
+});
 
 test('the portrait layer ignores a hidden body and the pick follows a posed head', () => {
   const model = buildCat(presetCat('siamese'));

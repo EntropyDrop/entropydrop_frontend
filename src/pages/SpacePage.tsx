@@ -17,6 +17,7 @@ import {
 } from '../utils/spaceWorlds'
 import { SEO } from '../components/SEO'
 import { type LangData } from '../constants/lang'
+import { DISCORD_INVITE_URL } from '../constants/community'
 import { API_BASE_URL } from '../utils/api'
 
 interface SpacePageProps {
@@ -653,7 +654,7 @@ export function SpacePage({ current }: SpacePageProps) {
                     </a>
                     <span className="text-white/20">/</span>
                     <a
-                        href="https://discord.gg/zxd8RjUyYt"
+                        href={DISCORD_INVITE_URL}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex items-center gap-1.5 hover:text-white transition-colors no-underline text-white/60"

@@ -19,6 +19,7 @@ export interface CloudPet {
     parent_id: string | null
     license: SkinLicense
     creator: string | null
+    creator_id: string
     likes: number
     liked: boolean
     updated_at: string
@@ -53,6 +54,7 @@ export function offlineAppearance(choice: CompanionChoice, session: string | nul
 }
 
 export interface PetList {
+    owner?: { id: string, username: string | null }
     items: CloudPet[]
     page: number
     page_size: number

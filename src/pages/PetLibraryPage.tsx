@@ -1,32 +1,48 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import type { LangData } from '../constants/lang'
 import { Footer } from '../components/Footer'
 import { SEO } from '../components/SEO'
 import { PageContainer } from '../components/PageContainer'
 import { useAuthSession } from '../hooks/useAuthSession'
-import { speciesPath } from '../utils/petRoute'
+import { useCurrentUser, type CurrentUser } from '../hooks/useCurrentUser'
+import { petLibraryPath, speciesPath } from '../utils/petRoute'
 import { explain, petRequest, usePetResource, type CloudPet, type PetList } from './petLibrary/api'
 import { FirstPets, Thumbnail } from './petLibrary/Preview'
 import { useThumbnails } from './petLibrary/useThumbnails'
-import { PetDetail, LikeButton } from './petLibrary/PetDetail'
+import { CreatorLink, PetDetail, LikeButton } from './petLibrary/PetDetail'
+import { sharePetLink } from './petLibrary/share'
 import './petLibrary/library.css'
 
 type Props = { current: LangData, mine?: boolean }
 
-export default function PetLibraryPage(props: Props) {
+export default function PetLibraryPage({ current, mine: mineAlias }: Props) {
     const session = useAuthSession()
-    return <Library key={JSON.stringify([session, props.mine])} session={session} {...props} />
+    const { user, isLoading } = useCurrentUser()
+    const { userId } = useParams()
+    const { search, hash } = useLocation()
+    if (mineAlias && user) {
+        return <Navigate replace to={{ pathname: petLibraryPath(user.id), search, hash }} />
+    }
+    // Resolve the signed-in viewer before deciding whether to show management controls.
+    if ((mineAlias || userId) && session && isLoading) {
+        return <PageContainer><p role="status">{current.common.pageLoading}</p></PageContainer>
+    }
+    const mine = mineAlias || (!!userId && userId === user?.id)
+    return <Library key={JSON.stringify([session, userId, mine])} current={current} session={session}
+        mine={mine} ownerId={userId} viewer={user} />
 }
 
-function Library({ current, mine, session }: Props & { session: string | null }) {
+function Library({ current, mine, session, ownerId, viewer }: Props & {
+    session: string | null, ownerId?: string, viewer: CurrentUser | null
+}) {
     const [params, setParams] = useSearchParams()
     const c = current.collection
     const t = current.petLibrary
-    const title = mine ? current.nav.myPets : t.title
+    const discover = !mine && !ownerId
     const recent = mine ? t.updated : t.recent
-    const scope = mine ? 'mine' : params.get('scope') === 'liked' ? 'liked' : 'discover'
+    const scope = mine ? 'mine' : discover && params.get('scope') === 'liked' ? 'liked' : 'discover'
     const order = params.get('order') === 'popular' ? 'popular' : 'recent'
     const species = ['dog', 'cat'].find(kind => kind === params.get('species')) || ''
     const q = (params.get('q') || '').trim().slice(0, 64)
@@ -34,17 +50,40 @@ function Library({ current, mine, session }: Props & { session: string | null })
     const page = Math.min(100000, Math.max(1, parseInt(params.get('page') || '') || 1))
     const [input, setInput] = useState(q)
     const [notice, setNotice] = useState('')
+    const [shareLink, setShareLink] = useState('')
     const [busy, setBusy] = useState(false)
     const [thumbnails] = useState(() => new Map<string, string>())
     const locked = !session && scope !== 'discover'
     const query = new URLSearchParams({ scope, order, page: String(page) })
+    if (ownerId && !mine) query.set('owner_id', ownerId)
     if (species) query.set('species', species)
     if (q) query.set('q', q)
     const { data, error, reload, update } = usePetResource<PetList>(locked ? null : '?' + query)
-    const usage = data?.usage
-    const pages = data && Math.ceil(data.total / data.page_size)
+    const ownerName = mine ? viewer?.username : data?.owner?.username
+    const publicTitle = ownerName ? t.ownerTitle.replace('{name}', () => '@' + ownerName) : t.publicPets
+    const title = mine ? current.nav.myPets : discover ? t.title : publicTitle
+    // Never present an unfiltered Discover response as someone's public page.
+    const invalidOwner = ownerId && !mine && (error?.message === 'pet_unavailable' || (data && data.owner?.id !== ownerId))
+    const pageUrl = ownerId && (mine || data?.owner?.id === ownerId)
+        ? new URL(petLibraryPath(ownerId), window.location.origin).href : undefined
+    const usage = mine && data?.usage
+    const pages = !invalidOwner && data && Math.ceil(data.total / data.page_size)
     const isEmpty = !q && !species && scope !== 'liked'
     useEffect(() => { setInput(q) }, [q])
+    useEffect(() => {
+        if (notice !== c.linkCopied) return
+        const timer = window.setTimeout(() => setNotice(''), 3000)
+        return () => window.clearTimeout(timer)
+    }, [notice, c.linkCopied])
+
+    async function sharePage() {
+        if (!pageUrl) return
+        setNotice('')
+        setShareLink('')
+        const result = await sharePetLink(publicTitle, pageUrl)
+        if (result === 'copied') setNotice(c.linkCopied)
+        if (result === 'manual') setShareLink(pageUrl)
+    }
 
     function setFilter(name: string, value: string, replace = false) {
         // BrowserRouter updates history before its transition commits. A fast search
@@ -54,6 +93,7 @@ function Library({ current, mine, session }: Props & { session: string | null })
         if (value) next.set(name, value)
         else next.delete(name)
         setNotice('')
+        setShareLink('')
         setParams(next, { replace })
     }
     async function like(pet: CloudPet) {
@@ -70,15 +110,22 @@ function Library({ current, mine, session }: Props & { session: string | null })
     }
 
     return <PageContainer className={'pet-library ' + current.fontClass} bg="bg-[#101110]" gap="gap-4" innerPadding="p-3 sm:p-6">
-        <SEO title={title} description={current.pet.title} />
+        <SEO title={title} description={current.pet.title} canonicalUrl={pageUrl} />
         <div className="vp-heading">
-            <h1><Icon icon={mine ? 'pixelarticons:folder' : 'pixelarticons:image-new'} aria-hidden="true" />{title}</h1>
+            <div className="vp-page-title">
+                <h1><Icon icon={discover ? 'pixelarticons:image-new' : 'pixelarticons:folder'} aria-hidden="true" />{title}</h1>
+                {pageUrl && <button type="button" className="vp-btn vp-icon" title={t.sharePage} aria-label={t.sharePage} onClick={sharePage}>
+                    <Icon icon={notice === c.linkCopied ? 'pixelarticons:check' : 'pixelarticons:forward'} aria-hidden="true" />
+                </button>}
+            </div>
             <div className="vp-tools">
-                <Link className="vp-btn" to={mine ? '/pet/discover' : '/pet/mine'}>
-                    <Icon icon={mine ? 'pixelarticons:image-new' : 'pixelarticons:folder'} aria-hidden="true" />
-                    {mine ? current.nav.discover : current.nav.myPets}
-                </Link>
-                {!mine && (import.meta.env.DEV ? <Link className="vp-btn vp-main" to="/pet/generate">
+                {!discover && <Link className="vp-btn" to="/pet/discover">
+                    <Icon icon="pixelarticons:image-new" aria-hidden="true" />{current.nav.discover}
+                </Link>}
+                {!mine && <Link className="vp-btn" to={petLibraryPath(viewer?.id)}>
+                    <Icon icon="pixelarticons:folder" aria-hidden="true" />{current.nav.myPets}
+                </Link>}
+                {discover && (import.meta.env.DEV ? <Link className="vp-btn vp-main" to="/pet/generate">
                     <Icon icon="pixelarticons:camera" aria-hidden="true" />{current.pet.fromPhoto.title}
                 </Link> : <Link className="vp-btn vp-main" to={species === 'cat' ? '/pet/cat' : '/pet/dog'}>
                     <Icon icon="pixelarticons:plus" aria-hidden="true" />{c.btnCreate}
@@ -89,6 +136,7 @@ function Library({ current, mine, session }: Props & { session: string | null })
                 </Link>)}
             </div>
         </div>
+        {shareLink && <input autoFocus aria-label={t.sharePage} className="vp-share" readOnly value={shareLink} onFocus={e => e.target.select()} />}
         {usage && <div className="vp-quota">
             <span>{t.total} <strong>{usage.total} / {usage.limit}</strong></span>
             {usage.total >= usage.limit && <span>{t.quota}</span>}
@@ -101,7 +149,7 @@ function Library({ current, mine, session }: Props & { session: string | null })
                         {kind ? current.pet.species[kind] : t.all}
                     </button>)}
             </div>
-            {!mine && session && <button type="button" className="vp-btn vp-liked" aria-pressed={scope === 'liked'}
+            {discover && session && <button type="button" className="vp-btn vp-liked" aria-pressed={scope === 'liked'}
                 onClick={() => setFilter('scope', scope === 'liked' ? '' : 'liked')}>
                 <Icon icon="pixelarticons:heart" aria-hidden="true" />{c.myLikes}
             </button>}
@@ -117,12 +165,13 @@ function Library({ current, mine, session }: Props & { session: string | null })
         </div>}
         {notice && <div role="status" className="vp-notice">{notice}</div>}
         {locked ? <div className="vp-state"><p>{t.login}</p><FirstPets current={current} /></div>
+            : invalidOwner ? <div className="vp-state"><p role="alert">{t.pageUnavailable}</p></div>
             : error ? <div className="vp-state"><p role="alert">{explain(error, current)}</p>
                 <button type="button" className="vp-btn" onClick={reload}>{t.tryAgain}</button></div>
             : !data ? <div className="vp-state" role="status">{current.common.pageLoading}</div>
             : !data.items.length ? <div className="vp-state">
                 <p role="status">{isEmpty ? (mine ? t.start : t.empty) : scope === 'liked' && !q && !species ? t.noLikes : t.noMatches}</p>
-                {isEmpty && <FirstPets current={current} />}
+                {isEmpty && (mine || discover) && <FirstPets current={current} />}
                 {!isEmpty && <button type="button" className="vp-btn" onClick={() => setParams({})}>{current.pet.toolbar.reset}</button>}
             </div>
             : <Grid current={current} items={data.items} mine={mine} busy={busy} like={like} cache={thumbnails}
@@ -134,7 +183,7 @@ function Library({ current, mine, session }: Props & { session: string | null })
             <button type="button" className="vp-btn vp-icon" aria-label={c.nextPage} disabled={data.page >= pages}
                 onClick={() => setFilter('page', String(data.page + 1))}><Icon icon="pixelarticons:chevron-right" /></button>
         </nav> : null}
-        {view && <PetDetail key={view} current={current} id={view} session={session} close={refresh => {
+        {view && <PetDetail key={view} current={current} id={view} ownerId={ownerId} session={session} close={refresh => {
             setFilter('view', '', true)
             if (refresh) reload()
         }} />}
@@ -163,7 +212,7 @@ function Grid({ current, items, mine, busy, open, like, cache }: Props & {
                     {mine && pet.is_public && pet.is_primary && <span role="img" aria-label={current.petLibrary.companion} title={current.petLibrary.companion}>
                         <Icon icon="pixelarticons:gamepad" aria-hidden="true" />
                     </span>}
-                    {!mine && <bdi>{pet.creator ? '@' + pet.creator : current.figurePrint.unknownPublisher}</bdi>}
+                    {!mine && <CreatorLink pet={pet} current={current} />}
                 </div>
                 {pet.is_public && (pet.is_mine ? <span className="vp-heart"><Icon icon="pixelarticons:heart" aria-hidden="true" />{pet.likes}</span>
                     : <LikeButton pet={pet} current={current} busy={busy} onClick={() => like(pet)} />)}

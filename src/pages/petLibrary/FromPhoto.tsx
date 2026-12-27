@@ -2,12 +2,12 @@ import { useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import type { LangData } from '../../constants/lang'
-import { parsePetProject, type PetProject } from '../pet/petProject'
+import { parsePetProject, type ApplyPhoto } from '../pet/petProject'
 
 export function FromPhoto({ current, session, apply }: {
     current: LangData
     session: string | null
-    apply: (project: PetProject, jobId: string, licenseCode: string) => void
+    apply: ApplyPhoto
 }) {
     const t = current.pet.fromPhoto
 
@@ -21,7 +21,7 @@ export function FromPhoto({ current, session, apply }: {
         applied.current = true
         const project = parsePetProject(JSON.stringify(incoming.config))
         if (session && project && typeof incoming.id === 'string' && typeof incoming.code === 'string') {
-            apply(project, incoming.id, incoming.code)
+            apply(project, incoming.id, incoming.code, incoming.isPublic)
         }
         void navigate(location.pathname, { replace: true, state: null })
     }, [location, session, apply, navigate])

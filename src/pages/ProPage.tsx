@@ -2,6 +2,7 @@ import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { useCheckoutReturn, useCheckoutStart } from '../hooks/useCheckout'
 import { CheckoutNotice, PaymentNotice } from '../components/CheckoutNotice'
+import { DiscordUpdatesLink } from '../components/DiscordUpdatesLink'
 import { usePaymentStatus } from '../hooks/usePaymentStatus'
 import { PageContainer } from '../components/PageContainer'
 import { Footer } from '../components/Footer'
@@ -206,7 +207,12 @@ export function ProPage({ current }: ProPageProps) {
                 </div>
             )}
 
-            <PaymentNotice current={current} payment={payment} message={current.pro.paymentUnderMaintenance} />
+            <PaymentNotice
+                current={current}
+                payment={payment}
+                message={current.pro.paymentUnderMaintenance}
+                maintenanceAction={<DiscordUpdatesLink current={current} />}
+            />
             {profileUnavailable && payment.isPaymentEnabled && !checkout.blocked && (
                 <div role="alert" className="shrink-0 border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-sm text-amber-200">
                     {current.checkout.profileFailed}{' '}

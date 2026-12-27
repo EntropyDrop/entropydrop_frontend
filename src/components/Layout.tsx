@@ -3,6 +3,7 @@ import { useState, useEffect, type ReactNode } from 'react'
 
 import { Link, useLocation } from 'react-router-dom'
 import { isPetNavCurrent, petNavTarget } from '../utils/petRoute'
+import { useCurrentUser } from '../hooks/useCurrentUser'
 import { UserMenu } from './UserMenu'
 import { ErrorModal } from './ErrorModal'
 import { ProfileSetup } from './ProfileSetup'
@@ -23,6 +24,7 @@ interface LayoutProps {
 
 export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: LayoutProps) {
     const location = useLocation()
+    const { user, setUser } = useCurrentUser()
     const [errorModal, setErrorModal] = useState({ isOpen: false, title: '', message: '' })
     const isHomeSection = location.pathname === '/'
     const isPetSection = /^\/pet(?:\/|$)/i.test(location.pathname)
@@ -151,7 +153,7 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
                             {/* Second-Level Sub-Navigation */}
                             <div className="relative z-[9999] hidden lg:flex gap-5 sm:gap-7 shrink-0 pointer-events-auto items-center h-8">
                                 {activeSubNavItems.map((item) => {
-                                    const target = petNavTarget(item.path, location)
+                                    const target = petNavTarget(item.path, location, user?.id)
                                     const isActive = isPetSection
                                         ? isPetNavCurrent(target, location.pathname)
                                         : item.path === '/skin/'
@@ -187,7 +189,7 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
             <div className="absolute inset-0 z-0"><LightweightBackground /></div>
             <LanguageContext value={{ lang, setLang, isAuto, setIsAuto, current }}>
                 <main className="min-h-full">{children}</main>
-                <ProfileSetup current={current} />
+                {user?.profile_setup_completed === false && <ProfileSetup key={user.id} user={user} current={current} onSaved={setUser} />}
             </LanguageContext>
 
             <ErrorModal

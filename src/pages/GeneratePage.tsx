@@ -10,6 +10,8 @@ import { useState, useEffect, useRef, useCallback, useLayoutEffect, useEffectEve
 import { Icon } from '@iconify/react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import type { LangData } from '../constants/lang'
+import { GenerationQueueNotice } from '../components/GenerationQueueNotice'
+import { GenerationVisibility } from '../components/GenerationVisibility'
 import { GenerationSignIn } from './GenerationSignIn'
 import { SEO } from '../components/SEO'
 import { Skin2D } from '../components/utils'
@@ -20,6 +22,7 @@ import { ConfirmModal } from '../components/ConfirmModal'
 import type { GenerationLogItem } from '../types/log'
 import { showError } from '../utils/alert'
 import { apiFetch, apiResponseJson } from '../utils/api'
+import { encodeGenerationImage, MAX_GENERATION_IMAGE_BYTES } from '../utils/generationImage'
 import { formatDate } from '../utils/date'
 import { generationModelLabel, generationModelParams, preferredGenerationModel, resolveGenerationModel, type GenerationModelOption } from '../utils/generationModels'
 
@@ -36,49 +39,6 @@ interface QueueStatusData {
 }
 
 const max_seed = 100000000;
-const GENERATION_IMAGE_SIZE = 768;
-const MAX_GENERATION_IMAGE_BYTES = 480 * 1024;
-const INITIAL_JPEG_QUALITY = 0.82;
-const MIN_JPEG_QUALITY = 0.1;
-const JPEG_QUALITY_STEP = 0.08;
-
-async function encodeGenerationImage(
-    canvas: HTMLCanvasElement,
-    filename: string
-): Promise<{ file: File; quality: number }> {
-    let quality = INITIAL_JPEG_QUALITY;
-
-    while (true) {
-        const blob = await new Promise<Blob>((resolve, reject) => {
-            canvas.toBlob((result) => {
-                if (result) {
-                    resolve(result);
-                } else {
-                    reject(new Error('Failed to encode image as JPEG'));
-                }
-            }, 'image/jpeg', quality);
-        });
-
-        if (blob.size <= MAX_GENERATION_IMAGE_BYTES) {
-            return {
-                file: new File([blob], filename, {
-                    type: 'image/jpeg',
-                    lastModified: Date.now()
-                }),
-                quality
-            };
-        }
-
-        if (quality <= MIN_JPEG_QUALITY) {
-            throw new Error('Unable to compress image below the upload limit');
-        }
-
-        quality = Math.max(
-            MIN_JPEG_QUALITY,
-            Number((quality - JPEG_QUALITY_STEP).toFixed(2))
-        );
-    }
-}
 
 type Reference = {
     file: File | null
@@ -104,21 +64,10 @@ async function prepareReference(blob: Blob, filename: string, signal: AbortSigna
         const skin = img.width === 64 && (img.height === 64 || img.height === 32)
         const source = skin ? await Skin2D(url, { cuteMode: false }) : img
         signal.throwIfAborted()
-        const canvas = document.createElement('canvas')
-        const size = GENERATION_IMAGE_SIZE
-        canvas.width = canvas.height = size
-        const ctx = canvas.getContext('2d')
-        if (!ctx) throw new Error('Canvas unavailable')
-        ctx.fillStyle = '#FFFFFF'
-        ctx.fillRect(0, 0, size, size)
-        const scale = size / Math.max(img.width, img.height)
-        const width = skin ? size : img.width * scale
-        const height = skin ? size : img.height * scale
-        ctx.drawImage(source, (size - width) / 2, (size - height) / 2, width, height)
         const name = filename.replace(/\.[^/.]+$/, '') + (skin ? '_rendered.jpg' : '.jpg')
-        const encoded = await encodeGenerationImage(canvas, name)
+        const { file, canvas, quality } = await encodeGenerationImage(source, name)
         signal.throwIfAborted()
-        return { file: encoded.file, preview: canvas.toDataURL('image/jpeg', encoded.quality) }
+        return { file, preview: canvas.toDataURL('image/jpeg', quality) }
     } finally {
         URL.revokeObjectURL(url)
     }
@@ -250,14 +199,6 @@ export function GeneratePage({ current }: GeneratePageProps) {
             }
         }
     }, [])
-
-    const renderQueueStatusText = () => {
-        if (!queueStatus || queueStatus.queued_count <= 0) return null
-        if (queueStatus.queued_count === 1 && current.generate.queueStatusWaitingSingle) {
-            return current.generate.queueStatusWaitingSingle
-        }
-        return current.generate.queueStatusWaiting.replace('{count}', String(queueStatus.queued_count))
-    }
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -1304,75 +1245,8 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                 </div>
                             </div>
                             <div className="flex flex-col gap-3 mt-auto shrink-0">
-                                <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
-                                    <span className={`text-white/60 text-[10px] lg:text-xs shrink-0 ${current.fontClass}`}>
-                                        {current.generate.visibility}:
-                                    </span>
-
-                                    {/* Public Option */}
-                                    <label className={`flex items-center gap-2 cursor-pointer group shrink-0 ${sourceId ? 'opacity-60' : ''}`}>
-                                        <div className="relative">
-                                            <input
-                                                type="radio"
-                                                className="sr-only"
-                                                name="privacy"
-                                                checked={!isPrivate}
-                                                disabled={!!sourceId}
-                                                onChange={() => {
-                                                    if (sourceId) return;
-                                                    setIsPrivate(false);
-                                                }}
-                                            />
-                                            <div className={`w-5 h-5 border-2 border-black rounded-full transition-colors flex items-center justify-center ${!isPrivate ? 'bg-[#3c8527]' : 'bg-[#555] group-hover:bg-[#666]'}`}>
-                                                {!isPrivate && (
-                                                    <div className="w-2 h-2 bg-white rounded-full" />
-                                                )}
-                                            </div>
-                                        </div>
-                                        <span className={`text-white/60 group-hover:text-white/80 text-[10px] lg:text-xs transition-colors ${current.fontClass}`}>
-                                            {current.generate.public}
-                                        </span>
-                                    </label>
-
-                                    {/* Private Option & Pro Badge Group */}
-                                    <div className="flex items-center gap-2 shrink-0">
-                                        <label className={`flex items-center gap-2 cursor-pointer group shrink-0 ${(!isPro || !!sourceId) ? 'opacity-50' : ''}`}>
-                                            <div className="relative">
-                                                <input
-                                                    type="radio"
-                                                    className="sr-only"
-                                                    name="privacy"
-                                                    checked={isPrivate}
-                                                    disabled={!!sourceId || !isPro}
-                                                    onChange={() => {
-                                                        if (sourceId || !isPro) return;
-                                                        setIsPrivate(true);
-                                                    }}
-                                                />
-                                                <div className={`w-5 h-5 border-2 border-black rounded-full transition-colors flex items-center justify-center ${isPrivate ? 'bg-[#3c8527]' : 'bg-[#555] group-hover:bg-[#666]'}`}>
-                                                    {isPrivate && (
-                                                        <div className="w-2 h-2 bg-white rounded-full" />
-                                                    )}
-                                                </div>
-                                            </div>
-                                            <span className={`text-white/60 group-hover:text-white/80 text-[10px] lg:text-xs transition-colors ${current.fontClass}`}>
-                                                {current.generate.private}
-                                            </span>
-                                        </label>
-
-                                        {!isPro && (
-                                            <div
-                                                onClick={() => navigate('/pro')}
-                                                className="flex items-center gap-1.5 px-2 py-1 bg-yellow-400/10 border border-yellow-400/20 text-yellow-400 cursor-pointer hover:bg-yellow-400/20 transition-all animate-in fade-in slide-in-from-left-2 duration-300 shrink-0"
-                                            >
-                                                <Icon icon="pixelarticons:crown" className="text-xs" />
-                                                <span className={`text-[9px] lg:text-[10px] font-bold ${current.fontClass}`}>
-                                                    {current.generate.privateTip}
-                                                </span>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
+                                <GenerationVisibility current={current} isPro={isPro} isPrivate={isPrivate}
+                                    disabled={!!sourceId} onChange={setIsPrivate} />
                                 {sourceId && (
                                     <div className="text-yellow-500/80 text-[10px] flex items-center gap-1 -mt-1 animate-in fade-in duration-200">
                                         <Icon icon={isSourcePrivate ? "pixelarticons:lock" : "pixelarticons:bullseye"} className="text-xs" />
@@ -1395,43 +1269,8 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                     </button>
                                 )}
 
-                                {queueStatus && queueStatus.queued_count > 0 && (
-                                    <div className={`mb-2.5 px-3 py-2 border flex flex-col gap-1.5 text-xs ${current.fontClass} transition-colors select-none bg-amber-950/30 border-amber-500/40 text-amber-300`}>
-                                        <div className="flex items-center justify-between">
-                                            <div className="flex items-center gap-2 min-w-0">
-                                                <Icon icon="pixelarticons:hourglass" className="text-amber-400 text-sm shrink-0 animate-spin" style={{ animationDuration: '6s' }} />
-                                                <span className="truncate">{renderQueueStatusText()}</span>
-                                            </div>
-                                            <span className="text-[11px] font-mono tracking-wide shrink-0 ml-2 opacity-90 flex items-center gap-1 font-bold">
-                                                <Icon icon="pixelarticons:clock" className="text-xs shrink-0 opacity-80" />
-                                                <span>
-                                                    {current.generate.queueEstimatedTime.replace('{minutes}', String(2 * (queueStatus.queued_count + 1)))}
-                                                </span>
-                                            </span>
-                                        </div>
-
-                                        {isPro ? (
-                                            <div className="pt-1.5 border-t border-amber-500/20 flex items-center gap-1.5 text-[10px] text-[#a6df7a]">
-                                                <Icon icon="pixelarticons:crown" className="text-xs shrink-0 text-yellow-400" />
-                                                <span className="truncate">{current.generate.queueProActiveHint}</span>
-                                            </div>
-                                        ) : (
-                                            <div
-                                                onClick={() => navigate('/pro')}
-                                                className="pt-1.5 border-t border-amber-500/20 flex items-center justify-between text-[10px] text-yellow-400 hover:text-yellow-300 cursor-pointer transition-colors group"
-                                            >
-                                                <div className="flex items-center gap-1.5 min-w-0">
-                                                    <Icon icon="pixelarticons:crown" className="text-xs shrink-0 group-hover:scale-110 transition-transform text-yellow-400" />
-                                                    <span className="truncate">{current.generate.queueProUpgradeHint}</span>
-                                                </div>
-                                                <span className="underline shrink-0 opacity-80 group-hover:opacity-100 flex items-center gap-0.5">
-                                                    {current.generate.queueProUpgradeAction}
-                                                    <Icon icon="pixelarticons:chevron-right" className="text-xs" />
-                                                </span>
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
+                                {queueStatus && <GenerationQueueNotice current={current} isPro={isPro}
+                                    count={queueStatus.queued_count} estimatedMinutes={2 * (queueStatus.queued_count + 1)} />}
 
                                 {(() => {
                                     const isCurrentModeDisabled = (genMode === 'aigc_text_to_skin' && !isTextToSkinEnabled)

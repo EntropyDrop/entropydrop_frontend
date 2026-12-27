@@ -6,7 +6,7 @@ const { build } = require('esbuild');
 const { JSDOM } = require('jsdom');
 const React = require('react');
 const { createRoot } = require('react-dom/client');
-const { MemoryRouter, Routes, Route, useLocation } = require('react-router-dom');
+const { MemoryRouter, Routes, Route, useLocation, useNavigate, useNavigationType } = require('react-router-dom');
 
 const rootDir = path.resolve(__dirname, '..');
 
@@ -19,12 +19,14 @@ const compiled = build({
             export { Layout } from './src/components/Layout';
             export { SpaceLoginPage } from './src/pages/SpaceLoginPage';
             export { ProPage } from './src/pages/ProPage';
+            export { default as PetAppsPage } from './src/pages/PetAppsPage';
             export { default as en } from './src/constants/locales/en';
         `,
         resolveDir: rootDir,
         loader: 'tsx',
     },
     bundle: true,
+    loader: { '.css': 'empty' },
     write: false,
     platform: 'node',
     format: 'cjs',
@@ -308,6 +310,41 @@ test('FE-COM-7: SpaceLoginPage activates handoff on external cross-tab sign-in',
     }
 });
 
+test('Apps and paused Pro checkout share one Discord invite without replacing payment retries', async () => {
+    const options = {};
+    const env = await runEnv(options);
+    const invite = 'a[href="https://discord.gg/zxd8RjUyYt"]';
+    try {
+        await env.render(React.createElement(env.PetAppsPage, { current: env.en }));
+        const link = env.node.querySelector('.pet-apps-heading ' + invite);
+        assert.equal(link.textContent, env.en.common.joinDiscord);
+        assert.equal(link.target, '_blank');
+        assert.ok(link.relList.contains('noopener') && link.relList.contains('noreferrer'));
+        assert.equal(env.node.querySelectorAll(invite).length, 1);
+
+        let retries = 0;
+        for (const status of ['checking', 'unavailable', 'maintenance', 'available']) {
+            options.paymentStatus = {
+                status,
+                isPaymentEnabled: status === 'available',
+                isPaymentUnderMaintenance: status !== 'available',
+                retry: () => { retries++; },
+            };
+            await env.render(React.createElement(
+                MemoryRouter, { initialEntries: ['/pro'] }, React.createElement(env.ProPage, { current: env.en }),
+            ));
+            assert.equal(env.node.querySelectorAll(invite).length, status === 'maintenance' ? 1 : 0, status);
+            assert.equal(env.node.textContent.includes(env.en.pro.paymentUnderMaintenance), status === 'maintenance', status);
+            if (status === 'unavailable') {
+                await React.act(async () => env.node.querySelector('[role="status"] button').click());
+                assert.equal(retries, 1);
+            }
+        }
+    } finally {
+        await env.close();
+    }
+});
+
 test('CONTRACT-2: ProPage sends expected_amount_cents & expected_credits on upgrade and refreshes quote on 409 quote_changed', async () => {
     let quoteReads = 0;
     const env = await runEnv({
@@ -361,7 +398,7 @@ test('CONTRACT-2: ProPage sends expected_amount_cents & expected_credits on upgr
     }
 });
 
-test('FE-COM-1 & FE-COM-4: App redirects /figure?postId=... to /figure/discussions and locks English on /space/intro/', async () => {
+test('FE-COM-1 & FE-COM-4: App redirects legacy figure and monitor URLs and locks English on /space/intro/', async () => {
     const appCompiled = await build({
         stdin: {
             contents: `export { default as App } from './src/App';`,
@@ -400,6 +437,9 @@ test('FE-COM-1 & FE-COM-4: App redirects /figure?postId=... to /figure/discussio
         const loc = useLocation();
         observed.path = loc.pathname;
         observed.search = loc.search;
+        observed.hash = loc.hash;
+        observed.navigate = useNavigate();
+        observed.action = useNavigationType();
         return null;
     }
 
@@ -442,6 +482,13 @@ test('FE-COM-1 & FE-COM-4: App redirects /figure?postId=... to /figure/discussio
         assert.equal(observed.path, '/figure/discussions');
         assert.equal(observed.search, '?postId=abc123');
         assert.ok(dom.window.document.querySelector('[data-page="FigurePage"]'));
+
+        await React.act(async () => observed.navigate('/skin/monitor?source=pet#tasks'));
+        assert.equal(observed.path, '/monitor');
+        assert.equal(observed.search, '?source=pet');
+        assert.equal(observed.hash, '#tasks');
+        assert.equal(observed.action, 'REPLACE');
+        assert.ok(dom.window.document.querySelector('[data-page="MonitorPage"]'));
     } finally {
         await React.act(async () => root.unmount());
         global.window = prev.window;

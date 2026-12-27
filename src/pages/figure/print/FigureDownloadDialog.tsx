@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { getGoogleSignInLocale, type LangData } from '../../../constants/lang'
-import { FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, FIGURE_PRINT_TERMS, TERMS_OF_SERVICE_VERSION } from '../../../constants/figurePrintTerms'
+import { FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, FIGURE_PRINT_TERMS } from '../../../constants/figurePrintTerms'
 import { useAuthSession } from '../../../hooks/useAuthSession'
 import { useCurrentUser } from '../../../hooks/useCurrentUser'
 import { apiFetch, apiResponseJson } from '../../../utils/api'
@@ -22,7 +22,7 @@ function nonCommercialNoticeDismissedKey(session: string): string {
 
 function isNonCommercialNoticeDismissed(session: string): boolean {
     try {
-        return typeof localStorage !== 'undefined' && localStorage.getItem(nonCommercialNoticeDismissedKey(session)) === TERMS_OF_SERVICE_VERSION
+        return typeof localStorage !== 'undefined' && localStorage.getItem(nonCommercialNoticeDismissedKey(session)) === FIGURE_PRINT_TERMS.noticeVersion
     } catch {
         return false
     }
@@ -31,7 +31,7 @@ function isNonCommercialNoticeDismissed(session: string): boolean {
 function dismissNonCommercialNotice(session: string): void {
     try {
         if (typeof localStorage !== 'undefined') {
-            localStorage.setItem(nonCommercialNoticeDismissedKey(session), TERMS_OF_SERVICE_VERSION)
+            localStorage.setItem(nonCommercialNoticeDismissedKey(session), FIGURE_PRINT_TERMS.noticeVersion)
         }
     } catch {
         // Ignore storage write errors (e.g. private browsing restrictions).

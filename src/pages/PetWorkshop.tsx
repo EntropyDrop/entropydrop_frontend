@@ -58,7 +58,7 @@ import { PetFiles } from './pet/PetFiles'
 import { PetPhoto } from './pet/PetPhoto'
 import { PetCoatEditor } from './pet/PetCoatEditor'
 import { hasCoatPixel } from './pet/dogCoat'
-import type { PetProject } from './pet/petProject'
+import type { ApplyPhoto, PetProject } from './pet/petProject'
 import {
     PetInspector,
     type PetFieldOverride,
@@ -68,9 +68,9 @@ import {
 
 const BACKDROP_ORDER: readonly StageTheme[] = ['teal', 'light', 'dark']
 
-// The renderer reserves "none" for stopping playback.
+// Keep the desktop pickup clip out of the web preview.
 const MOTIONS = {
-    dog: DOG_ANIMATION_OPTIONS.filter(([id]) => id !== 'none'),
+    dog: DOG_ANIMATION_OPTIONS.filter(([id]) => id !== 'none' && id !== 'grab'),
     cat: CAT_ANIMATION_OPTIONS.filter(([id]) => id !== 'none'),
 }
 
@@ -94,7 +94,7 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
     current: { pet: PetLocale, fontClass: string }
     host?: PetHost
     initialProject?: PetProject
-    photoTool?: (apply: (project: PetProject, jobId: string, licenseCode: string) => void) => ReactNode
+    photoTool?: (apply: ApplyPhoto) => ReactNode
     accountTools?: (species: PetSpecies, pet: PetConfigUnion) => ReactNode
     seo?: ReactNode
     footer?: ReactNode
@@ -407,14 +407,14 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
         else viewportRef.current?.reset()
     }
 
-    const applyPhoto = (project: PetProject, jobId: string, licenseCode: string) => {
+    const applyPhoto: ApplyPhoto = (project, jobId, licenseCode, isPublic) => {
         commitDraft()
         if (project.species === species) viewportRef.current?.prepareRandomize(project.pet)
         if (project.species === 'dog') {
-            const next = withPhotoJob(project.pet, jobId, licenseCode)
+            const next = withPhotoJob(project.pet, jobId, licenseCode, isPublic)
             setDogHistory(prev => applyHistoryEdit(prev, next))
         } else {
-            const next = withPhotoJob(project.pet, jobId, licenseCode)
+            const next = withPhotoJob(project.pet, jobId, licenseCode, isPublic)
             setCatHistory(prev => applyHistoryEdit(prev, next))
         }
         if (species !== project.species) void navigate(speciesPath(project.species))

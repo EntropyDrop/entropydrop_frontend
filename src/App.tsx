@@ -176,7 +176,8 @@ function AppContent({ currentLangData: preferredLangData, lang, setLang, isAuto,
         <Route path="/skin/privacy" element={<PrivacyPolicyPage current={currentLangData} />} />
         <Route path="/skin/tos" element={<TermsOfServicePage current={currentLangData} />} />
         <Route path="/skin/refund-policy" element={<ShippingRefundPolicyPage current={currentLangData} />} />
-        <Route path="/skin/monitor" element={<MonitorPage current={currentLangData} />} />
+        <Route path="/monitor" element={<MonitorPage current={currentLangData} />} />
+        <Route path="/skin/monitor" element={<Navigate to={`/monitor${location.search}${location.hash}`} replace />} />
         <Route path="/public/financials" element={<FinancialsPage current={currentLangData} />} />
         <Route path="/public/fixed-assets" element={<FixedAssetsPage current={currentLangData} />} />
         <Route path="/public/ledger" element={<LedgerPage current={currentLangData} />} />
@@ -185,10 +186,11 @@ function AppContent({ currentLangData: preferredLangData, lang, setLang, isAuto,
         <Route path="/pet/discover" element={<PetLibraryPage current={currentLangData} />} />
         <Route path="/pet/mine" element={<PetLibraryPage current={currentLangData} mine />} />
         <Route path="/pet/apps" element={<PetAppsPage current={currentLangData} />} />
-        {PetGeneratePage && <Route path="/pet/generate" element={<PetGeneratePage current={currentLangData} />} />}
+        <Route path="/pet/generate" element={PetGeneratePage ? <PetGeneratePage current={currentLangData} /> : <PetRedirect />} />
         <Route path="/pet/edit" element={<PetRedirect />} />
         <Route path="/pet/dog" element={<PetPage current={currentLangData} />} />
         <Route path="/pet/cat" element={<PetPage current={currentLangData} />} />
+        <Route path="/pet/:userId" element={<PetLibraryPage current={currentLangData} />} />
         <Route path="/pet/*" element={<PetRedirect />} />
         <Route path="/figure" element={<FigureRedirect />} />
         <Route path="/figure/3dprint" element={<FigurePrintPage current={currentLangData} />} />

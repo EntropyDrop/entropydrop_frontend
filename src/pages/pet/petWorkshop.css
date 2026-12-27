@@ -1,3 +1,5 @@
+@import './petHands.css';
+
 /* Scoped styles for the EntropyDrop Voxel Pet Workshop.
  * All selectors are strictly scoped under .pet-workshop to avoid any CSS bleed
  * into the rest of entropydrop_frontend. Never import voxel_pet's standalone CSS.
@@ -149,14 +151,9 @@
   display: block;
   inline-size: 100%;
   block-size: 100%;
-  cursor: grab;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
-}
-
-.pet-workshop .pet-stage-canvas:active {
-  cursor: grabbing;
 }
 
 .pet-workshop .pet-stage-canvas:focus-visible {

@@ -1,15 +1,17 @@
+@import '../pet/petHands.css';
+
 .pet-library { container: pets / inline-size; color-scheme: dark; }
 .pet-library > * { flex-shrink: 0; }
 .vp-heading, .vp-tools, .vp-filters, .vp-switch, .vp-search, .vp-pager, .vp-quota, .vp-byline, .vp-manage,
-.vp-heading h1, .vp-meta, .vp-meta span, .vp-heart, .vp-species, .vp-starters span {
+.vp-page-title, .vp-heading h1, .vp-meta, .vp-meta span, .vp-heart, .vp-species, .vp-starters span {
   display: flex;
   align-items: center;
   gap: .6rem;
 }
 .vp-heading, .vp-meta, .vp-starters span { justify-content: space-between; }
 .vp-heading, .vp-tools, .vp-filters, .vp-quota, .vp-manage { flex-wrap: wrap; }
-.vp-heading h1 { margin: 0; font-size: clamp(1.15rem, 3cqi, 1.7rem); font-weight: bold; line-height: 1.2; }
-.vp-heading h1 svg { color: #a6df7a; }
+.vp-heading h1 { margin: 0; font-size: clamp(1.15rem, 3cqi, 1.7rem); font-weight: bold; line-height: 1.2; overflow-wrap: anywhere; }
+.vp-heading h1 svg { flex: none; color: #a6df7a; }
 .vp-quota { gap: .5rem 1.2rem; color: #aeb6ae; font-size: .85rem; }
 .vp-quota strong { color: #b3e697; font-weight: normal; }
 .vp-filters { padding-block: .9rem; border-block: 1px solid #ffffff21; }
@@ -69,13 +71,15 @@
 .vp-meta { padding: .75rem .9rem; gap: .25rem; }
 .vp-meta > div { min-width: 0; }
 .vp-meta bdi { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: bold; }
-.vp-meta bdi + bdi { margin-top: .25rem; color: #bec3bc; font-size: .8rem; font-weight: normal; }
+.vp-meta .vp-creator { display: block; margin-top: .25rem; color: #bec3bc; font-size: .8rem; }
+.vp-meta .vp-creator bdi { font-weight: normal; }
 .vp-owner-name { display: flex; align-items: center; gap: .4rem; }
 .vp-owner-name span { flex: none; color: #a7b4a6; font-size: 1rem; }
-.vp-heart { gap: .3rem; font-variant-numeric: tabular-nums; font-size: .85rem; color: #b5bfb4; min-height: 2.65rem; }
-button.vp-heart { cursor: pointer; min-width: 2.65rem; justify-content: end; }
-.vp-heart svg { font-size: 1.15rem; }
-button.vp-heart:hover, .vp-heart[aria-pressed=true] { color: #ff9e98; }
+.vp-heart { font-variant-numeric: tabular-nums; }
+.vp-meta .vp-heart { gap: .3rem; font-size: .85rem; color: #b5bfb4; min-height: 2.65rem; }
+.vp-meta button.vp-heart { cursor: pointer; min-width: 2.65rem; justify-content: end; }
+.vp-meta .vp-heart svg { font-size: 1.15rem; }
+.vp-meta button.vp-heart:hover, .vp-meta .vp-heart[aria-pressed=true] { color: #ff9e98; }
 .vp-manage { margin-top: auto; padding: 0 .75rem .75rem; gap: .4rem; }
 .vp-manage .vp-btn { flex: 1 1 auto; font-size: .8rem; padding-inline: .5rem; }
 .vp-state { padding-block: min(8vh, 4rem); text-align: center; color: #c7cec4; }
@@ -108,9 +112,9 @@ button.vp-heart:hover, .vp-heart[aria-pressed=true] { color: #ff9e98; }
   .vp-thumb { aspect-ratio: 1.22; }
   .vp-thumb img { transform: scale(1.13); }
   .vp-meta { padding: .45rem; font-size: .88rem; }
-  .vp-meta bdi + bdi { font-size: .75rem; }
+  .vp-meta .vp-creator { font-size: .75rem; }
   .vp-meta .vp-heart { gap: .16rem; }
-  .vp-heart svg { font-size: 1rem; }
+  .vp-meta .vp-heart svg { font-size: 1rem; }
   .vp-manage { padding: 0 .4rem .4rem; }
   .vp-manage svg { display: none; }
   .vp-starters { gap: .5rem; }
@@ -136,7 +140,7 @@ button.vp-heart:hover, .vp-heart[aria-pressed=true] { color: #ff9e98; }
 }
 .vp-together { color: #b4e99c; cursor: pointer; }
 .vp-together:hover { text-decoration: underline; }
-.vp-together:disabled, .vp-space-option label:has(input:disabled) { opacity: .6; cursor: wait; }
+.vp-space-option label:has(input:disabled) { opacity: .6; cursor: wait; }
 
 /* Shared live preview in the library and Photo to Pet results. */
 .vp-stage {
@@ -152,9 +156,8 @@ button.vp-heart:hover, .vp-heart[aria-pressed=true] { color: #ff9e98; }
   /* The engine leaves about 10% headroom. Reserve the rest for the controls on shorter screens. */
   --inset: max(0px, 3.5rem - 10%);
   position: absolute; inset: var(--inset) 0 auto; width: 100%; height: calc(100% - 2 * var(--inset));
-  touch-action: none; cursor: grab;
+  touch-action: none;
 }
-.vp-stage canvas:active { cursor: grabbing; }
 .vp-stage canvas:focus-visible { outline: 2px solid #b1ed98; outline-offset: -3px; }
 .vp-stage :is(.vp-view-tools, .vp-motion, .vp-edit, .vp-preview-error) {
   position: absolute;
@@ -221,18 +224,39 @@ button.vp-heart:hover, .vp-heart[aria-pressed=true] { color: #ff9e98; }
   .vp-stage .vp-motion button { padding-inline: .35rem; }
 }
 
-/* Keep the preview mounted while the details scroll or the name changes. */
+/* Match MCModal's 600px preview, 360px details pane and 2px border. */
 .pet-dialog.vp-detail {
-  inline-size: min(60.25rem, 95vw);
-  block-size: min(38rem, 91dvh);
-  max-block-size: 94dvh;
+  inline-size: min(964px, 100% - 2rem);
+  max-inline-size: 100%;
+  block-size: calc(100dvh - 2rem);
+  max-block-size: 100dvh;
   padding: 0;
   background: #121212;
   border: 2px solid #ffffff1a;
   box-shadow: 0 0 100px #000c;
   overflow: hidden;
 }
-.vp-detail[open] { display: grid; grid-template-columns: minmax(0, 1fr) 22.5rem; grid-template-rows: minmax(0, 1fr); }
+@media (width >= 64rem) and (height > 850px) {
+  .pet-dialog.vp-detail { block-size: min(760px, 90dvh); }
+}
+@media (40rem <= width < 64rem) {
+  /* Use the regular MCModal column width without resizing on a rename. */
+  .pet-dialog.vp-detail {
+    --preview-side: 398px;
+    inline-size: calc(var(--preview-side) + 4px);
+    block-size: min(1024px, 100dvh);
+  }
+}
+@media (width < 40rem) {
+  .pet-dialog.vp-detail {
+    --preview-side: 100dvw;
+    inline-size: 100%;
+    block-size: calc(100dvh - 64px);
+    margin-block: 64px 0;
+    border: 0;
+  }
+}
+.vp-detail[open] { display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: minmax(0, 1fr); }
 .vp-detail > .vp-close {
   position: absolute;
   inset: .8rem .8rem auto auto;
@@ -280,6 +304,8 @@ button.vp-heart:hover, .vp-heart[aria-pressed=true] { color: #ff9e98; }
 .vp-delete { margin-inline-start: auto; }
 .vp-delete:hover { color: #ff9e98; background: #f551511a; }
 .vp-byline { font-size: .86rem; color: #c6c9c6; min-block-size: 2rem; }
+.vp-creator { overflow-wrap: anywhere; text-underline-offset: .2em; }
+.vp-creator:hover { color: #b4e99c; text-decoration: underline; }
 .vp-origin {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -294,8 +320,6 @@ button.vp-heart:hover, .vp-heart[aria-pressed=true] { color: #ff9e98; }
 .vp-origin span { grid-column: 1; }
 .vp-origin :is(a, time) { text-align: end; }
 .vp-origin a { color: #b4e99c; }
-.vp-detail .vp-license { background: #ffffff08; border: 1px solid #ffffff21; padding: .8rem; margin: 0; }
-.vp-detail .vp-license summary { color: #dce3d9; }
 .vp-detail .vp-space-option { border-block-end: 1px solid #ffffff19; padding-block: .2rem; }
 .vp-detail .vp-private-note { font-size: .8rem; margin-bottom: 0; }
 .vp-detail-info :is(.vp-feedback, [role=alert], .vp-share) {
@@ -305,13 +329,13 @@ button.vp-heart:hover, .vp-heart[aria-pressed=true] { color: #ff9e98; }
 .vp-feedback { color: #b4e99c; }
 .vp-detail-info .vp-feedback:empty { margin: 0; }
 .vp-social {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: .5rem;
   padding: .25rem var(--pad) var(--pad);
 }
 .vp-social > :is(.vp-heart, button) {
   display: flex; align-items: center; justify-content: center; gap: .5rem;
-  flex: 1 1 0;
   min-block-size: 2.75rem;
   padding: .5rem 1rem;
   background: #1a1a1a;
@@ -319,24 +343,28 @@ button.vp-heart:hover, .vp-heart[aria-pressed=true] { color: #ff9e98; }
   color: #76c64b;
 }
 .vp-social > button { cursor: pointer; }
-.vp-social > button:hover { background: #242424; }
+.vp-social > button:enabled:hover { background: #242424; }
 .vp-social > button:active:not(:disabled) { translate: 0 .2rem; border-block-end-color: transparent; }
 .vp-social > button:disabled { cursor: wait; }
-.vp-social > .vp-heart { font-size: .82rem; color: #ff6068; }
-.vp-social > span.vp-heart { background: transparent; border-color: transparent; }
-.vp-social svg { font-size: 1.2rem; }
+.vp-social > .vp-heart { font-size: .8125rem; line-height: 1; color: #ff6068; }
+.vp-social svg { flex: none; font-size: 1.25rem; }
 .vp-social .vp-heart[aria-pressed=true] {
-  background: #df3842; border-color: #a1212a; color: white; box-shadow: 0 4px 12px #ef444433;
+  background: #d72e3c; border-color: #a1212a; color: white; box-shadow: 0 4px 12px #ef444433;
 }
+.vp-social .vp-heart[aria-pressed=true]:enabled:hover { background: #bd2433; }
 @media (prefers-reduced-motion: no-preference) {
   .vp-social > button { transition: background-color .15s, color .15s, translate .1s; }
   .vp-social .vp-heart[aria-pressed=true] svg { animation: vp-like .25s ease-out; }
   @keyframes vp-like { 50% { transform: scale(1.28); } }
 }
-@media (width < 36rem), (width < 50rem) and (height >= 32rem) {
-  .pet-dialog.vp-detail { inline-size: min(34rem, 96vw); max-inline-size: 96vw; block-size: auto; max-block-size: 96dvh; }
-  .vp-detail[open] { grid-template-columns: 100%; grid-template-rows: min(95vw, 47dvh) minmax(0, auto); }
+@media (width < 32rem), (width < 64rem) and (height >= 32rem), (40rem <= width < 64rem) {
+  /* Keep the preview square when there is room for the scrollable details. */
+  .vp-detail[open] {
+    grid-template-columns: 100%;
+    grid-template-rows: min(var(--preview-side), max(50%, 100% - 11.5rem)) minmax(0, 1fr);
+  }
   .vp-detail > .vp-close { inset: .6rem .6rem auto auto; }
+  .vp-detail .vp-stage { --edge: .5rem; }
   .vp-detail .vp-stage .vp-edit { inset-inline-end: 3.85rem; max-inline-size: calc(100% - 8rem); }
   .vp-detail-info { border: none; border-top: 1px solid #ffffff1a; }
   .vp-badges { margin: .6rem var(--pad) .2rem; }
@@ -345,9 +373,16 @@ button.vp-heart:hover, .vp-heart[aria-pressed=true] { color: #ff9e98; }
   .vp-origin { margin-top: .3rem; padding-block: .7rem; gap: .4rem; }
   .vp-social { padding-block: .65rem; border-top: 1px solid #ffffff1a; }
 }
-@media (36rem <= width < 50rem) and (height < 32rem) {
+@media (32rem <= width < 40rem) and (height < 32rem) {
   .vp-detail[open] { grid-template-columns: minmax(0, 1fr) 44%; }
   .vp-detail-info { --pad: .8rem; }
+}
+@media (width < 64rem) and (height < 32rem) {
+  /* The motion bar spans the bottom, while the top controls leave the center free. */
+  .vp-detail .vp-stage canvas {
+    --inset: max(0px, 3rem - 10%);
+    inset-block-start: max(0px, var(--inset) - 1rem);
+  }
 }
 @media (pointer: coarse) {
   .vp-detail :is(.vp-close, .vp-rename, .vp-delete), .vp-stage :is(button, .vp-edit, .vp-motion select) {

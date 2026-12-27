@@ -12,6 +12,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { getIntlLocale, type LangData } from '../constants/lang'
+import { DISCORD_INVITE_URL } from '../constants/community'
 import { motion, AnimatePresence } from 'framer-motion'
 import { apiFetch, apiResponseJson } from '../utils/api'
 import { SEO } from '../components/SEO'
@@ -648,7 +649,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                         <span>{c.earnFeedbackBtn}</span>
                                     </a>
                                     <a
-                                        href="https://discord.gg/zxd8RjUyYt"
+                                        href={DISCORD_INVITE_URL}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#5865F2]/40 bg-[#5865F2]/10 hover:bg-[#5865F2]/20 text-[#7983f5] hover:text-[#9ba2ff] text-xs transition-colors cursor-pointer"

@@ -3,6 +3,7 @@ User-agent: *
 Allow: /
 Allow: /skin/
 Allow: /public/
+Disallow: /monitor
 Disallow: /skin/monitor
 Disallow: /skin/edit
 Disallow: /skin/orders

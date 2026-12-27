@@ -5,8 +5,13 @@ export function petRouteKey(pathname: string): string {
     return /^\/pet\/(dog|cat)\/*$/i.test(pathname) ? '/pet' : pathname
 }
 
-// The shared Edit tab must keep the current species and any cloud edit/remix.
-export function petNavTarget(path: string, location: Pick<Location, 'pathname' | 'search' | 'hash'>) {
+export function petLibraryPath(userId?: string) {
+    return userId ? '/pet/' + encodeURIComponent(userId) : '/pet/mine'
+}
+
+export function petNavTarget(path: string, location: Pick<Location, 'pathname' | 'search' | 'hash'>, userId?: string) {
+    if (path === '/pet/mine' && userId) return { pathname: petLibraryPath(userId) }
+    // The shared Edit tab must keep the current species and any cloud edit/remix.
     const { pathname, search, hash } = location
     return path === '/pet/edit' && petRouteKey(pathname) === '/pet'
         ? { pathname, search, hash } : path
@@ -17,7 +22,9 @@ function normalizePath(pathname: string) {
 }
 
 export function isPetNavCurrent(target: ReturnType<typeof petNavTarget>, pathname: string): boolean {
-    return normalizePath(typeof target === 'string' ? target : target.pathname) === normalizePath(pathname)
+    // Static tabs are case-insensitive. Preserve case in generated user IDs.
+    return typeof target === 'string' ? normalizePath(target) === normalizePath(pathname)
+        : target.pathname.replace(/\/+$/, '') === pathname.replace(/\/+$/, '')
 }
 
 export function resolveSpeciesFromLocation(pathname: string, search: string): PetSpecies {

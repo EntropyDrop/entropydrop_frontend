@@ -6,13 +6,13 @@ export { lights } from '../../src/studio.js';
 
 export function createPlayer(model,initial,previous) {
   const player = createCatPlayer(model);
-  player.play(initial,{ immediate:true, time:previous?.time ?? 0 });
+  player.play(initial,{ immediate:true, time:previous?.time ?? 0, shakeSide:previous?.shakeSide });
   return {
     play:player.play,
     update:player.update,
     get reactionDuration() { return player.reactionDuration; },
     get framing() { return player.framing; },
-    snapshot:() => ({ time:player.time }),
+    snapshot:() => ({ time:player.time, shakeSide:player.shakeSide }),
     dispose:player.dispose,
   };
 }

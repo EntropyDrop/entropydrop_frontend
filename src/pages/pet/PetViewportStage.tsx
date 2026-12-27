@@ -6,6 +6,7 @@ import type { ExpressionId, ExpressionOptionTuple, StageTheme, WorkshopHandle } 
 import { formatPetTemplate, type PetLocale } from './petLocaleHelpers'
 import type { PetSpecies } from '../../utils/petRoute'
 import { PetActionBar, type PetMotion, type PetOptionTuple } from './PetActionBar'
+import { usePetFeedback } from './usePetFeedback'
 
 export type PetConfigUnion = DogConfig | CatConfig
 
@@ -60,6 +61,7 @@ export function PetViewportStage({
     const canvasId = `${uid}-viewport`
     const helpId = `${uid}-viewport-help`
     const canvasRef = useRef<HTMLCanvasElement>(null)
+    const { onGesture, feedback } = usePetFeedback()
     const axisXRef = useRef<SVGPathElement>(null)
     const axisYRef = useRef<SVGPathElement>(null)
     const axisZRef = useRef<SVGPathElement>(null)
@@ -107,6 +109,7 @@ export function PetViewportStage({
             handle = create(canvas, {
                 initialAnimation: initial.activeAnimation,
                 interactive: true,
+                onGesture,
                 onPlayback: (motion, face, ready) => {
                     if (!cancelled) setPlayback({ motion, face, ready })
                 },
@@ -140,7 +143,7 @@ export function PetViewportStage({
                 if (gl && !gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext()
             }
         }
-    }, [species, viewportRef])
+    }, [species, viewportRef, onGesture])
 
     useEffect(() => {
         const handle = viewportRef.current
@@ -198,6 +201,7 @@ export function PetViewportStage({
                 >
                     {petT.viewport.helpKeyboard}
                 </canvas>
+                {feedback}
 
                 {renderError !== 'webgl' && <span id={helpId} hidden>{petT.viewport.helpKeyboard}</span>}
 
@@ -272,7 +276,7 @@ export function PetViewportStage({
                             <Icon icon={playback.ready ? 'pixelarticons:heart' : 'pixelarticons:play'} className="shrink-0 text-[#a6df7a]" aria-hidden="true" />
                             <span className="truncate">
                                 {playback.ready ? petT.viewport.tapPet : [
-                                    playback.motion === 'grab' ? petT.dog.animations.grab : petT[species].animations[playback.motion],
+                                    petT[species].animations[playback.motion],
                                     playback.face !== 'normal' && petT.expressions.items[playback.face],
                                 ].filter(Boolean).join(' · ')}
                             </span>

@@ -111,6 +111,22 @@ test('Pets Edit retains an active cat, dog or remix without copying unrelated ro
     } finally { dom.window.close(); }
 });
 
+test('My pets links to the signed-in account without inheriting another profile or its filters', async () => {
+    const { petNavTarget, isPetNavCurrent, petLibraryPath, dom } = await loadHelpers();
+    try {
+        const id = 'AaBcD123456789XY';
+        const location = { pathname: '/pet/' + id.toLowerCase(), search: '?scope=liked&q=secret', hash: '#preview' };
+        const alias = petLibraryPath();
+        assert.equal(alias, '/pet/mine');
+        assert.equal(petNavTarget(alias, location), alias);
+        const target = petNavTarget(alias, location, id);
+        assert.deepEqual({ ...target }, { pathname: '/pet/' + id });
+        assert.equal(isPetNavCurrent(target, location.pathname), false);
+        assert.equal(isPetNavCurrent(target, '/pet/' + id + '/'), true);
+        assert.equal(petNavTarget('/pet/discover', location, id), '/pet/discover');
+    } finally { dom.window.close(); }
+});
+
 test('Pets Apps follows My pets in both builds and never inherits workshop or library state', async () => {
     const { petNavTarget, isPetNavCurrent, dom } = await loadHelpers();
     try {
@@ -347,22 +363,27 @@ test('photo provenance tracks each draft, edits and undo without entering model 
         const read = key => files.get(key);
         const dog = presetDog('corgi');
         let state = createHistoryState(dog);
-        state = applyHistoryEdit(state, withPhotoJob(dog, 'job-a', 'cc-by-nc-4.0'));
+        state = applyHistoryEdit(state, withPhotoJob(dog, 'job-a', 'cc-by-nc-4.0', true));
         assert.equal(state.past.length, 1, 'identical model with a new source is still a new edit');
         state = previewHistoryDraft(state, 'legScale', 135);
         state = applyHistoryEdit(state, { ...state.current, ears: 'folded' });
         assert.equal(photoJob(state.current).id, 'job-a');
         saveSavedDog(state.current, save);
-        saveSavedCat(withPhotoJob(presetCat('calico'), 'job-b', 'entropydrop-commercial-1.0'), save);
+        saveSavedCat(withPhotoJob(presetCat('calico'), 'job-b', 'entropydrop-commercial-1.0', false), save);
         const restored = loadSavedDog(read);
         assert.equal(photoJob(restored).code, 'cc-by-nc-4.0');
         assert.equal(photoJob(restored).id, 'job-a');
+        assert.equal(photoJob(restored).isPublic, true);
+        assert.equal(photoJob(loadSavedCat(read)).isPublic, false);
+        assert.equal(photoJob(withPhotoJob(dog, 'legacy', 'unknown')).isPublic, undefined);
+        assert.equal(photoJob(withPhotoJob(dog, 'invalid', 'unknown', 'false')).isPublic, undefined);
         assert.equal(photoJob(loadSavedCat(read)).id, 'job-b');
         assert.deepEqual(JSON.parse(JSON.stringify(restored)), { ...dog, legScale: 135, ears: 'folded' });
         state = applyHistoryEdit(state, presetDog('shiba'));
         assert.equal(photoJob(state.current), undefined);
         state = undoHistory(state);
         assert.equal(photoJob(state.current).id, 'job-a');
+        assert.equal(photoJob(state.current).isPublic, true);
         state = redoHistory(state);
         saveSavedDog(state.current, save);
         assert.equal(photoJob(loadSavedDog(read)), undefined);
@@ -666,7 +687,7 @@ test('PetPage switches species cleanly, disposes WebGL viewport, preserves per-s
                 const ids = Array.from(buttons, button => button.value);
                 assert.equal(ids.length, total);
                 assert.equal(new Set(ids).size, total);
-                assert.ok(!ids.includes('none'));
+                assert.ok(!ids.includes('none') && !ids.includes('grab'));
                 assert.equal(ids[0], 'auto');
                 for (const button of buttons) {
                     assert.ok(button.querySelector('svg') && button.textContent.trim());
@@ -686,7 +707,7 @@ test('PetPage switches species cleanly, disposes WebGL viewport, preserves per-s
             const panel = window.document.getElementById(tab.getAttribute('aria-controls'));
             assert.equal(panel.getAttribute('aria-labelledby'), tab.id);
         }
-        checkControls(26);
+        checkControls(25);
         const automatic = rootEl.querySelector('.pet-motion-strip button[value="auto"]');
         const idle = rootEl.querySelector('.pet-motion-strip button[value="idle"]');
         assert.equal(automatic.getAttribute('aria-pressed'), 'true');
@@ -814,16 +835,22 @@ test('Pet workshop keeps CSS strictly scoped and never imports standalone voxel_
     }
 });
 
-test('Photo to Pet opens on the Ragdoll and every breed has three local views without WebGL', async () => {
+test('Photo to Pet shows only the two breed selectors and falls back to local front views without WebGL', async () => {
     const { en, dom } = await loadHelpers();
     const { outputFiles } = await build({
         entryPoints: [path.join(projectRoot, 'src/pages/petLibrary/PhotoExamples.tsx')],
         bundle: true, write: false, format: 'cjs', jsx: 'automatic', packages: 'external',
     });
     const mod = { exports: {} };
+    const shared = await petModules();
+    for (const species of ['cat', 'dog']) {
+        const id = '@entropydrop/voxel-pet/' + species;
+        shared[id] = { ...shared[id], createViewport: () => null };
+    }
     vm.runInNewContext(outputFiles[0].text, {
         module: mod, exports: mod.exports,
-        require: id => id === '@iconify/react' ? { Icon: () => null } : require(id),
+        window: dom.window,
+        require: id => id === '@iconify/react' ? { Icon: () => null } : shared[id] ?? require(id),
     });
     const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
     global.window = dom.window;
@@ -835,6 +862,10 @@ test('Photo to Pet opens on the Ragdoll and every breed has three local views wi
         await React.act(() => root.render(React.createElement(mod.exports.PhotoExamples, { current: en })));
         assert.equal(host.querySelector('.pg-pair').dataset.breed, 'ragdoll');
         assert.equal(host.querySelector('.pg-pair img').getAttribute('src'), '/articles/images/cat_original.webp');
+        assert.deepEqual(Array.from(host.querySelectorAll('.pg-breeds button'), el => el.textContent),
+            ['Black Shiba', 'Ragdoll']);
+        assert.equal(host.querySelectorAll('button').length, 2);
+        assert.equal(host.querySelector('.pg-row button'), null);
         for (const button of host.querySelectorAll('.pg-breeds button')) {
             await React.act(() => button.click());
             assert.equal(button.getAttribute('aria-pressed'), 'true');
@@ -842,12 +873,9 @@ test('Photo to Pet opens on the Ragdoll and every breed has three local views wi
             assert.equal(photo, button.querySelector('img').getAttribute('src'));
             assert.ok(readFileSync(path.join(projectRoot, 'public', photo)).length > 0);
             const breed = host.querySelector('.pg-pair').dataset.breed;
-            for (const view of ['front', 'angled', 'stand']) {
-                const url = host.querySelector('.pg-model img').getAttribute('src');
-                assert.equal(url, `/images/pet-examples/${breed}-${view}.webp`);
-                assert.equal(readFileSync(path.join(projectRoot, 'public', url)).toString('ascii', 8, 12), 'WEBP');
-                await React.act(() => host.querySelector('.pg-turn').click());
-            }
+            const url = host.querySelector('.pg-model img').getAttribute('src');
+            assert.equal(url, `/images/pet-examples/${breed}-front.webp`);
+            assert.equal(readFileSync(path.join(projectRoot, 'public', url)).toString('ascii', 8, 12), 'WEBP');
         }
     } finally {
         await React.act(() => root.unmount());
@@ -856,4 +884,19 @@ test('Photo to Pet opens on the Ragdoll and every breed has three local views wi
         global.IS_REACT_ACT_ENVIRONMENT = previous.act;
         dom.window.close();
     }
+});
+
+test('Space loads the workshop players and watches both species without bundling a second renderer', async () => {
+    const { workshopPetPlugin } = await import('../scripts/space-pet.mjs');
+    const plugin = workshopPetPlugin();
+    const inputs = new Set();
+    const context = { addWatchFile(file) { inputs.add(path.relative(projectRoot, file).replaceAll('\\', '/')); } };
+    assert.equal(await plugin.transform.call(context, '', '/src/editor.js'), undefined);
+    const code = await plugin.transform.call(context, 'stale fallback', '/client/vendor/voxel-pet.js');
+    for (const module of ['src/expressions.js', 'src/reactions.js', 'src/player.js', 'cat_editor/src/player.js']) {
+        assert.ok(inputs.has('packages/voxel-pet/' + module), module);
+    }
+    assert.match(code, /three\/webgpu/);
+    assert.match(code, /createCompanion/);
+    assert.doesNotMatch(code, /stale fallback|WebGLRenderer|OrbitControls/);
 });

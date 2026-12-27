@@ -12,6 +12,27 @@ function copyPose(node, pose) {
   node.scale.copy(pose.scale);
 }
 
+// Swap the reaching arm and its baked support tracks in the private mixer.
+// Reflection across X changes translation X and rotation axes Y/Z. The
+// asymmetric tail keeps its fitted curl, and the painted mesh never flips.
+function rightPawBat(left) {
+  const clip = left.clone();
+  for (const track of clip.tracks) {
+    if (track.name.startsWith('Tail')) continue;
+    track.name = track.name.replace(/[LR](?=\.)/, side => side === 'L' ? 'R' : 'L');
+    const { values } = track;
+    if (track.name.endsWith('.position')) {
+      for (let i = 0; i < values.length; i += 3) values[i] *= -1;
+    } else if (track.name.endsWith('.quaternion')) {
+      for (let i = 0; i < values.length; i += 4) {
+        values[i + 1] *= -1;
+        values[i + 2] *= -1;
+      }
+    }
+  }
+  return clip;
+}
+
 // Baked clips have safe endpoints, but a leg folding forward after a backward tuck
 // swings through vertical. Retract *that limb* at the shoulder, not the whole cat.
 function createSupportSolver(model) {
@@ -132,9 +153,10 @@ export function createCatPlayer(model) {
     return 0;
   }
 
-  function play(name, { immediate = false, time = 0 } = {}) {
+  function play(name, { immediate = false, time = 0, shakeSide = 1 } = {}) {
     // Grab is a pointer gesture, kept out of the button list and GLB clips.
     if (name !== 'grab' && !ANIMATION_OPTIONS.some(([id]) => id === name)) name = 'none';
+    if (name === 'bat' && shakeSide === -1) name = 'batR';
     if (active === name && !unroll && !immediate) return;
     if (name === 'grab') {
       interrupted = { name:active, time:action?.time ?? 0 };
@@ -157,6 +179,7 @@ export function createCatPlayer(model) {
   }
 
   function clipFor(name) {
+    if (name === 'batR' && !cache.has(name)) cache.set(name, rightPawBat(clipFor('bat')));
     if (!cache.has(name)) {
       // An interrupted roll still owns the mixer. Bake the queued action
       // from rest without disturbing the arc back to the floor.
@@ -212,6 +235,7 @@ export function createCatPlayer(model) {
       return lead + period * Math.ceil((3.1 - lead) / period);
     },
     get framing() { return wash?.weight ? wash : null; },
+    get shakeSide() { return (unroll?.name ?? active) === 'batR' ? -1 : 1; },
     get time() { return action?.time ?? 0; },
   };
 }

@@ -91,6 +91,8 @@ try {
             }
         }
         const input = generator.locator('input[type=file]')
+        await input.waitFor({ state: 'attached' })
+        assert.doesNotMatch(await generator.innerText(), /20 MB|Choose a clear photo|smaller copy for processing/)
         if (species === 'invalid') {
             const data = await page.evaluate(() => {
                 const canvas = document.createElement('canvas')
@@ -102,7 +104,25 @@ try {
         } else {
             await input.setInputFiles(cat ? process.env.PET_TEST_CAT : process.env.PET_TEST_DOG)
         }
-        await generator.locator('img[src^="blob:"]').first().waitFor()
+        const preview = generator.locator('img[src^="blob:"]').first()
+        await preview.waitFor()
+        assert.deepEqual(await preview.evaluate(async image => {
+            await image.decode()
+            return [image.naturalWidth, image.naturalHeight]
+        }), [768, 768])
+        const visibility = generator.getByRole('radiogroup', { name: 'Visibility' })
+        await visibility.waitFor()
+        const privateOption = visibility.getByRole('radio', { name: 'Private', exact: true })
+        const publicOption = visibility.getByRole('radio', { name: 'Public', exact: true })
+        await generator.locator('input[name=privacy][value=public]:enabled').waitFor({ state: 'attached' })
+        assert.equal(await privateOption.isDisabled(), !dog)
+        assert.equal(await privateOption.isChecked(), dog)
+        assert.equal(await publicOption.isChecked(), !dog)
+        if (dog) {
+            // Exercise Pro's non-default selection, then override it only at save time.
+            await visibility.getByText('Public', { exact: true }).click()
+            assert.ok(await publicOption.isChecked())
+        }
         assert.equal(await generator.getByText('Source of this work').count(), 0)
         await snap(species + '-start')
         const [submitted] = await Promise.all([
@@ -110,9 +130,19 @@ try {
             click('Generate 1 pet · 5 credits', generator),
         ])
         assert.equal(submitted.status(), 202)
-        assert.equal(submitted.request().postDataBuffer().includes('name="source_rights"'), false)
+        const request = submitted.request()
+        const form = await new Response(request.postDataBuffer(), {
+            headers: { 'content-type': request.headers()['content-type'] },
+        }).formData()
+        assert.equal(form.has('source_rights'), false)
+        assert.equal(form.getAll('file').length, 1)
+        const file = form.get('file')
+        assert.equal(file.name, 'pet.jpg')
+        assert.equal(file.type, 'image/jpeg')
+        assert.ok(file.size > 0 && file.size <= 480 * 1024)
         const job = await submitted.json()
         assert.ok(job.id)
+        assert.equal(job.is_public, true)
         if (species === 'invalid') {
             await generator.getByRole('alert').filter({ hasText: /refunded/ }).waitFor({ timeout: 75000 })
             await snap('invalid-refund')
@@ -138,6 +168,7 @@ try {
             await click('Save to my pets', generator)
             await dialog.getByRole('textbox').waitFor()
             assert.equal(await dialog.getByLabel('Visibility').inputValue(), 'public')
+            assert.equal(await dialog.locator('input[type=checkbox]').count(), 0)
             await click('Close', dialog)
             await dialog.waitFor({ state: 'hidden' })
         }
@@ -146,6 +177,8 @@ try {
         const waitForDraft = () => page.waitForFunction(({ kind, id }) =>
             JSON.parse(localStorage.getItem('voxelPet.' + kind + '.v1'))?._photoJob?.id === id, { kind: species, id: job.id })
         await waitForDraft()
+        assert.equal(await page.evaluate(kind =>
+            JSON.parse(localStorage.getItem('voxelPet.' + kind + '.v1'))._photoJob.isPublic, species), true)
         await page.locator('.pet-stage-canvas').waitFor()
         if (cat) {
             assert.equal(await header.getByRole('link', { name: 'Edit', exact: true }).getAttribute('aria-current'), 'page')
@@ -164,12 +197,11 @@ try {
         await page.waitForFunction(kind => JSON.parse(localStorage.getItem('voxelPet.' + kind + '.v1'))?.head === 'narrow', species)
         await click('Save to my pets')
         await dialog.getByRole('textbox').fill('Photo ' + species)
-        assert.equal(await dialog.getByLabel('Visibility').inputValue(), cat ? 'public' : 'private')
+        assert.equal(await dialog.getByLabel('Visibility').inputValue(), 'public')
+        if (dog) await dialog.getByLabel('Visibility').selectOption('private')
         assert.equal(await dialog.locator('option[value=private]').isDisabled(), cat)
-        if (cat) {
-            assert.ok(await dialog.getByRole('button', { name: 'Save to my pets' }).isDisabled())
-            await dialog.getByRole('checkbox').check()
-        }
+        assert.equal(await dialog.locator('input[type=checkbox]').count(), 0)
+        assert.ok(await dialog.getByRole('button', { name: 'Save to my pets' }).isEnabled())
         await snap(species + '-save')
         const saved = page.waitForResponse(res => res.request().method() === 'POST' && res.url().endsWith('/api/pets'))
         await click('Save to my pets', dialog)
@@ -181,7 +213,7 @@ try {
         assert.equal(pet.source_type, 'image-to-pet')
         assert.equal(pet.is_public, cat)
         assert.equal(pet.license.code, cat ? 'cc-by-nc-4.0' : 'entropydrop-commercial-1.0')
-        await page.waitForURL('**/pet/mine')
+        await page.waitForURL('**/pet/' + (dog ? 'PhotoPro' : 'Photo'))
         console.log('PASS', species, pet.config.preset, pet.config.ears, pet.config.pattern)
     }
     assert.equal(submissions, 3)

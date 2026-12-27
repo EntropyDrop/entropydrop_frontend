@@ -1,0 +1,18 @@
+/* Native cursors stay in sync with the pointer even during a WebGL frame.
+   Hotspots sit on the leading fingertip of each 32px glove. */
+canvas[data-pet-hand="point"] { cursor: url("../../icons/pet-gloves/point.svg") 9 2, pointer; }
+canvas[data-pet-hand="palm"] { cursor: url("../../icons/pet-gloves/palm.svg") 15 2, pointer; }
+canvas[data-pet-hand="press"] { cursor: url("../../icons/pet-gloves/press.svg") 9 7, pointer; }
+canvas[data-pet-hand="stroke"] { cursor: url("../../icons/pet-gloves/stroke.svg") 3 14, pointer; }
+:where(.vp-stage, .pet-stage, .pg-model) canvas:active:not([data-pet-hand]) { cursor: grabbing; }
+
+.pet-touch-mark {
+  position: absolute;
+  pointer-events: none;
+  width: 32px;
+  height: 24px;
+  opacity: 0;
+  background: center / contain no-repeat;
+}
+.pet-touch-mark[data-gesture="tap"] { background-image: url("../../icons/pet-gloves/spark.svg"); }
+.pet-touch-mark[data-gesture="stroke"] { background-image: url("../../icons/pet-gloves/heart.svg"); }

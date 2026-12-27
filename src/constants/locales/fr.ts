@@ -1,11 +1,11 @@
 import pet from './pet/fr'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
-import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
+import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
     petApps: {
         title: "Applis pour animaux",
-        intro: "Les liens d’installation seront disponibles ici dès la sortie de chaque version.",
+        intro: "Nous annoncerons chaque sortie sur Discord et publierons ici le lien de téléchargement.",
         soon: "Bientôt disponible",
         install: "Installer",
         macos: "Ton animal se promène sur le bord des fenêtres. Lance-lui la balle pendant ta pause.",
@@ -15,14 +15,19 @@ export default {
         codex: "Emmène ton animal dans Codex pour qu’il te tienne compagnie pendant que tu codes.",
     },
     petLibrary: {
-        companion: "Compagnon dans Space",
-        follow: "Me suivre dans Space",
-        followHint: "Un seul animal peut vous suivre à la fois. Vous seul le voyez dans le jeu.",
+        publishNotice: "En publiant ce modèle, vous confirmez pouvoir en autoriser l’utilisation et l’adaptation non commerciales avec attribution sous CC BY-NC 4.0. Le supprimer ne révoque pas les licences accordées.",
+        companion: "Animal principal",
+        follow: "Définir comme animal principal",
+        followHint: "Votre animal principal apparaît sur votre profil. Dans Space, il vous suit et vous seul pouvez le voir.",
         playTogether: "Explorer Space ensemble",
         updated: 'Modifiés récemment',
         manage: 'Gérer',
         still: 'Immobile',
         title: "Découvrir les animaux",
+        ownerTitle: "Animaux de {name}",
+        sharePage: "Partager la page des animaux",
+        publicPets: "Animaux publics",
+        pageUnavailable: "Cette page des animaux est indisponible.",
         search: "Rechercher un animal ou un auteur",
         all: "Tous",
         recent: "Récents",
@@ -505,7 +510,6 @@ export default {
         externalSource: "Contenu existant · soumis aux autorisations de sa source",
         sourceHint: "Indiquez la provenance de l’œuvre. Cette déclaration ne crée aucun droit et ne remplace pas l’autorisation d’origine.",
         uploadConsent: "En enregistrant, vous confirmez disposer du droit d’importer cette œuvre.",
-        publicConsent: "Je dispose des droits nécessaires pour partager cette œuvre sous licence CC BY-NC 4.0. D’autres personnes peuvent l’utiliser, la partager et l’adapter à des fins non commerciales avec attribution. Les licences déjà accordées ne peuvent pas être révoquées.",
         publicTitle: "Confirmer le partage public",
         privateInherited: "Reste privé · les autorisations existantes sont conservées",
         referenceConsent: "En lançant la génération, vous confirmez être autorisé à utiliser cette image de référence à cette fin.",
@@ -955,6 +959,7 @@ export default {
         }
     },
     common: {
+        joinDiscord: 'Rejoindre Discord',
         auto: 'Auto',
         navigation: 'Navigation',
         pageLoading: 'Chargement de la page...',
@@ -1159,7 +1164,7 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
         duration3m: '3 mois',
         duration1y: '1 an',
         cannotDowngradeNote: 'Une Adhésion Pro-Max active ne peut pas être rétrogradée vers Pro-Plus avant son expiration.',
-        paymentUnderMaintenance: 'Les achats sont suspendus. Les produits et les tarifs restent consultables.',
+        paymentUnderMaintenance: 'Les achats Pro sont suspendus. Nous annoncerons leur reprise sur Discord.',
         buyCreditsTip: 'Ajoutez des générations sans changer d’offre.',
         buyCreditsBtn: 'Voir les packs de génération IA',
         plansData: {
@@ -1344,7 +1349,7 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
     },
     terms: {
         title: 'Conditions d’utilisation et Politique de confidentialité',
-        intro: 'Bienvenue sur notre service ! Avant de commencer, veuillez lire nos Conditions d’utilisation et notre Politique de confidentialité, y compris les conditions applicables aux produits physiques personnalisés (sections 11 et 18) et la portée numérique des licences commerciales Pro (section 6).',
+        intro: 'Veuillez lire nos Conditions d’utilisation et notre Politique de confidentialité. Elles couvrent les droits d’usage commercial numérique de la formule Pro (section 6), les modèles d’animaux et le téléversement de photos (section 7.1 des Conditions et section 5.1 de la Politique de confidentialité) ainsi que les produits physiques personnalisés (sections 11 et 18).',
         decline: 'Refuser et quitter',
         agree: 'Accepter et continuer',
         tos: 'Conditions d’utilisation',
@@ -1353,7 +1358,7 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
     shippingRefundPolicy: {
         title: 'Politique de livraison, retours et remboursements d’EntropyDrop',
         lastUpdatedLabel: 'Dernière mise à jour',
-        lastUpdated: TERMS_OF_SERVICE_VERSION,
+        lastUpdated: REFUND_POLICY_VERSION,
         sections: [
             {
                 title: '1. Champ d’application',
@@ -1446,6 +1451,8 @@ En cliquant sur « Accepter et continuer », en créant un compte, en achetant u
 
 Les « Services » englobent le site web entropydrop.com, ses sous-domaines et les applications de bureau, mobiles ou clientes associées, ainsi que leurs outils de génération, d’édition et de conversion par IA d’images, de skins de personnages de jeu et de modèles 3D ; le stockage, l’affichage, la recherche, les collections, les mentions « J’aime » et le partage de contenus ; les forums et fonctionnalités communautaires ; les relations d’amitié, le chat Space, les messages directs et autres fonctionnalités sociales ; le monde multijoueur EntropyDrop Space, l’édition de mondes et les entités programmables ; les agents IA, les API développeur, les AI Credits (Packs de Génération IA), les Adhésions Pro et abonnements, les produits physiques personnalisés (y compris l’impression 3D) ; ainsi que toute autre fonctionnalité connexe que nous pourrions introduire. Certaines fonctionnalités peuvent être expérimentales ou soumises à des règles supplémentaires affichées dans l’interface concernée, la documentation API ou la console développeur.
 
+Les Services comprennent également l’atelier de création d’animaux, la génération d’animaux à partir de photos lorsqu’elle est disponible, les bibliothèques d’animaux et les animaux qui vous accompagnent dans Space (section 7.1).
+
 EntropyDrop est un service indépendant. PRODUIT MINECRAFT NON OFFICIEL. NON APPROUVÉ PAR MOJANG OU MICROSOFT NI ASSOCIÉ À EUX. « Minecraft » et « Mojang » sont des marques déposées de leurs propriétaires respectifs.`
             },
             {
@@ -1510,7 +1517,7 @@ En raison de la nature de l’IA, d’autres utilisateurs peuvent obtenir des r�
             },
             {
                 title: '7. Contenus publics, contenus privés et licence accordée à la Plateforme',
-                content: `Les paramètres de visibilité (tels que Public ou Privé) sont choisis selon les options prises en charge par la fonctionnalité concernée ; pour certains types de contenus (tels que les skins), la visibilité peut être verrouillée dès la création selon ce qui est indiqué dans l’interface. Lorsque vous enregistrez une œuvre en mode « Public », son résultat, son prompt, son image source, ses résultats de traitement intermédiaires, le nom d’auteur, l’avatar, les paramètres du modèle et les interactions publiques associées peuvent être consultés, affichés ou téléchargés par toute personne via les pages, liens partagés ou interfaces publiques. Ne rendez pas public un contenu comportant des pièces d’identité, coordonnées personnelles, photographies privées, informations sur des mineurs ou d’autres informations sensibles.
+                content: `Les paramètres de visibilité dépendent de la fonctionnalité et peuvent être verrouillés dès la création, comme indiqué dans l’interface. Lorsque vous enregistrez une œuvre en mode « Public », son résultat, son prompt, son image source (à l’exception des photos d’animaux, voir section 7.1), ses résultats de traitement intermédiaires, le nom d’auteur, l’avatar, les paramètres du modèle et les interactions publiques associées peuvent être consultés, affichés ou téléchargés par toute personne via les pages, liens partagés ou interfaces publiques. Ne rendez pas public un contenu comportant des pièces d’identité, coordonnées personnelles, photographies privées, informations sur des mineurs ou d’autres informations sensibles.
 
 Pour les Contenus publics, outre la licence publique entre utilisateurs affichée sur la page de détail de l’œuvre, vous accordez à EntropyDrop une licence mondiale, non exclusive, gratuite et pouvant faire l’objet de sous-licences afin de stocker, reproduire, transformer et afficher le contenu ; fournir les fonctionnalités de recherche, partage, recommandation, création dérivée et communauté ; procéder aux contrôles de sécurité, à la modération et au traitement des atteintes aux droits ; assurer la promotion raisonnable des Services ; et évaluer, ajuster (fine-tuning) ou entraîner des modèles à partir des Contenus publics expressément identifiés comme éligibles à l’amélioration des modèles. Le statut Public d’une œuvre est indépendant de la licence du créateur ; une licence commerciale réservée au créateur affichée sur la page de détail ne s’étend pas aux autres utilisateurs du simple fait que l’œuvre est Publique.
 
@@ -1519,6 +1526,17 @@ Dans la mesure où vous détenez les droits nécessaires, vous autorisez égalem
 Si vous supprimez un Contenu public, nous cesserons de l’utiliser pour de nouveaux affichages publics et de nouveaux cycles d’entraînement. Toutefois, les contenus déjà utilisés dans un entraînement de modèle achevé peuvent ne pas être séparables ni extractibles rétroactivement des paramètres du modèle, et les droits déjà valablement acquis par des tiers en vertu d’une licence publique irrévocable ne sont pas affectés, sauf disposition impérative contraire.
 
 Les messages directs, les discussions limitées à des participants déterminés et les informations d’amis non publiques sont également traités comme des Contenus privés. Les Contenus privés sont utilisés uniquement pour assurer la génération, le stockage, l’édition, le téléchargement, la remise de messages, la sécurité et l’assistance technique nécessaire. Sans votre autorisation distincte, nous n’afficherons pas publiquement les Contenus privés, ne les communiquerons pas à d’autres utilisateurs ordinaires que les destinataires ou participants que vous désignez, et ne les utiliserons pas pour l’ajustement ou l’entraînement de modèles. Le personnel autorisé et les prestataires de services peuvent traiter des Contenus privés selon le strict principe du besoin d’en connaître afin de finaliser une génération ou remettre un message, répondre à un signalement ou incident de sécurité, examiner un problème que vous signalez ou remplir une obligation nécessaire.`
+            },
+            {
+                anchor: 'pets',
+                title: '7.1 Modèles d’animaux, photos et remix',
+                content: `N’envoyez que des photos et des modèles que vous avez le droit d’utiliser aux fins prévues. Lorsqu’elle est disponible, la fonctionnalité « Un animal à partir d’une photo » consomme le nombre d’AI Credits indiqué avant l’envoi. La section 5 régit les remboursements, y compris la restitution des crédits en cas d’échec d’une tâche. Une génération réussie consomme des crédits même si vous n’enregistrez jamais le résultat. Le choix de visibilité indique votre préférence pour l’enregistrement. La génération seule ne publie rien. Votre photo et votre historique de génération restent privés même si vous publiez le modèle.
+
+Avec la formule gratuite, vous pouvez enregistrer des animaux dans votre bibliothèque en mode public. Une Adhésion Pro active est nécessaire pour enregistrer ou mettre à jour un animal privé. À l’expiration de votre formule Pro, vos animaux privés restent privés et vous pouvez toujours les consulter ou les supprimer. L’atelier web verrouille la visibilité dès le premier enregistrement d’un animal. Les chats, les chiens, les copies et les remix sont tous comptabilisés dans la même limite par compte. Chaque copie occupe une place supplémentaire. Vous ne pouvez choisir comme animal principal que l’un de vos propres animaux publics.
+
+La section 6 s’applique aux résultats générés à partir de photos en fonction de votre formule au moment de l’envoi de la demande et des droits sur le contenu source. Les résultats de la formule gratuite sont proposés sous licence CC BY-NC 4.0. Pour les résultats Pro éligibles, le compte à l’origine de la génération bénéficie d’une licence commerciale numérique. Vous conservez vos droits sur vos propres contributions. La modification, l’importation, l’exportation ou la copie d’un modèle n’étend pas ces droits et ne lève pas les restrictions liées à la source.
+
+En publiant un animal sous licence CC BY-NC 4.0, vous confirmez pouvoir accorder cette licence pour le modèle. Vérifiez la licence avant de réutiliser un animal publié antérieurement. La visibilité seule ne confère aucune autorisation. Si vous partagez l’animal d’un tiers ou un remix sous cette licence, limitez votre utilisation à des fins non commerciales, citez le créateur, conservez les mentions fournies, ajoutez si possible un lien vers la source, joignez la licence ou un lien vers celle-ci et indiquez les modifications apportées. La licence commerciale du créateur ne se transmet pas. La suppression d’un animal ne retire pas les copies existantes et ne révoque pas les licences déjà accordées aux utilisateurs qui en respectent les conditions.`
             },
             {
                 title: '8. Fonctionnalités sociales et monde multijoueur Space',
@@ -1671,13 +1689,24 @@ Le refus de fournir des informations facultatives n’affecte pas les fonctionna
             },
             {
                 title: '5. Contenus publics et contenus privés',
-                content: `Si vous choisissez « Public », les résultats, images sources, résultats de traitement intermédiaires, prompts, titres, paramètres de modèle, liens de dérivation, type et statut de licence, nom d’affichage, avatar, skin de personnage, identifiant de l’utilisateur créateur, collections publiques, compteurs de « J’aime », contenus du forum, chats Space visibles dans le monde ou le canal et ressources publiques de Space peuvent être visibles par les participants concernés ou par toute personne. D’autres utilisateurs peuvent consulter, télécharger, capturer, partager, référencer ou redistribuer des Contenus publics en dehors de la Plateforme. Les copies précédemment enregistrées par des tiers peuvent échapper à notre contrôle après votre suppression du contenu, et une licence irrévocable déjà valablement reçue par un tiers peut demeurer effective.
+                content: `Si vous choisissez « Public », les résultats, images sources (à l’exception des photos d’animaux, voir section 5.1), résultats de traitement intermédiaires, prompts, titres, paramètres de modèle, liens de dérivation, type et statut de licence, nom d’affichage, avatar, skin de personnage, identifiant de l’utilisateur créateur, collections publiques, compteurs de « J’aime », contenus du forum, chats Space visibles dans le monde ou le canal et ressources publiques de Space peuvent être visibles par les participants concernés ou par toute personne. D’autres utilisateurs peuvent consulter, télécharger, capturer, partager, référencer ou redistribuer des Contenus publics en dehors de la Plateforme. Les copies précédemment enregistrées par des tiers peuvent échapper à notre contrôle après votre suppression du contenu, et une licence irrévocable déjà valablement reçue par un tiers peut demeurer effective.
 
 Dans le cadre de la formule gratuite, les contenus générés ne peuvent généralement être enregistrés qu’en mode Public et sont proposés à tous pour un usage non commercial sous licence CC BY-NC 4.0. Pour les skins enregistrés et générés, nous consignons les droits sources ou de compte applicables, la licence publique, la version de licence, l’horodatage d’attribution et l’œuvre associée. Les générations Pro éligibles peuvent bénéficier d’une licence commerciale réservée au créateur, sous réserve des restrictions sources ; le téléversement d’un skin n’accorde pas de droits commerciaux via Pro. Tout nouvel enregistrement ou toute nouvelle génération en mode Public requiert la confirmation du droit de partage sous licence CC BY-NC 4.0. Les imports antérieurs peuvent afficher « Licence inconnue ». Vérifiez la visibilité et l’avis de licence avant l’envoi, et ne téléversez ni photographies personnelles, ni informations sensibles, ni œuvre que vous n’êtes pas habilité à placer sous licence. Après information claire et autorisation appropriée, nous pouvons utiliser les Contenus publics, prompts et retours de qualité pour l’évaluation, l’ajustement ou l’entraînement des modèles.
 
 Les messages directs, les discussions limitées à des participants déterminés, les informations d’amis non publiques, les conversations avec des agents IA, les entrées d’API, le contexte que vous fournissez et les données privées obtenues via des outils sont traités comme des Contenus privés. Les Contenus privés ne sont pas affichés aux autres utilisateurs ordinaires en dehors des destinataires ou participants que vous sélectionnez et ne sont pas utilisés pour l’ajustement ou l’entraînement de modèles. Nous n’accédons aux Contenus privés que pour fournir la génération, répondre à une requête API, exécuter une tâche d’agent autorisée par vous, remettre des messages, assurer le stockage, l’édition et la sécurité, traiter un signalement ou un problème que vous soumettez, ou accomplir toute autre fonction nécessaire, sous réserve de contrôles d’accès.
 
 Le destinataire d’un message direct peut enregistrer, capturer, transférer ou signaler le contenu reçu. Lorsqu’un message est signalé, le contenu signalé, le contexte environnant nécessaire et les informations de compte associées peuvent être transmis aux modérateurs de la Plateforme. Les messages directs ne sont pas chiffrés de bout en bout, sauf indication expresse du produit.`
+            },
+            {
+                anchor: 'pets',
+                title: '5.1 Photos d’animaux, modèles enregistrés et Space',
+                content: `Lorsque vous demandez la création d’un animal à partir d’une photo, votre navigateur redimensionne et réencode l’image avant de la téléverser pour traitement par IA. Recadrez-la au préalable pour exclure les visages, les adresses et toute autre information personnelle. Nous supprimons les métadonnées de l’image et plaçons temporairement celle-ci dans une file d’attente. Le processus de traitement retire la copie de la file dès qu’il la prend en charge. Les copies qui n’ont pas été récupérées expirent au bout de 15 minutes. La photo reste privée, ne sert pas à entraîner les modèles et ne fait jamais partie de l’animal publié.
+
+Nous conservons l’identifiant et l’état de la tâche, les réglages du modèle généré, votre préférence d’enregistrement, la licence et les opérations sur les crédits pour gérer votre historique privé, la récupération des résultats et la facturation. La suppression d’un animal enregistré le retire de votre bibliothèque avec ses mentions « J’aime ». Elle n’efface ni la trace distincte de la génération, ni les brouillons locaux, ni les copies d’autres personnes. Pour la conservation des données et les demandes de suppression, consultez les sections 9 et 11.
+
+Nous associons à votre compte les modèles enregistrés, les mentions « J’aime » et le choix de votre animal principal. Tout le monde peut voir le nom et les réglages modifiables d’un animal public, l’identifiant et le nom public de son créateur, sa provenance et le lien vers le modèle d’origine s’il est disponible, la licence, les dates et le nombre de mentions « J’aime ». Votre animal principal apparaît sur votre profil. Dans Space, vous seul pouvez le voir vous suivre.
+
+L’atelier conserve les brouillons et les identifiants de tâches dans localStorage. D’autres personnes utilisant le même profil de navigateur peuvent voir vos brouillons, même après votre déconnexion. Effacez les données du site sur les appareils partagés. Lorsque vous emmenez un animal dans Space en mode hors ligne, l’atelier utilise brièvement sessionStorage pour transmettre au jeu son espèce et son apparence publique.`
             },
             {
                 title: '6. Cookies, stockage navigateur et analyse d’audience',

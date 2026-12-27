@@ -231,6 +231,9 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
         assert.ok(activeStatuses.includes(loaded.public_page.roadmap.modules[0].items[0].status), `${lang}: active status match`);
         assert.ok(devStatuses.includes(loaded.public_page.roadmap.modules[0].items[2].status), `${lang}: dev status match`);
 
+        // Locate numbered sections by heading so a subsection cannot shift unrelated checks.
+        const terms = number => loaded.termsOfService.sections.find(s => s.title.startsWith(number + '. ')).content;
+        const privacy = number => loaded.privacyPolicy.sections.find(s => s.title.startsWith(number + '. ')).content;
         // Mojang / compliance invariants
         const serialized = JSON.stringify(loaded);
         assert.doesNotMatch(serialized, /minefigure/i, `${lang}: must not mention MineFigure`);
@@ -244,8 +247,8 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
         for (const text of [
             loaded.home.footer.disclaimer,
             loaded.figurePrint.commissionOrder.disclaimer,
-            loaded.termsOfService.sections[0].content,
-            loaded.termsOfService.sections[10].content,
+            terms(1),
+            terms(11),
             loaded.shippingRefundPolicy.sections[10].content,
         ]) {
             assert.match(text, /Minecraft/i, `${lang}: disclaimer must mention Minecraft`);
@@ -254,13 +257,22 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
         }
 
         // Legal section details
-        assert.match(loaded.termsOfService.sections[14].content, /100\.00 USD/);
-        assert.match(loaded.termsOfService.sections[16].content, /Wyoming|怀俄明|懷俄明|ワイオミング|와이오밍|Вайоминг/);
-        assert.match(loaded.termsOfService.sections[16].content, /Sheridan|谢里登|謝里登|シェリダン|셰리던|Шеридан/);
-        assert.ok(loaded.termsOfService.sections[4].content.includes('entropydrop.com/skin/refund-policy'));
+        assert.match(terms(15), /100\.00 USD/);
+        assert.match(terms(17), /Wyoming|怀俄明|懷俄明|ワイオミング|와이오밍|Вайоминг/);
+        assert.match(terms(17), /Sheridan|谢里登|謝里登|シェリダン|셰리던|Шеридан/);
+        assert.ok(terms(5).includes('entropydrop.com/skin/refund-policy'));
         assert.ok(loaded.shippingRefundPolicy.sections[10].content.includes(regAddr));
-        assert.ok(loaded.termsOfService.sections[16].content.includes(regAddr));
-        assert.ok(loaded.privacyPolicy.sections[12].content.includes(regAddr));
+        assert.ok(terms(17).includes(regAddr));
+        assert.ok(privacy(13).includes(regAddr));
+        assert.match(terms(7), /7\.1/, lang);
+        assert.match(privacy(5), /5\.1/, lang);
+        const petTerms = loaded.termsOfService.sections.find(s => s.anchor === 'pets');
+        const petPrivacy = loaded.privacyPolicy.sections.find(s => s.anchor === 'pets');
+        assert.match(petTerms.title, /^7\.1 /, lang);
+        assert.match(petPrivacy.title, /^5\.1 /, lang);
+        for (const token of ['Pro', 'CC BY-NC 4.0']) assert.ok(petTerms.content.includes(token), lang);
+        for (const token of ['15', 'localStorage', 'sessionStorage', 'Space']) assert.ok(petPrivacy.content.includes(token), lang);
+        assert.match(loaded.petLibrary.publishNotice, /CC BY-NC 4\.0/, lang);
     }
 });
 

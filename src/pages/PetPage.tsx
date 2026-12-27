@@ -4,7 +4,7 @@ import { SEO } from '../components/SEO'
 import { PageContainer } from '../components/PageContainer'
 import type { LangData } from '../constants/lang'
 import { useAuthSession } from '../hooks/useAuthSession'
-import { resolveSpeciesFromLocation, type PetSpecies } from '../utils/petRoute'
+import { petLibraryPath, resolveSpeciesFromLocation, type PetSpecies } from '../utils/petRoute'
 import { PetWorkshop } from './PetWorkshop'
 import { parsePetProject } from './pet/petProject'
 import { SavePet } from './petLibrary/SavePet'
@@ -50,7 +50,7 @@ function SiteWorkshop({ current, editing, remix, species, session }: {
         seo={<>
             <SEO title={cat ? copy.catTitle : copy.dogTitle} description={cat ? copy.catDescription : copy.dogDescription} />
             {source && <div className="vp-editing">
-                <Link to={remix ? '/pet/discover?view=' + source.id : '/pet/mine'}>
+                <Link to={remix ? '/pet/discover?view=' + source.id : petLibraryPath(source.creator_id)}>
                     ← {remix ? current.petLibrary.source : current.nav.myPets}
                 </Link>
                 <bdi>{source.name}</bdi>

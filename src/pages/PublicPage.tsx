@@ -2,6 +2,7 @@ import { PageContainer } from '../components/PageContainer';
 import { Footer } from '../components/Footer';
 import { Icon } from '@iconify/react'
 import { type LangData } from '../constants/lang'
+import { DISCORD_INVITE_URL } from '../constants/community'
 import { Link, useParams } from 'react-router-dom'
 import { SEO } from '../components/SEO';
 
@@ -194,7 +195,7 @@ export function PublicPage({ current }: PublicPageProps) {
                                         <span>Hugging Face</span>
                                     </a>
                                     <a
-                                        href="https://discord.gg/zxd8RjUyYt"
+                                        href={DISCORD_INVITE_URL}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 bg-white/5 hover:bg-[#5865F2]/20 border border-white/10 hover:border-[#5865F2]/50 text-white/60 hover:text-white transition-all text-xs sm:text-sm font-medium self-start shrink-0 whitespace-nowrap group ${current.fontClass}`}

@@ -1,27 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '@iconify/react'
-import { SkinLicenseNotice } from '../../components/SkinLicenseNotice'
+import { PreviewLicenseCard } from '../../components/PreviewLicenseCard'
+import { LicenseRights } from '../../components/SkinLicenseNotice'
 import type { LangData } from '../../constants/lang'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import { formatDate } from '../../utils/date'
-import { speciesPath } from '../../utils/petRoute'
+import { petLibraryPath, speciesPath } from '../../utils/petRoute'
 import { Dialog } from './Dialog'
+import { PetPolicyNotice } from './PetPolicyNotice'
 import { LivePet } from './Preview'
-import { SpacePetLaunch } from './SpacePet'
+import { sharePetLink } from './share'
 import { canRemix, choosePrimary, explain, petRequest, usePetResource, viewerRights, type CloudPet } from './api'
 
 interface Props {
     current: LangData
     id: string
+    ownerId?: string
     session: string | null
     close: (refresh?: boolean) => void
 }
 
-export function PetDetail({ current, id, close, session }: Props) {
-    const { data, error, reload } = usePetResource<CloudPet>('/' + encodeURIComponent(id))
-    const title = error ? explain(error, current) : current.common.pageLoading
-    if (!data) return <Dialog current={current} title={title} close={() => close()}>
+export function PetDetail({ current, id, ownerId, close, session }: Props) {
+    const valid = /^[A-Za-z0-9]{16}$/.test(id)
+    const { data, error, reload } = usePetResource<CloudPet>(valid ? '/' + id : null)
+    const title = error ? explain(error, current) : !valid || data ? current.petLibrary.unavailable : current.common.pageLoading
+    if (!data || (ownerId && data.creator_id !== ownerId)) return <Dialog current={current} title={title} close={() => close()}>
         {error && <button type="button" className="vp-btn" onClick={reload}>{current.collection.retry}</button>}
     </Dialog>
     return <Details current={current} initial={data} close={close} session={session} />
@@ -97,18 +101,9 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
         setNotice('')
         const url = new URL('/pet/discover', location.origin)
         url.searchParams.set('view', pet.id)
-        if (navigator.share) {
-            try {
-                await navigator.share({ title: pet.name, url: url.href })
-                return
-            } catch (reason) {
-                if (reason instanceof Error && reason.name === 'AbortError') return
-            }
-        }
-        try {
-            await navigator.clipboard.writeText(url.href)
-            setNotice(c.linkCopied)
-        } catch { setLink(url.href) }
+        const result = await sharePetLink(pet.name, url.href)
+        if (result === 'copied') setNotice(c.linkCopied)
+        if (result === 'manual') setLink(url.href)
     }
 
     return <>
@@ -159,7 +154,7 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
                     </div>}
                     <div className="vp-byline">
                         <Icon icon="pixelarticons:user" aria-hidden="true" />
-                        <bdi>{pet.creator ? '@' + pet.creator : current.figurePrint.unknownPublisher}</bdi>
+                        <CreatorLink pet={pet} current={current} />
                     </div>
                     <div className="vp-origin">
                         <span><Icon icon={photo ? 'pixelarticons:camera' : 'pixelarticons:edit'} aria-hidden="true" />{photo ? t.photo : t.manual}</span>
@@ -167,20 +162,16 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
                         <span><Icon icon="pixelarticons:clock" aria-hidden="true" />{current.skinDiff.saved}</span>
                         <time dateTime={pet.updated_at}>{formatDate(pet.updated_at, current.lang)}</time>
                     </div>
-                    <details className="vp-license">
-                        <summary>{current.skinLicense.sharing} · {pet.is_public
-                            ? pet.license.public_license ? current.skinLicense.publicSharing : current.skinLicense.publicUnknown
-                            : current.skinLicense.privateSharing}</summary>
-                        <SkinLicenseNotice current={current} code={viewerRights(pet)} isPublic={pet.is_public}
-                            publicLicense={pet.license.public_license} />
-                    </details>
+                    <PetLicense current={current} pet={pet} />
                     {pet.is_mine && !pet.is_public && user && !pro && <p className="vp-private-note">{t.privateExpired}</p>}
                     {pet.is_mine && pet.is_public && <div className="vp-space-option">
                         <label title={t.followHint}>
                             <input type="checkbox" checked={pet.is_primary} disabled={busy} onChange={() => void act('primary')} />
                             {t.follow}
                         </label>
-                        {pet.is_primary && <SpacePetLaunch current={current} id={pet.id} />}
+                        {pet.is_primary && <Link className="vp-together" to="/space/intro">
+                            {t.playTogether}<Icon icon="pixelarticons:arrow-right" aria-hidden="true" />
+                        </Link>}
                     </div>}
                 </div>
                 {error && task !== 'delete' && <p role="alert">{error}</p>}
@@ -207,6 +198,29 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
             </div>
         </Dialog>}
     </>
+}
+
+function PetLicense({ current, pet }: { current: LangData, pet: CloudPet }) {
+    const copy = current.skinLicense
+    const rights = viewerRights(pet)
+    const hasPublicLicense = pet.license.public_license === 'cc-by-nc-4.0'
+    // A private pet can have an earlier grant, and a public pet can predate explicit sharing permissions.
+    const summary = !pet.is_public
+        ? { tone: 'private' as const, label: current.collection.private, description: current.mcmodal.privateLicenseDescription }
+        : !hasPublicLicense
+            ? { tone: 'unknown' as const, label: current.mcmodal.licenseUnknown, description: copy.publicUnknown }
+            : undefined
+    return <PreviewLicenseCard current={current} license={pet.license} isOwner={pet.is_mine} summary={summary}>
+        {pet.is_mine && <LicenseRights current={current} code={rights} />}
+        {!pet.is_public && hasPublicLicense && <p className="m-0 text-amber-300/80">{copy.previousPublic}</p>}
+        <PetPolicyNotice current={current} />
+    </PreviewLicenseCard>
+}
+
+export function CreatorLink({ current, pet }: { current: LangData, pet: CloudPet }) {
+    return <Link className="vp-creator" to={petLibraryPath(pet.creator_id)}>
+        <bdi>{pet.creator ? '@' + pet.creator : current.figurePrint.unknownPublisher}</bdi>
+    </Link>
 }
 
 export function LikeButton({ current, pet, busy, onClick }: {

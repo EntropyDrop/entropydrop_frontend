@@ -28,7 +28,7 @@ const compiled = build({
     } }],
 }).then(result => result.outputFiles[0].text);
 
-async function mount(isPro, { imageOptions = options, maintenance = [], userStatusReady, enableText = false,
+async function mount(isPro, { imageOptions = options, maintenance = [], userStatusReady, enableText = false, queued = 0,
     textOptions, editOptions, modelPolicies = {}, delayedSource, failFirstPrice, fixedRandom, trackPages } = {}) {
     const dom = new JSDOM('<div id="root"></div>', { url: 'https://site.example.test/skin/generate' });
     const { window } = dom;
@@ -88,7 +88,7 @@ async function mount(isPro, { imageOptions = options, maintenance = [], userStat
                     break;
                 }
                 case '/api/logs/generated': data = { id: 'generated', result: 'robot.png', status: 'success' }; break;
-                case '/api/generate/queue_status': data = { queued_count: 0, processing_count: 0, total_queue_count: 0 }; break;
+                case '/api/generate/queue_status': data = { queued_count: queued, processing_count: 0, total_queue_count: queued }; break;
                 case '/api/generation_credit_cost': {
                     if (enableText && !textOptions && url.searchParams.has('aux_model_version')) { data = { credits: 4, is_pro: false, under_maintenance: false }; break; }
                     const tier = url.searchParams.get('pricing_tier');
@@ -140,6 +140,17 @@ async function mount(isPro, { imageOptions = options, maintenance = [], userStat
 }
 
 for (const isPro of [false, true]) {
+    test(`skin queue retains its own estimate and ${isPro ? 'priority status' : 'upgrade prompt'}`, async () => {
+        const env = await mount(isPro, { queued: 1 });
+        try {
+            const t = env.current.generate;
+            assert.ok(env.node.textContent.includes(t.queueStatusWaitingSingle));
+            assert.ok(env.node.textContent.includes(t.queueEstimatedTime.replace('{minutes}', '4')));
+            assert.ok(env.node.textContent.includes(isPro ? t.queueProActiveHint : t.queueProUpgradeHint));
+            assert.ok(!env.requests.some(url => url.pathname.startsWith('/api/pets/')));
+        } finally { await env.close(); }
+    });
+
     test(`${isPro ? 'Pro' : 'Free'} users default to the first Pro option and ${isPro ? 'automatically use Pro pricing' : 'can choose all-users pricing'}`, async () => {
         const env = await mount(isPro);
         try {

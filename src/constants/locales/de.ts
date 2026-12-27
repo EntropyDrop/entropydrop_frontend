@@ -1,11 +1,11 @@
 import pet from './pet/de'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
-import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
+import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
     petApps: {
         title: "Haustier-Apps",
-        intro: "Sobald eine Version erscheint, findest du hier den Link zur Installation.",
+        intro: "Wir kündigen jede Version auf Discord an und stellen hier den Downloadlink bereit.",
         soon: "Demnächst",
         install: "Installieren",
         macos: "Dein Tier läuft auf Fensterrändern. Wirf ihm in der Pause einen Ball zu.",
@@ -15,14 +15,19 @@ export default {
         codex: "Dein Tier leistet dir beim Programmieren in Codex Gesellschaft.",
     },
     petLibrary: {
-        companion: "Space-Begleiter",
-        follow: "Mir in Space folgen",
-        followHint: "Ein Tier kann dir folgen. Im Spiel siehst nur du es.",
+        publishNotice: "Mit dem öffentlichen Speichern bestätigst du, dass du anderen die nichtkommerzielle Nutzung und Bearbeitung unter Namensnennung gemäß CC BY-NC 4.0 erlauben darfst. Erteilte Lizenzen gelten auch nach dem Löschen.",
+        companion: "Haupttier",
+        follow: "Als Haupttier festlegen",
+        followHint: "Dein Haupttier erscheint in deinem Profil. In Space folgt es dir und ist nur für dich sichtbar.",
         playTogether: "Gemeinsam in Space",
         updated: 'Zuletzt bearbeitet',
         manage: 'Verwalten',
         still: 'Standbild',
         title: "Tiere entdecken",
+        ownerTitle: "Tiere von {name}",
+        sharePage: "Tierseite teilen",
+        publicPets: "Öffentliche Tiere",
+        pageUnavailable: "Diese Tierseite ist nicht verfügbar.",
         search: "Tier oder Autor suchen",
         all: "Alle",
         recent: "Neueste",
@@ -505,7 +510,6 @@ export default {
         externalSource: "Vorhandenes Material · vorbehaltlich der Quellberechtigungen",
         sourceHint: "Halten Sie fest, woher das Werk stammt. Diese Angabe begründet keine Rechte und ersetzt nicht die ursprüngliche Genehmigung.",
         uploadConsent: "Mit dem Speichern bestätigen Sie, dass Sie berechtigt sind, dieses Werk hochzuladen.",
-        publicConsent: "Ich verfüge über die erforderlichen Rechte, um dieses Werk unter CC BY-NC 4.0 zu teilen. Andere dürfen es mit Namensnennung nicht-kommerziell nutzen, teilen und bearbeiten. Bereits erteilte Lizenzen können nicht widerrufen werden.",
         publicTitle: "Öffentliche Freigabe bestätigen",
         privateInherited: "Bleibt privat · bestehende Berechtigungen bleiben erhalten",
         referenceConsent: "Mit der Generierung bestätigen Sie, dass Sie dieses Referenzbild für diesen Zweck verwenden dürfen.",
@@ -955,6 +959,7 @@ export default {
         }
     },
     common: {
+        joinDiscord: 'Discord beitreten',
         auto: 'Automatisch',
         navigation: 'Navigation',
         pageLoading: 'Seite wird geladen...',
@@ -1159,7 +1164,7 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         duration3m: '3 Monate',
         duration1y: '1 Jahr',
         cannotDowngradeNote: 'Aktive Pro-Max-Mitgliedschaften können vor Ablauf nicht auf Pro-Plus herabgestuft werden.',
-        paymentUnderMaintenance: 'Käufe sind derzeit ausgesetzt. Produkte und Preise bleiben einsehbar.',
+        paymentUnderMaintenance: 'Pro ist derzeit nicht erhältlich. Wir geben auf Discord Bescheid, sobald du Pro kaufen kannst.',
         buyCreditsTip: 'Mehr Generierungen ohne Tarifwechsel.',
         buyCreditsBtn: 'KI-Generierungspakete ansehen',
         plansData: {
@@ -1344,7 +1349,7 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
     },
     terms: {
         title: 'Nutzungsbedingungen & Datenschutzerklärung',
-        intro: 'Willkommen bei unserem Dienst! Bitte lesen Sie vor Beginn unsere Nutzungsbedingungen und Datenschutzerklärung, einschließlich der Bestimmungen für maßgefertigte physische Produkte (Abschnitte 11 und 18) sowie des digitalen Geltungsbereichs kommerzieller Pro-Lizenzen (Abschnitt 6).',
+        intro: 'Bitte lesen Sie unsere Nutzungsbedingungen und unsere Datenschutzerklärung. Sie regeln die kommerzielle Nutzung digitaler Werke mit Pro (Abschnitt 6), Tierentwürfe und Foto-Uploads (Abschnitt 7.1 der Nutzungsbedingungen und Abschnitt 5.1 der Datenschutzerklärung) sowie maßgefertigte physische Produkte (Abschnitte 11 und 18).',
         decline: 'Ablehnen & Beenden',
         agree: 'Zustimmen & Fortfahren',
         tos: 'Nutzungsbedingungen',
@@ -1353,7 +1358,7 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
     shippingRefundPolicy: {
         title: 'EntropyDrop Versand-, Rückgabe- und Rückerstattungsrichtlinie',
         lastUpdatedLabel: 'Zuletzt aktualisiert',
-        lastUpdated: TERMS_OF_SERVICE_VERSION,
+        lastUpdated: REFUND_POLICY_VERSION,
         sections: [
             {
                 title: '1. Geltungsbereich',
@@ -1446,6 +1451,8 @@ Indem Sie auf „Zustimmen & Fortfahren“ klicken, ein Konto registrieren, eine
 
 Die „Dienste“ umfassen die Website entropydrop.com, ihre Subdomains und zugehörige Desktop-, Mobil- oder Client-Anwendungen sowie deren Werkzeuge für KI-Bild-, Spielfigur-Skin- und 3D-Modellgenerierung, -bearbeitung und -konvertierung; Speicherung, Anzeige, Suche, Sammlungen, Likes und Freigabe von Inhalten; Foren- und Community-Funktionen; Freundschaftsverbindungen, Space-Chat, Direktnachrichten und weitere soziale Funktionen; die Mehrspielerwelt EntropyDrop Space, Weltenbearbeitung und programmierbare Entitäten; KI-Agenten, Entwickler-APIs, AI Credits (KI-Generierungspakete), Pro-Mitgliedschaften und Abonnements, maßgefertigte physische Produkte (einschließlich 3D-Druck) sowie weitere damit verbundene Funktionen, die wir künftig einführen. Einzelne Funktionen können experimentell sein oder zusätzlichen Regeln unterliegen, die in der jeweiligen Benutzeroberfläche, API-Dokumentation oder Entwicklerkonsole angezeigt werden.
 
+Zu den Diensten gehören auch die Tierwerkstatt, die Erstellung von Tieren aus Fotos, soweit verfügbar, die Tiersammlungen und die Begleittiere in Space (Abschnitt 7.1).
+
 EntropyDrop ist ein unabhängiger Dienst. KEIN OFFIZIELLES MINECRAFT-PRODUKT. NICHT VON MOJANG ODER MICROSOFT GENEHMIGT ODER MIT DIESEN VERBUNDEN. „Minecraft“ und „Mojang“ sind Marken ihrer jeweiligen Eigentümer.`
             },
             {
@@ -1510,7 +1517,7 @@ Aufgrund der Funktionsweise von KI können andere Nutzer identische oder ähnlic
             },
             {
                 title: '7. Öffentliche Inhalte, private Inhalte und Plattformlizenz',
-                content: `Sichtbarkeitseinstellungen (wie „Öffentlich“ oder „Privat“) werden entsprechend der Unterstützung durch die jeweilige Funktion gewählt; bei bestimmten Inhaltstypen (wie Skins) kann die Sichtbarkeit bei der Erstellung gemäß Hinweis in der Benutzeroberfläche festgelegt und gesperrt sein. Wenn Sie ein Werk als „Öffentlich“ speichern, können Ausgabe, Prompt, Quellbild, Zwischenergebnisse der Verarbeitung, Autorenname, Avatar, Modellparameter sowie zugehörige öffentliche Interaktionen über Seiten, geteilte Links oder öffentliche Schnittstellen von jedermann aufgerufen, angezeigt oder heruntergeladen werden. Veröffentlichen Sie keine Inhalte, die Ausweisdokumente, Kontaktdaten, private Fotos, Daten über Minderjährige oder sonstige sensible Informationen enthalten.
+                content: `Die verfügbaren Sichtbarkeitseinstellungen hängen von der jeweiligen Funktion ab. Wenn die Sichtbarkeit beim Erstellen festgelegt wird und danach nicht mehr geändert werden kann, weist die Benutzeroberfläche darauf hin. Wenn Sie ein Werk als „Öffentlich“ speichern, können Ausgabe, Prompt, Quellbild (ausgenommen Tierfotos, siehe Abschnitt 7.1), Zwischenergebnisse der Verarbeitung, Autorenname, Avatar, Modellparameter sowie zugehörige öffentliche Interaktionen über Seiten, geteilte Links oder öffentliche Schnittstellen von jedermann aufgerufen, angezeigt oder heruntergeladen werden. Veröffentlichen Sie keine Inhalte, die Ausweisdokumente, Kontaktdaten, private Fotos, Daten über Minderjährige oder sonstige sensible Informationen enthalten.
 
 Für Öffentliche Inhalte räumen Sie EntropyDrop – zusätzlich zu der auf der Werkdetailseite angezeigten öffentlichen Nutzer-zu-Nutzer-Lizenz – eine weltweite, nicht-exklusive, unentgeltliche, unterlizenzierbare Lizenz ein, die Inhalte zu speichern, zu vervielfältigen, umzuwandeln und anzuzeigen; Such-, Freigabe-, Empfehlungs-, Weiterverarbeitungs- und Community-Funktionen bereitzustellen; Sicherheitsprüfungen, Moderation und Rechtsverletzungsbearbeitung durchzuführen; die Dienste in angemessenem Umfang zu bewerben; sowie Modelle anhand Öffentlicher Inhalte zu evaluieren, feinabzustimmen oder zu trainieren, sofern diese ausdrücklich als für Modellverbesserungen geeignet gekennzeichnet sind. Der Status „Öffentlich“ ist unabhängig von der Lizenz des generierenden Nutzers; eine auf der Detailseite ausgewiesene reine Ersteller-Kommerzlizenz erstreckt sich nicht auf andere Nutzer, nur weil das Werk öffentlich ist.
 
@@ -1519,6 +1526,17 @@ Soweit Sie über die erforderlichen Rechte verfügen, ermächtigen Sie EntropyDr
 Wenn Sie Öffentliche Inhalte löschen, verwenden wir diese nicht mehr für neue öffentliche Darstellungen und neue Trainingsläufe. Inhalte, die bereits in abgeschlossenes Modelltraining eingeflossen sind, lassen sich jedoch möglicherweise nicht aus Modellparametern isolieren oder rückwirkend entfernen, und bereits wirksam von Dritten unter einer unwiderruflichen öffentlichen Lizenz erworbene Rechte bleiben unberührt, sofern zwingende Vorschriften nichts anderes vorsehen.
 
 Direktnachrichten, auf bestimmte Teilnehmer beschränkte Chats sowie nicht-öffentliche Freundesdaten werden ebenfalls als Private Inhalte behandelt. Private Inhalte werden ausschließlich für Generierung, Speicherung, Bearbeitung, Download, Nachrichtenübermittlung, Sicherheit und notwendigen technischen Support verwendet. Ohne Ihre gesonderte Einwilligung zeigen wir Private Inhalte nicht öffentlich an, stellen sie keinen gewöhnlichen Nutzern außer den von Ihnen bestimmten Empfängern oder Teilnehmern bereit und nutzen sie nicht zum Feinabstimmen oder Trainieren von Modellen. Befugtes Personal und Dienstleister dürfen Private Inhalte nach dem Need-to-know-Prinzip verarbeiten, um eine Generierung abzuschließen oder eine Nachricht zuzustellen, auf eine Meldung oder einen Sicherheitsvorfall zu reagieren, ein von Ihnen gemeldetes Problem zu untersuchen oder notwendige Pflichten zu erfüllen.`
+            },
+            {
+                anchor: 'pets',
+                title: '7.1 Tierentwürfe, Fotos und Bearbeitungen',
+                content: `Reichen Sie nur Fotos und Entwürfe ein, die Sie für den vorgesehenen Zweck verwenden dürfen. Für die Funktion „Vom Foto zum Haustier“ werden, soweit sie verfügbar ist, die vor dem Absenden angezeigten AI Credits abgebucht. Für Erstattungen, einschließlich der Rückerstattung von Credits bei fehlgeschlagenen Aufträgen, gilt Abschnitt 5. Eine erfolgreiche Generierung verbraucht auch dann Credits, wenn Sie das Ergebnis nicht speichern. Die gewählte Sichtbarkeit ist eine Voreinstellung für das spätere Speichern. Die Generierung allein veröffentlicht nichts. Ihr Foto und Ihr Generierungsverlauf bleiben auch dann privat, wenn Sie den Entwurf veröffentlichen.
+
+Mit einem kostenlosen Konto können Sie Tiere in Ihrer Sammlung nur öffentlich speichern. Zum privaten Speichern oder Aktualisieren eines privaten Tiers benötigen Sie eine aktive Pro-Mitgliedschaft. Nach Ablauf von Pro bleiben Ihre privaten Tiere privat. Sie können sie weiterhin ansehen oder löschen. In der Web-Werkstatt wird die Sichtbarkeit beim ersten Speichern eines Tiers festgelegt und kann danach nicht mehr geändert werden. Für Katzen, Hunde, Kopien und Bearbeitungen anderer Entwürfe gilt ein gemeinsames Limit pro Konto. Jede Kopie belegt einen eigenen Platz. Als Haupttier können Sie nur eines Ihrer eigenen öffentlichen Tiere auswählen.
+
+Für Ergebnisse aus Fotos gilt Abschnitt 6. Maßgeblich sind Ihr Tarif zum Zeitpunkt der Auftragserteilung und die Rechte am Ausgangsmaterial. Für Ergebnisse im kostenlosen Tarif gilt CC BY-NC 4.0. Bei berechtigten Pro-Generierungen erhält das Konto, über das der Auftrag erteilt wurde, eine digitale kommerzielle Lizenz. Sie behalten Ihre Rechte an Ihren eigenen Beiträgen. Das Bearbeiten, Importieren, Exportieren oder Kopieren eines Entwurfs erweitert diese Rechte nicht und hebt Beschränkungen des Ausgangsmaterials nicht auf.
+
+Wenn Sie ein Tier unter CC BY-NC 4.0 veröffentlichen, bestätigen Sie, dass Sie diese Lizenz für den Entwurf erteilen dürfen. Prüfen Sie vor der Weiterverwendung älterer öffentlicher Tiere die jeweilige Lizenz. Allein aus der Sichtbarkeit ergibt sich keine Nutzungserlaubnis. Wenn Sie ein fremdes Tier oder eine Bearbeitung davon unter dieser Lizenz teilen, dürfen Sie es nur für nicht kommerzielle Zwecke verwenden. Nennen Sie den Urheber, behalten Sie die mitgelieferten Hinweise bei, verlinken Sie nach Möglichkeit die Quelle, fügen Sie die Lizenz oder einen Link dazu bei und kennzeichnen Sie Änderungen. Die kommerzielle Lizenz des Urhebers geht nicht auf Sie über. Das Löschen eines Tiers ruft keine Kopien zurück. Bereits erteilte Lizenzen bleiben für alle gültig, die ihre Bedingungen einhalten.`
             },
             {
                 title: '8. Soziale Funktionen und Space-Mehrspielerwelt',
@@ -1671,13 +1689,24 @@ Die Ablehnung freiwilliger Angaben beeinträchtigt die Grundfunktionen nicht. Di
             },
             {
                 title: '5. Öffentliche und private Inhalte',
-                content: `Wenn Sie „Öffentlich“ wählen, können Ausgaben, Quellbilder, Zwischenergebnisse der Verarbeitung, Prompts, Titel, Modellparameter, Ableitungsbeziehungen, Lizenztyp und -status, Anzeigename, Avatar, Charakter-Skin, Kennung des generierenden Nutzers, öffentliche Sammlungen, Like-Zahlen, Foreninhalte, in Welten oder Kanälen sichtbare Space-Chats sowie öffentliche Space-Ressourcen für die jeweiligen Teilnehmer oder für jedermann sichtbar sein. Andere Nutzer können Öffentliche Inhalte außerhalb der Plattform ansehen, herunterladen, aufnehmen, teilen, verlinken oder weiterverbreiten. Zuvor von Dritten gespeicherte Kopien können sich nach einer Löschung durch Sie außerhalb unserer Kontrolle befinden, und eine von einem Dritten bereits wirksam erhaltene unwiderrufliche Lizenz kann fortbestehen.
+                content: `Wenn Sie „Öffentlich“ wählen, können Ausgaben, Quellbilder (ausgenommen Tierfotos, siehe Abschnitt 5.1), Zwischenergebnisse der Verarbeitung, Prompts, Titel, Modellparameter, Ableitungsbeziehungen, Lizenztyp und -status, Anzeigename, Avatar, Charakter-Skin, Kennung des generierenden Nutzers, öffentliche Sammlungen, Like-Zahlen, Foreninhalte, in Welten oder Kanälen sichtbare Space-Chats sowie öffentliche Space-Ressourcen für die jeweiligen Teilnehmer oder für jedermann sichtbar sein. Andere Nutzer können Öffentliche Inhalte außerhalb der Plattform ansehen, herunterladen, aufnehmen, teilen, verlinken oder weiterverbreiten. Zuvor von Dritten gespeicherte Kopien können sich nach einer Löschung durch Sie außerhalb unserer Kontrolle befinden, und eine von einem Dritten bereits wirksam erhaltene unwiderrufliche Lizenz kann fortbestehen.
 
 Im kostenlosen Tarif (Free) können generierte Inhalte grundsätzlich nur öffentlich gespeichert werden und werden jedermann unter CC BY-NC 4.0 zur nicht-kommerziellen Nutzung angeboten. Für gespeicherte und generierte Skins erfassen wir die geltenden Quell- oder Kontorechte, die öffentliche Lizenz, die Lizenzversion, den Erteilungszeitpunkt sowie das zugehörige Werk. Berechtigte Pro-Generierungen können vorbehaltlich etwaiger Quellbeschränkungen eine rein auf den Ersteller beschränkte kommerzielle Lizenz erhalten; das Hochladen eines Skins gewährt über Pro keine kommerziellen Rechte. Neue öffentliche Speicherungen und Generierungen erfordern die Bestätigung der Berechtigung zur Freigabe unter CC BY-NC 4.0. Ältere Uploads können als „Unbekannte Lizenz“ ausgewiesen sein. Prüfen Sie vor dem Absenden die Sichtbarkeits- und Lizenzhinweise und laden Sie keine persönlichen Fotos, sensiblen Informationen oder Werke hoch, zu deren Lizenzierung Sie nicht befugt sind. Nach klarem Hinweis und entsprechender Berechtigung können wir Öffentliche Inhalte, Prompts und Qualitätsfeedback für Modellevaluation, Feinabstimmung oder Training nutzen.
 
 Direktnachrichten, auf bestimmte Teilnehmer beschränkte Chats, nicht-öffentliche Freundesdaten, KI-Agenten-Konversationen, API-Eingaben, von Ihnen bereitgestellter Kontext sowie über Werkzeuge erlangte private Daten werden als Private Inhalte behandelt. Private Inhalte werden keinen gewöhnlichen Nutzern außer den von Ihnen ausgewählten Empfängern oder Teilnehmern angezeigt und nicht für Feinabstimmung oder Training von Modellen genutzt. Wir greifen auf Private Inhalte ausschließlich unter Zugriffskontrollen zu, um Generierungen bereitzustellen, API-Anfragen zu beantworten, von Ihnen autorisierte Agenten-Aufgaben auszuführen, Nachrichten zuzustellen, Speicherung, Bearbeitung und Sicherheit zu gewährleisten, auf Meldungen oder von Ihnen gemeldete Probleme zu reagieren oder sonstige notwendige Funktionen zu erfüllen.
 
 Ein Empfänger einer Direktnachricht kann empfangene Inhalte speichern, aufnehmen, weiterleiten oder melden. Bei einer Meldung können der gemeldete Inhalt, der erforderliche umgebende Kontext und zugehörige Kontoinformationen Prüfern der Plattform bereitgestellt werden. Direktnachrichten sind nicht Ende-zu-Ende-verschlüsselt, sofern das Produkt dies nicht ausdrücklich zusichert.`
+            },
+            {
+                anchor: 'pets',
+                title: '5.1 Tierfotos, gespeicherte Entwürfe und Space',
+                content: `Wenn Sie ein Tier aus einem Foto erstellen lassen, passt Ihr Browser die Bildgröße an und kodiert das Bild neu, bevor er es zur KI-Verarbeitung hochlädt. Schneiden Sie zuvor Gesichter, Adressen und andere persönliche Angaben aus dem Bild. Wir entfernen die Bildmetadaten und speichern das Bild vorübergehend in einer Warteschlange. Sobald der Verarbeitungsdienst das Bild abruft, entfernt er die Kopie aus der Warteschlange. Nicht abgerufene Kopien verfallen nach 15 Minuten. Das Foto bleibt privat. Wir verwenden es weder zum Training von Modellen noch als Teil eines veröffentlichten Tiers.
+
+Für Ihren privaten Verlauf, die Wiederherstellung und die Abrechnung speichern wir Auftrags-ID, Status, Einstellungen des generierten Entwurfs, die Voreinstellung für das Speichern, Lizenz und Credit-Buchungen. Wenn Sie ein gespeichertes Tier löschen, entfernen wir es einschließlich seiner Likes aus Ihrer Sammlung. Der gesonderte Eintrag im Generierungsverlauf, lokale Entwürfe und Kopien anderer Nutzer bleiben erhalten. Informationen zur Aufbewahrung und zu Löschanträgen finden Sie in den Abschnitten 9 und 11.
+
+Wir ordnen gespeicherte Entwürfe, Likes und die Auswahl Ihres Haupttiers Ihrem Konto zu. Bei einem öffentlichen Tier sind der Tiername, die bearbeitbaren Einstellungen, die ID und der öffentliche Name des Erstellers, die Herkunft und gegebenenfalls der Link zum ursprünglichen Entwurf, die Lizenz, die Zeitangaben und die Anzahl der Likes für alle sichtbar. Ihr Haupttier erscheint in Ihrem Profil. In Space sehen nur Sie, wie es Ihnen folgt.
+
+Die Werkstatt speichert Entwürfe und Auftragskennungen in localStorage. Andere Personen, die dasselbe Browserprofil verwenden, können Entwürfe auch nach Ihrer Abmeldung sehen. Löschen Sie auf gemeinsam genutzten Geräten die Websitedaten. Wenn Sie ein Tier in die Offline-Version von Space mitnehmen, werden Tierart und öffentliches Erscheinungsbild über sessionStorage kurzzeitig an das Spiel übergeben.`
             },
             {
                 title: '6. Cookies, Browserspeicher und Analyse',

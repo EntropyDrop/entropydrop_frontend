@@ -3,19 +3,20 @@ import { Icon } from '@iconify/react'
 import type { LangData } from '../../constants/lang'
 import { getAuthSessionKey } from '../../utils/authSession'
 import {
-    SPACE_DEFAULT_ENTRANCE_WORLD, SPACE_LAUNCH_UNDER_MAINTENANCE,
+    SPACE_LAUNCH_UNDER_MAINTENANCE,
     spaceOfflineWorldLaunchUrl, spaceWorldLaunchUrl, type SpaceEntranceWorld,
 } from '../../utils/spaceWorlds'
 import { explain, offlineAppearance, petRequest, publicCompanion, usePetResource, type CompanionChoice } from './api'
 
-export function SpacePetLaunch({ current, id, world = SPACE_DEFAULT_ENTRANCE_WORLD, className = 'vp-together' }: {
-    current: LangData, id: string, world?: SpaceEntranceWorld, className?: string
+function SpacePetLaunch({ current, id, world }: {
+    current: LangData, id: string, world: SpaceEntranceWorld
 }) {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
     const pending = useRef<AbortController | null>(null)
     useEffect(() => () => pending.current?.abort(), [id])
     const label = current.petLibrary.playTogether
+    const className = 'inline-flex items-center gap-1 min-h-10 cursor-pointer text-[#b4e99c] hover:underline'
     const arrow = <Icon icon="pixelarticons:arrow-right" aria-hidden="true" />
     if (!SPACE_LAUNCH_UNDER_MAINTENANCE) {
         const app = import.meta.env.VITE_SPACE_URL || (import.meta.env.DEV ? '/space/app/' : 'https://space.entropydrop.com/')
@@ -53,7 +54,6 @@ export function WorldPet({ current, world, session }: { current: LangData, world
     return <div className="inline-flex flex-wrap items-center gap-2 text-sm text-white/80">
         <Icon icon={'pixelarticons:pet-' + pet.species} aria-hidden="true" />
         <bdi className="break-all">{pet.name}</bdi>
-        <SpacePetLaunch current={current} id={pet.id} world={world}
-            className="inline-flex items-center gap-1 min-h-10 cursor-pointer text-[#b4e99c] hover:underline" />
+        <SpacePetLaunch current={current} id={pet.id} world={world} />
     </div>
 }

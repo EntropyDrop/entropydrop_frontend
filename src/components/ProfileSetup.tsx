@@ -1,17 +1,10 @@
 import { useEffect, useId, useRef } from 'react'
 import type { LangData } from '../constants/lang'
-import { useCurrentUser, type CurrentUser } from '../hooks/useCurrentUser'
+import type { CurrentUser } from '../hooks/useCurrentUser'
 import { revokeAuthSession } from '../utils/authClient'
 import { GoogleAccountDetails, ProfileForm } from './ProfileForm'
 
-export function ProfileSetup({ current }: { current: LangData }) {
-    const { user, setUser } = useCurrentUser()
-    return user?.profile_setup_completed === false
-        ? <ProfileSetupDialog key={user.id} user={user} current={current} onSaved={setUser} />
-        : null
-}
-
-function ProfileSetupDialog({ user, current, onSaved }: { user: CurrentUser; current: LangData; onSaved: (user: CurrentUser) => void }) {
+export function ProfileSetup({ user, current, onSaved }: { user: CurrentUser; current: LangData; onSaved: (user: CurrentUser) => void }) {
     const dialogRef = useRef<HTMLDialogElement>(null)
     const signingOutRef = useRef(false)
     const titleId = useId()

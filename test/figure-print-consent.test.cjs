@@ -13,7 +13,7 @@ const compiled = build({
         export { FigureKitPrice } from './src/pages/figure/print/FigureKitPrice';
         export { default as en } from './src/constants/locales/en';
         export { default as zh } from './src/constants/locales/zh-hans';
-        export { FIGURE_PRINT_TERMS, FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, TERMS_OF_SERVICE_VERSION } from './src/constants/figurePrintTerms';`,
+        export { FIGURE_PRINT_TERMS, FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY } from './src/constants/figurePrintTerms';`,
         resolveDir: path.resolve(__dirname, '..'), loader: 'tsx' },
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
     supported: { 'dynamic-import': false },
@@ -167,7 +167,7 @@ async function withPage(options, check) {
         },
     });
     const node = document.getElementById('root'); let root = createRoot(node);
-    const { FigurePrintPage, FIGURE_PRINT_TERMS, FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, TERMS_OF_SERVICE_VERSION } = module.exports;
+    const { FigurePrintPage, FIGURE_PRINT_TERMS, FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY } = module.exports;
     const current = module.exports[options.lang || 'en'];
     const render = () => React.act(async () => {
         const element = options.badge
@@ -182,7 +182,7 @@ async function withPage(options, check) {
     try {
         await render();
         await check({ node, downloads, requests, imageRequests, stored, generatedInfo, navigations, server, current, createdBlobs,
-            terms: FIGURE_PRINT_TERMS, noticeDismissedKey: FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, tosVersion: TERMS_OF_SERVICE_VERSION, button, click,
+            terms: FIGURE_PRINT_TERMS, noticeDismissedKey: FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, button, click,
             modal: () => document.querySelector('dialog'),
             finish: () => React.act(async () => generation.resolve()), resolve: pending => React.act(async () => pending.resolve()),
             cancel: () => click(button(current.modal.cancel)),
@@ -679,7 +679,7 @@ for (const lang of ['zh', 'en']) {
             await env.confirmDownload();
             assert.equal(env.modal(), null);
             assert.equal(env.downloads.length, 2);
-            assert.deepEqual(env.stored, [[`${env.noticeDismissedKey}:account-a`, env.tosVersion]]);
+            assert.deepEqual(env.stored, [[`${env.noticeDismissedKey}:account-a`, env.terms.noticeVersion]]);
 
             // Remaining formats (STL, PNG, SVG) download immediately with no dialog.
             for (const button of buttons.slice(2)) {
@@ -712,7 +712,7 @@ test('FE-STU-1: download notice dismissal is scoped per account and downloads wa
         await env.click(dialogA.querySelector('input[type="checkbox"]'));
         await env.confirmDownload();
         assert.equal(env.downloads.length, 1);
-        assert.deepEqual(env.stored, [[`${env.noticeDismissedKey}:account-a`, env.tosVersion]]);
+        assert.deepEqual(env.stored, [[`${env.noticeDismissedKey}:account-a`, env.terms.noticeVersion]]);
 
         await env.switchAccount('account-b');
         await env.click(buttons[1]);
@@ -725,7 +725,7 @@ test('FE-STU-1: download notice dismissal is scoped per account and downloads wa
 
     // 2) While user profile is loading, download waits; if terms_agreed is false, download is blocked even if dismissed.
     await withPage({ userLoading: true, termsAgreed: false }, async env => {
-        window.localStorage.setItem(`${env.noticeDismissedKey}:account-a`, env.tosVersion);
+        window.localStorage.setItem(`${env.noticeDismissedKey}:account-a`, env.terms.noticeVersion);
         await env.finish();
         const buttons = downloadButtons(env.node);
         await env.click(buttons[0]);

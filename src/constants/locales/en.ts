@@ -1,11 +1,11 @@
 import pet from './pet/en'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
-import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
+import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
     petApps: {
         title: "Pet apps",
-        intro: "Installation links will appear here as each version launches.",
+        intro: "We’ll announce each release on Discord and post the download link here.",
         soon: "Coming soon",
         install: "Install",
         macos: "Watch your pet walk along window edges and play fetch on your break.",
@@ -15,14 +15,19 @@ export default {
         codex: "Bring your pet into Codex to keep you company while you code.",
     },
     petLibrary: {
-        companion: "Space companion",
-        follow: "Follow me in Space",
-        followHint: "One pet can follow you at a time. Only you see it in the game.",
+        publishNotice: "By saving publicly, you confirm you have the right to allow non-commercial use and remixes with attribution (CC BY-NC 4.0). Deleting the pet won’t revoke existing licenses.",
+        companion: "Primary pet",
+        follow: "Set as primary pet",
+        followHint: "Your primary pet appears on your profile. In Space, it follows you and only you can see it.",
         playTogether: "Explore Space together",
         updated: 'Recently edited',
         manage: 'Manage',
         still: 'Still',
         title: "Discover pets",
+        ownerTitle: "{name}’s pets",
+        sharePage: "Share pet page",
+        publicPets: "Public pets",
+        pageUnavailable: "This pet page is unavailable.",
         search: "Search by pet or creator",
         all: "All",
         recent: "Newest",
@@ -505,7 +510,6 @@ export default {
         externalSource: "Existing material · subject to its source permissions",
         sourceHint: "Record where the work comes from. This declaration does not create rights or replace the original permission.",
         uploadConsent: "By saving, you confirm that you have the right to upload this work.",
-        publicConsent: "I have the rights needed to share this work under CC BY-NC 4.0. Others may use, share, and adapt it non-commercially with attribution. Previously granted licenses cannot be revoked.",
         publicTitle: "Confirm public sharing",
         privateInherited: "Stays private · existing permissions are preserved",
         referenceConsent: "By generating, you confirm that you may use this reference image for this purpose.",
@@ -955,6 +959,7 @@ export default {
         }
     },
     common: {
+        joinDiscord: 'Join Discord',
         auto: 'Auto',
         navigation: 'Navigation',
         pageLoading: 'Loading page...',
@@ -1159,7 +1164,7 @@ This section governs your use of this website’s service. It does not replace s
         duration3m: '3 Months',
         duration1y: '1 Year',
         cannotDowngradeNote: 'Active Pro-Max memberships cannot be downgraded to Pro-Plus until expiration.',
-        paymentUnderMaintenance: 'Purchases are paused. You can still explore products and prices.',
+        paymentUnderMaintenance: 'Pro purchases are paused. We’ll post on Discord when checkout opens.',
         buyCreditsTip: 'Need more generations without changing your plan?',
         buyCreditsBtn: 'View AI Generation Packs',
         plansData: {
@@ -1344,7 +1349,7 @@ This section governs your use of this website’s service. It does not replace s
     },
     terms: {
         title: 'Terms of Service & Privacy Policy',
-        intro: 'Welcome to our service! Before you start, please read our Terms of Service and Privacy Policy, including the terms for custom physical products (Sections 11 and 18) and the digital scope of Pro commercial licenses (Section 6).',
+        intro: 'Please read our Terms of Service and Privacy Policy. They cover digital commercial rights under Pro (Section 6), pet designs and photo uploads (Terms 7.1 and Privacy 5.1), and custom physical products (Sections 11 and 18).',
         decline: 'Decline & Exit',
         agree: 'Agree & Continue',
         tos: 'Terms of Service',
@@ -1353,7 +1358,7 @@ This section governs your use of this website’s service. It does not replace s
     shippingRefundPolicy: {
         title: 'EntropyDrop Shipping, Returns & Refunds Policy',
         lastUpdatedLabel: 'Last updated',
-        lastUpdated: TERMS_OF_SERVICE_VERSION,
+        lastUpdated: REFUND_POLICY_VERSION,
         sections: [
             {
                 title: '1. Scope',
@@ -1446,6 +1451,8 @@ By clicking “Agree & Continue,” registering an account, purchasing a Service
 
 The “Services” include the entropydrop.com website, its subdomains, and related desktop, mobile, or client applications, together with their AI image, game character skin, and 3D model generation, editing, and conversion tools; content storage, display, search, collections, likes, and sharing; forums and community features; friend connections, Space chat, direct messages, and other social features; the EntropyDrop Space multiplayer world, world editing, and programmable entities; AI Agents, developer APIs, AI Credits (AI Generation Packs), Pro Memberships and subscriptions, custom physical products (including 3D printing); and other related features we may introduce. Some features may be experimental or subject to additional rules displayed in the applicable interface, API documentation, or developer console.
 
+The Services also include the pet workshop, photo generation where available, pet libraries, and Space companions (Section 7.1).
+
 EntropyDrop is an independent service. NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT. “Minecraft” and “Mojang” are trademarks of their respective owners.`
             },
             {
@@ -1510,7 +1517,7 @@ Because of the nature of AI, other users may receive identical or similar output
             },
             {
                 title: '7. Public Content, Private Content, and Platform License',
-                content: `Visibility settings (such as Public or Private) are chosen as supported by the applicable feature; for certain content types (such as skins), visibility may be locked upon creation as indicated in the interface. When you save a work as “Public,” its output, prompt, source image, intermediate processing results, author name, avatar, model parameters, and related public interactions may be accessed, displayed, or downloaded by anyone through pages, shared links, or public interfaces. Do not make content public if it contains identity documents, contact information, private photographs, information about minors, or other sensitive information.
+                content: `Visibility settings depend on the feature and may be locked at creation as indicated in the interface. When you save a work as “Public,” its output, prompt, source image (except pet photos, see Section 7.1), intermediate processing results, author name, avatar, model parameters, and related public interactions may be accessed, displayed, or downloaded by anyone through pages, shared links, or public interfaces. Do not make content public if it contains identity documents, contact information, private photographs, information about minors, or other sensitive information.
 
 For Public Content, in addition to the user-to-user public license shown on the work detail page, you grant EntropyDrop a worldwide, non-exclusive, royalty-free, sublicensable license to store, reproduce, transform, and display the content; provide search, sharing, recommendation, derivative-creation, and community features; conduct safety review, moderation, and infringement handling; reasonably promote the Services; and evaluate, fine-tune, or train models using Public Content that is expressly identified as eligible for model improvement. A work’s Public status is independent of the generating user’s license; a creator-only commercial license displayed on the detail page does not extend to other users merely because the work is Public.
 
@@ -1519,6 +1526,17 @@ To the extent you hold the necessary rights, you also authorize EntropyDrop to p
 If you delete Public Content, we will stop using it for new public displays and new training runs. However, content already used in completed model training may not be separable or capable of being reverse-removed from model parameters, and rights already validly received by third parties under an irrevocable public license are unaffected, except where mandatory requirements provide otherwise.
 
 Direct messages, chats limited to specified participants, and non-public friend information are also treated as Private Content. Private Content is used only to provide generation, storage, editing, download, message delivery, security, and necessary technical support. Without your separate permission, we will not publicly display Private Content, provide it to ordinary users other than recipients or participants you designate, or use it for model fine-tuning or training. Authorized personnel and service providers may process Private Content on a need-to-know basis to complete a generation or deliver a message, respond to a report or security incident, investigate an issue you submit, or fulfill necessary obligations.`
+            },
+            {
+                anchor: 'pets',
+                title: '7.1 Pet designs, photos, and remixes',
+                content: `Only submit photos and designs you have permission to use for the intended purpose. Where available, Photo to Pet charges the AI Credits shown before submission. Section 5 governs refunds, including credits returned for failed jobs. A successful generation uses credits even if you never save it. The visibility choice sets a preference for saving. Generation alone publishes nothing. Your photo and generation history remain private even if you publish the design.
+
+Free accounts can save pets to their library publicly. Saving or updating a private pet requires active Pro. When Pro ends, existing private pets stay private and you can still view or delete them. The web workshop locks visibility when you first save a pet. Cats, dogs, copies, and remixes share the account limit. Each copy uses a separate slot. Only your own public pet can be your primary pet.
+
+Section 6 applies to photo results based on your plan when you submit the job and the rights in the source. Free results carry CC BY-NC 4.0. Eligible Pro results carry a digital commercial license for the generating account. You keep your rights in your own contributions. Editing, importing, exporting, or copying a design does not expand those rights or remove source restrictions.
+
+When you publish a pet under CC BY-NC 4.0, you confirm you can grant that license for the design. Check the license before reusing an older public pet. Visibility alone grants no permission. When sharing someone else’s pet or a remix under that license, use it only for non-commercial purposes, credit the creator, retain supplied notices, link to the source where practicable, include the license or a link to it, and identify changes. The creator’s commercial license does not transfer. Deleting a pet does not recall copies or revoke licenses already granted to users who comply with them.`
             },
             {
                 title: '8. Social Features and Space Multiplayer World',
@@ -1671,13 +1689,24 @@ Refusing optional information will not affect basic features. Refusing informati
             },
             {
                 title: '5. Public and Private Content',
-                content: `If you choose “Public,” outputs, source images, intermediate processing results, prompts, titles, model parameters, derivation relationships, license type and status, display name, avatar, character skin, generating-user identifier, public collections, like counts, forum content, world- or channel-visible Space chat, and public Space resources may be visible to the applicable participants or anyone. Other users may view, download, capture, share, link to, or redistribute Public Content outside the Platform. Copies previously saved by third parties may remain beyond our control after you delete the content, and an irrevocable license already validly received by a third party may remain effective.
+                content: `If you choose “Public,” outputs, source images (except pet photos, see Section 5.1), intermediate processing results, prompts, titles, model parameters, derivation relationships, license type and status, display name, avatar, character skin, generating-user identifier, public collections, like counts, forum content, world- or channel-visible Space chat, and public Space resources may be visible to the applicable participants or anyone. Other users may view, download, capture, share, link to, or redistribute Public Content outside the Platform. Copies previously saved by third parties may remain beyond our control after you delete the content, and an irrevocable license already validly received by a third party may remain effective.
 
 Under the Free plan, generated content generally can only be stored as Public and is offered to anyone for non-commercial use under CC BY-NC 4.0. For saved and generated skins, we record the applicable source or account rights, public license, license version, grant time, and associated work. Eligible Pro generations may receive a creator-only commercial license subject to source restrictions; uploading a skin does not grant commercial rights through Pro. New public saves and generations require confirmation of the right to share under CC BY-NC 4.0. Legacy uploads may display “Unknown license.” Check the visibility and license notice before submission, and do not upload personal photographs, sensitive information, or a work you lack authority to license. After clear notice and the relevant authorization, we may use Public Content, prompts, and quality feedback for model evaluation, fine-tuning, or training.
 
 Direct messages, chats limited to specified participants, non-public friend information, AI Agent conversations, API inputs, context you provide, and private data obtained through tools are treated as Private Content. Private Content is not displayed to ordinary users other than recipients or participants you select and is not used for model fine-tuning or training. We access Private Content only to provide generation, respond to an API request, perform an Agent task you authorize, deliver messages, provide storage, editing, security, respond to reports or an issue you submit, or perform another necessary function, subject to access controls.
 
 A direct-message recipient may save, capture, forward, or report content they receive. When a message is reported, the reported content, necessary surrounding context, and related account information may be provided to Platform reviewers. Direct messages are not end-to-end encrypted unless the product expressly says otherwise.`
+            },
+            {
+                anchor: 'pets',
+                title: '5.1 Pet photos, saved designs, and Space',
+                content: `When you request a pet from a photo, your browser resizes and re-encodes the image before uploading it for AI processing. Crop out faces, addresses, and other personal details first. We remove image metadata and temporarily queue the image. A worker removes the queued copy when it picks it up. Unclaimed copies expire after 15 minutes. The photo stays private, is excluded from model training, and is never part of a published pet.
+
+We keep the job ID, status, generated design settings, save preference, license, and credit records for your private history, recovery, and billing. Deleting a saved pet removes it from your library along with its likes. It does not erase the separate generation record, local drafts, or other people’s copies. See Sections 9 and 11 for retention and deletion requests.
+
+We associate saved designs, likes, and your primary pet selection with your account. Anyone can view a public pet’s name, editable settings, creator ID and public name, source and available parent link, license, dates, and like count. Your primary pet appears on your profile. In Space, only you see it following you.
+
+The workshop stores drafts and job identifiers in localStorage. Others using the same browser profile may see drafts, even after sign-out. Clear site data on shared devices. When you take a pet into offline Space, sessionStorage briefly passes its species and public appearance to the game.`
             },
             {
                 title: '6. Cookies, Browser Storage, and Analytics',
