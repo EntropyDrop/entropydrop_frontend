@@ -11,14 +11,16 @@ const { MemoryRouter } = require('react-router-dom');
 const { JSDOM } = require('jsdom');
 const root = path.resolve(__dirname, '..');
 
-function load(entry, pageUrl = 'https://entropydrop.com/space/intro', browser = null) {
+function load(entry, pageUrl = 'https://entropydrop.com/space/intro', browser = null, env = {
+    DEV: false, MODE: 'production', VITE_SPACE_URL: 'https://space.entropydrop.com/', VITE_API_BASE_URL: 'https://api.example.test',
+}) {
     const source = buildSync({ entryPoints: [path.join(root, entry)], bundle: true, write: false,
         platform: 'node', format: 'cjs', jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-router-dom'],
-        define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_SPACE_URL: 'https://space.entropydrop.com/', VITE_API_BASE_URL: 'https://api.example.test' }) },
+        define: { 'import.meta.env': JSON.stringify(env) },
         loader: { '.css': 'empty' },
     }).outputFiles[0].text;
     const module = { exports: {} };
-    const context = vm.createContext({ window: browser || { location: { href: pageUrl } },
+    const context = vm.createContext({ window: browser || { location: new URL(pageUrl) },
         document: browser?.document, localStorage: browser?.localStorage, navigator: browser?.navigator,
         fetch: async () => new Response(JSON.stringify({ online_players: 0, max_online_players: 32 }), { headers: { 'Content-Type': 'application/json' } }),
         Response, Request, Headers, AbortController, DOMException,
@@ -28,6 +30,19 @@ function load(entry, pageUrl = 'https://entropydrop.com/space/intro', browser = 
     vm.runInContext(source, context);
     return module.exports;
 }
+
+test('development gateways allow multiplayer and public builds keep maintenance enabled', () => {
+    const lan = 'https://space-dev-908123.entropydrop.com';
+    const localhost = 'http://localhost:5173/space/intro';
+    const env = { DEV: false, MODE: 'space-lan', VITE_SPACE_URL: lan + '/', VITE_SPACE_API_BASE_URL: lan };
+    const paused = (url, options) => load('src/utils/spaceWorlds.ts', url, null, options).SPACE_LAUNCH_UNDER_MAINTENANCE;
+    assert.equal(paused(localhost, { DEV: true, VITE_API_BASE_URL: 'http://localhost:8000' }), false);
+    assert.equal(paused(localhost, { DEV: true, VITE_SPACE_URL: 'https://space.entropydrop.com/' }), true);
+    assert.equal(paused(lan + '/space/intro', env), false);
+    assert.equal(paused(lan + '/space/intro', { ...env, MODE: 'production' }), true);
+    assert.equal(paused('https://entropydrop.com/space/intro?mode=space-lan', env), true);
+    assert.equal(paused('https://entropydrop.com/space/intro?mode=space-lan'), true);
+});
 
 for (const world of ['aether-archipelago', 'nature', 'copper-metropolis']) {
     test(`${world} survives login resolution and cross-origin token handoff`, () => {

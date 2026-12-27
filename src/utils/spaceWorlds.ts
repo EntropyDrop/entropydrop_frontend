@@ -1,4 +1,22 @@
-export const SPACE_LAUNCH_UNDER_MAINTENANCE = true
+// The public launch is paused. Keep the local gateway and the isolated LAN
+// build playable without letting a query parameter change the public site.
+function developmentMultiplayer(): boolean {
+    if (import.meta.env.DEV) {
+        const targets = [import.meta.env.VITE_SPACE_URL, import.meta.env.VITE_SPACE_API_BASE_URL, import.meta.env.VITE_API_BASE_URL]
+        return targets.every(target => {
+            if (!target) return true
+            try {
+                const url = new URL(target, window.location.href)
+                return ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+            } catch { return false }
+        })
+    }
+    return import.meta.env.MODE === 'space-lan' && typeof window !== 'undefined'
+        && import.meta.env.VITE_SPACE_URL === window.location.origin + '/'
+        && import.meta.env.VITE_SPACE_API_BASE_URL === window.location.origin
+}
+
+export const SPACE_LAUNCH_UNDER_MAINTENANCE = !developmentMultiplayer()
 export const SPACE_DEFAULT_ENTRANCE_WORLD = 'aether-archipelago' as const
 export const SPACE_OFFLINE_APP_PATH = '/space/offline/'
 
