@@ -74,6 +74,11 @@ export function bakeSupport(model, mixer, clip, steps, floorProbe) {
   const pillow = clip.name === 'Sleep' || stretching ? createPillow(model,stretching) : null;
   const chin = stretching || clip.name === 'Knead' ? floorProbe(model, head) : null;
   const chest = floorProbe(model, model.getObjectByName('ChestRig'));
+  const plume = model.userData.face === 'ragdoll' && model.userData.body === 'fluffy'
+    && model.userData.tail === 'fluffy' && (clip.name === 'Sit' || clip.name === 'Bat');
+  const tail = plume && model.getObjectByName('TailRig');
+  const tailFloor = tail && floorProbe(model,tail);
+  const tailPositions = [];
   const up = new THREE.Vector3(), inverse = new THREE.Quaternion();
   const worldToModel = new THREE.Matrix4();
   const point = new THREE.Vector3(), shift = new THREE.Vector3();
@@ -135,6 +140,13 @@ export function bakeSupport(model, mixer, clip, steps, floorProbe) {
       : Math.min(front, bl, br, chest(false));
     up.set(0,1,0).applyQuaternion(inverse.copy(body.quaternion).invert());
 
+    if (tail) {
+      // Place the plume relative to the actual supports, including the
+      // haunches. Keep the hinge inside the rump on unusually long legs.
+      const drop = THREE.MathUtils.clamp((tailFloor(false)-level-.015)/up.y, -.45, tail.position.y-1);
+      tailPositions.push(tail.position.x,tail.position.y-drop,tail.position.z);
+    }
+
     for (const [index, leg] of legs.entries()) {
       if (index === 0 && washing) continue;
       const { joint, positions, scales } = leg;
@@ -186,4 +198,5 @@ export function bakeSupport(model, mixer, clip, steps, floorProbe) {
     replace(joint.name + '.scale', scales);
   }
   replace('HeadRig.position', headValues);
+  replace('TailRig.position', tailPositions);
 }

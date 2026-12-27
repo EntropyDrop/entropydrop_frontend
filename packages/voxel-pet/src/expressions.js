@@ -281,7 +281,16 @@ function sampleHeadPalette(model, petKind, options) {
     const px = (x, y) => grid[y]?.[x] ?? null;
 
     if (petKind === 'cat') {
-      // Cat Head is 6x4; eyes are on row y = 1 (iris at outerX, pupil at innerX).
+      if (grid.length === 5) {
+        return {
+          single: true,
+          iris: px(innerX, 2) ?? fb.iris,
+          outer: px(outerX, 2) ?? fb.outer,
+          inner: px(innerX, 1) ?? fb.inner,
+          cheek: px(outerX, 3) ?? fb.cheek,
+        };
+      }
+      // The classic cat paints two eye cells on the second row.
       const iris = px(outerX, 1) ?? fb.iris;
       let outer;
       let inner;
@@ -393,8 +402,10 @@ function paintEye(eye, expr, frame, cat) {
   let { outer, inner } = palette;
   const lightInk = rgbLuminance(averageRgb(outer, inner)) < .48;
   const ink = lightInk ? [245, 241, 232] : [22, 20, 26];
-  const outerColor = cat ? iris : [255, 255, 255];
-  const pupil = cat ? [20, 20, 24] : iris;
+  // The outer cell of a single-texel eye is a coat marking. Keep its
+  // colour through open-eye expressions instead of growing a second iris.
+  const outerColor = palette.single ? outer : cat ? iris : [255, 255, 255];
+  const pupil = cat && !palette.single ? [20, 20, 24] : iris;
   // Keep the single gold glint distinct on pale and yellow irises.
   const lightPupil = rgbLuminance(pupil) > .57;
   const colors = {
@@ -402,7 +413,7 @@ function paintEye(eye, expr, frame, cat) {
     '+': lightPupil ? [133, 65, 16] : [255, 207, 67],
     h: frame ? [255, 127, 146] : [222, 42, 89],
   };
-  if (expr === 'surprised' && Math.abs(rgbLuminance(outerColor) - rgbLuminance(pupil)) < .25) {
+  if (expr === 'surprised' && (palette.single || Math.abs(rgbLuminance(outerColor) - rgbLuminance(pupil)) < .25)) {
     colors.o = cat ? [241, 247, 255] : [45, 42, 53];
   }
 
@@ -420,6 +431,7 @@ function paintEye(eye, expr, frame, cat) {
   }
   const mask = cat && expr === 'angry' ? GLARE[frame]
     : frame === 'blink' ? (expr === 'angry' ? POSES.angry[1] : REST)
+    : palette.single && SINGLE_EYE[expr] ? SINGLE_EYE[expr][frame]
     : expr === 'wink' && side < 0 ? OPEN : POSES[expr][frame];
   // For a wink the other eye (and its original 3D glint) stays untouched.
   eye.mesh.visible = mask !== OPEN;
@@ -474,6 +486,11 @@ const CAT_SCOWL = [3.74, .16];
 // Keep a one-step gap under the inner brow. Otherwise it merges into
 // the pupil at thumbnail size. Read from the ear towards the nose.
 const GLARE = [['##..', 'o##.', 'oop#'], ['##..', '.##.', 'op##']];
+const SINGLE_EYE = {
+  teary:     [['..pp','..pp'], ['..p.','..pp']],
+  shy:       [['...p','..pp'], ['....','..pp']],
+  surprised: [['.ooo','.opo'], ['.opo','.opo']],
+};
 const OPEN_EYES = new Set(['sparkle', 'love', 'teary', 'shy', 'surprised', 'smug', 'angry']);
 const BLINK_ACTIONS = new Set(['idle', 'sit', 'walk', 'run', 'happy']);
 
@@ -495,13 +512,14 @@ function buildOverlay(model, group, cat) {
   const { width, height, depth } = head.geometry.parameters;
   const top = head.position.y + height / 2;
   const front = head.position.z + depth / 2;
-  const eyeTop = top - (cat ? 1 : 2);
+  // Both species place the top of the eyes three rows above the chin.
+  const eyeTop = head.position.y - height / 2 + 3;
   const beard = !cat && !!rig.getObjectByName('Beard R');
   const eyes = [-1, 1].map(side => {
     const id = side < 0 ? 'R' : 'L';
     const surface = tile(4, 3);
     const mesh = plane('ExpressionEye' + id, group, 2, 1.5, surface.map);
-    mesh.position.set(side * 2, eyeTop - .25, front + (cat ? .035 : .105));
+    mesh.position.set(side * 2, eyeTop - .25, front + (cat && height === 4 ? .035 : .105));
     const cheek = tile(1, 1);
     // One original cheek texel. A wire beard leaves just half its height.
     const cheekHeight = beard ? .5 : 1;
@@ -650,6 +668,12 @@ export function createExpressionOverlay(model, { petKind, options } = {}) {
   const beat = () => cat && active === 'angry' ? CAT_SCOWL : BEATS[active] ?? SLOW_BEAT;
   const frameDuration = () => frame === 'blink' ? BLINK_DURATION : beat()[frame];
 
+  function automaticFace(event) {
+    // Keep the single-cell irises visible in the Ragdoll's seated portrait.
+    if (cat && model.userData.face === 'ragdoll' && anim === 'sit') return 'normal';
+    return resolveAutoExpression(kind, anim, event);
+  }
+
   function selectFace(next) {
     active = next;
     frame = 0;
@@ -662,8 +686,8 @@ export function createExpressionOverlay(model, { petKind, options } = {}) {
   function updateAuto(dt, actionChanged) {
     // Explicit action changes start their face and cue immediately, even
     // for two actions sharing a face (e.g. tilt and grab).
-    if (actionChanged) selectFace(resolveAutoExpression(kind, anim));
-    const next = resolveAutoExpression(kind, anim, context);
+    if (actionChanged) selectFace(automaticFace());
+    const next = automaticFace(context);
     if (next !== candidate) {
       candidate = next;
       candidateTime = 0;
@@ -742,7 +766,7 @@ export function createExpressionOverlay(model, { petKind, options } = {}) {
     setMode(next) {
       if (!disposed && VALID_MODES.has(next) && mode !== next) {
         mode = next;
-        selectFace(mode === 'auto' ? resolveAutoExpression(kind, anim, context) : mode);
+        selectFace(mode === 'auto' ? automaticFace(context) : mode);
         draw();
       }
     },

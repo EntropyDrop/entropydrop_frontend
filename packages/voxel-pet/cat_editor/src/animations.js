@@ -595,7 +595,7 @@ export function buildCatAnimations(model, only = null) {
   }
 
   for (const [id,clip] of Object.entries(clips)) {
-    animateTail(model, id, clip);
+    animateTail(model, id, clip, sitAlpha);
     // The blink is exported, including a full sleep closure and a slow blink
     // during the resting clips. There is no texture switching or runtime timer.
     if (clip.tracks.some(track => track.name === 'Eyelids.scale')) continue;

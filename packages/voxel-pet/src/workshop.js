@@ -192,6 +192,11 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     if (neckView) return [-.35, .065];
     if (!customView && currentAnim === 'scratch') return [.76,.155];
     if (!customView && model?.name === 'VoxelCat') {
+      // Show the seated plume and the raised paw on the open side of the face.
+      if (model.userData.face === 'ragdoll') {
+        if (currentAnim === 'sit') return [.24,.12];
+        if (currentAnim === 'bat') return [.18,.16];
+      }
       if (currentAnim === 'groom') return [.49,.095];
       if (currentAnim === 'stalk') return [-1.04,.225];
       if (currentAnim === 'bat') return [.95,.14];

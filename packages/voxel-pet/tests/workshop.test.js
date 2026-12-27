@@ -9,10 +9,11 @@ import { createEditorSession } from '../src/editor-session.js';
 import { repaint } from '../src/voxel.js';
 import { framePet, standingBounds, INITIAL_AZIMUTH, INITIAL_ELEVATION } from '../src/framing.js';
 import { PRESETS as cats, presetCat } from '../cat_editor/src/config.js';
+import { normalizeCat } from '../cat_editor/src/normalize.js';
 import { buildCat, disposeCat } from '../cat_editor/src/model.js';
 import { createCatPlayer } from '../cat_editor/src/player.js';
 import { expressions } from '../src/actions.js';
-import { EXPRESSION_OPTIONS } from '../src/expressions.js';
+import { createExpressionOverlay, EXPRESSION_OPTIONS } from '../src/expressions.js';
 import { icon as dogIcon } from '../src/icons.js';
 import { icon as catIcon } from '../cat_editor/src/icons.js';
 
@@ -42,6 +43,55 @@ const pose = root => {
   root.traverse(node => entries.push(node.uuid, ...node.position, ...node.quaternion, ...node.scale));
   return entries;
 };
+
+test('new Ragdolls keep a five-row portrait while old saves keep the classic four-row face', () => {
+  const modern = presetCat('ragdoll');
+  const legacy = normalizeCat({preset:'ragdoll'});
+  assert.equal(legacy.face, 'classic');
+  assert.equal(legacy.bodyScale, 100);
+  assert.equal(legacy.legScale, 100);
+  assert.equal(modern.face, 'ragdoll');
+  assert.deepEqual(normalizeCat(JSON.parse(JSON.stringify(modern))), modern);
+  const model = buildCat(modern);
+  const part = name => model.getObjectByName(name);
+  const eyes = () => front(part('Head')).split('/')[2].split(' ');
+  assert.equal(part('Head').geometry.parameters.height, 5);
+  assert.deepEqual(eyes().filter(v => v === '2a639b'), ['2a639b','2a639b']);
+  assert.equal(front(part('Muzzle')).split(' ')[1], 'e78991');
+  for (const side of ['R','L']) {
+    assert.equal(front(part('Eye glint '+side)), 'f1f7ff');
+    assert.equal(part('Eyelid '+side).geometry.parameters.width, 1);
+  }
+  const overlay = createExpressionOverlay(model);
+  overlay.update(.1,'sit');
+  assert.equal(overlay.getActiveExpression(), 'normal');
+  overlay.setMode('smug');
+  assert.equal(overlay.getActiveExpression(), 'smug');
+  overlay.dispose();
+  assert.equal(repaint(model,{...modern,face:'classic'},buildCat),false);
+  const before = eyes();
+  assert.ok(repaint(model,{...modern,accent:'#483b30',eyes:'odd'},buildCat));
+  assert.notEqual(eyes()[0],before[0]);
+  assert.equal(eyes()[1],'48a3f0');
+  assert.equal(eyes()[4],'eca62b');
+  disposeCat(model);
+});
+
+test('the Ragdoll face keeps every breed’s own pattern, head control and editable muzzle', () => {
+  for (const preset of Object.keys(cats)) {
+    const cat = {...presetCat(preset),face:'ragdoll',head:'wide',cheeks:'slim',nose:'#c88786'};
+    assert.deepEqual(normalizeCat(cat),cat);
+    const model = buildCat(cat);
+    const part = name => model.getObjectByName(name);
+    assert.ok(part('HeadRig').scale.x>1.1);
+    assert.equal(part('Cheek L'), undefined);
+    assert.equal(front(part('Muzzle')).split(' ')[1], 'c88786');
+    assert.equal(front(part('Head')).split('/').length,5);
+    assert.ok(repaint(model,{...cat,pattern:'ragdoll'},buildCat));
+    assert.ok(repaint(model,{...cat,pattern:'solid'},buildCat));
+    disposeCat(model);
+  }
+});
 
 test('cat skull, cheek volume and muzzle change independently while nose edits only repaint', () => {
   for (const [head, scale] of [['narrow', .9], ['standard', 1], ['wide', 1.1]]) {
@@ -100,11 +150,13 @@ for (const [kind, presets, preset, build, dispose] of [
   ['dog',dogs,presetDog,buildDog,disposeDog],
   ['cat',cats,presetCat,buildCat,disposeCat],
 ]) {
-  test(kind+' keeps original eye, nose and mouth pixels on every preset', () => {
+  test(kind+' keeps original eye, nose and mouth pixels on legacy designs', () => {
     const dog = kind === 'dog';
     const names = dog ? ['Head','Nose','Upper muzzle','Upper lip','Lower jaw'] : ['Head','Muzzle'];
     for (const [id, expected] of Object.entries(references[kind])) {
-      const model = build(preset(id));
+      // The reference atlas predates selectable faces. Reopening the old
+      // project must still reproduce it even after a preset is redesigned.
+      const model = build(dog ? preset(id) : normalizeCat({ preset: id }));
       const part = name => model.getObjectByName(name);
       const check = () => {
         names.forEach((name,i) => assert.equal(front(part(name)),expected[i],id+' '+name));

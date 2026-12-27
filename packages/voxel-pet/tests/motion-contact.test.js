@@ -146,8 +146,12 @@ test('ear tips stay outside the skull without losing the outward shake, baked an
 
 function washCases() {
   const cases = Object.keys(cats).map(presetCat);
+  for (const preset of ['siamese','munchkin','scottish']) {
+    cases.push({ ...presetCat(preset), face:'ragdoll' });
+  }
   for (const head of ['narrow','wide']) for (const cheeks of ['slim','round','full']) {
     cases.push(
+      { ...presetCat('ragdoll'), head, cheeks },
       { ...presetCat('scottish'), head, cheeks, body:'munchkin', legScale:55, bodyScale:70, accessory:'bandana' },
       { ...presetCat('maine'), head, cheeks, legScale:155, bodyScale:145, accessory:'bowtie' },
     );
@@ -594,6 +598,27 @@ test('wash reaches the front of the face before a single lick touches the lifted
     mixer.uncacheRoot(model);
     disposeCat(model);
   }
+});
+
+test('the Ragdoll plume rests beside the seated cat without lifting the planted paw', () => {
+  const model = buildCat(presetCat('ragdoll'));
+  const unit = model.scale.y;
+  const mixer = new AnimationMixer(model);
+  const box = name => new Box3().setFromObject(model.getObjectByName(name),true);
+  for (const state of ['sit','bat']) {
+    const action = mixer.clipAction(buildCatAnimations(model,state)[state]).play();
+    for (let i=0;i<48;i++) {
+      mixer.setTime(action.getClip().duration*i/48);
+      model.updateMatrixWorld(true);
+      const tail = box('Plume top');
+      assert.ok(tail.max.x > box('Haunch L').max.x, state+' hidden plume');
+      assert.ok(tail.min.y/unit>=-.002 && tail.min.y/unit<.12, state+' floating tail');
+      assert.ok(Math.abs(box('Front leg R').min.y/unit)<.05, state+' raised support');
+    }
+    action.stop();
+  }
+  mixer.uncacheRoot(model);
+  disposeCat(model);
 });
 
 test('tail joints stay connected, swing at different times and settle clear of folded haunches', () => {

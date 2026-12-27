@@ -27,7 +27,7 @@ const turn = 2 * Math.PI;
 // Spread the original bend over the chain. Work in torso space first:
 // summing equal local rotations would amplify the swing at every link.
 // Then convert back to ordinary local rotations for the player and GLB.
-export function animateTail(model, id, clip) {
+export function animateTail(model, id, clip, sitAlpha) {
   const { tail, character, rearWidth } = model.userData.rigMeta;
   const [sway, lift, twitch] = MOTION[id];
   const root = model.getObjectByName('TailPose').quaternion;
@@ -44,6 +44,8 @@ export function animateTail(model, id, clip) {
   const weight = character.swish * (short ? .64 : curl ? .47 : plume ? .86 : 1);
   const resting = id === 'sleep' || id === 'loaf';
   const rolling = id === 'roll';
+  const seated = plume && model.userData.face === 'ragdoll' && model.userData.body === 'fluffy'
+    && (id === 'sit' || id === 'bat');
   const wrap = resting && !!tip;
   const follow = short ? .11 : plume ? .37 : .29;
   const delay = Math.min(.25, (id === 'stalk' ? follow*.43 : follow) / clip.duration);
@@ -64,6 +66,9 @@ export function animateTail(model, id, clip) {
   const baseZ = { bob:rolling ? -.54 : -.71, 'curled-up':resting ? -.27 : 0,
     fluffy:wrap ? -.79 : -.43, curved:-.43, high:-.27 };
   const back = wrap && !plume ? -.45-.21*thick : baseZ[tail];
+  // The seated plume runs along the floor, curling towards the visible hip.
+  // Cancel the torso's incline so the long section stays level at all lengths.
+  const level = seated && new Q().setFromAxisAngle(new THREE.Vector3(1,0,0), sitAlpha);
 
   // Smooth abrupt changes of direction at take-off and landing. Interpolate
   // cyclically, so the first frame has the same history as the last.
@@ -76,6 +81,11 @@ export function animateTail(model, id, clip) {
   }
 
   function guide(j, t) {
+    if (seated) {
+      const yaw = [.48,1.16,1.48,2.12,2.72][j];
+      const down = [.80,.65,.477,.004,.279][j];
+      return new Q().setFromEuler(angles.set(-Math.PI/2-down,-yaw,0,'YXZ'));
+    }
     // Follow the outside of the folded haunch before turning forward.
     // The plume needs more clearance along the corner than a thin tail.
     if (wrap) {
@@ -109,9 +119,11 @@ export function animateTail(model, id, clip) {
       const flick = pulse(beat, flickAt, .084) - .61*pulse(beat, (flickAt+.115)%1, .103);
       const side = weight * (sway*s*swing + twitch*s*s*s*flick);
       const pitch = weight * lift * s * Math.sin(a - 1.36);
-      angles.set(pitch, .54*side, side, 'YXZ');
+      if (seated) angles.set(0, .35*side, 0);
+      else angles.set(pitch, .54*side, side, 'YXZ');
       absolute.premultiply(new Q().setFromEuler(angles));
-      if (!resting && !curl && !rolling && j < 2) {
+      if (seated) absolute.premultiply(level);
+      if (!seated && !resting && !curl && !rolling && j < 2) {
         // Keep the first bend behind the rump, even at the inward extreme.
         const dir = new THREE.Vector3(0,1,0).applyQuaternion(absolute);
         const depth = short ? .76 : plume ? .59 : .42;

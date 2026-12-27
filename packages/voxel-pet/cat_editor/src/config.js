@@ -1,4 +1,8 @@
 export const SHAPE_OPTIONS = [
+  { key: 'face', label: '脸型', items: [
+    ['classic', '经典'],
+    ['ragdoll', '布偶'],
+  ] },
   { key: 'head', label: '头宽', items: [
     ['narrow', '偏窄', 'head-narrow'],
     ['standard', '标准', 'head-standard'],
@@ -122,8 +126,9 @@ export const PRESETS = {
   },
   ragdoll: {
     name: '布偶猫',
-    ears: 'pointed', body: 'fluffy', tail: 'fluffy', muzzle: 'regular', legScale: 100,
-    coat: '#eef0f2', accent: '#5a4b43', pattern: 'ragdoll', eyes: '#48a3f0',
+    face: 'ragdoll', ears: 'pointed', body: 'fluffy', tail: 'fluffy', muzzle: 'regular',
+    legScale: 95, bodyScale: 105,
+    coat: '#f6f5f2', accent: '#604b47', pattern: 'ragdoll', eyes: '#2a639b',
     accessory: 'none', accessoryColor: '#3b78c2',
   },
   british: {
@@ -175,14 +180,27 @@ const COLOR = /^#[a-f\d]{6}$/i;
 
 export function presetCat(id) {
   const { name, ...options } = PRESETS[id];
-  return { preset: id, bodyScale: 100, head: 'standard', cheeks: 'auto', nose: 'auto', ...options };
+  return { preset: id, bodyScale: 100, face: 'classic', head: 'standard', cheeks: 'auto', nose: 'auto', ...options };
+}
+
+// Old saves may omit preset defaults. Never inherit the redesigned Ragdoll
+// from a preset identifier alone when reopening a project.
+export function savedCatDefaults(raw) {
+  const cat = presetCat(raw.preset);
+  if (raw.preset === 'ragdoll' && raw.face == null) {
+    Object.assign(cat, {
+      face: 'classic', coat: '#eef0f2', accent: '#5a4b43', eyes: '#48a3f0',
+      legScale: 100, bodyScale: 100,
+    });
+  }
+  return cat;
 }
 
 export function loadCat() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (saved && Object.hasOwn(PRESETS, saved.preset)) {
-      const cat = presetCat(saved.preset);
+      const cat = savedCatDefaults(saved);
       for (const { key, items } of [...SHAPE_OPTIONS, ...COAT_OPTIONS]) {
         const value = saved[key];
         const isColorGroup = items[0][0].startsWith('#');

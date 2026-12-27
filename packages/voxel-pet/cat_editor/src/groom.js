@@ -53,11 +53,12 @@ export function grooming(model, { sitAlpha, sitDrop, sitHindTuck, tailScale, tem
   const headRig = model.getObjectByName('HeadRig');
   const head = headRig.position;
   const cheekShift = (headRig.scale.x - 1) * model.getObjectByName('Head').geometry.parameters.width / 2;
-  const muzzle = model.getObjectByName('Muzzle');
-  const lip = muzzle.position.z + muzzle.geometry.parameters.depth / 2;
+  const tongue = model.getObjectByName('TongueRig').position;
   const half = (wristHeight + .1) / 2;
   const facing = rotation(sitAlpha).multiply(rotation(.15,.32));
-  const lickPoint = new V(.66, -2.005-half, lip+.34);
+  // Measure from the tongue pivot. The short nose is inset and the taller
+  // skull scales the tongue, but the held paw is in unscaled torso space.
+  const lickPoint = new V(.66, (tongue.y-1.405)*headRig.scale.y-half, tongue.z+.55);
   const { arm, pad } = heldPaw(model, facing, lickPoint);
   key('BodyRig', () => ({ dx:-.18, dy:sitDrop, rx:-sitAlpha, ry:.075, rz:.035 }), 48);
   for (const [joint, pose] of Object.entries(arm)) key(joint, () => pose, 1);

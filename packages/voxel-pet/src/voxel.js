@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const SHAPE = ['preset','ears','head','cheeks','body','tail','muzzle','bodyScale','legScale','fur','accessory'];
+const SHAPE = ['preset','ears','face','head','cheeks','body','tail','muzzle','bodyScale','legScale','fur','accessory'];
 
 function sameValue(a, b) {
   if (a === b) return true;

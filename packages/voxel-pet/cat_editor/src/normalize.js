@@ -1,4 +1,4 @@
-import { PRESETS, SHAPE_OPTIONS, COAT_OPTIONS, presetCat } from './config.js';
+import { PRESETS, SHAPE_OPTIONS, COAT_OPTIONS, savedCatDefaults } from './config.js';
 
 const COLOR = /^#[a-f\d]{6}$/i;
 
@@ -6,7 +6,7 @@ export function normalizeCat(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !Object.hasOwn(PRESETS, raw.preset)) {
     return null;
   }
-  const cat = presetCat(raw.preset);
+  const cat = savedCatDefaults(raw);
   for (const { key, items } of [...SHAPE_OPTIONS, ...COAT_OPTIONS]) {
     const value = raw[key];
     if (typeof value !== 'string') continue;

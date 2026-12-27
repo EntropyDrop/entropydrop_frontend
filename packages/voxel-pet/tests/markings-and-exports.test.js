@@ -211,7 +211,7 @@ test('package exports are completely DOM-free on import and expose all required 
   assert.ok(dogIcon('paw').startsWith('<svg'));
 
   assert.equal(Object.keys(CAT_PRESETS).length, 12);
-  assert.deepEqual(CAT_SHAPE_OPTIONS.map(group => group.key), ['head', 'cheeks', 'muzzle', 'ears', 'body', 'tail']);
+  assert.deepEqual(CAT_SHAPE_OPTIONS.map(group => group.key), ['face', 'head', 'cheeks', 'muzzle', 'ears', 'body', 'tail']);
   assert.deepEqual(CAT_COAT_OPTIONS.map(group => group.key), ['coat', 'accent', 'pattern', 'eyes', 'nose', 'accessory', 'accessoryColor']);
   assert.equal(CAT_ANIMATION_OPTIONS.length, 16);
   assert.equal(typeof presetCat, 'function');

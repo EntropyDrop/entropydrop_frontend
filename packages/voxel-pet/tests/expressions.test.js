@@ -633,7 +633,7 @@ test('eye decals stay on the two original cells at oblique angles, with hints cl
     const overlay = createExpressionOverlay(model);
     const rig = model.getObjectByName('HeadRig'), head = model.getObjectByName('Head');
     const { height, depth } = head.geometry.parameters;
-    const top = head.position.y + height / 2 - (build === buildCat ? 1 : 2);
+    const top = head.position.y + height / 2 - (build === buildCat && model.userData.face !== 'ragdoll' ? 1 : 2);
     rig.rotation.set(.09, -.11, -.18);
     model.updateMatrixWorld(true);
     const center = head.getWorldPosition(new THREE.Vector3());
