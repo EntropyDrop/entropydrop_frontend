@@ -62,16 +62,20 @@ export interface PlayerPointerContext {
   ndcY: number;
   inside: boolean;
   enabled: boolean;
+  managed?: boolean;
+  touching?: boolean;
 }
 
 export interface ExpressionContext {
+  activeAction?: string | null;
   nuzzle?: boolean;
   rub?: number;
   sniff?: boolean;
 }
 
 export interface PetPlayer {
-  play(name: string): void;
+  play(name: string, options?: { shakeSide?: number }): void;
+  readonly reactionDuration?: number;
   update(dt: number, pointer?: PlayerPointerContext): void;
   snapshot(): Record<string, unknown>;
   drag?(dx: number, dy: number): void;
@@ -85,10 +89,13 @@ export interface WorkshopCallbacks {
   onError(message: string): void;
   onNeckView?(enabled: boolean): void;
   onFaceView?(enabled: boolean): void;
+  onPlayback?(motion: string, expression: ExpressionId, ready: boolean): void;
+  interactive?: boolean;
   initialAnimation?: string;
 }
 
 export interface WorkshopHandle<TPet = Record<string, unknown>> {
+  prepareRandomize(pet: TPet): void;
   update(pet: TPet): void;
   thumbnails(pets: readonly TPet[]): string[];
   reset(): void;

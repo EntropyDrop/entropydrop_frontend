@@ -128,36 +128,49 @@ Discovery and cloud saves require the account API under `/api/pets`. The API ret
 Open [the dog workshop](http://localhost:5173/pet/dog) or
 [the cat workshop](http://localhost:5173/pet/cat) with the main dev server.
 `/pet` opens discovery. Legacy `/pet?species=cat` and `/pet?species=dog` links still open their workshops.
-The shared viewport requires WebGL 2. Editing and downloads remain available
-if the preview cannot start. Select a motion to play it. Press its active
-shortcut to stop it, and press it again to restart. With reduced motion
-enabled, the preview waits for the first explicit choice.
+The shared viewport requires WebGL 2. Editing and saving remain available
+if the preview cannot start. Scroll the **Motions** and **Expressions** rows
+independently by swiping, dragging the scrollbar or using the page arrows.
+Both rows start on **Auto**. Tap the head, muzzle, front paws, body or tail
+to get different responses. Tap a front paw and a dog offers to shake while
+a cat bats at your hand. Hover over a part for 0.7 seconds to get the same
+response, or focus the preview and press Enter to pet the head.
+The pet finishes the gesture and rests for at least three seconds. After
+9–16 seconds of quiet it may stretch, investigate or do another small action.
 
-The workshop uses the engine, players and GLB exporters in
+With **Motions** on **Auto**, choosing an expression prompts a fitting gesture.
+With **Expressions** on **Auto**, the face follows the motion. Choose both
+manually to keep a specific combination. Choose **Idle** for a quiet preview
+or press the active motion again to stop. With reduced motion enabled, playback
+waits for an explicit choice and hover and spontaneous gestures stay off.
+For dogs, **Jump for a Hug** lifts both hind paws off the ground while
+**Beg** keeps them planted. **Auto** pairs the jump with heart eyes.
+
+For cats, open **Parts** to adjust **Head Width**, **Cheeks** and **Muzzle**
+independently. **Breed** keeps the original cheek width. Under **Coat & Gear**,
+choose a **Nose Color** or select **Auto** to match the coat and pattern.
+
+The workshop uses the engine and animation players in
 [`packages/voxel-pet`](packages/voxel-pet) through the local npm dependency.
 For a quick visual check, choose **Groom** in the cat workshop. The cat raises
 its paw once, then moves its head against the paw while the camera stays still.
 
 Each species has its own 60-step undo history and local save. Changing species
 retains the editing session. Reloading restores the design. The first visit
-can read standalone saves on the same origin. For a different origin or port,
-move designs with **Open JSON** and **Save JSON**. These files contain the
-editable configuration, including dog marking grids. GLB exports contain
-textures and motion clips. Expressions and camera settings stay in the preview.
+can read standalone saves on the same origin. Signed-in users can save editable
+designs to **My Pets**. These designs are public. Expressions and camera
+settings stay in the preview.
 
-In the dog workshop, **Photo coat** takes a local JPG, PNG or WebP up to 20 MB.
-Mark both eyes and the nose. The browser samples the coat at up to 1,500 px on
-the long edge, keeping the current body, eye colors, accessories and painted
-pixels. Photos stay in memory while the dialog is open. The flow needs no
-recognition service. Use **Coat → Paint coat details** for individual cells.
-Change individual parts to adjust the shape while keeping your colors.
+Use **Randomize** to try a new design. The preview reveals the new pet in
+tiles as the camera turns. With reduced motion enabled, it switches instantly.
+Use **Undo** to return to the previous design. In the dog workshop, choose
+**Coat → Paint coat details** to color individual cells.
 
-- `npm run test:pet` checks the shared package, routing, storage, project files,
+- `npm run test:pet` checks the shared package, routing, storage, saved designs,
   painting, photo sampling, grooming during shape edits and the component lifecycle.
 - `npm run test:pet:browser` starts a temporary loopback Vite server and tests
-  the real editor and downloads in headless Chrome. It compares the menus
-  with the linked package and replays the downloaded cat GLB to check that
-  the elbow, wrist and paw stay fixed during grooming. After `npm run build`,
+  the real editor in headless Chrome. It checks the menus, local draft recovery,
+  randomization and editing when WebGL is unavailable. After `npm run build`,
   run `npm run test:pet:browser -- --preview` to test the production build.
 
 Browser checks use local Chrome by default.
@@ -187,8 +200,10 @@ A `ready` request returns `{version, epoch, species, dog, cat}`. The last two
 fields contain JSON strings, empty for new pets. `save` carries the current epoch,
 species and JSON. Advance the epoch on menu selection or reload so late edits
 cannot roll back a newer choice. `exportFile` transfers a filename and base64
-data and waits for a real save or cancellation. The website uses browser
-storage and downloads independently of the native bridge.
+data and waits for a real save or cancellation. The offline editor supports
+JSON backups and animated GLB exports. Its **Photo coat** tool samples dog
+coat colors from a local JPG, PNG or WebP up to 20 MB. Mark both eyes and
+the nose to apply the colors while preserving hand-painted details.
 
 ### Space world backgrounds
 

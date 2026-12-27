@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { AnimationMixer, Vector3 } from 'three';
+import { AnimationMixer, Box3, Matrix4, Vector3 } from 'three';
 import { PRESETS as dogs, presetDog } from '../src/config.js';
 import { buildDog, disposeDog } from '../src/model.js';
 import { buildDogAnimations } from '../src/animations.js';
 import { createDogPhysicsRig } from '../src/physics_rig.js';
+import { createExpressionOverlay } from '../src/expressions.js';
 import { PRESETS as cats, presetCat } from '../cat_editor/src/config.js';
 import { buildCat, disposeCat } from '../cat_editor/src/model.js';
 import { buildCatAnimations } from '../cat_editor/src/animations.js';
@@ -42,10 +43,11 @@ function gap(a,b) {
 function cycle(model,id,cat,position) {
   const paw = model.getObjectByName(cat?'Front leg L':'Back leg L');
   const head = model.getObjectByName('Head');
+  const cheek = cat && model.getObjectByName('Cheek L');
   const ears = [];
   model.getObjectByName('EarL').traverse(node=>{ if(node.isMesh) ears.push(node); });
   const unit = model.scale.y;
-  let touches = 0, released = 0;
+  let touches = 0, released = 0, cheekTouches = 0;
   for (let i=0;i<120;i++) {
     position(i/120);
     model.updateMatrixWorld(true);
@@ -59,11 +61,12 @@ function cycle(model,id,cat,position) {
     if (target>.20) released++;
     if (cat) {
       const sleeve = volume(model.getObjectByName('Forearm L'),unit);
-      const cheek = model.getObjectByName('Cheek L');
       assert(gap(sleeve,skull)>-.02,id+' forearm v. skull');
       if (cheek) {
         const edge = volume(cheek,unit);
-        assert(gap(sleeve,edge)>-.05 && gap(tip,edge)>-.11,id+' cheek');
+        const contact = gap(tip,edge);
+        assert(gap(sleeve,edge)>-.05 && contact>-.11,id+' cheek');
+        if (contact<0) cheekTouches++;
       }
     } else {
       for (const side of ['L','R']) {
@@ -74,6 +77,7 @@ function cycle(model,id,cat,position) {
     }
   }
   assert(touches>=4 && released>=15,id+' counts '+touches+'/'+released);
+  if (cheek) assert(cheekTouches>=4,id+' missed cheek');
 }
 
 test('all 24 dog scratches touch and release the ear, both baked and live', () => {
@@ -93,9 +97,68 @@ test('all 24 dog scratches touch and release the ear, both baked and live', () =
   }
 });
 
-test('all 12 cats rub the cheek against a raised paw, clear the ear and release', () => {
-  for (const id of Object.keys(cats)) {
-    const model = buildCat(presetCat(id));
+test('ear tips stay outside the skull without losing the outward shake, baked and live', () => {
+  const cases = [
+    presetDog('beagle'), presetDog('bloodhound'), presetDog('poodle'),
+    { ...presetDog('dachshund'), ears:'long-floppy', fur:'plush', head:'wide', legScale:55 },
+    presetDog('husky'), presetDog('shiba'), presetDog('borderCollie'), presetDog('chihuahua'),
+  ];
+  for (const dog of cases) {
+    const model = buildDog(dog);
+    const mixer = new AnimationMixer(model);
+    const rig = createDogPhysicsRig(model);
+    const head = model.getObjectByName('Head');
+    const { width, height } = head.geometry.parameters;
+    const hanging = dog.ears === 'floppy' || dog.ears === 'long-floppy';
+    const tipName = hanging ? 'Ear lobe' : {
+      upright:'Upright ear point', 'small-upright':'Small ear point', semi:'Semi ear', bat:'Bat ear crown',
+    }[dog.ears];
+    const tips = ['L','R'].map(side => model.getObjectByName(tipName+' '+side));
+    for (const state of hanging ? ['shakeoff','tilt','sneeze','playdead','hug'] : ['roll','belly']) {
+      const clip = buildDogAnimations(model,state)[state];
+      function cycle(mode,step) {
+        const extent = [0,0];
+        for (let i=0;i<100;i++) {
+          step(i);
+          model.updateMatrixWorld(true);
+          tips.forEach((tip,index) => {
+            // A semi-upright ear bends at the top edge of its first segment.
+            const p = new Vector3(0, dog.ears === 'semi' ? tip.geometry.parameters.height/2 : 0, 0);
+            head.worldToLocal(tip.localToWorld(p));
+            const gap = hanging ? (index ? -p.x : p.x)-width/2 : p.y-height/2;
+            assert(gap>.25,[dog.preset,state,mode,tip.name,i,gap].join('/'));
+            extent[index] = Math.max(extent[index],gap);
+          });
+        }
+        if (state === 'shakeoff') assert(extent.every(n=>n>2),dog.preset+' lost ear swing');
+      }
+      mixer.clipAction(clip).play();
+      cycle('baked',i=>mixer.setTime(i*clip.duration/100));
+      mixer.stopAllAction();
+      rig.setState(state);
+      cycle('live',()=>rig.update(clip.duration/100));
+      rig.setState('none');
+    }
+    mixer.uncacheRoot(model);
+    disposeDog(model);
+  }
+});
+
+function washCases() {
+  const cases = Object.keys(cats).map(presetCat);
+  for (const head of ['narrow','wide']) for (const cheeks of ['slim','round','full']) {
+    cases.push(
+      { ...presetCat('scottish'), head, cheeks, body:'munchkin', legScale:55, bodyScale:70, accessory:'bandana' },
+      { ...presetCat('maine'), head, cheeks, legScale:155, bodyScale:145, accessory:'bowtie' },
+    );
+  }
+  return cases;
+}
+
+test('all 12 cats and custom head widths rub the cheek against a raised paw, clear the ear and release', () => {
+  for (const cat of washCases()) {
+    const id = [cat.preset,cat.head,cat.cheeks].join('/');
+    const model = buildCat(cat);
     const clip = buildCatAnimations(model,'groom').groom;
     const mixer = new AnimationMixer(model);
     mixer.clipAction(clip).play();
@@ -104,6 +167,120 @@ test('all 12 cats rub the cheek against a raised paw, clear the ear and release'
     mixer.uncacheRoot(model);
     disposeCat(model);
   }
+});
+
+test('cat ear roots stay sealed when flicking, folding and scowling during every clip', () => {
+  const bases = {
+    ragdoll:'Ear base', siamese:'Big ear base', maine:'Tufted base', british:'Round ear', scottish:'Ear fold',
+  };
+  for (const [id, name] of Object.entries(bases)) {
+    const model = buildCat(presetCat(id));
+    const mixer = new AnimationMixer(model);
+    const overlay = createExpressionOverlay(model);
+    const head = model.getObjectByName('Head');
+    model.updateMatrixWorld(true);
+    const skull = new Box3().setFromBufferAttribute(head.geometry.attributes.position);
+    // The two meshes move together. Check their shared edge in ear space,
+    // then follow the actual tapered vertices, not a bounding box.
+    const roots = ['L','R'].map(side => {
+      const root = model.getObjectByName('Ear root '+side);
+      const upper = model.getObjectByName(name+' '+side);
+      assert.equal(root.parent, upper.parent);
+      const corners = (mesh, bottom) => {
+        const p = mesh.geometry.attributes.position;
+        const points = [];
+        for (let i = 0; i < p.count; i++) {
+          if ((p.getY(i) < 0) !== bottom) continue;
+          const point = new Vector3().fromBufferAttribute(p,i);
+          if (!points.some(v => v.equals(point))) points.push(point);
+        }
+        assert.equal(points.length,4);
+        return points;
+      };
+      const rim = corners(root,false);
+      const seam = corners(upper,true).map(p => p.applyMatrix4(upper.matrix));
+      for (const v of rim) {
+        const point = v.clone().applyMatrix4(root.matrix);
+        assert.ok(seam.some(p => p.distanceTo(point) < 1e-6), id+' open seam');
+      }
+      return { root, rim, bottom:corners(root,true) };
+    });
+    const transform = new Matrix4(), inverse = new Matrix4(), point = new Vector3();
+    for (const clip of Object.values(buildCatAnimations(model))) {
+      const action = mixer.clipAction(clip).play();
+      for (const expression of ['normal','angry']) {
+        overlay.setMode(expression);
+        for (let i = 0; i < 48; ++i) {
+          mixer.setTime(i*clip.duration/48);
+          model.updateMatrixWorld(true);
+          inverse.copy(head.matrixWorld).invert();
+          overlay.withPose(() => {
+            for (const { root, rim, bottom } of roots) {
+              const at = [id, root.name, clip.name, expression, i].join('/');
+              transform.multiplyMatrices(inverse, root.matrixWorld);
+              for (const v of bottom) {
+                assert.ok(skull.containsPoint(point.copy(v).applyMatrix4(transform)), at+' exposed underside');
+              }
+              for (const v of rim) {
+                point.copy(v).applyMatrix4(transform);
+                assert.ok(point.y >= skull.max.y || skull.containsPoint(point), at+' pokes through face');
+              }
+            }
+          });
+        }
+      }
+      action.stop();
+    }
+    mixer.uncacheRoot(model);
+    overlay.dispose();
+    disposeCat(model);
+  }
+});
+
+test('folded ears turn forward over the brow and clear even the tallest eye expressions', () => {
+  const model = buildCat(presetCat('scottish'));
+  const mixer = new AnimationMixer(model);
+  const head = model.getObjectByName('Head');
+  const ears = [];
+  model.updateMatrixWorld(true);
+  const skull = volume(head, model.scale.y);
+  for (const side of ['L', 'R']) {
+    const ear = model.getObjectByName('Ear' + side);
+    ear.traverse(node => { if (node.isMesh) ears.push(node); });
+    const root = volume(ear.getObjectByName('Ear fold ' + side), model.scale.y);
+    const flap = ear.getObjectByName('Folded tip ' + side);
+    const vertices = flap.geometry.attributes.position;
+    const tip = new Box3();
+    for (let i = 0; i < vertices.count; i++) {
+      if (vertices.getZ(i) > 0) {
+        tip.expandByPoint(new Vector3().fromBufferAttribute(vertices, i)
+          .applyMatrix4(flap.matrixWorld).divideScalar(model.scale.y));
+      }
+    }
+    assert(gap(skull, root) < 0, 'root anchored inside crown');
+    assert(tip.max.y < root.center.y, 'tip turns down');
+    assert(tip.max.z > skull.center.z + skull.edges[2].z, 'tip visible in front');
+  }
+  for (const clip of Object.values(buildCatAnimations(model))) {
+    const action = mixer.clipAction(clip).play();
+    for (let i = 0; i < 60; i++) {
+      mixer.setTime(clip.duration * i / 60);
+      model.updateMatrixWorld(true);
+      // Reserve the 1.5-row eye area from the face outwards in head space.
+      const { center, edges, normals } = volume(head, model.scale.y);
+      edges[1].setLength(.75);
+      center.add(edges[1]).add(edges[2]);
+      edges[2].setLength(.5);
+      center.add(edges[2]);
+      for (const part of ears) {
+        assert(gap({ center, edges, normals }, volume(part, model.scale.y)) > 0,
+          clip.name + ' ' + part.name + ' obscures eyes at sample ' + i);
+      }
+    }
+    action.stop();
+  }
+  mixer.uncacheRoot(model);
+  disposeCat(model);
 });
 
 test('a sleeping dog lifts the rear paw around its flank without flipping the hock', () => {
@@ -297,6 +474,54 @@ test('per-clip previews use the same tracks as complete GLB exports', () => {
   }
 });
 
+test('jump hugs compress, push off both hind paws, reach forward and cushion the landing', () => {
+  for (const id of Object.keys(dogs)) {
+    const model = buildDog(presetDog(id));
+    const clip = buildDogAnimations(model,'hug').hug;
+    const mixer = new AnimationMixer(model);
+    const rig = createDogPhysicsRig(model);
+    const unit = model.scale.y;
+    const { legHeight, backLegZ } = model.userData.rigMeta;
+    const part = name => model.getObjectByName(name);
+    const position = name => part(name).getWorldPosition(new Vector3()).divideScalar(unit);
+    const bottom = name => {
+      const b = volume(part(name),unit);
+      return b.center.y - b.edges.reduce((n,e)=>n+Math.abs(e.y),0);
+    };
+    function check(mode, advance) {
+      for (let i=1;i<=100;i++) {
+        advance(i);
+        model.updateMatrixWorld(true);
+        const at = [id,mode,i].join('/');
+        for (const side of ['L','R']) {
+          const heel = bottom('Back leg '+side);
+          const front = bottom('Front leg '+side);
+          if (i===16 || i===70) assert(position('LegB'+side).y<legHeight-.2,at+' stiff landing');
+          if ((i>=24 && i<=32) || (i>=62 && i<=88)) {
+            assert(Math.abs(heel)<.01,at+' missing hind support');
+            assert(Math.abs(position('Back leg '+side).z-backLegZ)<.01,at+' sliding foot');
+          }
+          if (i===30 || i===63) assert(front>1,at+' no front lift');
+          if (i>=40 && i<=54) {
+            assert(heel>1.4 && front>heel+1,at+' no airborne reach');
+            const paw = part('LegF'+side).localToWorld(new Vector3(0,-legHeight,0)).divideScalar(unit);
+            const reach = paw.sub(position('LegF'+side));
+            assert(reach.z>.85*legHeight && Math.sign(reach.x)===(side==='L'?1:-1),at+' paws not open');
+          }
+          if (i===100) assert(Math.abs(heel)<.01 && Math.abs(front)<.01,at+' did not settle');
+        }
+      }
+    }
+    mixer.clipAction(clip).play();
+    check('baked',i=>mixer.setTime(i*clip.duration/100));
+    mixer.stopAllAction();
+    mixer.uncacheRoot(model);
+    rig.setState('hug');
+    check('live',()=>rig.update(clip.duration/100));
+    disposeDog(model);
+  }
+});
+
 test('fast head and tail motion cannot pull a short dog off its feet or through the floor', () => {
   const cases = [
     {preset:'labrador',body:'low-slung',legScale:55,bodyScale:145,ears:'long-floppy',tail:'button-curl',muzzle:'flat'},
@@ -314,7 +539,7 @@ test('fast head and tail motion cannot pull a short dog off its feet or through 
     const parts = [];
     model.traverse(n=>{if (n.isMesh) parts.push(n);});
     const paws = parts.filter(p=>/^(Front|Back) leg /.test(p.name));
-    for (const state of ['shakeoff','beg','happy','dig']) {
+    for (const state of ['shakeoff','beg','hug','happy','dig']) {
       const clip = buildDogAnimations(model,state)[state];
       mixer.clipAction(clip).play();
       // Off-key samples catch fast lobes and the tip of a straight tail.
@@ -332,8 +557,9 @@ test('fast head and tail motion cannot pull a short dog off its feet or through 
 });
 
 test('wash reaches the front of the face before a single lick touches the lifted paw', () => {
-  for (const id of Object.keys(cats)) {
-    const model = buildCat(presetCat(id));
+  for (const cat of washCases()) {
+    const id = [cat.preset,cat.head,cat.cheeks].join('/');
+    const model = buildCat(cat);
     const clip = buildCatAnimations(model,'groom').groom;
     const mixer = new AnimationMixer(model);
     mixer.clipAction(clip).play();

@@ -145,6 +145,11 @@ function roll(model, { tempo }) {
   const { key, finish } = makeClip(model, 'Roll', 4.26 / Math.sqrt(tempo), 144);
   const tuck = u => envelope(u,.015,.201,.816,.985);
   const over = u => envelope(u,.161,.421,.604,.847);
+  // Long tips pressed backwards would poke through the shoulder. Fold
+  // those ears over the crown instead, keeping the brow clear.
+  const { ears } = model.userData.rigMeta;
+  const fold = ears === 'tufted' || ears === 'big-pointed' ? 1.3 : -1.04;
+  const flatten = ears === 'tufted' ? .35 : ears === 'pointed' ? .28 : 0;
   const wiggle = u => pulse(u,.467,.079)-pulse(u,.566,.085);
   const turn = u => 2.62*over(u)+.26*wiggle(u);
   const kick = (u,sign) => pulse(u,.446+sign*.052,.079)+.77*pulse(u,.596+sign*.052,.076);
@@ -157,7 +162,7 @@ function roll(model, { tempo }) {
     rx:.23*tuck(u), ry:.28*tuck(u)-.17*over(u),
   }));
   for (const [side, sign] of [['L',1],['R',-1]]) {
-    key('Ear'+side, u => ({ rx:-1.4*over(u), rz:sign*.24*over(u) }));
+    key('Ear'+side, u => ({ rx:fold*over(u), rz:sign*.24*over(u), sy:1-flatten*over(u) }));
     key('LegF'+side, u => ({
       dz:-.65*over(u), rx:-1.42*tuck(u)+1.14*over(u)+.48*kick(u,sign), rz:sign*.095*over(u),
       sy:1-.32*tuck(u)+.23*kick(u,sign),

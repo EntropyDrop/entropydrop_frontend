@@ -31,9 +31,9 @@ export const SHAPE_OPTIONS = [
     ['whip', '细垂尾', 'tail-whip'],
   ] },
   { key: 'head', label: '脸型', items: [
-    ['narrow', '窄脸'],
-    ['standard', '标准脸'],
-    ['wide', '宽脸'],
+    ['narrow', '窄脸', 'head-narrow'],
+    ['standard', '标准脸', 'head-standard'],
+    ['wide', '宽脸', 'head-wide'],
   ] },
   { key: 'muzzle', label: '嘴部', items: [
     ['flat', '扁吻'],

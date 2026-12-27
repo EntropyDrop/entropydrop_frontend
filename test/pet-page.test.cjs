@@ -219,7 +219,7 @@ test('petStorage isolates dog and cat keys, sanitizes invalid values, and preser
             marks: { muzzleFur: '#1b1c20' },
             markingMap: { face: ['......', '..MM..', '......', '......', '......'] },
         };
-        const customCat = { ...presetCat('siamese'), legScale: 115, eyes: 'odd' };
+        const customCat = { ...presetCat('siamese'), legScale: 115, eyes: 'odd', head: 'wide', cheeks: 'round', nose: '#eb7582' };
         saveSavedDog(customDog, save);
         saveSavedCat(customCat, save);
 
@@ -230,9 +230,7 @@ test('petStorage isolates dog and cat keys, sanitizes invalid values, and preser
         assert.equal(loadedDog.accessory, 'bandana');
         assert.equal(loadedDog.marks.muzzleFur, '#1b1c20');
         assert.deepEqual(loadedDog.markingMap, customDog.markingMap);
-        assert.equal(loadedCat.preset, 'siamese');
-        assert.equal(loadedCat.legScale, 115);
-        assert.equal(loadedCat.eyes, 'odd');
+        assert.deepEqual(loadedCat, customCat);
 
         // Malformed JSON and out-of-range values sanitize safely.
         store.set(PET_STORAGE_KEYS.dog, '{not-valid-json');
@@ -299,7 +297,13 @@ test('editable projects round-trip all breeds, normalize legacy grids and reject
                 assert.deepEqual(project.pet, pet, id);
             }
         }
-        assert.equal(parsePetProject('\uFEFF{"preset":"siamese","eyes":"odd","coat":"#ABCDEF"}').pet.coat, '#abcdef');
+        const oldCat = parsePetProject('\uFEFF{"preset":"siamese","eyes":"odd","coat":"#ABCDEF"}').pet;
+        assert.equal(oldCat.coat, '#abcdef');
+        assert.equal(oldCat.head, 'standard');
+        assert.equal(oldCat.cheeks, 'auto');
+        assert.equal(oldCat.nose, 'auto');
+        const editedCat = { ...oldCat, head: 'narrow', cheeks: 'full', nose: '#ef7c65' };
+        assert.deepEqual(parsePetProject(JSON.stringify(editedCat)).pet, editedCat);
         const legacy = {
             preset: 'shiba', marks: { paint1: '#ffcc00' },
             markingMap: { face: Array(10).fill('111111111111') },
@@ -314,6 +318,7 @@ test('editable projects round-trip all breeds, normalize legacy grids and reject
             { preset: 'pug', legScale: 73 }, { preset: 'shiba', coat: 'red' },
             { preset: 'husky', marks: { bogus: '#111111' } }, { preset: 'husky', markingMap: { face: ['??'] } },
             { preset: 'siamese', ears: 'enormous' }, { preset: 'siamese', eyes: 'unknown' },
+            { preset: 'siamese', head: 'tall' }, { preset: 'siamese', cheeks: 3 }, { preset: 'siamese', nose: 'odd' },
             { preset: 'siamese', bodyScale: 150 },
         ]) assert.equal(parsePetProject(JSON.stringify(input)), null, JSON.stringify(input));
         assert.equal(parsePetProject('{oops'), null);
@@ -450,18 +455,18 @@ test('PetPage switches species cleanly, disposes WebGL viewport, preserves per-s
 
     let viewportMode = 'ok';
     const lifecycleEvents = [];
-    const downloadedFiles = [];
 
     function makeMockViewport(kind) {
         return (_canvas, callbacks) => {
             if (viewportMode === 'unavailable') return null;
             lifecycleEvents.push(`mount:${kind}`);
             return {
+                prepareRandomize: () => lifecycleEvents.push(`randomize:${kind}`),
                 update: () => {},
                 reset: () => lifecycleEvents.push(`reset:${kind}`),
                 setBackdrop: () => {},
                 setAnimation: id => lifecycleEvents.push(`motion:${kind}:${id}`),
-                setExpression: () => {},
+                setExpression: id => lifecycleEvents.push(`expression:${kind}:${id}`),
                 toggleGrid: () => {},
                 toggleScale: () => {},
                 toggleNeck: () => callbacks.onNeckView?.(true),
@@ -484,23 +489,12 @@ test('PetPage switches species cleanly, disposes WebGL viewport, preserves per-s
             return {
                 ...shared[name],
                 createViewport: makeMockViewport('dog'),
-                exportDogGLB: async () => new ArrayBuffer(16),
             };
         }
         if (name === '@entropydrop/voxel-pet/cat') {
             return {
                 ...shared[name],
                 createViewport: makeMockViewport('cat'),
-                encodeCatGLB: async () => new ArrayBuffer(16),
-            };
-        }
-        if (name === '@entropydrop/voxel-pet/workshop') {
-            return {
-                ...shared[name],
-                requestDownload: (_file, filename) => {
-                    downloadedFiles.push(filename);
-                    return 'ok';
-                },
             };
         }
         return shared[name] ?? require(name);
@@ -554,15 +548,24 @@ test('PetPage switches species cleanly, disposes WebGL viewport, preserves per-s
         });
 
         const checkControls = count => {
-            const motions = rootEl.querySelector('.pet-motion-row');
-            const ids = Array.from(motions.querySelectorAll('option'), el => el.value);
-            assert.equal(ids.length, count);
-            assert.equal(new Set(ids).size, count);
-            assert.ok(!ids.includes('none'));
-            assert.equal(motions.querySelectorAll('button').length, 3);
-            assert.equal(rootEl.querySelectorAll('.pet-motion-row').length, 2);
+            const rows = rootEl.querySelectorAll('.pet-motion-row [role="toolbar"]');
+            assert.equal(rows.length, 2);
+            assert.equal(rootEl.querySelector('.pet-motion-row select'), null);
+            for (const [index, total] of [count + 1, 14].entries()) {
+                const buttons = rows[index].querySelectorAll('button');
+                const ids = Array.from(buttons, button => button.value);
+                assert.equal(ids.length, total);
+                assert.equal(new Set(ids).size, total);
+                assert.ok(!ids.includes('none'));
+                assert.equal(ids[0], 'auto');
+                for (const button of buttons) {
+                    assert.ok(button.querySelector('svg') && button.textContent.trim());
+                }
+            }
             assert.equal(rootEl.querySelector('.pet-inspector a[href="/space/intro"], [data-preset], .pet-presets-section, .pet-face-btn, .pet-preview-controls output'), null);
-            assert.doesNotMatch(rootEl.textContent, /GLB keeps|GLB uses|Ready for EntropyDrop Space|Face Close-Up|Drag to orbit|Breed Presets|Still/);
+            assert.equal(rootEl.querySelector('input[id$="-legacy-scale"], .pet-files, .pet-photo-open, .pet-photo'), null);
+            assert.doesNotMatch(rootEl.textContent, /GLB|Ready for EntropyDrop Space|Face Close-Up|Drag to orbit|Breed Presets|Still/);
+            assert.ok(rootEl.querySelector('.pet-header .pet-cloud'));
             const canvas = rootEl.querySelector('canvas');
             assert.equal(window.document.getElementById(canvas.getAttribute('aria-describedby')).textContent, en.pet.viewport.helpKeyboard);
         };
@@ -573,15 +576,21 @@ test('PetPage switches species cleanly, disposes WebGL viewport, preserves per-s
             const panel = window.document.getElementById(tab.getAttribute('aria-controls'));
             assert.equal(panel.getAttribute('aria-labelledby'), tab.id);
         }
-        checkControls(25);
-        const idle = rootEl.querySelector('.pet-motion-row button');
-        assert.equal(idle.getAttribute('aria-pressed'), 'true');
-        await React.act(async () => idle.click());
+        checkControls(26);
+        const automatic = rootEl.querySelector('.pet-motion-strip button[value="auto"]');
+        const idle = rootEl.querySelector('.pet-motion-strip button[value="idle"]');
+        assert.equal(automatic.getAttribute('aria-pressed'), 'true');
+        await React.act(async () => automatic.click());
         assert.equal(lifecycleEvents.at(-1), 'motion:dog:none');
-        assert.equal(idle.getAttribute('aria-pressed'), 'false');
-        assert.equal(rootEl.querySelector('.pet-motion-row select').value, 'idle');
+        assert.equal(automatic.getAttribute('aria-pressed'), 'false');
         await React.act(async () => idle.click());
         assert.equal(lifecycleEvents.at(-1), 'motion:dog:idle');
+        assert.equal(idle.getAttribute('aria-pressed'), 'true');
+
+        await React.act(async () => rootEl.querySelector('.pet-motion-strip button[value="hug"]').click());
+        assert.equal(lifecycleEvents.at(-1), 'motion:dog:hug');
+        await React.act(async () => rootEl.querySelector('.pet-motion-strip button[value="angry"]').click());
+        assert.equal(lifecycleEvents.at(-1), 'expression:dog:angry');
 
         // Edit a part directly, without a breed picker.
         const ears = () => rootEl.querySelector('input[name$="-ears"]:checked').value;
@@ -591,14 +600,6 @@ test('PetPage switches species cleanly, disposes WebGL viewport, preserves per-s
         assert.equal(ears(), ear.value);
         const undoBtn = rootEl.querySelector(`button[aria-label="${en.pet.toolbar.undo}"]`);
         assert.equal(undoBtn.getAttribute('aria-disabled'), null);
-
-        // The export and its filename are unchanged for a customized dog.
-        const exportBtn = [...rootEl.querySelectorAll('button')].find(btn => btn.textContent.includes(en.pet.toolbar.exportGlb));
-        assert.ok(exportBtn, 'export GLB button should be present');
-        await React.act(async () => {
-            exportBtn.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-        });
-        assert.equal(downloadedFiles.at(-1), 'voxelpup-corgi.glb');
 
         // Switch to Cat via in-page species switcher link -> disposes dog, mounts cat with two tabs.
         const catLink = rootEl.querySelector('a[href="/pet/cat"]');
@@ -611,7 +612,7 @@ test('PetPage switches species cleanly, disposes WebGL viewport, preserves per-s
         assert.equal(rootEl.querySelectorAll('[role="tab"]').length, 2);
 
         checkControls(15);
-        assert.equal(rootEl.querySelector('input[id$="-legacy-scale"]'), null);
+        assert.equal(rootEl.querySelector('.pet-motion-strip button[value="auto"]').getAttribute('aria-pressed'), 'true');
 
         // Switching back to dog preserves the edits and undo history.
         const dogLink = rootEl.querySelector('a[href="/pet/dog"]');

@@ -86,49 +86,43 @@ test('EXPRESSION_OPTIONS exports all 14 entries in exact contract order', () => 
   assert.equal(PIXEL_EXPRESSIONS.length, 12);
 });
 
-test('resolveAutoExpression maps all 25 dog animations (+ none) and idle interaction context', () => {
+test('resolveAutoExpression maps all 26 dog animations (+ none)', () => {
   const expectedDog = {
     idle: 'normal',
     walk: 'normal',
-    run: 'normal',
+    run: 'happy',
     sit: 'normal',
-    roll: 'normal',
+    roll: 'happy',
     none: 'normal',
     happy: 'happy',
     belly: 'happy',
     pant: 'happy',
     beg: 'teary',
+    hug: 'love',
     shake: 'wink',
     bow: 'sparkle',
     dig: 'sparkle',
     eat: 'grin',
     scratch: 'grin',
-    shakeoff: 'grin',
-    sneeze: 'grin',
+    shakeoff: 'normal',
+    sneeze: 'normal',
     bark: 'angry',
     guilty: 'shy',
-    playdead: 'dizzy',
+    playdead: 'normal',
     spin: 'dizzy',
     tilt: 'surprised',
     sniff: 'surprised',
     grab: 'surprised',
     sleep: 'sleepy',
-    howl: 'sleepy',
+    howl: 'normal',
   };
 
-  assert.equal(DOG_ANIMATIONS.length, 26);
+  assert.equal(DOG_ANIMATIONS.length, 27);
   for (const [animId] of DOG_ANIMATIONS) {
     assert.ok(Object.hasOwn(expectedDog, animId), `missing dog mapping for ${animId}`);
     assert.equal(resolveAutoExpression('dog', animId), expectedDog[animId], `dog/${animId}`);
   }
 
-  // Idle petting/nuzzle context transitions
-  assert.equal(resolveAutoExpression('dog', 'idle', {}), 'normal');
-  assert.equal(resolveAutoExpression('dog', 'idle', { rub: 0.2 }), 'normal');
-  assert.equal(resolveAutoExpression('dog', 'idle', { rub: 0.26 }), 'happy');
-  assert.equal(resolveAutoExpression('dog', 'idle', { nuzzle: true }), 'happy');
-  assert.equal(resolveAutoExpression('dog', 'idle', { rub: 0.66 }), 'love');
-  assert.equal(resolveAutoExpression('dog', 'idle', { nuzzle: true, rub: 0.8 }), 'love');
   assert.equal(resolveAutoExpression('dog', 'unknown-anim'), 'normal');
 });
 
@@ -136,12 +130,12 @@ test('resolveAutoExpression maps all 15 cat animations (+ none)', () => {
   const expectedCat = {
     idle: 'normal',
     walk: 'normal',
-    run: 'normal',
+    run: 'happy',
     none: 'normal',
     knead: 'happy',
     groom: 'normal',
-    stretch: 'smug',
-    listen: 'normal',
+    stretch: 'normal',
+    listen: 'surprised',
     bat: 'sparkle',
     yawn: 'normal',
     roll: 'happy',
@@ -158,6 +152,26 @@ test('resolveAutoExpression maps all 15 cat animations (+ none)', () => {
     assert.equal(resolveAutoExpression('cat', animId), expectedCat[animId], `cat/${animId}`);
   }
   assert.equal(resolveAutoExpression('cat', 'unknown-anim'), 'normal');
+});
+
+test('idle responds to touch and sniffing in both species without overriding a playing action', () => {
+  for (const kind of ['cat', 'dog']) {
+    const idle = context => resolveAutoExpression(kind, 'idle', context);
+    assert.equal(idle({ rub: .25 }), 'normal');
+    assert.equal(idle({ rub: .26 }), 'happy');
+    assert.equal(idle({ nuzzle: true }), 'happy');
+    assert.equal(idle({ rub: .65 }), 'happy');
+    assert.equal(idle({ rub: .66, nuzzle: true }), 'love');
+    assert.equal(idle({ sniff: true }), 'surprised');
+    const interaction = { activeAction: 'shake', rub: .9, sniff: true };
+    assert.equal(resolveAutoExpression(kind, 'sleep', interaction), 'sleepy');
+    assert.equal(resolveAutoExpression(kind, 'none', interaction), 'normal');
+  }
+  for (const [activeAction, expected] of Object.entries({ shake: 'wink', beg: 'teary', roll: 'happy', belly: 'happy' })) {
+    assert.equal(resolveAutoExpression('dog', 'idle', { activeAction, rub: .9 }), expected);
+  }
+  assert.equal(resolveAutoExpression('cat', 'idle', { activeAction: 'shake' }), 'normal');
+  assert.equal(resolveAutoExpression('dog', 'idle', { activeAction: 'constructor', sniff: true }), 'surprised');
 });
 
 test('all 12 pixel expressions render distinct pixel art, toggle isAnimated(), and hide cleanly on normal', () => {
@@ -508,6 +522,8 @@ test('animations advance over time and dispose() frees every created GPU resourc
   overlay.update(0.05, 'none');
   const frameA = eyeSignature(overlay);
   overlay.update(0.28, 'none');
+  assert.equal(eyeSignature(overlay), frameA, 'no flash just after selecting sparkle');
+  overlay.update(overlay.nextFrameIn() + .001, 'none');
   const frameB = eyeSignature(overlay);
   assert.notEqual(frameA, frameB, 'sparkle eye twinkle should animate between frames');
 
@@ -582,8 +598,9 @@ test('all 36 pets use half-voxel marks, solid cheeks and no floating decorations
               else assert(y === 0, `${id}/${expr}: hole inside eye`);
             }
           }
-          // A half-closed eye can show both coat colours above the two eye colours.
-          const maxColors = expr === 'smug' ? 4 : 3;
+          // A half-closed eye can show both coat colours. A scowling dog
+          // shows fur at the inner corner alongside the brow, white and iris.
+          const maxColors = expr === 'smug' || (expr === 'angry' && build === buildDog) ? 4 : 3;
           assert(colors.size <= maxColors && colors.size >= 2, `${id}/${expr}: ${colors.size} colours`);
           assert([...colors].every(c => /^rgb\(\d+,\d+,\d+\)$/.test(c)));
           assert.equal(find('ExpressionBlush' + side).material.opacity, 1);
@@ -672,10 +689,10 @@ test('reduced motion, blink recovery, frame reuse and high-key custom irises', (
     const rev = map('R').version;
     overlay.update(.05, 'none');
     assert.equal(map('R').version, rev);
-    assert(Math.abs(overlay.nextFrameIn() - .1) < .001);
+    assert(Math.abs(overlay.nextFrameIn() - 3.3) < .001);
     const px = map('R').image.pixels;
     assert.notEqual(px[1][2], px[1][3], 'gold star contrasts with gold iris');
-    overlay.update(.2, 'none');
+    overlay.update(3.31, 'none');
     assert.notEqual(eyeSignature(overlay), base);
     overlay.setReducedMotion(true);
     assert(!overlay.isAnimated());
@@ -685,10 +702,18 @@ test('reduced motion, blink recovery, frame reuse and high-key custom irises', (
     const lid = model.getObjectByName('EyelidR');
     lid.scale.y = .94;
     overlay.update(0, 'idle');
+    assert.equal(eyeSignature(overlay), base, 'no blink during the initial hold');
+    overlay.update(3.1, 'idle');
     assert.notEqual(eyeSignature(overlay), base);
     lid.scale.y = .01;
     overlay.update(0, 'idle');
     assert.equal(eyeSignature(overlay), base);
+    lid.scale.y = .94;
+    overlay.update(.11, 'idle');
+    lid.scale.y = .01;
+    overlay.update(.25, 'idle');
+    assert.equal(eyeSignature(overlay), base, 'neither a double blink nor the old scheduled accent follows a blink');
+    assert(overlay.nextFrameIn() > 2.9);
     overlay.setMode('love');
     const heart = map('L').image.pixels;
     const red = heart[1][1];
@@ -714,7 +739,7 @@ test('every alternate frame stays on the same grid and returns to its first pose
         overlay.setMode(expr);
         const sig = eyeSignature(overlay);
         const wait = overlay.nextFrameIn();
-        assert(wait > 0 && wait < 4);
+        assert(wait >= 3 && wait < 4, id + '/' + expr + ' key pose duration');
         overlay.update(wait - .001);
         assert.equal(eyeSignature(overlay), sig);
         overlay.update(.002);
@@ -730,11 +755,138 @@ test('every alternate frame stays on the same grid and returns to its first pose
         }
         overlay.update(overlay.nextFrameIn() + .001);
         assert.equal(eyeSignature(overlay), sig, `${id}/${expr}: missing return`);
+        assert(overlay.nextFrameIn() >= 3, id + '/' + expr + ' full hold after each return');
       }
     } finally {
       overlay.dispose();
       dispose(model);
     }
+  }
+});
+
+test('idle petting needs a steady signal and holds each automatic face through changing pressure', () => {
+  const model = buildDog(presetDog('pug'));
+  const overlay = createExpressionOverlay(model);
+  function pet(seconds, rub, expected) {
+    overlay.update(seconds, 'idle', { rub });
+    assert.equal(overlay.getActiveExpression(), expected);
+  }
+  try {
+    pet(0, 0, 'normal');
+    for (let i = 0; i < 20; i++) pet(.1, i % 2 ? .24 : .26, 'normal');
+    pet(.24, .4, 'normal');
+    pet(.01, .4, 'happy');
+    pet(1, .8, 'happy');
+    overlay.syncPalette();
+    pet(1, 0, 'happy');
+    pet(.99, .9, 'happy');
+    pet(.02, .9, 'love');
+    pet(2.95, 0, 'love');
+    pet(.1, .45, 'love');
+    pet(.2, .45, 'happy'); // The abandoned release must never be replayed.
+    pet(2.99, 0, 'happy');
+    pet(.02, 0, 'normal');
+    pet(.5, .9, 'normal');
+    overlay.update(0, 'sleep');
+    assert.equal(overlay.getActiveExpression(), 'sleepy', 'explicit actions respond immediately');
+    overlay.setMode('wink');
+    assert.equal(overlay.getActiveExpression(), 'wink');
+    overlay.setMode('love');
+    assert.equal(overlay.getActiveExpression(), 'love');
+  } finally {
+    overlay.dispose();
+    disposeDog(model);
+  }
+});
+
+test('idle gestures share the face dwell and hold while explicit actions respond immediately', () => {
+  for (const [model, dispose, signal, expected, action, face] of [
+    [buildDog(presetDog('pug')), disposeDog, { activeAction: 'shake' }, 'wink', 'beg', 'teary'],
+    [buildCat(presetCat('scottish')), disposeCat, { sniff: true }, 'surprised', 'bat', 'sparkle'],
+  ]) {
+    const overlay = createExpressionOverlay(model);
+    try {
+      overlay.update(.24, 'idle', signal);
+      assert.equal(overlay.getActiveExpression(), 'normal');
+      overlay.update(.01, 'idle', signal);
+      assert.equal(overlay.getActiveExpression(), expected);
+      overlay.update(2.99, 'idle', { rub: .9 });
+      assert.equal(overlay.getActiveExpression(), expected);
+      overlay.update(.02, 'idle', { rub: .9 });
+      assert.equal(overlay.getActiveExpression(), 'love');
+      overlay.update(0, action, signal);
+      assert.equal(overlay.getActiveExpression(), face);
+      overlay.setMode('shy');
+      overlay.update(4, 'idle', signal);
+      assert.equal(overlay.getActiveExpression(), 'shy');
+    } finally {
+      overlay.dispose();
+      dispose(model);
+    }
+  }
+});
+
+test('automatic faces leave the eyelids exposed for expressive eye closures', () => {
+  for (const [model, dispose, actions] of [
+    [buildDog(presetDog('pug')), disposeDog, ['howl', 'sneeze', 'shakeoff', 'playdead']],
+    [buildCat(presetCat('scottish')), disposeCat, ['stretch', 'groom', 'yawn', 'stalk']],
+  ]) {
+    const overlay = createExpressionOverlay(model);
+    try {
+      for (const action of actions) {
+        overlay.update(0, 'run');
+        assert(overlay.group.visible);
+        overlay.update(0, action, { rub: .9 });
+        assert.equal(overlay.group.visible, false, action);
+      }
+    } finally {
+      overlay.dispose();
+      dispose(model);
+    }
+  }
+});
+
+test('reduced motion freezes eye animation but still lets a held interaction settle', () => {
+  const model = buildDog(presetDog('corgi'));
+  const overlay = createExpressionOverlay(model);
+  try {
+    overlay.setReducedMotion(true);
+    overlay.update(.3, 'idle', { nuzzle:true });
+    assert.equal(overlay.getActiveExpression(), 'happy');
+    overlay.update(2.9, 'idle');
+    assert.equal(overlay.getActiveExpression(), 'happy');
+    assert.equal(overlay.isAnimated(), false);
+    overlay.update(.2, 'idle');
+    assert.equal(overlay.getActiveExpression(), 'normal');
+  } finally {
+    overlay.dispose();
+    disposeDog(model);
+  }
+});
+
+test('a listening cat shows a short question cue only during automatic playback', () => {
+  const model = buildCat(presetCat('scottish'));
+  const overlay = createExpressionOverlay(model);
+  const cue = overlay.group.getObjectByName('ExpressionEmote0');
+  try {
+    overlay.update(0, 'listen');
+    assert(cue.visible);
+    overlay.update(.86, 'listen');
+    assert.equal(cue.visible, false);
+    overlay.update(0, 'idle', { sniff: true });
+    overlay.update(.3, 'idle', { sniff: true });
+    assert.equal(overlay.getActiveExpression(), 'surprised');
+    assert.equal(cue.visible, false);
+    overlay.update(0, 'listen');
+    assert(cue.visible);
+    overlay.setMode('surprised');
+    assert.equal(cue.visible, false);
+    overlay.setReducedMotion(true);
+    overlay.setMode('auto');
+    assert.equal(cue.visible, false);
+  } finally {
+    overlay.dispose();
+    disposeCat(model);
   }
 });
 
@@ -778,6 +930,82 @@ test('short action cues reset between actions sharing a face, never on manual or
   }
 });
 
+test('angry dogs narrow the eye itself on every face width, even under dark masks and wire brows', () => {
+  for (const id of Object.keys(DOG_PRESETS)) for (const shape of ['narrow', 'standard', 'wide']) {
+    const model = buildDog({ ...presetDog(id), head: shape });
+    const overlay = createExpressionOverlay(model);
+    const head = model.getObjectByName('Head');
+    const { width, height, depth } = head.geometry.parameters;
+    const front = (x, y) => parseRgb(head.material.map.image.pixels
+      [Math.max(height, depth) + 3 + y][Math.max(width, depth) + 3 + x]);
+    const eyes = () => {
+      const [right, left] = JSON.parse(eyeSignature(overlay));
+      return [right, left.map(row => row.reverse())];
+    };
+    try {
+      overlay.update(0, 'bark');
+      assert.equal(overlay.getActiveExpression(), 'angry');
+      const open = eyes();
+      overlay.setMode('normal');
+      overlay.setMode('angry');
+      assert.deepEqual(eyes(), open);
+      overlay.update(overlay.nextFrameIn() + .001, 'idle');
+      const squeezed = eyes();
+      for (const [i, side] of ['R', 'L'].entries()) {
+        const label = `${id} ${shape} ${side}`;
+        const outer = i ? 5 : 0;
+        const inner = i ? 4 : 1;
+        const ink = open[i][0][0];
+        const tone = luminance(parseRgb(ink));
+        assert.ok(Math.abs(tone - luminance(front(outer, 1))) > .28, label + ' lost brow on fur');
+        assert.ok(Math.abs(tone - luminance(front(outer, 2))) > .28, label + ' lost slant on eye white');
+        for (const eye of [open[i], squeezed[i]]) {
+          assert.equal(eye[1][1], ink, label + ' brow must extend into the eye white');
+          assert.deepEqual(parseRgb(eye[1][3]), front(inner, 1), label + ' fur at upper inner corner');
+          assert.equal(eye[2][3], ink, label + ' inner corner');
+          assert.deepEqual(parseRgb(eye[2][2]), front(inner, 2), label + ' iris');
+        }
+        assert.notEqual(open[i][1][0], squeezed[i][1][0], label + ' missing squeeze');
+      }
+      overlay.update(overlay.nextFrameIn() + .001, 'idle');
+      for (const side of ['L', 'R']) model.getObjectByName('Eyelid' + side).scale.y = 1;
+      overlay.update(3.1, 'idle');
+      assert.deepEqual(eyes(), squeezed, id + ' blinking should retain the angled brows');
+    } finally {
+      overlay.dispose();
+      disposeDog(model);
+    }
+  }
+});
+
+test('angry dog brows follow repainted patches independently and retain bright split irises', () => {
+  const dog = presetDog('dalmatian');
+  const model = buildDog(dog);
+  const overlay = createExpressionOverlay(model);
+  try {
+    overlay.setMode('angry');
+    for (const face of ['1....2', '2....1']) {
+      const colors = {
+        ...dog, eyes: '#ffffff', leftEye: '#feec91', eyeMode: 'split',
+        marks: { paint1: '#101010', paint2: '#f9f9f9' },
+        markingMap: { face: ['......', face, '......', '......', '......'] },
+      };
+      assert.ok(repaint(model, colors, buildDog));
+      overlay.syncPalette();
+      const [right, left] = JSON.parse(eyeSignature(overlay));
+      for (const [eye, col, iris] of [[right, 0, colors.eyes], [left.map(r => r.reverse()), 5, colors.leftEye]]) {
+        const lightLine = luminance(parseRgb(eye[0][0])) > .5;
+        assert.equal(lightLine, face[col] === '1');
+        assert.deepEqual(parseRgb(eye[2][2]), parseRgb(iris));
+        assert.ok(Math.abs(luminance(parseRgb(eye[2][1])) - luminance(parseRgb(iris))) > .3);
+      }
+    }
+  } finally {
+    overlay.dispose();
+    disposeDog(model);
+  }
+});
+
 test('angry cats keep both stepped brows through blinks and only squeeze briefly', () => {
   for (const [kind, make, preset, dispose] of [
     ['cat',buildCat,presetCat('orange-tabby'),disposeCat],
@@ -788,10 +1016,12 @@ test('angry cats keep both stepped brows through blinks and only squeeze briefly
     try {
       overlay.setMode('angry');
       const open = eyeSignature(overlay);
-      assert.equal(overlay.nextFrameIn(),kind === 'cat' ? 3.74 : 2.28);
+      assert.equal(overlay.nextFrameIn(),kind === 'cat' ? 3.74 : 3.5);
       model.getObjectByName(kind === 'cat' ? 'Eyelids' : 'EyelidR').scale.y = 1;
       overlay.update(.75,'idle');
       if (kind === 'dog') {
+        assert.equal(eyeSignature(overlay),open);
+        overlay.update(2.4,'idle');
         assert.notEqual(eyeSignature(overlay),open);
         continue;
       }

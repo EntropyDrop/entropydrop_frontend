@@ -1,6 +1,16 @@
 import { expressionIcon } from './expression-icons.js';
 
+function dogHead(halfWidth) {
+  const left = 12 - halfWidth;
+  const right = 12 + halfWidth;
+  return `<path d="M${left} 5H${right}v15H${left}zM${left} 7h-3v8h3M${right} 7h3v8h-3"/>
+    <path stroke="none" fill="currentColor" d="M${left + 2} 10h2v3h-2zM${right - 4} 10h2v3h-2zM10 15h4v2h-1v3h-2v-3h-1z"/>`;
+}
+
 const paths = {
+  'head-narrow': dogHead(5),
+  'head-standard': dogHead(6.5),
+  'head-wide': dogHead(8),
   'ear-semi': '<path d="M5 12h14v8H5zM5 12 3 6l3-3 4 7-4-2-1 4m14 0 2-6-3-3-4 7 4-2 1 4"/>',
   'ear-bat': '<path d="M5 14h14v6H5zM5 14 2 5l2-2h3l3 11m9 0 3-9-2-2h-3l-3 11"/>',
   'body-toy': '<path d="M4 9h10v6H4zM14 5h7v7h-7zM5 15v4m7-4v4"/>',
@@ -49,6 +59,7 @@ const paths = {
   'anim-pant': '<path d="M5 10c1.5-3 12.5-3 14 0M6 13h12M9 13v3.5a3 3 0 0 0 6 0V13m-3 0v4"/>',
   'anim-eat': '<path d="M8.3 10.3h7.4a2.2 2.2 0 1 1 2.1 1.7 2.2 2.2 0 1 1-2.1 1.7H8.3a2.2 2.2 0 1 1-2.1-1.7 2.2 2.2 0 1 1 2.1-1.7Z"/>',
   'anim-beg': '<path d="M8 19h8m-6 0v-5l-3-4m7 9v-5l3-4M12 4.5c-1.2-1.4-3.5-.6-3.5 1.2 0 1.6 3.5 3.6 3.5 3.6s3.5-2 3.5-3.6c0-1.8-2.3-2.6-3.5-1.2Z"/>',
+  'anim-hug': '<path d="M4 7v5l5 3v3m11-11v5l-5 3v3M6 21h12M2 17v2m20-2v2"/><path fill="currentColor" stroke="none" d="M12 4 10 2H8L6 4v3l6 5 6-5V4l-2-2h-2z"/>',
   'anim-shake': '<path d="M4 15l5-3 4 2 6-5m-6 5-3 4-4-2m11-5 3 2-5 5-3-1"/>',
   'anim-belly': '<path d="M5 18h14M7 14c1.5 2.5 8.5 2.5 10 0M8 14V9m8 5V9m-6 3v-2m4 2v-2"/>',
   'anim-roll': '<path d="M19 12a7 7 0 1 1-2.1-5M19 4v4h-4"/>',

@@ -193,7 +193,7 @@ test('package exports are completely DOM-free on import and expose all required 
   assert.equal(Object.keys(DOG_PRESETS).length, 24);
   assert.equal(DOG_SHAPE_OPTIONS.length, 5);
   assert.equal(DOG_COAT_OPTIONS.length, 11);
-  assert.equal(DOG_ANIMATION_OPTIONS.length, 26);
+  assert.equal(DOG_ANIMATION_OPTIONS.length, 27);
   assert.equal(typeof presetDog, 'function');
   assert.equal(typeof randomDog, 'function');
   assert.equal(typeof selectOption, 'function');
@@ -211,8 +211,8 @@ test('package exports are completely DOM-free on import and expose all required 
   assert.ok(dogIcon('paw').startsWith('<svg'));
 
   assert.equal(Object.keys(CAT_PRESETS).length, 12);
-  assert.equal(CAT_SHAPE_OPTIONS.length, 4);
-  assert.equal(CAT_COAT_OPTIONS.length, 6);
+  assert.deepEqual(CAT_SHAPE_OPTIONS.map(group => group.key), ['head', 'cheeks', 'muzzle', 'ears', 'body', 'tail']);
+  assert.deepEqual(CAT_COAT_OPTIONS.map(group => group.key), ['coat', 'accent', 'pattern', 'eyes', 'nose', 'accessory', 'accessoryColor']);
   assert.equal(CAT_ANIMATION_OPTIONS.length, 16);
   assert.equal(typeof presetCat, 'function');
   assert.equal(typeof randomCat, 'function');
@@ -253,6 +253,10 @@ test('package exports are completely DOM-free on import and expose all required 
     bodyScale: 115,
   });
   assert.deepEqual(normalizeCat({ preset: 'white-odd', eyes: 'odd' }), presetCat('white-odd'));
+  const cat = presetCat('siamese');
+  assert.deepEqual(normalizeCat({ preset: 'siamese', head: 'huge', cheeks: -1, nose: 'odd' }), cat);
+  assert.deepEqual(readCatJSON('{"preset":"siamese","head":"wide","cheeks":"full","nose":"#A35F56"}'),
+    { ...cat, head: 'wide', cheeks: 'full', nose: '#a35f56' });
 });
 
 test('marks and markingMap sanitize, persist, migrate dense maps, and never mutate presets', () => {
@@ -505,8 +509,10 @@ test('GLB exporters produce valid glTF 2.0 binaries for marked dogs and cats', a
 
   const plainGltf = parseGlbJson(plainGlb);
   const markedGltf = parseGlbJson(markedGlb);
-  assert.equal(plainGltf.animations.length, 25);
-  assert.equal(markedGltf.animations.length, 25);
+  for (const gltf of [plainGltf, markedGltf]) {
+    assert.equal(gltf.animations.length, 26);
+    assert.ok(gltf.animations.some(a => a.name === 'JumpHug'));
+  }
   assert.notEqual(
     Buffer.from(plainGlb).equals(Buffer.from(markedGlb)),
     true,
@@ -517,7 +523,7 @@ test('GLB exporters produce valid glTF 2.0 binaries for marked dogs and cats', a
   const model = buildDog(markedDog);
   try {
     const directGlb = await encodeDogGLB(model, { studioUnits: true });
-    assert.equal(parseGlbJson(directGlb).animations.length, 25);
+    assert.equal(parseGlbJson(directGlb).animations.length, 26);
   } finally {
     disposeDog(model);
   }

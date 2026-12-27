@@ -19,39 +19,42 @@ export const EXPRESSION_OPTIONS = [
 
 const VALID_MODES = new Set(EXPRESSION_OPTIONS.map(([id]) => id));
 
+// Keep the original eyelids for actions whose timing depends on closing
+// and reopening the eyes. An expression decal sits in front of both lids.
 const DOG_AUTO_MAP = {
   happy: 'happy',
   belly: 'happy',
   pant: 'happy',
   beg: 'teary',
+  hug: 'love',
   shake: 'wink',
   bow: 'sparkle',
   dig: 'sparkle',
   eat: 'grin',
   scratch: 'grin',
-  shakeoff: 'grin',
-  sneeze: 'grin',
+  shakeoff: 'normal',
+  sneeze: 'normal',
   bark: 'angry',
   guilty: 'shy',
-  playdead: 'dizzy',
+  playdead: 'normal',
   spin: 'dizzy',
   tilt: 'surprised',
   sniff: 'surprised',
   grab: 'surprised',
   sleep: 'sleepy',
-  howl: 'sleepy',
+  howl: 'normal',
   walk: 'normal',
-  run: 'normal',
+  run: 'happy',
   sit: 'normal',
-  roll: 'normal',
+  roll: 'happy',
   none: 'normal',
 };
 
 const CAT_AUTO_MAP = {
   knead: 'happy',
   groom: 'normal',
-  stretch: 'smug',
-  listen: 'normal',
+  stretch: 'normal',
+  listen: 'surprised',
   bat: 'sparkle',
   yawn: 'normal',
   roll: 'happy',
@@ -60,27 +63,31 @@ const CAT_AUTO_MAP = {
   sleep: 'sleepy',
   loaf: 'sleepy',
   sit: 'smug',
-  idle: 'normal',
   walk: 'normal',
-  run: 'normal',
+  run: 'happy',
   none: 'normal',
 };
 
 const BLUSH_EXPRESSIONS = new Set(['happy', 'grin', 'love', 'wink', 'shy', 'teary']);
 
 export function resolveAutoExpression(petKind, animName, context = {}) {
-  const kind = petKind === 'cat' ? 'cat' : 'dog';
+  const cat = petKind === 'cat';
   const anim = typeof animName === 'string' ? animName : 'none';
-  if (kind === 'cat') {
-    return Object.hasOwn(CAT_AUTO_MAP, anim) ? CAT_AUTO_MAP[anim] : 'normal';
-  }
   if (anim === 'idle') {
+    // A dog's proximity sensor can play a gesture while the selected
+    // action stays idle. Treat it as an interaction so it shares the dwell.
+    const action = context?.activeAction;
+    if (!cat && typeof action === 'string' && action !== 'none' && Object.hasOwn(DOG_AUTO_MAP, action)) {
+      return DOG_AUTO_MAP[action];
+    }
     const rub = Number(context?.rub ?? 0);
     if (rub > 0.65) return 'love';
     if (context?.nuzzle || rub > 0.25) return 'happy';
+    if (context?.sniff) return 'surprised';
     return 'normal';
   }
-  return Object.hasOwn(DOG_AUTO_MAP, anim) ? DOG_AUTO_MAP[anim] : 'normal';
+  const map = cat ? CAT_AUTO_MAP : DOG_AUTO_MAP;
+  return Object.hasOwn(map, anim) ? map[anim] : 'normal';
 }
 
 // ---------- Color Utilities ----------
@@ -326,7 +333,7 @@ function sampleHeadPalette(model, petKind, options) {
       inner = px(innerX, 1) ?? outer;
     }
     const cheek = px(outerX, 3) ?? outer;
-    return { outer, inner, cheek, iris };
+    return { outer, inner, cheek, iris, brow: px(outerX, 1), innerBrow: px(innerX, 1) };
   }
 
   return {
@@ -351,7 +358,9 @@ const POSES = {
   love:      [HEART, HEART],
   wink:      [SMILE, OPEN],
   teary:     [['====', '===='], ['..==', '====']],
-  angry:     [['##..', '==##', '===='], ['#...', '=##.', '====']],
+  // Cut into the white of the eye. Drawing only over a dark iris
+  // leaves a dark-masked dog's gaze almost unchanged.
+  angry:     [['##..', 'o##.', 'oop#'], ['##..', '###.', '.pp#']],
   dizzy:     [['.#.#', '..#.', '.#.#'], ['#.#.', '.#..', '#.#.']],
   shy:       [['.===', '.==='], ['....', '====']],
   surprised: [['oooo', 'oopo'], ['oopo', 'oopo']],
@@ -380,8 +389,9 @@ function tile(cols, rows) {
 
 function paintEye(eye, expr, frame, cat) {
   const { side, surface, palette } = eye;
-  const { iris, outer, inner } = palette;
-  const lightInk = rgbLuminance(averageRgb(outer, inner)) < .48 && (cat || expr !== 'angry');
+  const { iris } = palette;
+  let { outer, inner } = palette;
+  const lightInk = rgbLuminance(averageRgb(outer, inner)) < .48;
   const ink = lightInk ? [245, 241, 232] : [22, 20, 26];
   const outerColor = cat ? iris : [255, 255, 255];
   const pupil = cat ? [20, 20, 24] : iris;
@@ -399,9 +409,17 @@ function paintEye(eye, expr, frame, cat) {
   if (cat && expr === 'angry') {
     colors['#'] = lightInk ? [227, 206, 180] : pupil;
     colors['.'] = lightInk ? pupil : inner;
+  } else if (expr === 'angry') {
+    // Use the actual fur under this brow, including asymmetrical patches.
+    // The lighter line still needs contrast against the white sclera.
+    outer = palette.brow ?? outer;
+    inner = palette.innerBrow ?? inner;
+    const darkBrow = rgbLuminance(outer) < .39;
+    colors['#'] = darkBrow ? [183, 177, 171] : [22, 20, 26];
+    if (rgbLuminance(pupil) > .75) colors.o = darkBrow ? [45, 42, 53] : [116, 129, 142];
   }
   const mask = cat && expr === 'angry' ? GLARE[frame]
-    : frame === 'blink' ? REST
+    : frame === 'blink' ? (expr === 'angry' ? POSES.angry[1] : REST)
     : expr === 'wink' && side < 0 ? OPEN : POSES[expr][frame];
   // For a wink the other eye (and its original 3D glint) stays untouched.
   eye.mesh.visible = mask !== OPEN;
@@ -435,41 +453,29 @@ function makeCue(pattern) {
   return map;
 }
 
-// Hold the key pose between short, discrete changes. Times are seconds:
-// cycle length, start and optional end of the alternate frame.
+// Seconds on the key pose, then seconds on the brief accent. A blink
+// takes the place of an accent so the two never play back to back.
+const MIN_HOLD = 3;
+const INTERACTION_DWELL = .25;
+const BLINK_DURATION = .18;
 const BEATS = {
-  sparkle: [1.8, .15, .37],
-  love: [1.6, 1.28],
-  wink: [2.1, 1.55],
-  dizzy: [.9, .45],
-  teary: [2.4, 1.9],
-  sleepy: [3.2, .50, 1.36],
-  smug: [3.1, 2.94],
+  sparkle: [3.35, .22],
+  love: [3.55, .32],
+  wink: [3.4, .55],
+  dizzy: [MIN_HOLD, .45],
+  teary: [3.65, .5],
+  sleepy: [3.8, .86],
+  smug: [3.6, .16],
 };
-const SLOW_BEAT = [2.6, 2.28];
+const SLOW_BEAT = [3.5, .32];
 // A cat holds the slant for 3.74 seconds. The short squeeze retains the
 // angled eyebrows even when the underlying idle animation blinks.
-const CAT_SCOWL = [3.9, 3.74];
+const CAT_SCOWL = [3.74, .16];
 // Keep a one-step gap under the inner brow. Otherwise it merges into
 // the pupil at thumbnail size. Read from the ear towards the nose.
 const GLARE = [['##..', 'o##.', 'oop#'], ['##..', '.##.', 'op##']];
 const OPEN_EYES = new Set(['sparkle', 'love', 'teary', 'shy', 'surprised', 'smug', 'angry']);
 const BLINK_ACTIONS = new Set(['idle', 'sit', 'walk', 'run', 'happy']);
-
-function faceFrame(expr, anim, t, lid, beat) {
-  // Reuse the rig's own natural blink, but don't let a long sleep pose or
-  // a permanent squint override a manually selected preview.
-  if (beat !== CAT_SCOWL && OPEN_EYES.has(expr) && BLINK_ACTIONS.has(anim) && lid?.scale.y >= .74) return 'blink';
-  const [cycle, start, end = cycle] = beat;
-  const pos = t % cycle;
-  return Number(pos >= start && pos < end);
-}
-
-function nextStep(beat, t) {
-  const [cycle, start, end = cycle] = beat;
-  const pos = t % cycle;
-  return pos < start ? start - pos : pos < end ? end - pos : cycle + start - pos;
-}
 
 function plane(name, parent, width, height, map, lit = true) {
   const material = lit
@@ -538,7 +544,7 @@ function paintCheeks(parts, expr, anim) {
 // their own and never add a floating decoration or a separate timer.
 function updateCue({ cue, maps }, anim, t, dark) {
   const sleep = anim === 'sleep';
-  const curious = anim === 'tilt' || anim === 'sniff';
+  const curious = anim === 'tilt' || anim === 'sniff' || anim === 'listen';
   const step = Math.floor((t % 3.2) / .5);
   cue.visible = sleep ? step < 3 : (curious || anim === 'grab') && t < .85;
   if (!cue.visible) return;
@@ -589,7 +595,7 @@ function scowlPose(rig, style) {
   const ears = [-1, 1].map(side => {
     const joint = rig.getObjectByName(side < 0 ? 'EarR' : 'EarL');
     const turn = folded ? [-.46, side*.18, -side*.38]
-      : [-1.32, side*.44, -side*(style === 'tufted' ? .7 : .92)];
+      : [-.94, side*.25, -side*.52];
     const pose = new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn, 'YXZ'));
     return { joint, pose, previous:new THREE.Quaternion() };
   }).filter(e => e.joint);
@@ -629,44 +635,78 @@ export function createExpressionOverlay(model, { petKind, options } = {}) {
   let active = 'normal';
   let anim = 'none';
   let context;
-  let clock = 0;
-  let frame = -1;
+  let cueTime = 0;
+  let frame = 0;
+  let frameTime = 0;
+  let dirty = true;
+  let candidate;
+  let candidateTime = 0;
+  let hold = 0;
   let disposed = false;
   let dark = false;
   let reduced = false;
-  let lastAnim;
   const inverse = new THREE.Matrix4();
   const ray = new THREE.Vector3();
   const beat = () => cat && active === 'angry' ? CAT_SCOWL : BEATS[active] ?? SLOW_BEAT;
+  const frameDuration = () => frame === 'blink' ? BLINK_DURATION : beat()[frame];
+
+  function selectFace(next) {
+    active = next;
+    frame = 0;
+    frameTime = cueTime = 0;
+    dirty = true;
+    candidate = next;
+    candidateTime = hold = 0;
+  }
+
+  function updateAuto(dt, actionChanged) {
+    // Explicit action changes start their face and cue immediately, even
+    // for two actions sharing a face (e.g. tilt and grab).
+    if (actionChanged) selectFace(resolveAutoExpression(kind, anim));
+    const next = resolveAutoExpression(kind, anim, context);
+    if (next !== candidate) {
+      candidate = next;
+      candidateTime = 0;
+    }
+    candidateTime += dt;
+    hold = Math.max(0, hold - dt);
+    // Only the current interaction matters. Don't replay brief hovers or
+    // pressure changes that disappeared while the previous face was held.
+    if (next !== active && !hold && candidateTime >= INTERACTION_DWELL) {
+      selectFace(next);
+      hold = MIN_HOLD;
+    }
+  }
+
+  function nextFrame() {
+    const blinking = beat() !== CAT_SCOWL && OPEN_EYES.has(active)
+      && BLINK_ACTIONS.has(anim) && parts.lid?.scale.y >= .74;
+    if (frame === 'blink' && !blinking) return 0;
+    if (frame === 0 && frameTime >= MIN_HOLD && blinking) return 'blink';
+    return frameTime >= frameDuration() ? (frame === 0 ? 1 : 0) : frame;
+  }
 
   function syncPalette(next = model, colors = next?.userData) {
     if (disposed || !parts) return;
     const { right, left } = sampleHeadPalette(next, kind, colors);
     parts.eyes[0].palette = right;
     parts.eyes[1].palette = left;
-    frame = -1;
-    lastAnim = null;
+    dirty = true;
     draw();
   }
   function draw(camera) {
     if (!parts || disposed) return;
-    const next = mode === 'auto' ? resolveAutoExpression(kind, anim, context) : mode;
-    // Tilt and grab share a face but have different, short-lived cues.
-    if (next !== active || (mode === 'auto' && lastAnim != null && lastAnim !== anim)) {
-      clock = 0;
-      frame = -1;
-      active = next;
-    }
     group.visible = active !== 'normal';
     if (!group.visible) return;
-    const phase = faceFrame(active, anim, clock, reduced ? null : parts.lid, beat());
-    if (frame === -1 || lastAnim !== anim) paintCheeks(parts, active, anim);
-    lastAnim = anim;
-    if (frame !== phase) {
+    const phase = reduced ? 0 : nextFrame();
+    if (dirty) paintCheeks(parts, active, anim);
+    if (dirty || frame !== phase) {
       for (const eye of parts.eyes) paintEye(eye, active, phase, cat);
+      if (frame !== phase) frameTime = 0;
       frame = phase;
+      dirty = false;
     }
-    updateCue(parts, mode === 'auto' && !reduced ? anim : 'none', clock, dark);
+    updateCue(parts, mode === 'auto' && !reduced ? anim : 'none', cueTime, dark);
     parts.rig.updateWorldMatrix(true, false);
     group.matrix.copy(parts.rig.matrixWorld);
     group.matrixWorldNeedsUpdate = true;
@@ -700,9 +740,9 @@ export function createExpressionOverlay(model, { petKind, options } = {}) {
       return scowl && !disposed && active === 'angry' ? scowl(render) : render();
     },
     setMode(next) {
-      if (!disposed && VALID_MODES.has(next)) {
-        if (mode !== next) clock = 0;
+      if (!disposed && VALID_MODES.has(next) && mode !== next) {
         mode = next;
+        selectFace(mode === 'auto' ? resolveAutoExpression(kind, anim, context) : mode);
         draw();
       }
     },
@@ -711,18 +751,25 @@ export function createExpressionOverlay(model, { petKind, options } = {}) {
     setReducedMotion(value) {
       if (disposed || reduced === value) return;
       reduced = value;
-      clock = 0;
+      frameTime = cueTime = 0;
       draw();
     },
     update(dt, animation = 'none', event = {}, camera) {
       if (disposed) return;
+      const delta = Number.isFinite(dt) && dt > 0 ? dt : 0;
+      const actionChanged = anim !== (animation ?? 'none');
       anim = animation ?? 'none';
       context = event;
-      if (!reduced && Number.isFinite(dt) && dt > 0) clock += dt;
+      if (!reduced) {
+        frameTime += delta;
+        cueTime += delta;
+      }
+      if (mode === 'auto') updateAuto(delta, actionChanged);
+      else if (actionChanged) dirty = true;
       draw(camera);
     },
     isAnimated: () => !disposed && !reduced && !!parts && active !== 'normal',
-    nextFrameIn: () => nextStep(beat(), clock),
+    nextFrameIn: () => Math.max(0, frameDuration() - frameTime),
     getActiveExpression: () => active,
     dispose() {
       if (disposed) return;

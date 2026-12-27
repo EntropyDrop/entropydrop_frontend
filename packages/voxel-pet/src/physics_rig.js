@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createSeatedPose } from './seated.js';
-import { TONGUE_SEG_NAMES, createFloorProbe, evalTonguePose, poseFit, rollFold } from './pose_fit.js';
+import { createJumpHug, jumpHugDuration } from './hug.js';
+import { TONGUE_SEG_NAMES, createFloorProbe, earSwing, evalTonguePose, poseFit, rollFold } from './pose_fit.js';
 
 const EULER = new THREE.Euler(0, 0, 0, 'YXZ');
 const QUAT = new THREE.Quaternion();
@@ -131,6 +132,8 @@ export function createDogPhysicsRig(model) {
   const fit = poseFit(meta);
   const floorLift = createFloorProbe(model);
   const seatedPose = createSeatedPose(model);
+  const jumpHug = createJumpHug(model);
+  const hugDuration = jumpHugDuration(meta);
   const { tempo = 1, attention = .065, wag = 1 } = meta.character ?? {};
   const tailScale = fit.wag * wag;
 
@@ -261,6 +264,7 @@ export function createDogPhysicsRig(model) {
   let pantPhase = 0;
   let happyPhase = 0;
   let begPhase = 0;
+  let hugPhase = 0, hugBlend = 0;
   let bellyPhase = 0;
   let rollPhase = 0;
   let rollRunning = false;
@@ -351,6 +355,7 @@ export function createDogPhysicsRig(model) {
     }
 
     if (next === 'none') {
+      hugPhase = hugBlend = 0;
       gaitSpeed = 0;
       rollRunning = false;
       rollPhase = 0;
@@ -484,6 +489,7 @@ export function createDogPhysicsRig(model) {
     const effectiveAir = !effectiveGrab && kin.isAirborne;
     const effectiveShake = !effectiveGrab && !effectiveAir && targetState === 'shake';
     const effectiveBeg = !effectiveGrab && !effectiveAir && targetState === 'beg';
+    const effectiveHug = !effectiveGrab && !effectiveAir && targetState === 'hug';
     const effectiveBelly = !effectiveGrab && !effectiveAir && targetState === 'belly';
     const effectiveRoll = !effectiveGrab && !effectiveAir && targetState === 'roll';
     // Sitting hindquarters also engages naturally during handshake ('shake')!
@@ -626,7 +632,7 @@ export function createDogPhysicsRig(model) {
     const playdeadStiff = playdeadStiffTimer > 0 ? Math.sin(Math.PI * (1 - playdeadStiffTimer / 0.45)) : 0;
 
     // 2. Physical locomotion speed & acceleration
-    const immobilePose = effectiveGrab || effectiveAir || effectiveSit || effectiveBeg || effectiveSleep
+    const immobilePose = effectiveGrab || effectiveAir || effectiveSit || effectiveBeg || effectiveHug || effectiveSleep
       || effectiveEat || effectiveBelly || effectiveRoll || rollRunning
       || effectiveBow || effectiveShakeoff || effectiveTilt || effectiveBark || effectiveHowl
       || effectiveScratch || effectiveDig || effectiveSpin || effectiveGroundSniff
@@ -1436,8 +1442,10 @@ export function createDogPhysicsRig(model) {
       }
     }
 
-    applyJointPose(bones.earL, 0, 0, 0, earLRx, 0, earLRz);
-    applyJointPose(bones.earR, 0, 0, 0, earRRx, 0, earRRz);
+    const leftEar = earSwing(isFloppy, 1, earLRx, earLRz);
+    const rightEar = earSwing(isFloppy, -1, earRRx, earRRz);
+    applyJointPose(bones.earL, 0, 0, 0, leftEar.rx, 0, leftEar.rz);
+    applyJointPose(bones.earR, 0, 0, 0, rightEar.rx, 0, rightEar.rz);
     // Let the knee unfold through the roll's stationary lead-in. Multiplying
     // by rollEnv would fold a long shank twice as fast on exit.
     const crossed = THREE.MathUtils.smoothstep(rollU,.095,.26)
@@ -1565,6 +1573,12 @@ export function createDogPhysicsRig(model) {
     }
     const onHaunches = (wSit + .08*wShake + wHowl + wScratch)*(1-retract);
     seatedPose(onHaunches,wScratch*(1-retract),scratchPhase,wShake,shakeSide);
+    // Blend after the leg springs so neither paw lags the takeoff.
+    if (effectiveHug || hugBlend > 0) {
+      hugBlend = THREE.MathUtils.clamp(hugBlend + (effectiveHug ? dt : -dt)/.34,0,1);
+      hugPhase = hugBlend ? (hugPhase + dt/hugDuration) % 1 : 0;
+      jumpHug(hugPhase,THREE.MathUtils.smoothstep(hugBlend,0,1));
+    }
   }
 
   function update(dtRaw) {
@@ -1595,6 +1609,7 @@ export function createDogPhysicsRig(model) {
       pantPhase,
       happyPhase,
       begPhase,
+      hugPhase, hugBlend,
       bellyPhase,
       rollPhase,
       rollRunning,
@@ -1660,6 +1675,8 @@ export function createDogPhysicsRig(model) {
     pantPhase = snap.pantPhase ?? 0;
     happyPhase = snap.happyPhase ?? 0;
     begPhase = snap.begPhase ?? 0;
+    hugPhase = snap.hugPhase ?? 0;
+    hugBlend = snap.hugBlend ?? 0;
     bellyPhase = snap.bellyPhase ?? 0;
     rollPhase = snap.rollPhase ?? 0;
     rollRunning = Boolean(snap.rollRunning);
@@ -1748,6 +1765,7 @@ export function createDogPhysicsRig(model) {
   return {
     setState,
     getState: () => targetState,
+    get hugWeight() { return THREE.MathUtils.smoothstep(hugBlend,0,1); },
     getRollCycles: () => rollCyclesCompleted,
     setKinematics,
     setInteraction,

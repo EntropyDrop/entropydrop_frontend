@@ -193,12 +193,14 @@ export function PetInspector({
                                 {tab.groups.map(group => {
                                     const override = fieldOverrides[group.key]
                                     if (override?.hidden) return null
+                                    // Shared settings use one pet value but separate radio groups in each tab.
+                                    const fieldId = `${uid}-${tab.id}-${group.key}`
                                     const isColor = group.items[0]?.[0]?.startsWith('#') ?? false
                                     const currentValue = String(petRecord[group.key] ?? '')
                                     const legendText = override?.legend ?? speciesLocale.groups[group.key] ?? group.label
                                     const optionLabels = speciesLocale.options[group.key] ?? {}
                                     const hintText = override?.hint
-                                    const hintId = hintText ? `${uid}-hint-${group.key}` : undefined
+                                    const hintId = hintText ? `${fieldId}-hint` : undefined
                                     const matchedSwatch = group.items.some(([val]) => val === currentValue)
                                     const isCustomHex = isColor && HEX_COLOR.test(currentValue)
                                     const customPickerSelected = isCustomHex && !matchedSwatch
@@ -213,7 +215,7 @@ export function PetInspector({
                                             {isColor ? (
                                                 <div className="pet-swatch-row">
                                                     {group.items.map(([value, fallbackLabel], idx) => {
-                                                        const inputId = `${uid}-${group.key}-${idx}`
+                                                        const inputId = `${fieldId}-${idx}`
                                                         const itemLabel = optionLabels[value] ?? fallbackLabel
                                                         const checked = currentValue === value
                                                         const swatchStyle = {
@@ -227,31 +229,37 @@ export function PetInspector({
                                                                 <input
                                                                     id={inputId}
                                                                     type="radio"
-                                                                    name={`${uid}-${group.key}`}
+                                                                    name={fieldId}
                                                                     value={value}
                                                                     checked={checked}
                                                                     aria-describedby={hintId}
                                                                     onChange={() => onSelectOption(group.key, value)}
                                                                     className="pet-choice-input pet-sr-only"
                                                                 />
-                                                                <label
-                                                                    htmlFor={inputId}
-                                                                    title={itemLabel}
-                                                                    style={swatchStyle}
-                                                                    className="pet-swatch-label"
-                                                                >
-                                                                    <span className="pet-swatch-chip" aria-hidden="true" />
-                                                                    <span className="pet-sr-only">{itemLabel}</span>
-                                                                    <span className="pet-swatch-check" aria-hidden="true">
-                                                                        <Icon icon="pixelarticons:check" className="text-[11px]" />
-                                                                    </span>
-                                                                </label>
+                                                                {value === 'auto' ? (
+                                                                    <label htmlFor={inputId} className="pet-choice-label pet-swatch-auto">
+                                                                        {itemLabel}
+                                                                    </label>
+                                                                ) : (
+                                                                    <label
+                                                                        htmlFor={inputId}
+                                                                        title={itemLabel}
+                                                                        style={swatchStyle}
+                                                                        className="pet-swatch-label"
+                                                                    >
+                                                                        <span className="pet-swatch-chip" aria-hidden="true" />
+                                                                        <span className="pet-sr-only">{itemLabel}</span>
+                                                                        <span className="pet-swatch-check" aria-hidden="true">
+                                                                            <Icon icon="pixelarticons:check" className="text-[11px]" />
+                                                                        </span>
+                                                                    </label>
+                                                                )}
                                                             </div>
                                                         )
                                                     })}
 
                                                     <label
-                                                        htmlFor={`${uid}-${group.key}-custom`}
+                                                        htmlFor={`${fieldId}-custom`}
                                                         title={customColorLabel}
                                                         style={isCustomHex ? ({ '--pet-swatch': currentValue } as CSSProperties) : undefined}
                                                         className={`pet-color-picker ${customPickerSelected ? 'is-custom-selected' : ''}`.trim()}
@@ -259,7 +267,7 @@ export function PetInspector({
                                                         <span className="pet-swatch-chip" aria-hidden="true" />
                                                         <span className="pet-sr-only">{customColorLabel}</span>
                                                         <PetColorInput
-                                                            id={`${uid}-${group.key}-custom`}
+                                                            id={`${fieldId}-custom`}
                                                             value={isCustomHex ? currentValue : '#888888'}
                                                             onPreview={color => onPreviewEdit(group.key, color)}
                                                             onCommit={onCommitEdit}
@@ -272,7 +280,7 @@ export function PetInspector({
                                                     data-count={group.items.length}
                                                 >
                                                     {group.items.map(([value, fallbackLabel, symbol], idx) => {
-                                                        const inputId = `${uid}-${group.key}-${idx}`
+                                                        const inputId = `${fieldId}-${idx}`
                                                         const itemLabel = optionLabels[value] ?? fallbackLabel
                                                         const checked = currentValue === value
                                                         return (
@@ -280,7 +288,7 @@ export function PetInspector({
                                                                 <input
                                                                     id={inputId}
                                                                     type="radio"
-                                                                    name={`${uid}-${group.key}`}
+                                                                    name={fieldId}
                                                                     value={value}
                                                                     checked={checked}
                                                                     aria-describedby={hintId}

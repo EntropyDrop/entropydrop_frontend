@@ -1,7 +1,7 @@
 const categories = [
   ['移动与玩耍', ['walk','run','spin','stalk','bat','happy','roll','dig','sniff']],
   ['日常', ['idle','sit','loaf','sleep','eat','pant','groom','stretch','yawn','scratch','shakeoff','sneeze']],
-  ['互动', ['shake','beg','knead','listen','tilt','bow','belly','grab']],
+  ['互动', ['shake','beg','hug','knead','listen','tilt','bow','belly','grab']],
   ['表情', ['bark','howl','guilty','playdead']],
   ['停止', ['none']],
 ];

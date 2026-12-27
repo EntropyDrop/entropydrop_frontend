@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { bakeSeatedPose } from './seated.js';
-import { TONGUE_SEG_NAMES, createFloorProbe, evalTonguePose, poseFit, rollFold } from './pose_fit.js';
+import { jumpHugDuration, jumpHugPose } from './hug.js';
+import { TONGUE_SEG_NAMES, createFloorProbe, earSwing, evalTonguePose, poseFit, rollFold } from './pose_fit.js';
 
 export const ANIMATION_OPTIONS = [
   ['idle', '待机', 'anim-idle'],
@@ -11,6 +12,7 @@ export const ANIMATION_OPTIONS = [
   ['pant', '哈气', 'anim-pant'],
   ['eat', '进食', 'anim-eat'],
   ['beg', '求抱', 'anim-beg'],
+  ['hug', '跳跃求抱', 'anim-hug'],
   ['shake', '握手', 'anim-shake'],
   ['belly', '露肚皮', 'anim-belly'],
   ['roll', '打滚', 'anim-roll'],
@@ -170,7 +172,7 @@ function bakeGround(model, clips) {
     const times = [];
     const values = [];
     // Sample between authored keys to catch the arcs of the ears and paws.
-    const fast = [clips.roll, clips.shakeoff, clips.beg, clips.happy, clips.dig].includes(clip);
+    const fast = [clips.roll, clips.shakeoff, clips.beg, clips.hug, clips.happy, clips.dig].includes(clip);
     const steps = (track.times.length - 1) * (fast ? 4 : 2);
     if (clip === clips.roll || clip === clips.belly || clip === clips.playdead) {
       // Bake the tuck first so ground sampling sees the interpolated neck
@@ -264,6 +266,7 @@ export function buildDogAnimations(model, only = null) {
   const eyelidR = findBone(model, 'EyelidR');
   const earL = findBone(model, 'EarL');
   const earR = findBone(model, 'EarR');
+  const earSides = [[earL,1],[earR,-1]];
   const tailRig = findBone(model, 'TailRig');
   const legFL = findBone(model, 'LegFL');
   const legFR = findBone(model, 'LegFR');
@@ -553,6 +556,17 @@ export function buildDogAnimations(model, only = null) {
     sampleBone(tracks, legBL, dur, steps, () => ({ rx: begHindRx, rz: 0.14 }));
     sampleBone(tracks, legBR, dur, steps, () => ({ rx: begHindRx, rz: -0.14 }));
     clips.beg = new THREE.AnimationClip('BegHug', dur, tracks);
+  }
+
+  if (!only || only === 'hug') {
+    const tracks = [];
+    const duration = jumpHugDuration(meta);
+    const steps = 100;
+    const poses = Array.from({length:steps},(_,i)=>jumpHugPose(meta,i/steps));
+    for (const name of Object.keys(poses[0])) {
+      sampleBone(tracks,findBone(model,name),duration,steps,u=>poses[Math.round(u*steps)][name]);
+    }
+    clips.hug = new THREE.AnimationClip('JumpHug', duration, tracks);
   }
 
   // 7. BellyUp (lying comfortably on back with exposed tummy & playful wiggling paws)
@@ -881,22 +895,13 @@ export function buildDogAnimations(model, only = null) {
         return eyelidScaleSample(Math.max(0.84 * brace, pulse(u, 0.95, 0.04)));
       });
     }
-    sampleBone(tracks, earL, dur, steps, (u) => {
-      const { env, phase } = shakeState(u);
-      const fling = Math.sin(phase - 1.45) * (isFloppy ? 0.66 : 0.36) * env;
-      return {
-        rx: -earFwdSign * 0.14 * env,
-        rz: earSign * 0.24 * env + fling,
-      };
-    });
-    sampleBone(tracks, earR, dur, steps, (u) => {
-      const { env, phase } = shakeState(u);
-      const fling = Math.sin(phase - 1.45) * (isFloppy ? 0.66 : 0.36) * env;
-      return {
-        rx: -earFwdSign * 0.14 * env,
-        rz: -earSign * 0.24 * env + fling,
-      };
-    });
+    for (const [ear,side] of earSides) {
+      sampleBone(tracks, ear, dur, steps, (u) => {
+        const { env, phase } = shakeState(u);
+        const fling = Math.sin(phase - 1.45) * (isFloppy ? 0.66 : 0.36) * env;
+        return earSwing(isFloppy, side, -earFwdSign * .14 * env, side * earSign * .24 * env + fling);
+      });
+    }
     sampleBone(tracks, tailRig, dur, steps, (u) => {
       const { env, phase } = shakeState(u);
       const whip = Math.sin(phase - 2.1);
@@ -946,25 +951,16 @@ export function buildDogAnimations(model, only = null) {
         Math.max(pulse(u, 0.28, 0.042), pulse(u, 0.72, 0.042)),
       ));
     }
-    sampleBone(tracks, earL, dur, steps, (u) => {
-      const tilt = evalTiltCurve(u);
-      // When tilted right (tilt > 0), left ear is higher & perks up sharply; when tilted left, relaxes slightly outward.
-      const perk = Math.max(0, tilt);
-      const relax = Math.max(0, -tilt);
-      return {
-        rx: earFwdSign * (perk * 0.16 - relax * 0.08),
-        rz: earSign * (-perk * (isFloppy ? 0.16 : 0.22) + relax * (isFloppy ? 0.28 : 0.26)),
-      };
-    });
-    sampleBone(tracks, earR, dur, steps, (u) => {
-      const tilt = evalTiltCurve(u);
-      const perk = Math.max(0, -tilt);
-      const relax = Math.max(0, tilt);
-      return {
-        rx: earFwdSign * (perk * 0.16 - relax * 0.08),
-        rz: -earSign * (-perk * (isFloppy ? 0.16 : 0.22) + relax * (isFloppy ? 0.28 : 0.26)),
-      };
-    });
+    for (const [ear,side] of earSides) {
+      sampleBone(tracks, ear, dur, steps, (u) => {
+        const tilt = side * evalTiltCurve(u);
+        const perk = Math.max(0, tilt);
+        const relax = Math.max(0, -tilt);
+        const rx = earFwdSign * (perk * .16 - relax * .08);
+        const rz = side * earSign * (-perk * (isFloppy ? .16 : .22) + relax * (isFloppy ? .28 : .26));
+        return earSwing(isFloppy, side, rx, rz);
+      });
+    }
     sampleBone(tracks, tailRig, dur, steps, (u) => ({
       rx: 0.14,
       ry: Math.sin(u * Math.PI * 6) * 0.22 * tailScale,
@@ -1327,14 +1323,10 @@ export function buildDogAnimations(model, only = null) {
       sampleBone(tracks, lid, dur, steps, () => ({ sx: 1, sy: 1, sz: 1 }));
     }
     // Floor-side EarL folds neatly up/back away from floor; top EarR drapes softly downward with gravity.
-    sampleBone(tracks, earL, dur, steps, () => ({
-      rx: isFloppy ? 0.52 : -0.78,
-      rz: isFloppy ? -0.36 : 0.36,
-    }));
-    sampleBone(tracks, earR, dur, steps, () => ({
-      rx: isFloppy ? 0.12 : -0.18,
-      rz: isFloppy ? 0.22 : -0.28,
-    }));
+    sampleBone(tracks, earL, dur, steps, () => earSwing(isFloppy, 1,
+      isFloppy ? .52 : -.78, isFloppy ? -.36 : .36));
+    sampleBone(tracks, earR, dur, steps, () => earSwing(isFloppy, -1,
+      isFloppy ? .12 : -.18, isFloppy ? .22 : -.28));
     sampleBone(tracks, tailRig, dur, steps, () => ({
       rx: fit.playdeadTail,
       ry: 0.14 * tailScale,
@@ -1402,20 +1394,13 @@ export function buildDogAnimations(model, only = null) {
         return eyelidScaleSample(Math.max(0.88 * inhale, snap, pulse(u, 0.90, 0.04)));
       });
     }
-    sampleBone(tracks, earL, dur, steps, (u) => {
-      const { inhale, snap, recover } = evalSneezeCurves(u);
-      return {
-        rx: -earFwdSign * 0.24 * inhale + earFwdSign * 0.48 * snap,
-        rz: earSign * (0.28 * snap) + recover * 0.18,
-      };
-    });
-    sampleBone(tracks, earR, dur, steps, (u) => {
-      const { inhale, snap, recover } = evalSneezeCurves(u);
-      return {
-        rx: -earFwdSign * 0.24 * inhale + earFwdSign * 0.48 * snap,
-        rz: -earSign * (0.28 * snap) + recover * 0.18,
-      };
-    });
+    for (const [ear,side] of earSides) {
+      sampleBone(tracks, ear, dur, steps, (u) => {
+        const { inhale, snap, recover } = evalSneezeCurves(u);
+        const rx = earFwdSign * (-.24 * inhale + .48 * snap);
+        return earSwing(isFloppy, side, rx, side * earSign * .28 * snap + recover * .18);
+      });
+    }
     sampleBone(tracks, tailRig, dur, steps, (u) => {
       const { inhale, snap } = evalSneezeCurves(u);
       return {

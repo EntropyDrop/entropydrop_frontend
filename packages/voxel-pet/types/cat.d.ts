@@ -24,6 +24,8 @@ export type CatPresetId =
   | 'white-odd';
 
 export type CatEarStyle = 'pointed' | 'big-pointed' | 'tufted' | 'folded' | 'curled';
+export type CatHeadWidth = 'narrow' | 'standard' | 'wide';
+export type CatCheeks = 'auto' | 'slim' | 'round' | 'full';
 export type CatBodyStyle = 'sleek' | 'oriental' | 'fluffy' | 'chubby' | 'munchkin';
 export type CatTailStyle = 'high' | 'fluffy' | 'curved' | 'bob' | 'curled-up';
 export type CatMuzzleStyle = 'flat' | 'regular' | 'wedge';
@@ -33,6 +35,8 @@ export type CatAccessory = 'none' | 'bell' | 'bowtie' | 'bandana';
 
 export interface CatConfig {
   preset: CatPresetId;
+  head: CatHeadWidth;
+  cheeks: CatCheeks;
   ears: CatEarStyle;
   body: CatBodyStyle;
   tail: CatTailStyle;
@@ -41,18 +45,19 @@ export interface CatConfig {
   accent: HexColor;
   pattern: CatPattern;
   eyes: CatEyeColor;
+  nose: HexColor | 'auto';
   accessory: CatAccessory;
   accessoryColor: HexColor;
   legScale: number;
   bodyScale: number;
 }
 
-export interface CatPresetMeta extends Omit<CatConfig, 'preset' | 'bodyScale'> {
+export interface CatPresetMeta extends Omit<CatConfig, 'preset' | 'bodyScale' | 'head' | 'cheeks' | 'nose'> {
   readonly name: string;
 }
 
-export type CatShapeOptionKey = 'ears' | 'body' | 'tail' | 'muzzle';
-export type CatCoatOptionKey = 'coat' | 'accent' | 'pattern' | 'eyes' | 'accessory' | 'accessoryColor';
+export type CatShapeOptionKey = 'head' | 'cheeks' | 'muzzle' | 'ears' | 'body' | 'tail';
+export type CatCoatOptionKey = 'coat' | 'accent' | 'pattern' | 'eyes' | 'nose' | 'accessory' | 'accessoryColor';
 
 export const PRESETS: Readonly<Record<CatPresetId, CatPresetMeta>>;
 export const SHAPE_OPTIONS: readonly OptionGroup<CatShapeOptionKey>[];

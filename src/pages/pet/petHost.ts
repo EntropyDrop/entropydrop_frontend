@@ -2,7 +2,7 @@ import type { DogConfig } from '@entropydrop/voxel-pet/dog'
 import type { CatConfig } from '@entropydrop/voxel-pet/cat'
 import type { PetSpecies } from '../../utils/petRoute'
 
-// The site uses browser storage and downloads. Embedded clients own both.
+// Embedded clients manage local saves and file exports through their host.
 export interface PetHost {
     initial: { species: PetSpecies, dog: DogConfig, cat: CatConfig }
     save(species: PetSpecies, pet: DogConfig | CatConfig): Promise<void>

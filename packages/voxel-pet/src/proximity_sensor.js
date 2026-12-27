@@ -37,7 +37,7 @@ export function createDogProximitySensor() {
     dwellTime = 0;
   }
 
-  function update({ model, camera, ndcX, ndcY, inside, enabled, dt, onTrigger, onRelease, onRubHeart }) {
+  function update({ model, camera, ndcX, ndcY, inside, enabled, managed, dt, onTrigger, onRelease, onRubHeart }) {
     if (!model || !camera || dt <= 0) return { activeAction, activeSide, rub: 0, sniff: false, nuzzle: false };
 
     if (cooldown > 0) cooldown = Math.max(0, cooldown - dt);
@@ -108,6 +108,9 @@ export function createDogProximitySensor() {
     const dBodyKeepAlive = cursor ? Math.min(dist2D(cursor, dogBodyCenter), dBellyTrigger) : Infinity;
     const dNose = cursor ? dist2D(cursor, nosePt) : Infinity;
     const dCrown = cursor ? dist2D(cursor, crownPt) : Infinity;
+
+    // A workshop can take over after a legacy gesture has already started.
+    if (managed && activeAction) clearActive();
 
     // 1. Maintain or finish currently active triggered action
     if (activeAction) {
@@ -203,7 +206,7 @@ export function createDogProximitySensor() {
     }
 
     // 3. Evaluate dwell for full-body interactive triggers ('shake' vs 'beg' vs 'belly' / 'roll')
-    if (cooldown <= 0 && cursor && !parkedAfterFinish) {
+    if (!managed && cooldown <= 0 && cursor && !parkedAfterFinish) {
       const candidates = [
         { zone: 'pawL', score: dPawL / 3.25 },
         { zone: 'pawR', score: dPawR / 3.25 },

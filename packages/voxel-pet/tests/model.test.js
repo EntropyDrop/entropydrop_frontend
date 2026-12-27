@@ -6,7 +6,7 @@ import { CM_PER_UNIT, buildDog, disposeDog } from '../src/model.js';
 import { ANIMATION_OPTIONS, buildDogAnimations } from '../src/animations.js';
 import { icon } from '../src/icons.js';
 import { createDogPhysicsRig } from '../src/physics_rig.js';
-import { createContactGroup, frameDog } from '../src/viewport.js';
+import { createContactGroup, createPlayer, frameDog } from '../src/viewport.js';
 import { fitDogInView } from '../src/framing.js';
 
 // Record canvas fill calls to test the real atlas painter in Node, without a GPU.
@@ -158,10 +158,10 @@ test('every pattern has distinct markings, independent irises, and only three-co
   assert.equal(signatures.size, options('pattern').length);
 });
 
-test('every breed supports all 25 clips, toolbar options/icons, live pose changes, and a clean return to rest', () => {
-  assert.equal(ANIMATION_OPTIONS.length, 26);
+test('every breed supports all 26 clips, toolbar options/icons, live pose changes, and a clean return to rest', () => {
+  assert.equal(ANIMATION_OPTIONS.length, 27);
   const toolbarStates = ANIMATION_OPTIONS.map(([id]) => id);
-  assert.equal(new Set(toolbarStates).size, 26);
+  assert.equal(new Set(toolbarStates).size, 27);
   for (const [id, label, symbol] of ANIMATION_OPTIONS) {
     assert.ok(label.length > 0, id);
     const svg = icon(symbol);
@@ -175,7 +175,7 @@ test('every breed supports all 25 clips, toolbar options/icons, live pose change
       ['Torso', 'Rear torso', 'Shoulders', 'Neck ruff', 'Ruff mantle'].includes(part.name));
     const backHeight = () => Math.min(...back.map((mesh) => bounds(mesh).min.y)) / m.scale.y;
     const clips = buildDogAnimations(m);
-    assert.equal(Object.keys(clips).length, 25);
+    assert.equal(Object.keys(clips).length, 26);
     assert.deepEqual(Object.keys(clips).sort(), expectedAnimated);
     const mixer = new THREE.AnimationMixer(m);
     const rig = createDogPhysicsRig(m);
@@ -354,6 +354,40 @@ test('ears and tails fit thumbnails and tall poses at default zoom, including na
       }
       rig.setState('none');
     }
+  });
+});
+
+test('jump hugs keep a fixed view through takeoff and landing, including a midair rebuild', () => {
+  for (const id of ['corgi','sighthound','samoyed']) withDog(presetDog(id), m => {
+    const camera = new THREE.OrthographicCamera(-1,1,1,-1,.1,60);
+    const box = bounds(m);
+    const center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
+    const player = createPlayer(m,'hug');
+    const dt = buildDogAnimations(m,'hug').hug.duration/100;
+    const view = new THREE.Matrix4(), projection = new THREE.Matrix4(), part = new THREE.Box3();
+    let fixed;
+    for (let i=1;i<=90;i++) {
+      player.update(dt,{enabled:false});
+      if (i<25) continue;
+      frameDog(camera,m,center,size,1,-.59,.277,1,false,false,player.framing);
+      view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      fixed ??= view.clone();
+      assert.ok(fixed.equals(view), id+' camera followed the jump');
+      m.traverse(node => {
+        if (!node.isMesh) return;
+        projection.multiplyMatrices(view,node.matrixWorld);
+        part.copy(node.geometry.boundingBox).applyMatrix4(projection);
+        assert.ok(Math.max(part.max.x,part.max.y,-part.min.x,-part.min.y)<.95,id+' '+node.name);
+      });
+      if (i === 47) withDog(presetDog(id),other => {
+        const restored = createPlayer(other,'hug',player.snapshot());
+        assert.equal(restored.framing.weight,1);
+        close(bounds(other).min.y,bounds(m).min.y);
+      });
+    }
+    player.play('idle');
+    for (let i=0;i<30;i++) player.update(1/60,{enabled:false});
+    assert.equal(player.framing,null);
   });
 });
 

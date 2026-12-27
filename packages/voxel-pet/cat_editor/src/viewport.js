@@ -10,6 +10,7 @@ export function createPlayer(model,initial,previous) {
   return {
     play:player.play,
     update:player.update,
+    get reactionDuration() { return player.reactionDuration; },
     get framing() { return player.framing; },
     snapshot:() => ({ time:player.time }),
     dispose:player.dispose,

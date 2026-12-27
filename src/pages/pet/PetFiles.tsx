@@ -4,11 +4,11 @@ import { Icon } from '@iconify/react'
 import type { PetLocale } from './petLocaleHelpers'
 import type { PetSpecies } from '../../utils/petRoute'
 import type { PetConfigUnion } from './PetViewportStage'
-import { downloadPetProject, MAX_PROJECT_BYTES, parsePetProject, type PetProject } from './petProject'
+import { MAX_PROJECT_BYTES, parsePetProject, type PetProject } from './petProject'
 
 interface PetFilesProps {
     fixedSpecies?: PetSpecies
-    host?: PetHost
+    host: PetHost
     species: PetSpecies
     pet: PetConfigUnion
     labels: PetLocale['files']
@@ -30,23 +30,19 @@ export function PetFiles({ host, species, pet, labels, onOpen, announce, fixedSp
         try {
             const project = file.size <= MAX_PROJECT_BYTES ? parsePetProject(await file.text()) : null
             if (request !== revision.current) return
-            if (!project || (fixedSpecies && project.species !== fixedSpecies)) return announce(labels.invalid)
+            if (!project || (fixedSpecies && project.species !== fixedSpecies)) return announce(labels.invalidFile)
             onOpen(project)
             announce(labels.opened)
         } catch {
-            if (request === revision.current) announce(labels.invalid)
+            if (request === revision.current) announce(labels.invalidFile)
         }
     }
 
     async function saveFile() {
         try {
-            if (host) {
-                const name = `${species === 'cat' ? 'voxelcat' : 'voxelpup'}-${pet.preset}.json`
-                const data = new TextEncoder().encode(JSON.stringify(pet, null, 2))
-                return announce(await host.exportFile(name, data.buffer))
-            }
-            downloadPetProject(species, pet)
-            announce(labels.saved)
+            const name = `${species === 'cat' ? 'voxelcat' : 'voxelpup'}-${pet.preset}.json`
+            const data = new TextEncoder().encode(JSON.stringify(pet, null, 2))
+            announce(await host.exportFile(name, data.buffer))
         } catch {
             announce(labels.saveFailed)
         }

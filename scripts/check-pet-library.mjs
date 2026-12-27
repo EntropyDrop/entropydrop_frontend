@@ -89,13 +89,11 @@ try {
     await page.goto(origin + '/pet')
     await page.getByText('No public pets yet').waitFor()
     await account(mint)
+    const draft = { ...presetDog('shiba'), marks: { paint1: '#7b78e4' }, markingMap: { face: ['..1...', '......', '......', '......', '......'] } }
+    await page.evaluate(pet => localStorage.setItem('voxelPet.dog.v1', JSON.stringify(pet)), draft)
     await page.getByRole('link', { name: 'Create a dog', exact: true }).click()
     await page.locator('.pet-stage-canvas').waitFor()
-    const draft = { ...presetDog('shiba'), marks: { paint1: '#7b78e4' }, markingMap: { face: ['..1...', '......', '......', '......', '......'] } }
-    await page.locator('.pet-files input').setInputFiles({
-        name: 'local.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(draft)),
-    })
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('voxelPet.dog.v1'))?.preset === 'shiba')
+    assert.equal(await page.locator('.pet-files, .pet-header .pet-primary, input[id$="-legacy-scale"]').count(), 0)
     await button('Save to my pets').click()
     await dialog.getByText(/Anyone can see your pet’s name/).waitFor()
     await dialog.locator('input').fill('Hazel')
@@ -137,17 +135,16 @@ try {
     await button('Toffee', list).waitFor()
     await list.getByRole('link', { name: 'Edit' }).click()
     await page.locator('.vp-editing').waitFor()
-    await page.locator('.pet-files input').setInputFiles({
-        name: 'new.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(presetDog('husky'))),
-    })
-    await page.getByText('Design loaded. You can undo this change.', { exact: true }).waitFor()
+    assert.equal(await page.locator('.pet-files, .pet-header .pet-primary, input[id$="-legacy-scale"]').count(), 0)
+    await page.locator('input[name$="-ears"][value="folded"] + label').click()
+    const edited = { ...draft, ears: 'folded' }
     await button('Save changes').click()
     await dialog.getByText(/A copy is also public/).waitFor()
     await button('Save changes', dialog).click()
     await button('Toffee', list).waitFor()
-    assert.equal((await apiCall(mint, '/' + saved.id, 'GET')).config.preset, 'husky')
-    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('voxelPet.dog.v1')).preset), 'shiba')
-    assert.equal((await apiCall(maple, '/' + saved.id, 'GET')).config.preset, 'husky')
+    assert.deepEqual((await apiCall(mint, '/' + saved.id, 'GET')).config, edited)
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('voxelPet.dog.v1'))), draft)
+    assert.deepEqual((await apiCall(maple, '/' + saved.id, 'GET')).config, edited)
     await list.getByRole('link', { name: 'Edit' }).click()
     await page.locator('.vp-editing').waitFor()
     await button('Save changes').click()

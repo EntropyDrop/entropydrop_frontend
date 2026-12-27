@@ -30,19 +30,3 @@ export function parsePetProject(text: string): PetProject | null {
         return null
     }
 }
-
-export function downloadPetProject(species: PetProject['species'], pet: DogConfig | CatConfig) {
-    // Keep the raw config format accepted by both standalone editors and photo_lab.
-    const blob = new Blob([JSON.stringify(pet, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    try {
-        link.href = url
-        link.download = `${species === 'dog' ? 'voxelpup' : 'voxelcat'}-${pet.preset}.json`
-        document.body.append(link)
-        link.click()
-    } finally {
-        link.remove()
-        window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
-    }
-}

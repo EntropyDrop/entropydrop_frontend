@@ -126,7 +126,7 @@
 .pet-workshop .pet-stage {
   position: relative;
   inline-size: 100%;
-  block-size: clamp(17rem, min(100dvh - 20rem, 76cqi), 38rem);
+  block-size: clamp(17rem, min(100dvh - 23.5rem, 76cqi), 38rem);
   isolation: isolate;
   overflow: hidden;
   background: radial-gradient(ellipse at 52% 56%, #e7eeea 0%, #d1e3de 56%, #bdd4cf 110%);
@@ -233,14 +233,6 @@
   background: rgb(60 133 39 / 34%);
   border-color: #84c96b;
   color: #d7ffca;
-}
-
-.pet-workshop .pet-toolbar-sep {
-  display: inline-block;
-  align-self: center;
-  block-size: 1.15rem;
-  border-inline-start: 1px solid rgb(255 255 255 / 18%);
-  margin-inline: 0.15rem;
 }
 
 /* Native dark selects inside toolbars */
@@ -420,6 +412,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
+}
+
+.pet-workshop .pet-swatch-auto {
+  min-block-size: 2.05rem;
+  padding-inline: 0.65rem;
 }
 
 .pet-workshop .pet-swatch-label,
@@ -820,88 +817,137 @@
   display: block;
 }
 
-/* Touch / mobile adaptations */
-.pet-workshop .pet-motion-row {
-  display: grid;
-  grid-template-columns: minmax(11rem, auto) 1fr;
-  gap: 0.5rem;
-  align-items: center;
-  padding: 0.45rem 0.75rem;
-}
-
-.pet-workshop .pet-motion-row [role="toolbar"] {
-  justify-self: end;
-}
-
-.pet-workshop .pet-motion-row .pet-select {
-  min-inline-size: 0;
-  inline-size: 8.5rem;
-  max-inline-size: 100%;
-}
-
+/* The two toolbars scroll independently. Only the localized caption stays fixed. */
 .pet-workshop .pet-preview-controls {
   container: preview / inline-size;
+  min-inline-size: 0;
 }
 
-@container preview (inline-size < 46rem) {
-  .pet-workshop .pet-motion-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
+.pet-workshop .pet-action-rows {
+  display: grid;
+  grid-template-columns: minmax(3.75rem, max-content) minmax(0, 1fr);
+  background: var(--pet-surface);
+}
 
-  .pet-workshop .pet-motion-row .pet-tool-btn {
-    padding-inline: 0.45rem;
-  }
+.pet-workshop .pet-motion-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: subgrid;
+  gap: 0.65rem;
+  align-items: center;
+  border-block-start: 1px solid var(--pet-border);
+  padding: 0.4rem 0.65rem;
+}
 
-  .pet-workshop .pet-motion-row .pet-tool-btn > span:not(.pet-svg-icon) {
-    position: absolute;
-    clip-path: inset(50%);
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: clip;
+.pet-workshop .pet-motion-caption {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  color: rgb(255 255 255 / 78%);
+  font-size: 0.75rem;
+}
+
+.pet-workshop .pet-scroll-buttons {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.pet-workshop .pet-scroll-buttons button {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--pet-border);
+  color: #e0e5e2;
+  background: rgb(255 255 255 / 4%);
+  font-size: 1rem;
+  inline-size: 1.75rem;
+  block-size: 1.55rem;
+  cursor: pointer;
+}
+
+.pet-workshop .pet-scroll-buttons button:is(:hover, :focus-visible):enabled {
+  border-color: var(--pet-accent);
+  color: var(--pet-accent-bright);
+}
+
+.pet-workshop .pet-motion-strip {
+  position: relative;
+  display: flex;
+  gap: 0.3rem;
+  min-inline-size: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  padding-block: 0.125rem 0.35rem;
+  scrollbar-color: #6a9260 #242825;
+  scrollbar-width: thin;
+}
+
+/* Give mouse users a draggable track even with overlay scrollbars. */
+@supports selector(::-webkit-scrollbar) {
+  .pet-workshop .pet-motion-strip {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
   }
+  .pet-workshop .pet-motion-strip::-webkit-scrollbar {
+    height: 0.42rem;
+  }
+  .pet-workshop .pet-motion-strip::-webkit-scrollbar-track {
+    background: #242825;
+  }
+  .pet-workshop .pet-motion-strip::-webkit-scrollbar-thumb {
+    background: #6a9260;
+  }
+  .pet-workshop .pet-motion-strip::-webkit-scrollbar-thumb:hover {
+    background: var(--pet-accent-bright);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pet-workshop .pet-motion-strip {
+    scroll-behavior: smooth;
+  }
+}
+
+.pet-workshop .pet-motion-strip .pet-tool-btn {
+  flex: none;
+  flex-direction: column;
+  min-inline-size: 3.6rem;
+  min-block-size: 3.15rem;
+  padding-inline: 0.55rem;
+  gap: 0.25rem;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  scroll-snap-align: start;
+}
+
+.pet-workshop .pet-motion-strip .pet-tool-btn:focus-visible {
+  outline: 2px solid var(--pet-accent-bright);
+  outline-offset: -3px;
+}
+
+.pet-workshop .pet-motion-strip .pet-svg-icon {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
 }
 
 @container preview (inline-size < 32rem) {
   .pet-workshop .pet-motion-row {
-    padding: 0.4rem 0.55rem;
+    padding: 0.35rem 0.45rem;
     gap: 0.4rem;
   }
 
-  .pet-workshop .pet-motion-row > :first-child {
-    flex-direction: column;
-    align-items: start;
-    gap: 0.15rem;
+  .pet-workshop .pet-motion-caption {
+    font-size: 0.6875rem;
   }
 
-  .pet-workshop .pet-motion-row :is([role="group"], [role="toolbar"]) {
-    gap: 0.25rem;
-  }
-  .pet-workshop .pet-motion-row .pet-toolbar-sep {
-    display: none;
-  }
-
-  .pet-workshop .pet-motion-row .pet-tool-btn {
-    min-inline-size: clamp(2.1rem, 10.4cqi, 2.75rem);
-    padding-inline: 0.25rem;
+  .pet-workshop .pet-motion-strip .pet-tool-btn {
+    padding-inline: 0.35rem;
+    min-inline-size: 3.2rem;
   }
 }
 
-@container preview (inline-size < 17.5rem) {
-  .pet-workshop .pet-motion-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .pet-workshop .pet-motion-row > :first-child {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .pet-workshop .pet-motion-row [role="toolbar"] {
-    justify-self: start;
-  }
-}
-
+/* Touch / mobile adaptations */
 @container workshop (inline-size < 56rem) {
   .pet-workshop .pet-header {
     gap: 0.5rem;
@@ -1105,10 +1151,6 @@
   .pet-workshop .pet-choice-label,
   .pet-workshop .pet-select {
     border: 1px solid ButtonText;
-  }
-
-  .pet-workshop .pet-toolbar-sep {
-    border-inline-start-color: ButtonText;
   }
 
   .pet-workshop .pet-tab[aria-selected="true"]::after {

@@ -43,6 +43,59 @@ const pose = root => {
   return entries;
 };
 
+test('cat skull, cheek volume and muzzle change independently while nose edits only repaint', () => {
+  for (const [head, scale] of [['narrow', .9], ['standard', 1], ['wide', 1.1]]) {
+    for (const [cheeks, width] of [['slim', 0], ['round', .25], ['full', .38], ['auto', .32]]) {
+      const design = { ...presetCat('scottish'), head, cheeks, bodyScale: 145, accessory: 'bell' };
+      const model = buildCat(design);
+      const part = name => model.getObjectByName(name);
+      assert.equal(part('HeadRig').scale.x, scale);
+      assert.equal(model.userData.rigMeta.character.cheek, width);
+      assert.equal(part('Cheek L')?.scale.x ?? 0, width);
+      assert.equal(part('Cheek R')?.scale.x ?? 0, width);
+      assert.equal(part('Muzzle').geometry.parameters.height, 1);
+      assert.ok(part('Collar').geometry.parameters.width * part('Collar').scale.x <= 6 * scale + 1e-6);
+      assert.equal(repaint(model, { ...design, head: head === 'wide' ? 'narrow' : 'wide' }, buildCat), false);
+      assert.equal(repaint(model, { ...design, cheeks: cheeks === 'slim' ? 'round' : 'slim' }, buildCat), false);
+      const muzzle = part('Muzzle');
+      const nose = () => front(muzzle).split(' ')[1];
+      assert.equal(nose(), 'e4959c');
+      assert.ok(repaint(model, { ...design, nose: '#ba6244', pattern: 'point' }, buildCat));
+      assert.equal(part('Muzzle'), muzzle);
+      assert.equal(nose(), 'ba6244');
+      assert.ok(repaint(model, { ...design, pattern: 'point' }, buildCat));
+      assert.equal(nose(), '231e20');
+      disposeCat(model);
+    }
+  }
+});
+
+test('cat cheeks widen only the middle rows and wrap the original side markings', () => {
+  const pixel = (part, face, x, y) => {
+    const { width, height, pixels } = part.material.map.image;
+    return pixels[Math.floor(face / 3) * height / 2 + 1 + y][(face % 3) * width / 3 + 1 + x];
+  };
+  for (const pattern of ['tabby', 'calico', 'ragdoll', 'point', 'tuxedo', 'solid', 'spotted', 'tortie']) {
+    const model = buildCat({ ...presetCat('scottish'), pattern });
+    const head = model.getObjectByName('Head');
+    for (const [name, side, edge] of [['Cheek L', 0, 5], ['Cheek R', 1, 0]]) {
+      const cheek = model.getObjectByName(name);
+      assert.equal(cheek.position.y, head.position.y);
+      assert.equal(cheek.position.z, head.position.z);
+      assert.equal(cheek.geometry.parameters.height, 2);
+      assert.equal(cheek.geometry.parameters.depth, 5);
+      assert.notEqual(pixel(cheek, 4, 0, 0), pixel(head, 4, edge, 1), 'iris stays on the face');
+      assert.equal(pixel(cheek, 4, 0, 1), pixel(head, 4, edge, 2), pattern);
+      for (let x = 0; x < 5; x++) {
+        for (let y = 0; y < 2; y++) {
+          assert.equal(pixel(cheek, side, x, y), pixel(head, side, x, y + 1), pattern + ' ' + name);
+        }
+      }
+    }
+    disposeCat(model);
+  }
+});
+
 for (const [kind, presets, preset, build, dispose] of [
   ['dog',dogs,presetDog,buildDog,disposeDog],
   ['cat',cats,presetCat,buildCat,disposeCat],
@@ -106,7 +159,19 @@ for (const [kind, presets, preset, build, dispose] of [
         assert.equal(node.geometry,geometry);
         assert.equal(node.material,material);
         assert.equal(material.map,map);
-        assert.deepEqual(map.image.pixels,ref.getObjectByName(node.name).material.map.image.pixels,id+' '+node.name);
+        const expected = ref.getObjectByName(node.name);
+        assert.deepEqual(map.image.pixels,expected.material.map.image.pixels,id+' '+node.name);
+        if (node.name.startsWith('Folded tip ')) {
+          const vertices = geometry.attributes.position;
+          assert.deepEqual(vertices.array,expected.geometry.attributes.position.array,id+' ear shape after repaint');
+          const hinge = new THREE.Box3(), tip = new THREE.Box3();
+          for (let i=0;i<vertices.count;i++) {
+            const v = new THREE.Vector3().fromBufferAttribute(vertices,i);
+            (v.z > 0 ? tip : hinge).expandByPoint(v);
+          }
+          assert(tip.max.x-tip.min.x < hinge.max.x-hinge.min.x,id+' tapered tip');
+          assert((tip.min.x+tip.max.x)*(node.name.endsWith('L') ? 1 : -1) > 0,id+' outward tip');
+        }
       }
       const version = resources[0][3].version;
       assert(repaint(model,changed,build));

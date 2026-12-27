@@ -73,6 +73,7 @@ export function createCatPlayer(model) {
   const cache = new Map();
   const head = model.getObjectByName('HeadRig');
   const short = THREE.MathUtils.smoothstep(3.45-model.userData.rigMeta.legHeight,0,2.25);
+  const liftTime = .41 + .025*model.userData.rigMeta.legHeight;
   const parts = [];
   let target, mixer, action, solve, unroll, wash;
   let initialFraming = 0;
@@ -146,6 +147,17 @@ export function createCatPlayer(model) {
     startClip(name,immediate,time);
   }
 
+  function clipFor(name) {
+    if (!cache.has(name)) {
+      // An interrupted roll still owns the mixer. Bake the queued action
+      // from rest without disturbing the arc back to the floor.
+      const source = unroll ? target.clone() : target;
+      if (unroll) for (const { node, rest } of parts) copyPose(source.getObjectByName(node.name),rest);
+      cache.set(name,buildCatAnimations(source,name)[name]);
+    }
+    return cache.get(name);
+  }
+
   function startClip(name, immediate, time) {
     if (!target) prepare();
     mixer.stopAllAction();
@@ -160,15 +172,13 @@ export function createCatPlayer(model) {
     // Allow a little longer to unroll the wrist from under the chest before
     // reaching the cheek. Direct cuts to static still restore the exact rig.
     reaching = active === 'groom' || name === 'groom';
-    const liftTime = .41 + .025*model.userData.rigMeta.legHeight;
     duration = immediate ? 0 : reaching ? liftTime : active === 'none' ? .16 : .22;
     active = name;
     if (name === 'none') {
       if (wash) wash.weight = 0;
       return;
     }
-    if (!cache.has(name)) cache.set(name,buildCatAnimations(target,name)[name]);
-    const clip = cache.get(name);
+    const clip = clipFor(name);
     action = mixer.clipAction(clip).reset().play();
     if (name === 'groom') wash ??= washBounds(target,mixer,action);
     action.time = time % clip.duration;
@@ -182,6 +192,16 @@ export function createCatPlayer(model) {
   }
   return {
     play, update, dispose,
+    get reactionDuration() {
+      const name = unroll?.name ?? active;
+      if (!action || name === 'idle') return 0;
+      // Only the wash holds frame zero while the forepaw lifts. All other
+      // clips advance during the entrance blend. Finish on a loop seam.
+      const pause = name === 'groom' ? (unroll ? liftTime : duration) : 0;
+      const lead = (unroll?.duration ?? 0) + pause;
+      const period = clipFor(name).duration;
+      return lead + period * Math.ceil((3.1 - lead) / period);
+    },
     get framing() { return wash?.weight ? wash : null; },
     get time() { return action?.time ?? 0; },
   };

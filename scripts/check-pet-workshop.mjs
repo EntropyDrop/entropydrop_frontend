@@ -1,9 +1,6 @@
-// Exercise the real app router, WebGL stage and downloads without a backend or private fixtures.
+// Exercise the real app router, WebGL stage and local drafts without a backend.
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
-import { AnimationMixer, MeshBasicMaterial, Vector3 } from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createServer, preview } from 'vite'
 import { ANIMATION_OPTIONS as dogOptions, presetDog } from '@entropydrop/voxel-pet/dog'
 import { ANIMATION_OPTIONS as catOptions, presetCat } from '@entropydrop/voxel-pet/cat'
@@ -12,43 +9,6 @@ import { EXPRESSION_OPTIONS } from '@entropydrop/voxel-pet/workshop'
 const motionIds = options => options.map(([id]) => id).filter(id => id !== 'none').sort()
 const catMotions = motionIds(catOptions)
 const dogMotions = motionIds(dogOptions)
-
-// Reopen the browser's download. An older build can have the same number of
-// clips while still moving the raised paw on every pass of the wash cycle.
-async function checkGroom(bytes) {
-    // Skip browser-only image decoding in Node. inspectModel checks embedded textures.
-    const loader = new GLTFLoader().register(() => ({
-        name: 'rig-only',
-        loadMaterial: async () => new MeshBasicMaterial(),
-    }))
-    const { scene, animations } = await loader.parseAsync(
-        bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '',
-    )
-    assert.deepEqual(animations.map(clip => clip.name.toLowerCase()).sort(), catMotions)
-    const clip = animations.find(clip => clip.name === 'Groom')
-    const mixer = new AnimationMixer(scene)
-    mixer.clipAction(clip).play()
-    mixer.setTime(0)
-    scene.updateMatrixWorld(true)
-    const held = ['ElbowL', 'WristL', 'Front_leg_L'].map(name => {
-        const part = scene.getObjectByName(name)
-        assert.ok(part, `Missing ${name} in the exported cat`)
-        return { part, rest: part.matrixWorld.clone() }
-    })
-    const nose = scene.getObjectByName('Muzzle')
-    const start = nose.getWorldPosition(new Vector3())
-    let travel = 0
-    for (let frame = 1; frame <= 61; frame++) {
-        mixer.setTime(clip.duration * frame / 61)
-        scene.updateMatrixWorld(true)
-        for (const { part, rest } of held) {
-            assert.ok(part.matrixWorld.elements.every((x, i) => Math.abs(x - rest.elements[i]) < 1e-6),
-                `Groom moved ${part.name} at frame ${frame}`)
-        }
-        travel = Math.max(travel, nose.getWorldPosition(new Vector3()).distanceTo(start))
-    }
-    assert.ok(travel > scene.getObjectByName('VoxelCat').scale.y, 'Groom should move the head past the raised paw')
-}
 
 const built = process.argv.includes('--preview')
 const address = { host: '127.0.0.1', port: 0, open: false }
@@ -59,6 +19,9 @@ const server = built
 async function check(page, origin) {
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
+    page.on('console', message => {
+        if (message.type() === 'error' && /Shader Error|WebGLProgram/.test(message.text())) errors.push(message.text())
+    })
     await page.route('**/*', route => {
         const url = route.request().url()
         if (url.startsWith(origin + '/')) return route.continue()
@@ -76,82 +39,181 @@ async function check(page, origin) {
     })
 
     const editor = kind => page.locator(`.pet-header a[aria-current="page"][href="/pet/${kind}"]`).waitFor({ state: 'attached' })
-    const motion = page.locator('.pet-motion-row select').first()
-    const expression = page.locator('.pet-motion-row select').last()
-    const quick = page.locator('.pet-motion-row').first().getByRole('button')
+    const motion = page.locator('.pet-motion-strip').first()
+    const expression = page.locator('.pet-motion-strip').last()
+    const active = row => row.locator('button[aria-pressed=true]').getAttribute('value')
+    const idle = motion.locator('button[value=idle]')
     async function checkEditor(motions) {
-        const options = picker => picker.evaluate(el => Array.from(el.options, option => option.value).sort())
-        assert.deepEqual(await options(motion), motions)
+        const options = row => row.locator('button').evaluateAll(items => items.map(item => item.value).sort())
+        assert.deepEqual(await options(motion), ['auto', ...motions].sort())
         assert.deepEqual(await options(expression), EXPRESSION_OPTIONS.map(([id]) => id).sort())
-        assert.equal(await quick.count(), 3)
+        assert.equal(await page.locator('.pet-motion-row select').count(), 0)
+        for (const row of [motion, expression]) {
+            assert.ok(await row.evaluate(el => el.scrollWidth > el.clientWidth && el.scrollHeight === el.clientHeight))
+        }
+        assert.equal(await page.locator('.pet-files, .pet-workshop input[accept*="json" i], input[id$="-legacy-scale"]').count(), 0)
+        assert.equal(await page.locator('.pet-photo-open, .pet-photo, .pet-inspector input[type=file]').count(), 0)
+        assert.doesNotMatch(await page.locator('.pet-workshop').innerText(), /JSON|GLB/i)
+        assert.doesNotMatch(await page.title(), /GLB/i)
+        assert.ok(await page.locator('.pet-header .pet-cloud').isVisible())
         assert.equal(await page.locator('[data-preset], .pet-face-btn, .pet-presets-section, .pet-inspector a[href="/space/intro"]').count(), 0)
         assert.doesNotMatch(await page.locator('.pet-workbench').innerText(), /Still|Face Close-Up|Drag to orbit|Ready for EntropyDrop Space|Expressions are preview only/)
-        assert.equal(await motion.inputValue(), 'idle')
-        assert.equal(await quick.first().getAttribute('aria-pressed'), 'false', 'reduced motion stops autoplay')
-        await quick.first().click()
-        assert.equal(await quick.first().getAttribute('aria-pressed'), 'true')
-        await quick.first().click()
-        assert.equal(await quick.first().getAttribute('aria-pressed'), 'false')
+        assert.equal(await motion.locator('button[aria-pressed=true]').count(), 0, 'reduced motion stops autoplay')
+        await idle.click()
+        assert.equal(await active(motion), 'idle')
+        await idle.click()
+        assert.equal(await idle.getAttribute('aria-pressed'), 'false')
+        assert.equal(await active(expression), 'auto')
     }
     const canvas = page.locator('.pet-stage-canvas')
     const storage = (species = 'dog') => page.evaluate(
         key => JSON.parse(localStorage.getItem(`voxelPet.${key}.v1`)), species,
     )
-    const save = page.locator('.pet-files button').last()
-    const open = data => page.locator('.pet-files input').setInputFiles({
-        name: 'pet.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(data)),
-    })
-    async function openSavedDog(dog) {
-        await open(dog)
-        await page.waitForFunction(id => JSON.parse(localStorage.getItem('voxelPet.dog.v1'))?.preset === id, dog.preset)
-    }
-    async function download(button, name) {
-        const [file] = await Promise.all([page.waitForEvent('download'), button.click()])
-        assert.equal(file.suggestedFilename(), name)
-        assert.equal(await file.failure(), null)
-        return readFile(await file.path())
-    }
-    async function inspectModel(name, clips) {
-        const bytes = await download(page.locator('.pet-header .pet-primary'), name)
-        assert.equal(bytes.toString('ascii', 0, 4), 'glTF')
-        assert.equal(bytes.readUInt32LE(4), 2)
-        assert.equal(bytes.readUInt32LE(8), bytes.length)
-        assert.equal(bytes.toString('ascii', 16, 20), 'JSON')
-        const model = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)))
-        assert.equal(model.animations.length, clips)
-        assert.ok(model.images.length && model.images.every(image => Number.isInteger(image.bufferView) && !image.uri))
-        assert.ok(model.buffers.every(buffer => !buffer.uri))
-        return { scale: model.nodes[0].scale, bytes }
+    const reset = page.locator('.pet-reset')
+
+    async function checkReactions(kind) {
+        const saved = await storage(kind)
+        const automatic = motion.locator('button[value=auto]')
+        const stage = page.locator('.pet-stage')
+        const pair = (name, face) => page.locator(`.pet-stage[data-motion="${name}"][data-expression="${face}"]`).waitFor()
+        await page.emulateMedia({ reducedMotion: 'no-preference' })
+        await automatic.click()
+        await pair('idle', 'normal')
+        await canvas.press('Enter')
+        await page.locator('.pet-stage:not([data-motion=idle]):not([data-motion=none])').waitFor()
+        const gesture = await stage.getAttribute('data-motion')
+        const faces = kind === 'cat' ? { knead: 'happy', happy: 'love' } : { hug: 'love', happy: 'happy', beg: 'teary' }
+        assert.ok(Object.hasOwn(faces, gesture), kind + ' head response ' + gesture)
+        assert.equal(await stage.getAttribute('data-expression'), faces[gesture])
+        assert.equal(await active(motion), 'auto')
+        assert.equal(await active(expression), 'auto')
+        await expression.locator('button[value=surprised]').click()
+        await page.locator('.pet-stage[data-expression=surprised]').waitFor()
+        const curious = await stage.getAttribute('data-motion')
+        assert.ok(kind === 'cat' ? curious === 'listen' : ['tilt', 'sniff'].includes(curious))
+        await motion.locator('button[value=run]').click()
+        await canvas.press('Enter')
+        await pair('run', 'surprised')
+        await expression.locator('button[value=auto]').click()
+        await pair('run', 'happy')
+        await automatic.click()
+        await pair('idle', 'normal')
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        await pair('none', 'normal')
+        assert.equal(await motion.locator('[aria-pressed=true]').count(), 0)
+        assert.deepEqual(await storage(kind), saved)
     }
 
+    // Check the actual camera path with body playback paused. A second click
+    // mid-reveal must leave the latest design editable and both edits undoable.
+    async function checkRandomize(kind, animate) {
+        const original = await storage(kind)
+        if (animate) await page.emulateMedia({ reducedMotion: 'no-preference' })
+        const turns = await page.evaluate(async animate => {
+            const axis = document.querySelector('.pet-axes path')
+            const rest = axis.getAttribute('d')
+            const button = document.querySelector('.pet-random')
+            button.click()
+            let moved = false
+            const start = performance.now()
+            do {
+                await new Promise(resolve => requestAnimationFrame(resolve))
+                if (axis.getAttribute('d') !== rest) {
+                    if (!moved && animate) button.click()
+                    moved = true
+                } else if (moved) break
+            } while (performance.now() - start < (animate ? 5000 : 650))
+            return { moved, settled: axis.getAttribute('d') === rest }
+        }, animate)
+        assert.deepEqual(turns, { moved: animate, settled: true })
+        assert.notDeepEqual(await storage(kind), original)
+        if (animate) {
+            await page.emulateMedia({ reducedMotion: 'reduce' })
+            await page.keyboard.press('Control+z')
+        }
+        await page.keyboard.press('Control+z')
+        assert.deepEqual(await storage(kind), original)
+    }
+
+    // Seed drafts on the legacy entry route only. Reloading a workshop
+    // later must restore the changes made through the inspector.
+    const cat = presetCat('siamese')
+    const dog = { ...presetDog('shiba'), legScale: 125, marks: { brows: '#dbad63' } }
+    await page.addInitScript(({ cat, dog }) => {
+        if (location.pathname !== '/pet') return
+        localStorage.setItem('voxelPet.cat.v1', JSON.stringify(cat))
+        localStorage.setItem('voxelPet.dog.v1', JSON.stringify(dog))
+    }, { cat, dog })
     await page.goto(origin + '/pet?species=cat&ref=check#workshop')
     await editor('cat')
     await page.waitForFunction(() => document.querySelector('.pet-stage-canvas')?.width > 300)
     assert.equal(page.url(), origin + '/pet/cat?species=cat&ref=check#workshop')
     await checkEditor(catMotions)
-    await open(presetCat('siamese'))
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('voxelPet.cat.v1'))?.preset === 'siamese')
-    await quick.last().click()
-    assert.equal(await motion.inputValue(), 'groom')
-    assert.equal(await quick.last().getAttribute('aria-pressed'), 'true')
-    const exportedCat = await inspectModel('voxelcat-siamese.glb', catMotions.length)
-    await checkGroom(exportedCat.bytes)
-    await motion.selectOption('roll')
-    await expression.selectOption('wink')
-    const cat = JSON.parse(await download(save, 'voxelcat-siamese.json'))
-    assert.deepEqual(cat, await storage('cat'))
+    await checkReactions('cat')
+    const widthGroup = page.getByRole('group', { name: 'Head Width' })
+    const cheeksGroup = page.getByRole('group', { name: 'Cheeks' })
+    assert.equal(await widthGroup.locator('label svg').count(), 3)
+    assert.equal(await cheeksGroup.locator('input:checked').inputValue(), 'auto')
+    await widthGroup.getByText('Wide', { exact: true }).click()
+    await cheeksGroup.getByText('Full', { exact: true }).click()
+    await page.getByRole('group', { name: 'Muzzle' }).getByText('Flat', { exact: true }).click()
+    const shaped = { ...cat, head: 'wide', cheeks: 'full', muzzle: 'flat' }
+    assert.deepEqual(await storage('cat'), shaped)
+    await page.getByRole('tab', { name: 'Coat & Gear' }).click()
+    const nose = page.getByRole('group', { name: 'Nose Color' })
+    await nose.getByTitle('Rose Pink').click()
+    assert.deepEqual(await storage('cat'), { ...shaped, nose: '#e4959c' })
+    await nose.getByText('Auto', { exact: true }).click()
+    assert.deepEqual(await storage('cat'), shaped)
+    await page.getByRole('tab', { name: 'Parts' }).click()
+    for (let step = 0; step < 5; step++) await page.keyboard.press('Control+z')
+    assert.deepEqual(await storage('cat'), cat)
+    await checkRandomize('cat', false)
+    await checkRandomize('cat', true)
+    await motion.locator('button[value=groom]').click()
+    assert.equal(await active(motion), 'groom')
+    await motion.locator('button[value=roll]').click()
+    await expression.locator('button[value=wink]').click()
+    assert.deepEqual(await storage('cat'), cat)
 
     const catContext = await canvas.evaluateHandle(el => el.getContext('webgl2'))
-    const dog = { ...presetDog('shiba'), legScale: 125, marks: { brows: '#dbad63' } }
-    await openSavedDog(dog)
+    await page.locator('a[href="/pet/dog"]:visible').first().click()
     await editor('dog')
     assert.equal(page.url(), origin + '/pet/dog')
     assert.deepEqual(await storage(), dog)
     assert.ok(await catContext.evaluate(gl => gl.isContextLost()), 'detached canvas should release its WebGL context')
     await catContext.dispose()
     await checkEditor(dogMotions)
+    await checkReactions('dog')
+    await checkRandomize('dog', true)
+
+    const furGroup = page.getByRole('tabpanel', { name: 'Parts' }).getByRole('group', { name: 'Fur Type' })
+    assert.equal(await furGroup.locator('input:checked').inputValue(), dog.fur)
+    await furGroup.getByText('Curly', { exact: true }).click()
+    assert.deepEqual(await storage(), { ...dog, fur: 'curly' })
+    await page.keyboard.press('Control+z')
+    assert.deepEqual(await storage(), dog)
+
+    // The same head setting is available immediately in Parts and in Face & Gear.
+    const headGroup = page.getByRole('group', { name: 'Head Shape' })
+    const selectedHead = () => headGroup.locator('input:checked').inputValue()
+    assert.equal(await selectedHead(), dog.head)
+    assert.equal(await headGroup.locator('label svg').count(), 3)
+    await headGroup.getByText('Wide', { exact: true }).click()
+    assert.deepEqual(await storage(), { ...dog, head: 'wide' })
+    await page.getByRole('tab', { name: 'Face & Gear' }).click()
+    assert.equal(await selectedHead(), 'wide')
+    await headGroup.getByText('Narrow', { exact: true }).click()
+    await page.getByRole('tab', { name: 'Parts' }).click()
+    assert.equal(await selectedHead(), 'narrow')
+    await page.keyboard.press('Control+z')
+    assert.equal(await selectedHead(), 'wide')
+    await page.keyboard.press('Control+z')
+    assert.deepEqual(await storage(), dog)
+
     await page.locator('.pet-tab').first().focus()
     await page.keyboard.press('ArrowRight')
+    assert.equal(await page.getByRole('group', { name: 'Fur Type' }).count(), 0)
     await page.locator('.pet-paint summary').click()
     const cells = page.locator('.pet-paint-grid button')
     assert.equal(await cells.count(), 30)
@@ -160,38 +222,6 @@ async function check(page, origin) {
     const painted = await storage()
     assert.equal(painted.markingMap.face[0], '1.....')
 
-    // Place the eyes by pointer, then locate the nose using the keyboard.
-    await page.locator('.pet-photo-open').click()
-    const dialog = page.locator('dialog.pet-photo')
-    const image = await page.evaluate(() => {
-        const c = document.createElement('canvas')
-        const ctx = c.getContext('2d')
-        ctx.fillStyle = '#754831'
-        ctx.fillRect(0, 0, c.width, c.height)
-        return c.toDataURL().split(',')[1]
-    })
-    await dialog.locator('input').setInputFiles({
-        name: 'sample.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64'),
-    })
-    const board = dialog.locator('.pet-photo-board')
-    const { width, height } = await board.boundingBox()
-    for (const x of [0.38, 0.62]) {
-        await board.click({ position: { x: width * x, y: height * 0.35 } })
-    }
-    for (let i = 0; i < 3; i++) await board.press('Shift+ArrowLeft')
-    for (let i = 0; i < 8; i++) await board.press('Shift+ArrowDown')
-    await board.press('Enter')
-    assert.equal(await dialog.locator('.pet-photo-pin').count(), 3)
-    await page.keyboard.press('Control+z')
-    assert.deepEqual(await storage(), painted, 'dialog shortcuts must not undo model changes')
-    await dialog.locator('.pet-primary').press('Enter')
-    await dialog.waitFor({ state: 'hidden' })
-    const sampled = await storage()
-    assert.notEqual(sampled.coat, dog.coat)
-    assert.equal(sampled.legScale, dog.legScale)
-    assert.equal(sampled.markingMap.face[0][0], '1')
-    await page.keyboard.press('Control+z')
-    assert.deepEqual(await storage(), painted)
     await page.locator('.pet-paint summary').click()
 
     // A continuous picker interaction becomes exactly one undo step.
@@ -204,29 +234,17 @@ async function check(page, origin) {
     })
     const edited = { ...painted, coat: '#663322' }
     assert.deepEqual(await storage(), edited)
-    const saved = JSON.parse(await download(save, 'voxelpup-shiba.json'))
-    assert.deepEqual(saved, edited)
-    await open({ ...dog, markingMap: { face: ['?'] } })
-    await page.getByText(/64 KB/).waitFor()
-    assert.deepEqual(await storage(), edited)
-    const { scale: normal } = await inspectModel('voxelpup-shiba.glb', dogMotions.length)
-    await page.locator('input[id$="-legacy-scale"]').check()
-    const { scale: legacy } = await inspectModel('voxelpup-shiba.glb', dogMotions.length)
-    assert.ok(legacy.every((scale, i) => Math.abs(scale / normal[i] - 3) < 1e-5))
 
-    await open(cat)
+    await page.locator('a[href="/pet/cat"]:visible').first().click()
     await editor('cat')
-    assert.equal(await motion.inputValue(), 'roll')
-    assert.equal(await expression.inputValue(), 'wink')
+    assert.equal(await active(motion), 'roll')
+    assert.equal(await active(expression), 'wink')
     await page.goBack()
     await editor('dog')
     await page.keyboard.press('Control+z')
     assert.deepEqual(await storage(), painted)
     await page.keyboard.press('Control+Shift+z')
     assert.deepEqual(await storage(), edited)
-    await openSavedDog(presetDog('corgi'))
-    await open(saved)
-    await page.waitForFunction(() => JSON.parse(localStorage.getItem('voxelPet.dog.v1')).coat === '#663322')
     await page.setViewportSize({ width: 375, height: 744 })
     await page.reload()
     await editor('dog')
@@ -238,8 +256,27 @@ async function check(page, origin) {
     }))
     assert.equal(layout.scroll, 0)
     assert.equal(layout.overflow, 0)
+    assert.ok(await page.locator('.pet-header .pet-cloud > span:last-child').isVisible())
     assert.ok(layout.width >= 44)
     assert.ok(await canvas.evaluate(el => Boolean(el.getContext('webgl2'))))
+    assert.equal(await selectedHead(), edited.head)
+
+    // Each row scrolls independently, and browsing alone must not change playback.
+    await page.getByRole('button', { name: 'More motions' }).click()
+    assert.ok(await motion.evaluate(el => el.scrollLeft > 0))
+    assert.equal(await expression.evaluate(el => el.scrollLeft), 0)
+    assert.equal(await motion.locator('[aria-pressed=true]').count(), 0)
+    await motion.locator('button[value=hug]').click()
+    assert.equal(await active(motion), 'hug')
+    await expression.locator('button[value=angry]').click()
+    assert.equal(await active(expression), 'angry')
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    assert.equal(await active(expression), 'smug')
+    assert.equal(await active(motion), 'hug')
+    await motion.locator('button[value=hug]').click()
+    assert.equal(await motion.locator('[aria-pressed=true]').count(), 0)
+    assert.deepEqual(await storage(), edited)
 
     // The toolbar stays available above the inspector on small screens.
     await page.locator('.pet-tab').last().click()
@@ -251,19 +288,19 @@ async function check(page, origin) {
     const loss = await canvas.evaluateHandle(el => el.getContext('webgl2').getExtension('WEBGL_lose_context'))
     await loss.evaluate(extension => extension.loseContext())
     await page.locator('.pet-stage [role=alert]').waitFor()
-    assert.ok(await motion.isDisabled())
-    await openSavedDog(presetDog('corgi'))
-    assert.equal((await storage()).preset, 'corgi')
+    assert.ok(await idle.isDisabled())
+    await reset.click()
+    assert.deepEqual(await storage(), presetDog('shiba'))
     await loss.evaluate(extension => extension.restoreContext())
     await page.locator('.pet-stage [role=alert]').waitFor({ state: 'hidden' })
     assert.equal(await canvas.evaluate(el => el.getContext('webgl2').isContextLost()), false)
     await loss.dispose()
-    assert.ok(await motion.isEnabled())
-    assert.equal((await storage()).preset, 'corgi')
+    assert.ok(await idle.isEnabled())
+    assert.deepEqual(await storage(), presetDog('shiba'))
     await page.keyboard.press('Control+z')
     assert.deepEqual(await storage(), edited)
 
-    // A blocked browser save must leave editing and explicit downloads usable.
+    // A blocked browser save must leave editing and account saves accessible.
     await page.evaluate(() => {
         const write = Storage.prototype.setItem
         Storage.prototype.setItem = function (key, value) {
@@ -271,10 +308,13 @@ async function check(page, origin) {
             return write.call(this, key, value)
         }
     })
-    await open(presetDog('corgi'))
-    await page.getByRole('alert').filter({ hasText: /Save JSON/ }).waitFor()
+    await reset.click()
+    const warning = page.getByRole('alert').filter({ hasText: /save your changes/i })
+    await warning.waitFor()
+    assert.doesNotMatch(await warning.innerText(), /JSON|GLB/i)
     assert.deepEqual(await storage(), edited)
-    assert.equal(JSON.parse(await download(save, 'voxelpup-corgi.json')).preset, 'corgi')
+    await page.locator('.pet-header .pet-cloud').click()
+    await page.getByRole('dialog').waitFor()
 
     // Verify that the actual application still works on a non-WebGL device.
     await page.addInitScript(() => {
@@ -285,11 +325,12 @@ async function check(page, origin) {
     })
     await page.reload()
     await page.locator('.pet-stage [role=alert]').waitFor()
-    assert.ok(await motion.isDisabled())
-    await openSavedDog(presetDog('corgi'))
-    await inspectModel('voxelpup-corgi.glb', dogMotions.length)
+    assert.ok(await idle.isDisabled())
+    await reset.click()
+    assert.deepEqual(await storage(), presetDog('shiba'))
+    assert.doesNotMatch(await page.locator('.pet-stage [role=alert]').innerText(), /GLB/i)
     assert.deepEqual(errors, [])
-    console.log('Passed routes, motion and expression menus, editing, sampling, undo, JSON, GLB grooming, mobile, storage and WebGL fallback checks.')
+    console.log('Passed routes, toolbar, scrollable motion and expression controls, random transitions, reduced motion, editing, undo, mobile, storage and WebGL fallback checks.')
 }
 
 let browser
@@ -298,6 +339,7 @@ try {
     const origin = `http://127.0.0.1:${server.httpServer.address().port}`
     browser = await chromium.launch({
         channel: process.env.CHROME_CHANNEL || 'chrome',
+        ignoreDefaultArgs: ['--hide-scrollbars'],
         args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
     })
     const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, reducedMotion: 'reduce' })

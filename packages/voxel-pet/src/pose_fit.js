@@ -194,8 +194,19 @@ export function poseFit({ legHeight, frontLegZ, backLegZ, tail, ears, noseLocalH
     playdeadTail: curl ? -0.35 : droops ? 0.10 : -0.28,
     rollTail: curl ? (tail === 'button-curl' ? -1.95 : -2.57)
       : tail === 'long' || tail === 'pom' ? -1.08 : droops ? 0 : -0.42,
-    rollEar: ['floppy', 'long-floppy', 'folded'].includes(ears) ? -0.36 : -2.12,
+    // As the chin tucks, high ears lay forward along the crown. A semi-
+    // upright ear already bends forward at its tip and needs less rotation.
+    rollEar: { upright:1.05, 'small-upright':.94, semi:.52, bat:1.26 }[ears] ?? -.36,
   };
+}
+
+// A hanging ear can swing freely outwards. Once it reaches the cheek,
+// redirect its remaining momentum behind the jaw instead of through it.
+export function earSwing(floppy, side, rx, rz) {
+  const inward = -side*rz;
+  if (!floppy || inward <= 0) return { rx, rz };
+  const cushion = .04*Math.tanh(inward/.04);
+  return { rx:rx + .42*(inward-cushion), rz:-side*cushion };
 }
 
 // Fold projecting ears and tails before the back approaches the floor.

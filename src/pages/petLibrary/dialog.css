@@ -62,7 +62,4 @@
 .vp-editing { flex-wrap: wrap; background: #172214; padding: .65rem 1rem; font-size: .85rem; }
 .vp-editing a { color: #b4e99c; }
 .vp-editing bdi { font-weight: bold; overflow-wrap: anywhere; }
-.pet-workshop .pet-header .pet-cloud { color: #bef3a7; border-color: #59834c; }
-@container workshop (inline-size < 68rem) {
-  .pet-workshop .pet-header .pet-cloud span { display: none; }
-}
+.pet-workshop .pet-header .pet-cloud { margin-inline-start: auto; color: #bef3a7; border-color: #59834c; }

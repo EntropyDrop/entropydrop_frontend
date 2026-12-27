@@ -64,6 +64,60 @@ function bounds(model, name) {
   return new THREE.Box3().setFromObject(name ? model.getObjectByName(name) : model);
 }
 
+test('neckwear fits between chin and floor and stays attached to narrow and broad chests', () => {
+  for (const id of ['siamese','american','scottish','maine','white-odd','munchkin']) {
+    for (const bodyScale of [70,145]) for (const accessory of ['bell','bowtie','bandana']) {
+      withCat({ ...presetCat(id), bodyScale, legScale:55, accessory }, model => {
+        const tag = [id,bodyScale,accessory].join(' ');
+        const neck = bounds(model,'Neckwear');
+        const chin = bounds(model,'Head').min.y;
+        const collar = bounds(model,'Collar');
+        const shoulders = bounds(model,model.userData.body === 'fluffy' ? 'Fluffy mane' : 'Shoulders');
+        assert.ok(neck.min.y > 0 && neck.max.y < chin,tag+' chin and floor');
+        assert.ok(collar.intersectsBox(shoulders),tag+' floating band');
+        assert.ok(collar.max.x <= shoulders.max.x + .25 * model.scale.y,tag+' overhang');
+        for (const part of model.getObjectByName('Neckwear').children) {
+          if (part.name === 'Collar') continue;
+          const anchor = part.name === 'Bandana tip' ? bounds(model,'Bandana') : collar;
+          const charm = bounds(model,part.name);
+          assert.ok(charm.expandByScalar(1e-6).intersectsBox(anchor),tag+' detached '+part.name);
+          assert.ok(charm.max.z > bounds(model,'ChestRig').max.z,tag+' buried '+part.name);
+        }
+      });
+    }
+  }
+});
+
+test('a rolling cat folds long ears clear of the shoulders and eyes', () => {
+  for (const ears of ['tufted','big-pointed']) for (const body of ['fluffy','munchkin']) {
+    withCat({ ...presetCat('british'), ears, body, bodyScale:70, legScale:55 }, model => {
+      const mixer = new THREE.AnimationMixer(model);
+      const clip = buildCatAnimations(model,'roll').roll;
+      mixer.clipAction(clip).play();
+      const head = model.getObjectByName('Head');
+      const back = model.getObjectByName(body === 'fluffy' ? 'Fluffy mane' : 'Shoulders');
+      const parts = [];
+      for (const side of ['L','R']) model.getObjectByName('Ear'+side).traverse(p => {
+        if (p.isMesh) parts.push(p);
+      });
+      for (let i=0; i<48; i++) {
+        mixer.setTime(clip.duration*i/48);
+        model.updateMatrixWorld(true);
+        for (const part of parts) {
+          const local = frame => new THREE.Box3().setFromBufferAttribute(part.geometry.attributes.position)
+            .applyMatrix4(frame.matrixWorld.clone().invert().multiply(part.matrixWorld));
+          const at = [ears,body,part.name,i].join(' ');
+          assert.ok(local(back).min.z > back.geometry.parameters.depth / 2,at+' pokes through shoulders');
+          const face = local(head);
+          assert.ok(face.max.z < 2.5 || face.min.y > 1.5,at+' obscures eyes');
+        }
+      }
+      mixer.stopAllAction();
+      mixer.uncacheRoot(model);
+    });
+  }
+});
+
 function resetAnimatedBones(model) {
   for (const name of ANIMATED_BONES) {
     const bone = model.getObjectByName(name);

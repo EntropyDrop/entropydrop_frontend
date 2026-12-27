@@ -36,14 +36,23 @@ function heldPaw(model, facing, lickPoint) {
   seat('x', .17-.32*narrow, .38);
   seat('y', .76-inset-slim*(.41-.22*compact), .38);
   seat('z', .52, .46);
+  // Let the shoulder and its contact point reach around a dressed chest
+  // together. A narrow torso has less room for the shoulder to slide.
+  if (model.getObjectByName('Neckwear')) {
+    const reach = .58 * smoothstep01((rearWidth - 2.85) / 1.15);
+    arm.ShoulderL.dz += reach;
+    pad.z += reach;
+  }
   return { arm, pad };
 }
 
 export function grooming(model, { sitAlpha, sitDrop, sitHindTuck, tailScale, tempo }) {
   const { key, finish } = makeClip(model, 'Groom', 3.18 / Math.sqrt(tempo), 144);
-  const { wristHeight, ears } = model.userData.rigMeta;
+  const { wristHeight, legHeight, ears, character } = model.userData.rigMeta;
   const folded = ears === 'folded';
-  const head = model.getObjectByName('HeadRig').position;
+  const headRig = model.getObjectByName('HeadRig');
+  const head = headRig.position;
+  const cheekShift = (headRig.scale.x - 1) * model.getObjectByName('Head').geometry.parameters.width / 2;
   const muzzle = model.getObjectByName('Muzzle');
   const lip = muzzle.position.z + muzzle.geometry.parameters.depth / 2;
   const half = (wristHeight + .1) / 2;
@@ -52,12 +61,13 @@ export function grooming(model, { sitAlpha, sitDrop, sitHindTuck, tailScale, tem
   const { arm, pad } = heldPaw(model, facing, lickPoint);
   key('BodyRig', () => ({ dx:-.18, dy:sitDrop, rx:-sitAlpha, ry:.075, rz:.035 }), 48);
   for (const [joint, pose] of Object.entries(arm)) key(joint, () => pose, 1);
-  key('Neckwear', () => ({ dz:-2.32 }), 1);
   key('LegFR', () => ({ rx:sitAlpha, rz:-.065 }), 1);
   key('LegBL', () => ({ rx:sitHindTuck }), 1);
   key('LegBR', () => ({ rx:sitHindTuck }), 1);
 
   const wipe = u => envelope(u,.02,.269,.281,.565);
+  const slack = .5 * smoothstep01((legHeight - 1.5) / 1.25);
+  key('Neckwear', u => ({ dy:-slack*wipe(u), dz:-.14*wipe(u) }));
   const lick = u => envelope(u,.675,.737,.777,.845);
   key('HeadRig', u => {
     const lean = wipe(u);
@@ -65,14 +75,19 @@ export function grooming(model, { sitAlpha, sitDrop, sitHindTuck, tailScale, tem
     const turn = envelope(u,.512,.71,.80,.998);
     const lift = turn*(1-lick(u));
     const pitch = (-.08+.505*lean)*(1-turn) - .047*lift;
-    const yaw = (-.366-.055*lean)*(1-turn);
+    // Present a broad cheek more squarely to the fixed paw and move the
+    // contact inwards, so the outside edge skims the pad through the wipe.
+    const cheek = character.cheek * rub;
+    const yaw = (-.366-.055*lean+.7*cheek)*(1-turn);
     const roll = (-.095-.16*lean-.07*rub)*(1-turn);
     const q = facing.clone().multiply(rotation(pitch,yaw,roll));
 
     // Trace the stationary pad in face coordinates. Dip the cheek onto it,
     // roll past it, then turn the muzzle in for one lick. Only the neck moves.
     const depth = .262 + (.59-half)*(.28+.21*lean);
-    const localPad = new V(2.98+.154*lean, -2.77+3.15*lean, 5.25-depth*rub).lerp(lickPoint,turn);
+    // The cheek moves with the side of the scaled skull, but the paw keeps
+    // its size and the lick still lands near the centre of the muzzle.
+    const localPad = new V(2.98+cheekShift+.154*lean-.5*cheek, -2.77+3.15*lean, 5.25-depth*rub).lerp(lickPoint,turn);
     localPad.y -= .18*lift;
     const offset = pad.clone().sub(localPad.applyQuaternion(q)).sub(head);
     return { dx:offset.x, dy:offset.y, dz:offset.z, q };

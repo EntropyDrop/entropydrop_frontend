@@ -1,7 +1,7 @@
 export const TOP_NAV_ITEMS = [
     { key: 'home', icon: 'pixelarticons:home', path: '/' },
     { key: 'skin', icon: 'pixelarticons:avatar', path: '/skin/' },
-    { key: 'pet', icon: 'pixelarticons:heart', path: '/pet/discover' },
+    { key: 'pet', icon: 'pixelarticons:pet-cat', path: '/pet/discover' },
     { key: 'space', icon: 'pixelarticons:earth', path: '/space/intro' },
     { key: 'figure', icon: 'pixelarticons:box', path: '/figure/3dprint' },
     { key: 'pro', icon: 'pixelarticons:crown', path: '/pro' },

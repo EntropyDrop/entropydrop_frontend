@@ -1,14 +1,16 @@
 import * as THREE from 'three';
 import { framePet, standingBounds, INITIAL_AZIMUTH, INITIAL_ELEVATION } from './framing.js';
-import { STAGE_STYLES, lights, createGrid, shadowFloor, createContactGroup } from './studio.js';
+import { STAGE_STYLES, lights, createGrid, shadowFloor, createContactGroup, createShuffleReveal } from './studio.js';
 import { repaint } from './voxel.js';
 import { createExpressionOverlay } from './expressions.js';
+import { createReactions } from './reactions.js';
+import { createTapTracker, pickPetZone } from './pet-touch.js';
 
 const PORTRAIT = 1; // editor-only camera layer; the GLB rig is unchanged
 const ZOOM_MIN = .5;
 const ZOOM_MAX = 3.5;
 
-export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, onFaceView, initialAnimation = 'idle' },
+export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, onFaceView, onPlayback, initialAnimation = 'idle', interactive = false },
     { build, dispose, createPlayer }) {
   let renderer;
   try {
@@ -32,9 +34,16 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   scene.add(grid, shadow, contact.group);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
   const pointers = new Map();
+  const taps = createTapTracker();
+  let reactions;
+  let hoverDirty = false;
+  let hoverZone = null;
+  let lastMotion, lastFace, lastReady;
   let model;
   let player;
   let expressionOverlay = null;
+  let randomTarget;
+  let reveal;
   let neckView = false;
   let head;
   let portrait;
@@ -60,6 +69,30 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   let lastTick = 0;
   let contextLost = false;
 
+  // The preview camera follows the user's selection. A temporary gesture
+  // animates the player and face together without switching camera angles.
+  const playing = () => currentAnim === 'auto' ? reactions.motion : currentAnim;
+  const canReact = () => currentAnim === 'auto' && !!player && !contextLost && !document.hidden &&
+    !reveal?.quad.visible && !neckView && !savedView;
+
+  function clearHover() {
+    hoverInside = hoverDirty = false;
+    hoverZone = null;
+    reactions?.point(null);
+  }
+
+  function interrupt() {
+    clearHover();
+    taps.cancel();
+    pointers.clear();
+    if (currentAnim === 'auto') reactions?.reset(player);
+  }
+
+  function drawScene() {
+    if (expressionOverlay) expressionOverlay.withPose(() => renderer.render(scene, camera));
+    else renderer.render(scene, camera);
+  }
+
   function render(now = performance.now()) {
     frameId = null;
     if (!model || contextLost || document.hidden) return;
@@ -67,6 +100,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     const height = canvas.clientHeight;
     if (!width || !height) return;
     if (width !== renderWidth || height !== renderHeight) {
+      reveal?.clear();
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height, false);
       renderWidth = width;
@@ -80,15 +114,32 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
       : 0;
     if (motionActive) {
       if (dt > 0) {
+        const automatic = currentAnim === 'auto';
+        const sense = canReact() && !pointers.size && !reducedMotion?.matches;
+        if (automatic) {
+          if (hoverDirty && sense && reactions.motion === 'idle') {
+            hoverZone = pickPetZone(model, camera, hoverNdcX, hoverNdcY);
+            reactions.point(hoverZone);
+          }
+          hoverDirty = false;
+          reactions.update(dt, player, currentExpr, sense);
+          if (reactions.motion !== 'idle') clearHover();
+        }
         player.update(dt, {
           model, camera, ndcX:hoverNdcX, ndcY:hoverNdcY, inside:hoverInside,
-          enabled: currentAnim === 'idle' && pointers.size === 0,
+          managed: interactive || automatic, touching: !!hoverZone,
+          enabled: automatic ? sense && reactions.motion === 'idle'
+            : !interactive && currentAnim === 'idle' && pointers.size === 0,
         });
       }
       renderer.shadowMap.needsUpdate = true;
     }
 
-    const [yaw, tilt] = viewAngles();
+    const progress = reveal?.advance(now) ?? 1;
+    const [azimuth, tilt] = viewAngles();
+    // Turn the incoming 3D view into its usual framing without changing
+    // the player's pose, the saved zoom or the model's physical scale.
+    const yaw = azimuth - .32 * (1 - progress);
     if (savedView) {
       framePet(camera, head, portrait.center, portrait.size, width / height, yaw, tilt, zoom, false, false);
     } else {
@@ -96,15 +147,25 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     }
     contact.update();
     model.updateMatrixWorld(true);
-    expressionOverlay?.update(dt, currentAnim, player?.expressionContext?.() ?? {}, camera);
+    const actual = playing();
+    // In automatic mode the gesture has already accounted for the pointer.
+    // Don't flash a second face during the short hover before a gesture.
+    expressionOverlay?.update(dt, actual, currentAnim === 'auto' ? {} : player?.expressionContext?.(), camera);
+    const face = expressionOverlay?.getActiveExpression();
+    const ready = canReact() && reactions.ready;
+    if (actual !== lastMotion || face !== lastFace || ready !== lastReady) {
+      lastMotion = actual;
+      lastFace = face;
+      lastReady = ready;
+      onPlayback?.(actual, face, ready);
+    }
 
     const faceActive = expressionOverlay?.isAnimated();
     lastTick = motionActive || faceActive ? now : 0;
-    if (expressionOverlay) expressionOverlay.withPose(() => renderer.render(scene, camera));
-    else renderer.render(scene, camera);
+    drawScene();
     onCamera(yaw, tilt);
 
-    if (motionActive) {
+    if (motionActive || progress < 1) {
       frameId = requestAnimationFrame(render);
     } else if (faceActive) {
       // A still model only needs another draw when the next pixel changes.
@@ -118,6 +179,10 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   }
 
   function motionPreferenceChanged() {
+    if (reducedMotion.matches) {
+      reveal?.clear();
+      interrupt();
+    }
     expressionOverlay?.setReducedMotion(reducedMotion.matches);
     redraw();
   }
@@ -168,6 +233,9 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   }
 
   function takeControl() {
+    clearHover();
+    reactions?.defer();
+    reveal?.clear();
     [azimuth,elevation] = viewAngles();
     customView = true;
     if (neckView) {
@@ -212,14 +280,20 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   }
 
   function setAnimation(name) {
+    clearHover();
     currentAnim = name;
-    player?.play(name);
+    if (name === 'auto') reactions?.reset(player, currentExpr);
+    else player?.play(name);
     renderer.shadowMap.needsUpdate = true;
     redraw();
   }
 
   function setExpression(id) {
     if (currentAnim === 'none') lastTick = 0;
+    if (currentAnim === 'auto' && id !== currentExpr) {
+      clearHover();
+      reactions?.reset(player, id);
+    }
     currentExpr = id;
     expressionOverlay?.setMode(id);
     renderer.shadowMap.needsUpdate = true;
@@ -227,6 +301,28 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   }
 
   function update(pet) {
+    // React batches edits before this update. Only animate the requested
+    // object, never an undo, a slider edit or a later species change.
+    const randomized = pet === randomTarget;
+    randomTarget = undefined;
+    if (randomized && model && renderWidth && !reducedMotion?.matches && !contextLost && !document.hidden) {
+      if (!reveal) {
+        reveal = createShuffleReveal(renderer);
+        scene.add(reveal.quad);
+      }
+      // WebGL discards the displayed buffer after compositing. Redraw just
+      // before copying, including any partially completed previous reveal.
+      drawScene();
+      reveal.capture();
+    } else {
+      reveal?.clear();
+    }
+    if (randomized) {
+      interrupt();
+      reset();
+    }
+    clearHover();
+    reactions?.defer();
     if (pet.accessory === 'none' && neckView) setNeckView(false);
     if (repaint(model,pet,build)) {
       expressionOverlay?.syncPalette(model, pet);
@@ -252,9 +348,12 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     head.traverse(node => node.layers.enable(PORTRAIT));
     contact.fit(model);
     scene.add(model);
-    player = createPlayer(model,currentAnim,previous);
+    const kind = model.name === 'VoxelCat' ? 'cat' : 'dog';
+    reactions ??= createReactions(kind);
+    player = createPlayer(model,playing(),previous);
+    if (!previous && currentAnim === 'auto' && currentExpr !== 'auto') reactions.reset(player, currentExpr);
     expressionOverlay = createExpressionOverlay(model, {
-      petKind: model.name === 'VoxelCat' ? 'cat' : 'dog',
+      petKind: kind,
       options: pet,
     });
     expressionOverlay.group.traverse(node => node.layers.enable(PORTRAIT));
@@ -303,19 +402,30 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
 
   canvas.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || pointers.size >= 2) return;
+    clearHover();
+    reactions?.defer();
+    taps.down(event);
     canvas.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   }, { signal });
 
-  canvas.addEventListener('pointermove', (event) => {
+  function pointAt(event) {
     const rect = canvas.getBoundingClientRect();
-    if (rect.width > 0 && rect.height > 0) {
-      hoverNdcX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-      hoverNdcY = -(((event.clientY - rect.top) / rect.height) * 2 - 1);
-      hoverInside = true;
-    }
+    if (!rect.width || !rect.height) return false;
+    hoverNdcX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    hoverNdcY = 1 - ((event.clientY - rect.top) / rect.height) * 2;
+    return true;
+  }
+
+  canvas.addEventListener('pointermove', (event) => {
     const previous = pointers.get(event.pointerId);
-    if (!previous) return;
+    if (!previous) {
+      if (event.pointerType !== 'touch' && !event.buttons && !pointers.size && pointAt(event)) {
+        hoverInside = hoverDirty = true;
+      }
+      return;
+    }
+    if (taps.move(event)) return;
     const next = { x: event.clientX, y: event.clientY };
     const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)?.[1];
     if (other) {
@@ -331,16 +441,23 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     pointers.set(event.pointerId, next);
   }, { signal });
 
-  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    canvas.addEventListener(name, (event) => pointers.delete(event.pointerId), { signal });
-  }
-  canvas.addEventListener('pointerleave', () => {
-    hoverInside = false;
+  canvas.addEventListener('pointerup', (event) => {
+    pointers.delete(event.pointerId);
+    if (taps.up(event) && !pointers.size && canReact() && reactions.ready && pointAt(event)) {
+      reactions.touch(player, currentExpr, pickPetZone(model, camera, hoverNdcX, hoverNdcY));
+    }
   }, { signal });
+  for (const name of ['pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(name, (event) => {
+      if (pointers.delete(event.pointerId)) taps.cancel();
+    }, { signal });
+  }
+  canvas.addEventListener('pointerleave', clearHover, { signal });
 
   canvas.addEventListener('wheel', (event) => {
     if (event.ctrlKey || event.metaKey) return;
     event.preventDefault();
+    taps.cancel();
     takeControl();
     const units = [1, 16, canvas.clientHeight][event.deltaMode] ?? 1;
     zoomTo(zoom * Math.exp(THREE.MathUtils.clamp(-event.deltaY * units * 0.0017, -0.4, 0.4)));
@@ -357,6 +474,11 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
       case '+': zoomTo(zoom + 0.15); break;
       case '-': zoomTo(zoom - 0.15); break;
       case 'Home': reset(); break;
+      case 'Enter':
+      case ' ':
+        if (!canReact() || pointers.size) return;
+        if (!event.repeat) reactions.touch(player, currentExpr, 'head');
+        break;
       default: return;
     }
     event.preventDefault();
@@ -365,6 +487,8 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   canvas.addEventListener('webglcontextlost', (event) => {
     event.preventDefault();
     contextLost = true;
+    interrupt();
+    reveal?.clear();
     onError('3D 预览暂时中断，正在等待浏览器恢复。');
   }, { signal });
   canvas.addEventListener('webglcontextrestored', () => {
@@ -377,6 +501,10 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
 
   function onVisibility() {
     lastTick = 0;
+    if (document.hidden) {
+      reveal?.clear();
+      interrupt();
+    }
     if (!document.hidden) redraw();
   }
   document.addEventListener('visibilitychange', onVisibility);
@@ -385,6 +513,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   observer.observe(canvas);
   window.addEventListener('resize', redraw);
   return {
+    prepareRandomize(pet) { randomTarget = pet; },
     update,
     thumbnails,
     reset,
@@ -412,6 +541,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
       observer.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('resize', redraw);
+      reveal?.dispose();
       if (expressionOverlay) {
         scene.remove(expressionOverlay.group);
         expressionOverlay.dispose();

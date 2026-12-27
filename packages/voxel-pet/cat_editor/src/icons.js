@@ -1,6 +1,16 @@
 import { expressionIcon } from '../../src/expression-icons.js';
 
+function catHead(halfWidth) {
+  const left = 12 - halfWidth;
+  const right = 12 + halfWidth;
+  return `<path d="M${left} 20V4l4 4H${right - 4}l4-4v16z"/>
+    <path stroke="none" fill="currentColor" d="M${left + 2} 11h2v3h-2zM${right - 4} 11h2v3h-2zM11 15h2v2h-2z"/>`;
+}
+
 const paths = {
+  'head-narrow': catHead(6),
+  'head-standard': catHead(8),
+  'head-wide': catHead(10),
   cat: '<path fill="currentColor" stroke="none" d="M4 4h3v2h2v3h6V6h2V4h3v14h-2v2H6v-2H4z"/><path fill="#0a585b" stroke="none" d="M7 12h2v2H7zm8 0h2v2h-2zm-4 3h2v1h-2z"/>',
   undo: '<path d="M9 15 4 10l5-5M4 10h10a5 5 0 0 1 0 10h-2"/>',
   redo: '<path d="m15 15 5-5-5-5m5 5H10a5 5 0 0 0 0 10h2"/>',

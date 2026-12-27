@@ -41,21 +41,23 @@ const MUZZLE_SPEC = {
   wedge: { w: 3, h: 2, d: 2, yOffset: 0 },
 };
 
-// Fixed details complement the editable body / ear / coat options. Motion timing
-// lives here too so that a new palette never changes a cat's gait or expression.
+const HEAD_WIDTH = { narrow: .90, standard: 1, wide: 1.10 };
+const CHEEK_WIDTH = { slim: 0, round: .25, full: .38 };
+
+// Keep the original cheek width for each breed when set to auto.
 const CHARACTER = {
-  'orange-tabby': { cheek: .15, sweep: .68, blink: .66, tempo: .96, swish: .93 },
-  calico:         { cheek: .08, sweep: .76, blink: .38, tempo: 1.06, swish: 1.18 },
-  tuxedo:         { cheek: .09, sweep: .61, blink: .54, tempo: 1.10, swish: 1.03 },
+  'orange-tabby': { cheek: .25, sweep: .68, blink: .66, tempo: .96, swish: .93 },
+  calico:         { cheek: 0,   sweep: .76, blink: .38, tempo: 1.06, swish: 1.18 },
+  tuxedo:         { cheek: 0,   sweep: .61, blink: .54, tempo: 1.10, swish: 1.03 },
   siamese:        { cheek: 0,   sweep: .21, blink: .79, tempo: 1.12, swish: 1.23 },
-  ragdoll:        { cheek: .24, sweep: .74, blink: .57, tempo: .84, swish: .76 },
-  british:        { cheek: .46, sweep: .15, blink: .43, tempo: .88, swish: .77 },
-  scottish:       { cheek: .27, sweep: .24, blink: .61, tempo: .91, swish: .81 },
-  american:       { cheek: .31, sweep: .70, blink: .74, tempo: 1.03, swish: .96 },
-  bengal:         { cheek: .04, sweep: .31, blink: .27, tempo: 1.22, swish: 1.31 },
+  ragdoll:        { cheek: .25, sweep: .74, blink: .57, tempo: .84, swish: .76 },
+  british:        { cheek: .38, sweep: .15, blink: .43, tempo: .88, swish: .77 },
+  scottish:       { cheek: .32, sweep: .24, blink: .61, tempo: .91, swish: .81 },
+  american:       { cheek: .25, sweep: .70, blink: .74, tempo: 1.03, swish: .96 },
+  bengal:         { cheek: 0,   sweep: .31, blink: .27, tempo: 1.22, swish: 1.31 },
   maine:          { cheek: .33, sweep: .66, blink: .47, tempo: .87, swish: .84 },
-  munchkin:       { cheek: .14, sweep: .72, blink: .70, tempo: 1.16, swish: 1.11 },
-  'white-odd':    { cheek: .06, sweep: .78, blink: .33, tempo: .99, swish: 1.07 },
+  munchkin:       { cheek: 0,   sweep: .72, blink: .70, tempo: 1.16, swish: 1.11 },
+  'white-odd':    { cheek: .25, sweep: .78, blink: .33, tempo: .99, swish: 1.07 },
 };
 
 const FACE_RIGHT = 0; // +X
@@ -192,14 +194,15 @@ function rosette(x, y, seed) {
 }
 
 export function buildCat(cat, { paintOn } = {}) {
-  const { box, fittedBox, joint } = createVoxelParts(paintOn);
+  const { box, fittedBox, joint, taperEar } = createVoxelParts(paintOn);
   const model = new THREE.Group();
   model.name = 'VoxelCat';
   model.scale.setScalar(MODEL_SCALE);
 
   const spec = BODY[cat.body] ?? BODY.sleek;
   const id = cat.preset;
-  const character = CHARACTER[id] ?? CHARACTER.calico;
+  const character = { ...(CHARACTER[id] ?? CHARACTER.calico) };
+  if (Object.hasOwn(CHEEK_WIDTH, cat.cheeks)) character.cheek = CHEEK_WIDTH[cat.cheeks];
   const { rearD, maneD, leg, paw, headLift, haunchH } = spec;
   const hasMane = spec.maneW > 0;
   const totalBodyD = rearD + maneD;
@@ -225,7 +228,8 @@ export function buildCat(cat, { paintOn } = {}) {
   const pattern = cat.pattern;
   const coatLum = hexLuminance(cat.coat);
   const darkNose = pattern === 'point' || (pattern === 'solid' && coatLum < 0.45);
-  const noseColor = darkNose ? '#231e20' : (pattern === 'spotted' ? '#8c4a38' : '#e4959c');
+  const autoNose = darkNose ? '#231e20' : (pattern === 'spotted' ? '#8c4a38' : '#e4959c');
+  const noseColor = cat.nose && cat.nose !== 'auto' ? cat.nose : autoNose;
   const pupilColor = '#141418';
   const eyeLeft = cat.eyes === 'odd' ? '#48a3f0' : cat.eyes;
   const eyeRight = cat.eyes === 'odd' ? '#eca62b' : cat.eyes;
@@ -410,7 +414,10 @@ export function buildCat(cat, { paintOn } = {}) {
     if (y === 1 && x === 0) return eyeLeft;
     if (y === 1 && x === 5) return eyeRight;
     if (y === 1 && (x === 1 || x === 4)) return pupilColor;
+    return faceFur(x, y);
+  }
 
+  function faceFur(x, y) {
     const mask = FACE_MASKS[pattern];
     let ramp = coat;
     if (mask) {
@@ -427,7 +434,7 @@ export function buildCat(cat, { paintOn } = {}) {
     }
 
     const ao = y === 3 ? 1 : 0;
-    return furShade(ramp, x, y, cols, rows, side, 41, ao);
+    return furShade(ramp, x, y, HEAD_W, HEAD_H, FACE_FRONT, 41, ao);
   }
 
   function paintMuzzle(side, x, y, cols, rows) {
@@ -474,7 +481,8 @@ export function buildCat(cat, { paintOn } = {}) {
   fittedBox(hasMane ? 'Chest ruff' : 'Chest',
     [Math.min(chestWidth*.83,4.35), Math.min(3.2,effManeH*.70), bibDepth+.55],
     [0,chestBase+(hasMane ? .4 : .06),chestD-.55], fur('chest',29), chest);
-  if (hasMane && id !== 'white-odd') {
+  const hasRuff = hasMane && id !== 'white-odd';
+  if (hasRuff) {
     const long = id === 'maine';
     const width = Math.min(chestWidth, long ? 5.3 : 5.5);
     fittedBox('Ruff mantle',[width,1.48,1.85],[0,chestBase+1.55,chestD-.55],fur('chest',30),chest);
@@ -569,6 +577,8 @@ export function buildCat(cat, { paintOn } = {}) {
   const headPivotY = headBase - legHeight + HEAD_H * 0.42;
   const headPivotZ = headRear + 1.2;
   const headRig = joint('HeadRig', [0, headPivotY, headPivotZ], bodyRig);
+  // Keep the ears, eyelids and expression overlay on the same 6×4 face grid.
+  headRig.scale.x = HEAD_WIDTH[cat.head] ?? 1;
   const headRelBottom = headBase - legHeight - headPivotY;
   const headRelRear = headRear - headPivotZ;
   const headRelFront = headFront - headPivotZ;
@@ -603,7 +613,6 @@ export function buildCat(cat, { paintOn } = {}) {
   // two thin lids over the original two-colour pixel pairs.
   const lids = joint('Eyelids', [0,headRelTop-1+.006,headRelFront],headRig);
   lids.scale.y = .0001;
-  const cheekHeight = id === 'british' ? 2.02 : id === 'ragdoll' || id === 'maine' ? 1.86 : 1.41;
   for (const side of [-1,1]) {
     const suffix = side < 0 ? 'R' : 'L';
     const lid = box(`Eyelid ${suffix}`,[2,6,1],[side*2,-1.012,0],(face,x,y)=>{
@@ -612,13 +621,24 @@ export function buildCat(cat, { paintOn } = {}) {
     },lids,[1,1.012/6,.022]);
     lid.castShadow = false;
 
-    if (character.cheek > .05) {
-      const fluffy = id === 'ragdoll' || id === 'maine';
-      fittedBox(`Cheek ${suffix}`,[character.cheek+.35,cheekHeight,fluffy ? 3.4 : 2.95],
-        [side*(HEAD_W/2+(character.cheek-.35)/2),headRelBottom+.08,headRelFront-(fluffy?3.65:3.13)],
-        (s,x,y,w,h)=>pattern === 'calico'
-          ? furShade(snow,x,y,w,h,s,44)
-          : headFur(s,x,y+2,w,h+2),headRig);
+    // Widen the two middle rows flush with the skull. Continue the original
+    // coat around the corners without stretching the eye or the chin stripe.
+    const width = character.cheek;
+    if (width > 0) {
+      const edge = side < 0 ? 0 : HEAD_W - 1;
+      fittedBox(`Cheek ${suffix}`, [width, 2, HEAD_D],
+        [side * (HEAD_W + width) / 2, headRelBottom + 1, headRelRear],
+        (face, x, y) => {
+          if (face === FACE_FRONT) return faceFur(edge, y + 1);
+          if (face === FACE_BACK) return headFur(face, HEAD_W - 1 - edge, y + 1, HEAD_W, HEAD_H);
+          if (face === FACE_TOP || face === FACE_BOTTOM) {
+            const top = face === FACE_TOP;
+            const fromFront = top ? HEAD_D - 1 - y : y;
+            const col = side < 0 ? HEAD_D - 1 - fromFront : fromFront;
+            return headFur(side < 0 ? FACE_LEFT : FACE_RIGHT, col, top ? 1 : 2, HEAD_D, HEAD_H);
+          }
+          return headFur(face, x, y + 1, HEAD_D, HEAD_H);
+        }, headRig);
     }
   }
 
@@ -626,6 +646,13 @@ export function buildCat(cat, { paintOn } = {}) {
   for (const side of [-1, 1]) {
     const suffix = side < 0 ? 'R' : 'L';
     const earFur = fur('ear', 68 + side, side);
+    const folded = cat.ears === 'folded', round = cat.ears === 'curled';
+    const inset = folded || round ? .2 : .25;
+    const z = folded ? headRelFront - 1.27 : headRelRear + (round ? 2.2 : cat.ears === 'tufted' ? 2 : 2.1);
+    // Recess the hinge while keeping the top of the ear at its original height.
+    const hingeDepth = .45;
+    const earAnim = joint(`Ear${suffix}`, [side * 1.84, headRelTop - hingeDepth, z], headRig);
+    const earPose = joint(`EarPose${suffix}`, [0, hingeDepth - inset, 0], earAnim);
     const innerEar = (face, x, y, cols, rows) => {
       const isInnerCol = side < 0 ? x === cols - 1 : x === 0;
       if (face === FACE_FRONT && isInnerCol && y > 0 && pattern !== 'point') {
@@ -634,50 +661,68 @@ export function buildCat(cat, { paintOn } = {}) {
       return earFur(face, x, y, cols, rows);
     };
 
-    if (cat.ears === 'folded') {
-      const earAnim = joint(`Ear${suffix}`, [side * (HEAD_W / 2 - 0.35), headRelTop - 0.21, headRelRear + 3.04], headRig);
-      const earPose = joint(`EarPose${suffix}`, [0, 0, 0], earAnim);
-      earPose.rotation.z = -side * 0.04;
-      earPose.rotation.x = 0.29;
-      box(`Ear fold ${suffix}`, [2, 1, 2], [side * 0.15, -0.05, -1], earFur, earPose);
-      const tip = joint(`EarTip${suffix}`, [side * 0.05, 0.39, .89], earPose);
-      tip.rotation.z = -side * 0.18;
-      tip.rotation.x = 0.32;
-      fittedBox(`Folded tip ${suffix}`,[1.57,.69,1.51],[0,-.46,-.39],
-        (s,x,y,w,h)=>s===FACE_BOTTOM||s===FACE_FRONT ? coat[4] : earFur(s,x,y,w,h),tip);
-    } else if (cat.ears === 'curled') {
-      const earAnim = joint(`Ear${suffix}`, [side * 2.15, headRelTop - 0.2, headRelRear + 2.2], headRig);
-      const earPose = joint(`EarPose${suffix}`, [0, 0, 0], earAnim);
+    // Preserve the ear's texel rows above the seam. A fur-coloured
+    // extension turns with it and narrows to a buried 0.8 x 0.4 base.
+    function earBase(name, width, top, depth, x, back, paint) {
+      const rim = folded ? .18 : .32;
+      const bottom = -.36;
+      const rows = Math.round(top);
+      const upper = box(`${name} ${suffix}`, [2, rows, 1], [x, rim, back], paint, earPose,
+        [width / 2, (top - rim) / rows, depth]);
+      const root = fittedBox(`Ear root ${suffix}`, [width, rim - bottom, depth], [x, bottom, back], earFur, earPose);
+      if (paintOn) return;
+      // Both halves share the same outer corner, set in from the temple.
+      for (const mesh of [upper, root]) {
+        const p = mesh.geometry.attributes.position;
+        const edge = (side * .84 - x) / mesh.scale.x;
+        for (let i = 0; i < p.count; ++i) {
+          const lower = p.getY(i) < 0;
+          if (mesh === root && lower) {
+            p.setX(i, p.getX(i) * .8 / width);
+            p.setZ(i, p.getZ(i) * .4 / depth);
+          } else if ((mesh === root || lower) && side * p.getX(i) > 0) {
+            p.setX(i, edge);
+          }
+        }
+        mesh.geometry.computeVertexNormals();
+      }
+    }
+
+    if (folded) {
+      earPose.rotation.set(-.08, side * .2, -side * .29, 'YXZ');
+      // One short flap follows the brow, with a single texel across the
+      // taper so the diagonal of the two triangles never breaks the colour.
+      const crease = [-side * .12, 1.17, .6];
+      earBase('Ear fold', 1.96, crease[1], 1.4, crease[0], -.8, earFur);
+      const tip = joint(`EarTip${suffix}`, crease, earPose);
+      tip.rotation.x = .84;
+      const flap = box(`Folded tip ${suffix}`, [1, 1, 1], [0, -.33, 0], earFur, tip, [1.92, .33, 1.17]);
+      taperEar(flap, .35, side * .14);
+    } else if (round) {
       earPose.rotation.z = -side * 0.18;
       earPose.rotation.y = side * 0.16;
       const rise = id === 'british' ? 1.33 : 1.56;
-      fittedBox(`Round ear ${suffix}`, [2, rise, 1.24], [0, 0, -.62],
-        (s,x,y,w,h)=>s===FACE_FRONT && x===(side<0?1:0) ? pink[2] : innerEar(s,x,y,w,h),earPose);
+      earBase('Round ear', 2, rise, 1.24, 0, -.62,
+        (s,x,y,w,h)=>s===FACE_FRONT && x===(side<0?1:0) ? pink[2] : innerEar(s,x,y,w,h));
       fittedBox(`Round crown ${suffix}`,[1.24,.54,1.09],[side*.08,rise-.04,-.53],earFur,earPose);
     } else if (cat.ears === 'big-pointed') {
-      const earAnim = joint(`Ear${suffix}`, [side * 2.15, headRelTop - 0.25, headRelRear + 2.0], headRig);
-      const earPose = joint(`EarPose${suffix}`, [0, 0, 0], earAnim);
       earPose.rotation.z = -side * 0.24;
       earPose.rotation.y = side * 0.20;
-      fittedBox(`Big ear base ${suffix}`, [2.32, 2.32, 1.07], [0, 0, -0.52],
-        (s,x,y,w,h)=>s===FACE_FRONT && y>0 && x===(side<0?1:0) ? '#985f5b' : innerEar(s,x,y,w,h),earPose);
+      earBase('Big ear base', 2.32, 2.32, 1.07, 0, -.52,
+        (s,x,y,w,h)=>s===FACE_FRONT && y>0 && x===(side<0?1:0) ? '#985f5b' : innerEar(s,x,y,w,h));
       fittedBox(`Big ear tip ${suffix}`, [1.2, .93, 1.02], [side * 0.45, 2.27, -0.5], earFur, earPose);
     } else if (cat.ears === 'tufted') {
-      const earAnim = joint(`Ear${suffix}`, [side * 2.1, headRelTop - 0.25, headRelRear + 2.0], headRig);
-      const earPose = joint(`EarPose${suffix}`, [0, 0, 0], earAnim);
       earPose.rotation.z = -side * 0.18;
       earPose.rotation.y = side * 0.18;
-      box(`Tufted base ${suffix}`, [2, 3, 1], [0, 0, -0.5], innerEar, earPose);
+      earBase('Tufted base', 2, 3, 1, 0, -.5, innerEar);
       box(`Ear peak ${suffix}`, [1, 1, 1], [side * 0.45, 3, -0.5], earFur, earPose);
       fittedBox(`Lynx tuft ${suffix}`, [.57, 1.04, .69], [side * 0.65, 3.85, -0.34], (s, x, y, c, r) => furShade(accent, x, y, c, r, s, 91), earPose);
     } else {
-      const earAnim = joint(`Ear${suffix}`, [side * 2.05, headRelTop - 0.25, headRelRear + 2.1], headRig);
-      const earPose = joint(`EarPose${suffix}`, [0, 0, 0], earAnim);
       earPose.rotation.z = -side * 0.15;
       earPose.rotation.y = side * 0.16;
       const rise = id === 'bengal' ? 1.52 : id === 'tuxedo' ? 1.82 : id === 'ragdoll' ? 1.54 : 1.65;
       const spread = id === 'ragdoll' || id === 'american' ? 2.31 : 2.17;
-      fittedBox(`Ear base ${suffix}`, [spread,rise,1.18], [0,0,-.58], innerEar, earPose);
+      earBase('Ear base', spread, rise, 1.18, 0, -.58, innerEar);
       fittedBox(`Ear tip ${suffix}`, [1.02,.85,1.02], [side*.35,rise-.045,-.5], earFur, earPose);
     }
   }
@@ -741,25 +786,30 @@ export function buildCat(cat, { paintOn } = {}) {
   }
 
   // 6. Cat Accessories (Bell Collar, Bow Tie, Bandana attached to BodyRig)
-  const collarY = Math.max(headBase - 0.65 - legHeight,2.05-legHeight);
   if (cat.accessory !== 'none') {
     const neckwear = joint('Neckwear',[0,0,0],bodyRig);
-    const neckW = Math.max(HEAD_W,effManeW) + .66;
-    const collarZ = headRear + (hasMane ? 1.1 : 0.7);
-    const frontCharmZ = Math.max(collarZ + 1.4, hasMane ? front + 1.35 : front + 0.9);
+    // Sink the back of the band into the shoulders. A thick ruff pushes
+    // the charm forward but never widens the band beyond the jaw.
+    const neckW = Math.min(HEAD_W * headRig.scale.x, chestWidth - .06);
+    const collarY = headBase - legHeight - .82;
+    const collarZ = front - .72;
+    const frontCharmZ = front + (hasRuff ? 1.4 : bibDepth);
     const fabric = (side, x, y, cols, rows) => furShade(cloth, x, y, cols, rows, side, 9);
     const bellGold = palette('#f2c43d');
-    fittedBox('Collar', [neckW, 1, 2], [0, collarY, collarZ], fabric, neckwear);
+    fittedBox('Collar', [neckW, .72, frontCharmZ + .18 - collarZ], [0, collarY, collarZ], fabric, neckwear);
     if (cat.accessory === 'bell') {
-      box('Bell', [1, 1, 1], [0, collarY - 0.85, frontCharmZ], (s, x, y, c, r) =>
+      box('Bell', [1, 1, 1], [0, collarY - .8, frontCharmZ], (s, x, y, c, r) =>
         s === FACE_FRONT ? '#f8d862' : furShade(bellGold, x, y, c, r, s, 5), neckwear);
     } else if (cat.accessory === 'bowtie') {
-      box('Bow knot', [1, 1, 1], [0, collarY - 0.35, frontCharmZ + 0.15], (s, x, y, c, r) => furShade(cloth, x, y, c, r, s, 11, 1), neckwear);
-      box('Bow left', [1, 2, 1], [-1, collarY - 0.85, frontCharmZ], fabric, neckwear);
-      box('Bow right', [1, 2, 1], [1, collarY - 0.85, frontCharmZ], fabric, neckwear);
+      box('Bow knot', [1, 1, 1], [0, collarY - .73, frontCharmZ + .1], () => cloth[4], neckwear);
+      fittedBox('Bow left', [1, 1.6, .88], [-1, collarY - 1.03, frontCharmZ], fabric, neckwear);
+      fittedBox('Bow right', [1, 1.6, .88], [1, collarY - 1.03, frontCharmZ], fabric, neckwear);
     } else if (cat.accessory === 'bandana') {
-      box('Bandana', [4, 1, 1], [0, collarY - 0.9, frontCharmZ], fabric, neckwear);
-      box('Bandana tip', [2, 1, 1], [0, collarY - 1.9, frontCharmZ], fabric, neckwear);
+      // On short legs shorten the scarf instead of lifting it into the chin.
+      const width = Math.min(4, neckW * .84);
+      const height = Math.min(1.9, collarY + legHeight - .15);
+      fittedBox('Bandana', [width, height / 2 + .1, .72], [0, collarY - height / 2, frontCharmZ], fabric, neckwear);
+      fittedBox('Bandana tip', [width / 2, height / 2, .72], [0, collarY - height, frontCharmZ], fabric, neckwear);
     }
   }
 
@@ -768,7 +818,7 @@ export function buildCat(cat, { paintOn } = {}) {
     ...cat,
     paws: pawPositions.map(([px, pz]) => [px * MODEL_SCALE, pz * MODEL_SCALE]),
     rigMeta: {
-      legHeight, upper, forearm, inset, hip, thigh, shin, heel, wristHeight, pawWidth, rearWidth:effRearW, character: { ...character },
+      legHeight, upper, forearm, inset, hip, thigh, shin, heel, wristHeight, pawWidth, rearWidth:effRearW, character,
       frontLegZ,
       backLegZ,
       ears: cat.ears,

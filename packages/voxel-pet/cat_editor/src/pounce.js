@@ -74,7 +74,9 @@ export function pounce(model, { tempo, tailScale, tailLowRx, tipFlatRx }) {
   const chest = model.getObjectByName('ChestRig');
   const bib = Math.min(...chest.children.filter(p => p.isMesh)
     .map(p => p.position.y - p.scale.y*p.geometry.parameters.height/2)) + h;
-  const bandana = model.getObjectByName('Bandana tip');
+  const pendant = model.getObjectByName('Bandana tip') || model.getObjectByName('Bow left') || model.getObjectByName('Bell');
+  const halfDepth = pendant && pendant.geometry.parameters.depth * pendant.scale.z / 2;
+  const halfHeight = pendant && pendant.geometry.parameters.height * pendant.scale.y / 2;
   const foreDrop = Math.min(h*.49, 2.78, h-.78, Math.max(.045,(bib-.15)*.69));
   const rearDrop = Math.min(h*.25,1.48, h-.94);
   const span = fz-bz;
@@ -153,15 +155,14 @@ export function pounce(model, { tempo, tailScale, tailLowRx, tipFlatRx }) {
     const hipShift = weight*(.38+.22*power);
     const rotation = pitch(rx), inverse = rotation.clone().invert();
     const position = new V(0,h+dy,dz);
-    const crouch = lock(u)+catchIt(u);
-    const collar = { dy:foreDrop*.71*crouch, dz:-.37*crouch };
-    if (bandana) {
-      // Keep the low corner of the fabric off the floor. A fixed offset
-      // can make a deep crouch balance on the scarf instead of the pads.
+    const collar = {};
+    if (pendant) {
+      // Raise only the low corner's actual floor deficit. The band stays
+      // on the chest instead of sliding into the chin in a deep crouch.
       const sin = Math.sin(rx), cos = Math.cos(rx);
-      const edge = bandana.position.z + collar.dz + Math.sign(sin)*.5;
-      const minY = (.06 - position.y + edge*sin)/cos - (bandana.position.y-.5);
-      collar.dy = Math.max(collar.dy, minY);
+      const edge = pendant.position.z + Math.sign(sin)*halfDepth;
+      const minY = (.06 - position.y + edge*sin)/cos - (pendant.position.y-halfHeight);
+      collar.dy = Math.max(0, minY);
     }
     const pose = {
       BodyRig:{dy,dz,rx},

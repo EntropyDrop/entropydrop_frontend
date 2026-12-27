@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const SHAPE = ['preset','ears','head','body','tail','muzzle','bodyScale','legScale','fur','accessory'];
+const SHAPE = ['preset','ears','head','cheeks','body','tail','muzzle','bodyScale','legScale','fur','accessory'];
 
 function sameValue(a, b) {
   if (a === b) return true;
@@ -126,5 +126,17 @@ export function createVoxelParts(live) {
     return box(name, size, origin, paint, parent, dimensions.map((v, i) => v / size[i]));
   }
 
-  return { box, fittedBox, joint };
+  // Keep the full-width hinge at -Z and narrow the free end of a folded
+  // ear. The original box still bounds the flap for pose and contact probes.
+  function taperEar(mesh, endWidth, offset) {
+    if (live) return;
+    const { geometry } = mesh;
+    const p = geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      if (p.getZ(i) > 0) p.setX(i, p.getX(i) * endWidth + offset * geometry.parameters.width);
+    }
+    geometry.computeVertexNormals();
+  }
+
+  return { box, fittedBox, joint, taperEar };
 }

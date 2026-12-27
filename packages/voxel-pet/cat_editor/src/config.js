@@ -1,4 +1,20 @@
 export const SHAPE_OPTIONS = [
+  { key: 'head', label: '头宽', items: [
+    ['narrow', '偏窄', 'head-narrow'],
+    ['standard', '标准', 'head-standard'],
+    ['wide', '偏宽', 'head-wide'],
+  ] },
+  { key: 'cheeks', label: '脸颊', items: [
+    ['auto', '随品种'],
+    ['slim', '清瘦'],
+    ['round', '圆润'],
+    ['full', '饱满'],
+  ] },
+  { key: 'muzzle', label: '口鼻', items: [
+    ['flat', '扁平'],
+    ['regular', '标准'],
+    ['wedge', '修长'],
+  ] },
   { key: 'ears', label: '耳朵', items: [
     ['pointed', '尖立耳', 'ear-pointed'],
     ['big-pointed', '大尖耳', 'ear-big'],
@@ -19,11 +35,6 @@ export const SHAPE_OPTIONS = [
     ['curved', '优雅S尾', 'tail-curved'],
     ['bob', '麒麟短尾', 'tail-bob'],
     ['curled-up', '环背卷尾', 'tail-curl'],
-  ] },
-  { key: 'muzzle', label: '脸型', items: [
-    ['flat', '扁脸'],
-    ['regular', '标准小吻'],
-    ['wedge', '尖脸'],
   ] },
 ];
 
@@ -63,6 +74,12 @@ export const COAT_OPTIONS = [
     ['#38b8a8', '湖水青'],
     ['#e27b26', '古铜橙'],
     ['odd', '蓝金异瞳'],
+  ] },
+  { key: 'nose', label: '鼻色', items: [
+    ['#e4959c', '柔粉'],
+    ['#8c4a38', '栗棕'],
+    ['#231e20', '炭黑'],
+    ['auto', '自动'],
   ] },
   { key: 'accessory', label: '配饰', items: [
     ['none', '无'],
@@ -158,7 +175,7 @@ const COLOR = /^#[a-f\d]{6}$/i;
 
 export function presetCat(id) {
   const { name, ...options } = PRESETS[id];
-  return { preset: id, bodyScale: 100, ...options };
+  return { preset: id, bodyScale: 100, head: 'standard', cheeks: 'auto', nose: 'auto', ...options };
 }
 
 export function loadCat() {

@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState, type ReactNode, typ
 import { Icon } from '@iconify/react'
 import { createViewport as createDogViewport, type DogConfig } from '@entropydrop/voxel-pet/dog'
 import { createViewport as createCatViewport, type CatConfig } from '@entropydrop/voxel-pet/cat'
-import type { ExpressionId, StageTheme, WorkshopHandle } from '@entropydrop/voxel-pet/workshop'
+import type { ExpressionId, ExpressionOptionTuple, StageTheme, WorkshopHandle } from '@entropydrop/voxel-pet/workshop'
 import { formatPetTemplate, type PetLocale } from './petLocaleHelpers'
 import type { PetSpecies } from '../../utils/petRoute'
 import { PetActionBar, type PetMotion, type PetOptionTuple } from './PetActionBar'
@@ -22,7 +22,7 @@ interface PetViewportStageProps {
     motion: PetMotion
     activeExpression: ExpressionId
     animationOptions: ReadonlyArray<PetOptionTuple>
-    expressionOptions: ReadonlyArray<PetOptionTuple>
+    expressionOptions: ReadonlyArray<ExpressionOptionTuple>
     getIconMarkup: (symbol: string) => string
     viewportRef: RefObject<WorkshopHandle<PetConfigUnion> | null>
     onCycleBackdrop: () => void
@@ -66,6 +66,7 @@ export function PetViewportStage({
 
     const [neckView, setNeckView] = useState(false)
     const [renderError, setRenderError] = useState<RenderErrorKind>(null)
+    const [playback, setPlayback] = useState<{ motion: string, face: ExpressionId, ready: boolean } | null>(null)
 
     const activeAnimation = motion.playing ? motion.id : 'none'
     const initialSettings = useEffectEvent(() => ({
@@ -105,6 +106,10 @@ export function PetViewportStage({
             const create = species === 'cat' ? createCatViewport : createDogViewport
             handle = create(canvas, {
                 initialAnimation: initial.activeAnimation,
+                interactive: true,
+                onPlayback: (motion, face, ready) => {
+                    if (!cancelled) setPlayback({ motion, face, ready })
+                },
                 onZoom() {},
                 onCamera: drawAxes,
                 onError: message => {
@@ -169,6 +174,9 @@ export function PetViewportStage({
     }, [activeExpression, viewportRef])
 
     const controlsDisabled = renderError !== null
+    const automatic = activeAnimation === 'auto'
+    const showPair = playback && !controlsDisabled && !neckView && motion.playing &&
+        (automatic || (activeExpression === 'auto' && playback.face !== 'normal'))
     const backdropLabel = petT.viewport.backdrops[backdrop]
     const canvasAriaLabel = formatPetTemplate(petT.viewport.canvasLabel, { name: petT.species[species] })
     const errorMessage = renderError === 'webgl'
@@ -179,7 +187,7 @@ export function PetViewportStage({
 
     return (
         <section className="pet-preview-card border border-white/10 bg-[#0d0d0f] overflow-hidden">
-            <div className="pet-stage" data-backdrop={backdrop}>
+            <div className="pet-stage" data-backdrop={backdrop} data-motion={playback?.motion} data-expression={playback?.face}>
                 <canvas
                     id={canvasId}
                     ref={canvasRef}
@@ -255,11 +263,22 @@ export function PetViewportStage({
                 {/* Bottom stage overlay */}
                 <div className="pointer-events-none absolute inset-x-3 bottom-3 z-10 flex items-center gap-2">
                     {shoulderHeightCmValue !== null && (
-                        <span className="border border-white/15 bg-[#0d0d0f]/80 px-2.5 py-1 text-xs text-white">
+                        <span className="shrink-0 border border-white/15 bg-[#0d0d0f]/80 px-2.5 py-1 text-xs text-white">
                             {formatPetTemplate(petT.viewport.shoulderHeight, { cm: shoulderHeightCmValue })}
                         </span>
                     )}
-                    <span className="pet-axes" aria-hidden="true">
+                    {showPair && (
+                        <span className="pet-stage-reaction inline-flex min-w-0 items-center gap-1.5 border border-white/15 bg-[#0d0d0f]/80 px-2.5 py-1 text-xs text-white">
+                            <Icon icon={playback.ready ? 'pixelarticons:heart' : 'pixelarticons:play'} className="shrink-0 text-[#a6df7a]" aria-hidden="true" />
+                            <span className="truncate">
+                                {playback.ready ? petT.viewport.tapPet : [
+                                    petT[species].animations[playback.motion],
+                                    playback.face !== 'normal' && petT.expressions.items[playback.face],
+                                ].filter(Boolean).join(' · ')}
+                            </span>
+                        </span>
+                    )}
+                    <span className="pet-axes shrink-0" aria-hidden="true">
                         <svg viewBox="0 0 48 48" fill="none" strokeWidth="1.8" strokeLinecap="round">
                             <path ref={axisXRef} stroke="#ffbe8a" d="M24 24L38 20" />
                             <path ref={axisYRef} stroke="#b9f3a3" d="M24 24L24 8" />

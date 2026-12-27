@@ -103,6 +103,82 @@ export function createGrid() {
   return grid;
 }
 
+// Replace whole screen-space tiles, including their alpha, so a smaller
+// pet reveals the backdrop without leaving a silhouette of the previous one.
+export function createShuffleReveal(renderer) {
+  const uniforms = {
+    previous: { value: null },
+    tiles: { value: new THREE.Vector2() },
+    progress: { value: 0 },
+  };
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    blending: THREE.NoBlending,
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: `
+      varying vec2 screenUV;
+      void main() {
+        screenUV = uv;
+        gl_Position = vec4(position.xy, 0., 1.);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 screenUV;
+      uniform sampler2D previous;
+      uniform vec2 tiles;
+      uniform float progress;
+      void main() {
+        vec2 cell = floor(screenUV * tiles);
+        float stagger = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+        float edge = dot((cell + .5) / tiles, vec2(.52, .34)) + .14 * stagger - progress;
+        if (edge <= 0.) discard;
+        vec4 pixel = texture2D(previous, screenUV);
+        float shine = (1. - smoothstep(0., .055, edge)) * .42 * pixel.a;
+        pixel.rgb = mix(pixel.rgb, vec3(.94, 1., .82) * pixel.a, shine);
+        gl_FragColor = pixel;
+      }
+    `,
+  }));
+  quad.frustumCulled = false;
+  quad.renderOrder = 100;
+  quad.visible = false;
+  let start;
+  function clear() {
+    quad.visible = false;
+    uniforms.previous.value?.dispose();
+    uniforms.previous.value = null;
+  }
+  return {
+    quad,
+    capture() {
+      const { width, height } = renderer.domElement;
+      const cell = Math.max(7 * renderer.getPixelRatio(), Math.min(width, height) / 40);
+      uniforms.tiles.value.set(width / cell, height / cell).round();
+      uniforms.previous.value ??= new THREE.FramebufferTexture(width, height);
+      renderer.copyFramebufferToTexture(uniforms.previous.value);
+      start = null;
+      quad.visible = true;
+    },
+    advance(now) {
+      if (!quad.visible) return 1;
+      start ??= now;
+      const t = THREE.MathUtils.smoothstep(now - start, 0, 480);
+      uniforms.progress.value = t;
+      if (t === 1) clear();
+      return t;
+    },
+    clear,
+    dispose() {
+      clear();
+      quad.removeFromParent();
+      quad.geometry.dispose();
+      quad.material.dispose();
+    },
+  };
+}
+
 export function shadowFloor() {
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(22, 22),

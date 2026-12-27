@@ -29,7 +29,6 @@ import {
 } from '@entropydrop/voxel-pet/cat'
 import {
     EXPRESSION_OPTIONS,
-    requestDownload,
     type ExpressionId,
     type StageTheme,
     type WorkshopHandle,
@@ -83,8 +82,8 @@ function pickDogGroups(keys: readonly string[]): PetOptionGroupSpec[] {
         .filter((group): group is PetOptionGroupSpec => Boolean(group))
 }
 
-const DOG_SHAPE_PANEL_GROUPS = pickDogGroups(['ears', 'body', 'tail'])
-const DOG_COAT_PANEL_GROUPS = pickDogGroups(['fur', 'pattern', 'coat', 'accent', 'trim'])
+const DOG_SHAPE_PANEL_GROUPS = pickDogGroups(['head', 'ears', 'fur', 'body', 'tail'])
+const DOG_COAT_PANEL_GROUPS = pickDogGroups(['pattern', 'coat', 'accent', 'trim'])
 const DOG_FACE_PANEL_GROUPS = pickDogGroups([
     'head', 'muzzle', 'eyeMode', 'eyes', 'leftEye', 'nose', 'accessory', 'accessoryColor',
 ])
@@ -115,8 +114,20 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
     })
     const [motion, setMotion] = useState(() => {
         const playing = typeof window !== 'undefined' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-        return { dog: { id: 'idle', playing }, cat: { id: 'idle', playing } }
+        return { dog: { id: 'auto', playing }, cat: { id: 'auto', playing } }
     })
+    useEffect(() => {
+        const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+        const pauseAuto = () => {
+            if (!preference?.matches) return
+            setMotion(prev => ({
+                dog: prev.dog.id === 'auto' ? { ...prev.dog, playing: false } : prev.dog,
+                cat: prev.cat.id === 'auto' ? { ...prev.cat, playing: false } : prev.cat,
+            }))
+        }
+        preference?.addEventListener?.('change', pauseAuto)
+        return () => preference?.removeEventListener?.('change', pauseAuto)
+    }, [])
     const [expressionBySpecies, setExpressionBySpecies] = useState<Record<PetSpecies, ExpressionId>>({
         dog: 'auto',
         cat: 'auto',
@@ -396,12 +407,13 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
     const handleRandomize = useCallback(() => {
         if (species === 'cat') {
             const next = randomCat()
+            viewportRef.current?.prepareRandomize(next)
             setCatHistory(prev => applyHistoryEdit(prev, next))
         } else {
             const next = randomDog()
+            viewportRef.current?.prepareRandomize(next)
             setDogHistory(prev => applyHistoryEdit(prev, next))
         }
-        viewportRef.current?.reset()
         announce(petT.toast.randomized)
     }, [species, announce, petT.toast.randomized])
 
@@ -415,7 +427,7 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
     }, [species, announce, petT.toast.resetDone])
 
     const handleExportGlb = useCallback(async () => {
-        if (isExporting) return
+        if (!host || isExporting) return
         commitDraft()
         setIsExporting(true)
         try {
@@ -423,18 +435,14 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
                 ? await encodeCatGLB(activeCat)
                 : await exportDogGLB(activeDog, { studioUnits: legacyScale })
             const filename = species === 'cat' ? `voxelcat-${activeCat.preset}.glb` : `voxelpup-${activeDog.preset}.glb`
-            if (host) announce(await host.exportFile(filename, file))
-            else {
-                requestDownload(file, filename)
-                announce(petT.toast.exportSuccess)
-            }
+            announce(await host.exportFile(filename, file))
         } catch (error) {
             console.error('Pet GLB export failed', error)
             announce(petT.toast.exportFailed)
         } finally {
             setIsExporting(false)
         }
-    }, [host, isExporting, commitDraft, species, activeCat, activeDog, legacyScale, announce, petT.toast.exportSuccess, petT.toast.exportFailed])
+    }, [host, isExporting, commitDraft, species, activeCat, activeDog, legacyScale, announce, petT.toast.exportFailed])
 
     const handleCycleBackdrop = useCallback(() => {
         setBackdrop(prev => BACKDROP_ORDER[(BACKDROP_ORDER.indexOf(prev) + 1) % BACKDROP_ORDER.length])
@@ -445,7 +453,7 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
         announce(trueScale ? petT.toast.trueScaleOff : petT.toast.trueScaleOn)
     }, [trueScale, announce, petT.toast.trueScaleOn, petT.toast.trueScaleOff])
 
-    // The current shortcut also toggles playback, keeping the selected clip.
+    // Pressing the current motion toggles playback without losing the selection.
     const selectMotion = (id: string) => {
         setMotion(prev => ({
             ...prev,
@@ -527,7 +535,7 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
                             <Icon icon="pixelarticons:shuffle" aria-hidden="true" className="text-base text-[#a6df7a]" />
                             <span>{petT.toolbar.randomize}</span>
                         </button>
-                        <PetFiles
+                        {host && <PetFiles
                             fixedSpecies={initialProject?.species}
                             host={host}
                             species={species}
@@ -535,9 +543,9 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
                             labels={petT.files}
                             onOpen={handleOpenProject}
                             announce={announce}
-                        />
+                        />}
                         {accountTools?.(species, activePet)}
-                        <button
+                        {host && <button
                             type="button"
                             disabled={isExporting}
                             onClick={handleExportGlb}
@@ -545,7 +553,7 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
                         >
                             <Icon icon="pixelarticons:download" aria-hidden="true" className="text-base" />
                             <span>{isExporting ? petT.toolbar.exporting : petT.toolbar.exportGlb}</span>
-                        </button>
+                        </button>}
                     </div>
                 </header>
                 {(species === 'dog' ? dogSaveFailed : catSaveFailed) && (
@@ -588,7 +596,7 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
                         onSelectTab={tabId => setActiveTabBySpecies(prev => ({ ...prev, [species]: tabId }))}
                         getIconMarkup={species === 'cat' ? catIcon : dogIcon}
                         fieldOverrides={fieldOverrides}
-                        photoTool={species === 'dog' && (
+                        photoTool={host && species === 'dog' && (
                             <PetPhoto dog={activeDog} labels={petT.photo} onApply={next => {
                                 setDogHistory(prev => applyHistoryEdit(prev, next))
                                 setActiveTabBySpecies(prev => ({ ...prev, dog: 'coat' }))
@@ -604,8 +612,8 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
                                 onCommit={commitDraft}
                             />
                         )}
-                        legacyScale={species === 'dog' ? legacyScale : undefined}
-                        onToggleLegacyScale={species === 'dog' ? setLegacyScale : undefined}
+                        legacyScale={host && species === 'dog' ? legacyScale : undefined}
+                        onToggleLegacyScale={host && species === 'dog' ? setLegacyScale : undefined}
                         onSelectOption={handleSelectOption}
                         onPreviewEdit={handlePreviewEdit}
                         onCommitEdit={commitDraft}

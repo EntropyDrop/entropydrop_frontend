@@ -227,7 +227,7 @@ export function shoulderHeightCm(dog) {
 }
 
 export function buildDog(dog, { paintOn } = {}) {
-  const { box: rawBox, fittedBox: rawFittedBox, joint } = createVoxelParts(paintOn);
+  const { box: rawBox, fittedBox: rawFittedBox, joint, taperEar } = createVoxelParts(paintOn);
   const model = new THREE.Group();
   model.name = 'VoxelPup';
   const unitScale = getBreedUnitScale(dog);
@@ -302,6 +302,7 @@ export function buildDog(dog, { paintOn } = {}) {
   const feathered = dog.fur === 'feathered';
   const plush = dog.fur === 'plush';
   const curly = dog.fur === 'curly';
+  const dropEars = dog.ears === 'floppy' || dog.ears === 'long-floppy';
   const ruff = feathered || plush;
   const neckY = maneBottom - legHeight + 0.16;
   const neckH = headBase - legHeight + 2.5 - neckY;
@@ -714,20 +715,29 @@ export function buildDog(dog, { paintOn } = {}) {
   const headRelTop = headTop - legHeight - headPivotY;
 
   box('Head', [HEAD_W, HEAD_H, headD], [0, headRelBottom, headRelRear], paintHead, headRig);
-  // The crown, cheeks and furnishings follow the same moving head as the eyes.
-  // Compensate narrow-head X scaling so curly poodles keep lush ears and a distinct topknot.
+  // Leave the taller poodle cut for drop ears. On top-mounted ears the
+  // lowest tier supports the hinges and the upper curls fit between them.
   const headInvX = HEAD_W / headWidth;
+  const earLift = curly && !dropEars ? .56 : 0;
+  let crownHeight = .15;
   if (curly) {
-    const tallTopknot = dog.head === 'narrow';
-    const crownW = tallTopknot ? 6.68 : 6.83;
-    const crownH = tallTopknot ? 1.19 : .98;
-    const crownD = headD + (tallTopknot ? 0.32 : 0.16);
+    const tall = dropEars && dog.head === 'narrow';
+    const crownW = tall ? 6.68 : dropEars ? 6.83 : 6.58;
+    const crownH = tall ? 1.19 : .98;
+    const crownD = headD + (tall ? .32 : .16);
+    const knotW = tall ? 5.13 : dropEars ? 5.39 : dog.ears === 'folded' ? 4 : 3.56;
+    const knotH = tall ? .87 : dropEars ? .73 : .63;
+    const knotY = tall ? .58 : .412;
+    const tuftY = knotY + knotH - (tall ? .11 : .082);
+    const tuftH = tall ? .79 : .46;
+    const tuftW = tall ? 3.50 : dropEars ? 3.77 : knotW - 1.16;
     fittedBox('Curly crown', [crownW, crownH, crownD],
-      [0, headRelTop - (tallTopknot ? 0.52 : 0.48), headRelRear - (crownD - headD) / 2], headFur, headRig);
-    fittedBox('Topknot',[tallTopknot ? 5.13 : 5.39,tallTopknot ? .87 : .73,headD-.32],
-      [0,headRelTop+(tallTopknot ? .58 : .412),headRelRear+.14],fur('head',45),headRig);
-    fittedBox('Crown tuft',[tallTopknot ? 3.50 : 3.77,tallTopknot ? .79 : .46,headD-.95],
-      [tallTopknot ? .15 : 0,headRelTop+(tallTopknot ? 1.34 : 1.06),headRelRear+.56],fur('head',42),headRig);
+      [0, headRelTop - (tall ? .52 : .48), headRelRear - (crownD - headD) / 2], headFur, headRig);
+    fittedBox('Topknot', [knotW, knotH, headD - (dropEars ? .32 : .94)],
+      [0, headRelTop + knotY, headRelRear + .14], fur('head',45), headRig);
+    fittedBox('Crown tuft', [tuftW, tuftH, headD - (dropEars ? .95 : 1.66)],
+      [tall ? .15 : 0, headRelTop + tuftY, headRelRear + .56], fur('head',42), headRig);
+    crownHeight = tuftY + tuftH;
   }
   const furnishings = (side, x, y, cols, rows) => furShade(muzzleFur, x, y, cols, rows, side, 53);
   for (const side of [-1, 1]) {
@@ -737,7 +747,7 @@ export function buildDog(dog, { paintOn } = {}) {
       const cheekW = pom ? 1.42 : curly ? .99 : 1.06;
       const cheekH = pom ? 2.18 : curly ? 2.25 : 2.38;
       const cheekD = curly ? 2.39 : 2.28;
-      const cheekX = pom ? 3.12 : curly ? 2.97 : 3.04;
+      const cheekX = (pom ? 3.12 : curly ? 2.97 : 3.04) - (dropEars ? (pom ? .32 : .14) : 0);
       const cheekFur = fur('head',46+side);
       const cheek = (face,x,y,w,h) => {
         if (id === 'samoyed') return coat[face === FACE_FRONT ? 0 : 1];
@@ -753,9 +763,18 @@ export function buildDog(dog, { paintOn } = {}) {
       const brow = fittedBox(`Bushy brow ${suffix}`,[1.96,.58,.71],
         [side*1.92,headRelBottom+3.36,headRelFront-.23],furnishings,headRig);
       brow.rotation.z = side*.113;
-      const beardH = Math.min(2.84, headBase + 1.35);
-      fittedBox(`Beard ${suffix}`, [1.16, beardH, muzzleSpec.d + 0.1],
-        [side * (muzzleSpec.w / 2 + 0.42), headRelBottom + 1.68 - beardH, headRelFront - 0.26], furnishings, headRig);
+      // Leave a window under the whiskers for the pendant or bib. Short
+      // legs provide less space to lower the collar towards the chest.
+      const beardDrop = dog.accessory === 'none' ? 1.16 : THREE.MathUtils.clamp((headBase - 2.8) * .28, -.22, .34);
+      const beardX = side * (muzzleSpec.w / 2 + .42);
+      fittedBox(`Beard ${suffix}`, [1.16, 1.68 + beardDrop, muzzleSpec.d + .1],
+        [beardX, headRelBottom - beardDrop, headRelFront - .26], furnishings, headRig);
+      if (dog.accessory !== 'none' && muzzleSpec.d > 1) {
+        const depth = Math.min(1.54, muzzleSpec.d * .46);
+        const tip = headWidth > HEAD_W ? .2 : .42;
+        fittedBox(`Beard tip ${suffix}`, [1.12, tip + .12, depth],
+          [beardX, headRelBottom - beardDrop - tip, headRelFront + muzzleSpec.d - .22 - depth], furnishings, headRig);
+      }
     }
   }
 
@@ -905,6 +924,11 @@ export function buildDog(dog, { paintOn } = {}) {
   // 4. Articulated Ears (Identity-rotation animation bone wrapping rest-posed ear!)
   for (const side of [-1, 1]) {
     const suffix = side < 0 ? 'R' : 'L';
+    // Bring the ear roots forward on deep heads so the far ear clears
+    // the front rim of the curls in the three-quarter view.
+    const uprightHinge = (x, y, z) => joint(`Ear${suffix}`, [
+      side * (curly ? 2.53 : x), headRelTop - y + earLift, headRelRear + (curly ? headD * .6 : z),
+    ], headRig);
     const baseEar = fur('ear',68+side,side);
     const earFur = (face,x,y,w,h) => {
       if (id === 'bloodhound' && dog.ears === 'long-floppy' && pattern === 'saddle') {
@@ -927,7 +951,7 @@ export function buildDog(dog, { paintOn } = {}) {
       return earFur(face, x, y, cols, rows);
     };
 
-    if (dog.ears === 'floppy' || dog.ears === 'long-floppy') {
+    if (dropEars) {
       const long = dog.ears === 'long-floppy';
       const narrowCurly = curly && dog.head === 'narrow';
       const drop = long ? 6.72 : narrowCurly ? 4.23 : id === 'beagle' ? 4.84 :
@@ -936,7 +960,9 @@ export function buildDog(dog, { paintOn } = {}) {
       // Preset hounds retain their full drop and the same stepped fringe.
       const clearance = long ? (curly ? 3.14 : 2.82) : 2.53;
       const earLen = Math.min(drop, headTop - clearance);
-      const earAnim = joint(`Ear${suffix}`, [side * (HEAD_W / 2 - 0.24), headRelTop - 0.5, headRelRear + headD * 0.48], headRig);
+      const offset = curly ? .27 : plush ? .16 : 0;
+      const earAnim = joint(`Ear${suffix}`, [side * (HEAD_W / 2 - .24 + offset),
+        headRelTop - .5 + (curly ? .16 : 0), headRelRear + headD * (offset ? .53 : .48)], headRig);
       const earPose = joint(`EarPose${suffix}`, [0, 0, 0], earAnim);
       const hang = long ? .126 : id === 'beagle' ? .105 : narrowCurly ? .17 : curly ? .115 : .204;
       earPose.rotation.z = side*hang;
@@ -966,7 +992,7 @@ export function buildDog(dog, { paintOn } = {}) {
       }
     } else if (dog.ears === 'semi' || dog.ears === 'bat') {
       const bat = dog.ears === 'bat';
-      const earAnim = joint(`Ear${suffix}`, [side * 2.14, headRelTop - 0.32, headRelRear + 1.68], headRig);
+      const earAnim = uprightHinge(2.14, .32, 1.68);
       const earPose = joint(`EarPose${suffix}`, [0, 0, 0], earAnim);
       earPose.rotation.z = -side * (bat ? (id === 'chihuahua' ? .39 : .27) : (.196+side*.037));
       earPose.rotation.y = side * 0.18;
@@ -980,27 +1006,35 @@ export function buildDog(dog, { paintOn } = {}) {
           [side*(toy ? .16 : .03),height-.08,-.48],earFur,earPose);
       } else {
         const short = id === 'borderCollie';
-        const rise = (short ? 1.41 : 1.55) + side*(short ? .13 : -.11);
+        const rise = (short ? 1.67 : 1.76) + side*(short ? .11 : -.09);
         box(`Semi ear ${suffix}`,[2,2,1],[0,0,-.5],innerEar,earPose,[1,rise/2,1]);
-        const tip = joint(`EarTip${suffix}`, [0,rise-.09,.26],earPose);
+        const tip = joint(`EarTip${suffix}`, [0,rise-.06,.46],earPose);
         tip.rotation.order = 'ZXY';
-        tip.rotation.x = (short ? 2.51 : 2.39) + side*.098;
-        tip.rotation.z = -side*(short ? .38 : .29);
-        fittedBox(`Semi ear tip ${suffix}`,[1.67,1.26,.78],[0,0,-.41],earFur,tip);
-        fittedBox(`Semi ear fold ${suffix}`,[.96,.56,.62],[side*.11,1.18,-.33],earFur,tip);
+        tip.rotation.x = (short ? 2.13 : 2.06) + side*.065;
+        tip.rotation.z = -side*.15;
+        fittedBox(`Semi ear tip ${suffix}`,[1.67,1.08,.72],[0,0,-.37],earFur,tip);
+        fittedBox(`Semi ear fold ${suffix}`,[1.1,.48,.62],[side*.11,.95,-.33],earFur,tip);
       }
     } else if (dog.ears === 'folded') {
-      const earAnim = joint(`Ear${suffix}`, [side * (HEAD_W / 2 - 0.38), headRelTop - 0.25, headRelRear + 2.5], headRig);
+      // A short fold sits close to the temple. A slim hound's ear sweeps
+      // farther back, and a curly crown needs clearance above the head.
+      const compact = id === 'bulldog' || id === 'pug';
+      const swept = id === 'sighthound';
+      const x = curly ? 2.96 : compact ? 2.62 : 2.7;
+      const inset = swept ? 1.85 : compact ? 1.6 : 1.68;
+      const earAnim = joint(`Ear${suffix}`, [side * x, headRelTop - .26 + earLift, headRelFront - inset], headRig);
       const earPose = joint(`EarPose${suffix}`, [0, 0, 0], earAnim);
-      earPose.rotation.z = -side * 0.06;
-      earPose.rotation.x = 0.22;
-      fittedBox(`Ear fold ${suffix}`, [1.55, 0.92, 1.9], [side * 0.12, -0.08, -0.95], earFur, earPose);
-      const tip = joint(`EarTip${suffix}`, [side * 0.64, -0.05, 0.28], earPose);
-      tip.rotation.z = side * 0.16;
-      tip.rotation.x = 0.22;
-      fittedBox(`Folded tip ${suffix}`, [0.95, 1.85, 1.15], [0, -1.48, -0.52], earFur, tip);
+      earPose.rotation.set(.08, side * (swept ? .77 : .58), -side * (compact ? .25 : .28), 'YXZ');
+      const width = compact ? 2.08 : 2.26;
+      const rise = compact || swept ? 1.13 : 1.3;
+      const length = compact || swept ? 2.15 : 2.4;
+      fittedBox(`Ear fold ${suffix}`, [width, rise + .18, 1.86], [0, -.18, -1.11], earFur, earPose);
+      const tip = joint(`EarTip${suffix}`, [0, rise, .75], earPose);
+      tip.rotation.x = swept ? 1.10 : 1.03;
+      const flap = box(`Folded tip ${suffix}`, [1, 1, 2], [0, -.58, 0], earFur, tip, [width - .04, .58, length / 2]);
+      taperEar(flap, .35, side * .16);
     } else if (dog.ears === 'small-upright') {
-      const earAnim = joint(`Ear${suffix}`, [side * 2.1, headRelTop - 0.3, headRelRear + 2.2], headRig);
+      const earAnim = uprightHinge(2.1, .3, 2.2);
       const earPose = joint(`EarPose${suffix}`, [0, 0, 0], earAnim);
       earPose.rotation.z = -side * 0.22;
       earPose.rotation.y = side * 0.2;
@@ -1008,7 +1042,7 @@ export function buildDog(dog, { paintOn } = {}) {
       box(`Small ear ${suffix}`,[2,2,1],[0,0,-.5],innerEar,earPose,[1.02,smallRise/2,1]);
       fittedBox(`Small ear point ${suffix}`,[1.02,.82,.93],[side*.075,smallRise-.08,-.47],earFur,earPose);
     } else {
-      const earAnim = joint(`Ear${suffix}`, [side * 2.05, headRelTop - 0.3, headRelRear + 2.0], headRig);
+      const earAnim = uprightHinge(2.05, .3, 2);
       const earPose = joint(`EarPose${suffix}`, [0, 0, 0], earAnim);
       earPose.rotation.z = -side * 0.17;
       earPose.rotation.y = side * 0.16;
@@ -1098,8 +1132,10 @@ export function buildDog(dog, { paintOn } = {}) {
   }
 
   // 6. Collar/Bandana Accessories (attached cleanly to BodyRig)
-  const collarY = headBase - 0.86 - legHeight;
   if (dog.accessory !== 'none') {
+    // Keep the band attached to the chest and leave room above the floor.
+    const drop = Math.max(0, Math.min(.38, (headBase - 2) * .25, headBase - legHeight - neckY - .38));
+    const collarY = headBase - .86 - legHeight - drop;
     const collarW = neckWidth + (plush ? 0.74 : 0.5);
     const bibW = Math.min(4, collarW * 0.82);
     const bibHeight = Math.min(1.95, collarY + legHeight - 0.32);
@@ -1145,7 +1181,7 @@ export function buildDog(dog, { paintOn } = {}) {
       halfWidth: effRearW * 0.5,
       muzzleDepth: muzzleSpec.d,
       noseLocalHead: [0, headRelBottom + 1.65, headRelFront + muzzleSpec.d + 0.14],
-      crownLocalHead: [0, headRelTop + (curly ? (dog.head === 'narrow' ? 2.13 : 1.52) : 0.15), headRelRear + headD * 0.55],
+      crownLocalHead: [0, headRelTop + crownHeight, headRelRear + headD * 0.55],
       ears: dog.ears,
       tail: dog.tail,
       preset: dog.preset,
