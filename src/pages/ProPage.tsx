@@ -221,10 +221,6 @@ export function ProPage({ current }: ProPageProps) {
                     </button>
                 </div>
             )}
-            <div className="shrink-0 space-y-2 text-sm text-white/85 leading-relaxed">
-                <p className="m-0">{current.pro.billingFootnote}</p>
-                <p className="m-0">{current.checkout.proDelivery}</p>
-            </div>
 
             {/* Tiers Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-2 mb-0">

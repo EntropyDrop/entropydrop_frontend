@@ -15,6 +15,7 @@ const compiled = build({
         resolveDir: path.resolve(__dirname, '..'), loader: 'tsx',
     },
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
+    define: { 'import.meta.env': JSON.stringify({ DEV: false }) },
     external: ['react', 'react-dom', 'react/jsx-runtime', 'react-router-dom', '@react-oauth/google', '@iconify/react', 'recharts', 'framer-motion'],
     plugins: [{ name: 'campaign-boundaries', setup(build) {
         build.onResolve({ filter: /^\.\/api$|\/utils\/(api|httpClient|authClient|creatorReferral|skinPreview)$|\/hooks\/(useCurrentUser|useAuthSession|usePaymentStatus)$|\/(GoogleSignInButton|ProfileSkinPreview)$/ }, args => ({ path: args.path, external: true }));

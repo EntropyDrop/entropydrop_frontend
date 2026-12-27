@@ -172,7 +172,14 @@ can read standalone saves on the same origin. Signed-in users can save editable
 designs to **My Pets** and choose visibility on the first save. Expressions and camera
 settings stay in the preview.
 
-In development, open [Photo to Pet](http://localhost:5173/pet/generate) from **Pets → Generate**
+Photo to Pet is enabled by default on the Vite dev server and disabled in production builds.
+Set `VITE_PET_PHOTO_ENABLED=false` to test the disabled state locally. Only the exact value
+`VITE_PET_PHOTO_ENABLED=true` enables the generator in a production build. Restart the dev
+server or rebuild after changing the setting. The API must separately enable photo jobs.
+When disabled, the navigation keeps the Dog and Cat workshops, the homepage and Discover
+hide their photo links, and direct visits to `/pet/generate` return to Discover.
+
+When enabled, open [Photo to Pet](http://localhost:5173/pet/generate) from **Pets → Generate**
 or select **From Photo** next to **Randomize** when creating a pet in the workshop.
 The examples play in the workshop viewport. Drag the background to orbit, or tap and stroke the pet to see how it reacts. With the preview focused, press Escape to pause or resume. Reduced motion and devices without WebGL use a static front view.
 

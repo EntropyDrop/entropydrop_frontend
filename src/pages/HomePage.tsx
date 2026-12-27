@@ -10,6 +10,7 @@ import { SpaceShowcaseCarousel } from '../components/SpaceShowcaseCarousel'
 import { FigureShowcaseCarousel } from '../components/FigureShowcaseCarousel'
 import { Footer } from '../components/Footer'
 import type { LangData } from '../constants/lang'
+import { PET_PHOTO_ENABLED } from '../constants/petPhoto'
 
 interface HomePageProps {
     current: LangData
@@ -103,8 +104,7 @@ function ScrollReveal({
 export function HomePage({ current }: HomePageProps) {
     const data = current.home
     const workshop = data.carousels.hero.pet
-    // Match the generator route in App.tsx for both homepage placements.
-    const petPhotoAction = import.meta.env.DEV
+    const petPhotoAction = PET_PHOTO_ENABLED
         ? { text: current.pet.fromPhoto.title, link: '/pet/generate' }
         : undefined
     const fontClass = current.fontClass || 'font-pixel-hans'

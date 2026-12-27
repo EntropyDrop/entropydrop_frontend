@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import type { LangData } from '../constants/lang'
+import { PET_PHOTO_ENABLED } from '../constants/petPhoto'
 import { Footer } from '../components/Footer'
 import { SEO } from '../components/SEO'
 import { PageContainer } from '../components/PageContainer'
@@ -125,7 +126,7 @@ function Library({ current, mine, session, ownerId, viewer }: Props & {
                 {!mine && <Link className="vp-btn" to={petLibraryPath(viewer?.id)}>
                     <Icon icon="pixelarticons:folder" aria-hidden="true" />{current.nav.myPets}
                 </Link>}
-                {discover && (import.meta.env.DEV ? <Link className="vp-btn vp-main" to="/pet/generate">
+                {discover && (PET_PHOTO_ENABLED ? <Link className="vp-btn vp-main" to="/pet/generate">
                     <Icon icon="pixelarticons:camera" aria-hidden="true" />{current.pet.fromPhoto.title}
                 </Link> : <Link className="vp-btn vp-main" to={species === 'cat' ? '/pet/cat' : '/pet/dog'}>
                     <Icon icon="pixelarticons:plus" aria-hidden="true" />{c.btnCreate}

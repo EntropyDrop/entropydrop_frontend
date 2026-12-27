@@ -127,18 +127,38 @@ test('My pets links to the signed-in account without inheriting another profile 
     } finally { dom.window.close(); }
 });
 
+async function petNavigation(env) {
+    const result = await build({
+        entryPoints: [path.join(projectRoot, 'src/constants/nav.ts')],
+        bundle: true, write: false, format: 'cjs',
+        define: { 'import.meta.env': JSON.stringify(env) },
+    });
+    const module = { exports: {} };
+    vm.runInNewContext(result.outputFiles[0].text, { module });
+    return module.exports.PET_NAV_ITEMS;
+}
+
+test('Photo to Pet is opt-in for production, with an explicit dev off switch', async () => {
+    for (const [DEV, VITE_PET_PHOTO_ENABLED, enabled] of [
+        [false, undefined, false], [false, 'false', false], [false, 'true', true],
+        [false, '1', false], [false, 'TRUE', false], [false, '', false],
+        [true, undefined, true], [true, 'true', true], [true, 'false', false],
+    ]) {
+        const env = { DEV, VITE_PET_PHOTO_ENABLED };
+        const items = await petNavigation(env);
+        assert.deepEqual(Array.from(items, item => item.path), [
+            '/pet/discover',
+            ...(enabled ? ['/pet/generate', '/pet/edit'] : ['/pet/dog', '/pet/cat']),
+            '/pet/mine', '/pet/apps',
+        ], JSON.stringify(env));
+    }
+});
+
 test('Pets Apps follows My pets in both builds and never inherits workshop or library state', async () => {
     const { petNavTarget, isPetNavCurrent, dom } = await loadHelpers();
     try {
         for (const DEV of [false, true]) {
-            const result = await build({
-                entryPoints: [path.join(projectRoot, 'src/constants/nav.ts')],
-                bundle: true, write: false, format: 'cjs',
-                define: { 'import.meta.env': JSON.stringify({ DEV }) },
-            });
-            const module = { exports: {} };
-            vm.runInNewContext(result.outputFiles[0].text, { module });
-            const items = module.exports.PET_NAV_ITEMS;
+            const items = await petNavigation({ DEV });
             assert.deepEqual(Array.from(items.slice(-2), item => item.key), ['myPets', 'petApps']);
             const apps = items.at(-1).path;
             assert.equal(apps, '/pet/apps');

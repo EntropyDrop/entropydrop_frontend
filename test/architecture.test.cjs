@@ -31,7 +31,7 @@ const compiled = build({
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
     supported: { 'dynamic-import': false },
     external: ['react', 'react/jsx-runtime', 'react-router-dom', 'react-dom'],
-    define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify('https://api.example.test') },
+    define: { 'import.meta.env': JSON.stringify({ VITE_API_BASE_URL: 'https://api.example.test', DEV: false }) },
     plugins: [{ name: 'architecture-visual-boundaries', setup(build) {
         build.onResolve({ filter: /.*/ }, args => {
             const name = args.path === '@iconify/react' ? 'Icon' : args.path.split('/').at(-1);

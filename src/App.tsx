@@ -7,6 +7,7 @@ import { LoadingPlaceholder } from './components/LoadingPlaceholder'
 import { RouteLoadingSkeleton } from './components/RouteLoadingSkeleton'
 import { type LangKey, type LangData, loadLangData, getSystemLang, getHtmlLang, getPreferredLang } from './constants/lang'
 import { FIGURE_PRINT_TERMS } from './constants/figurePrintTerms'
+import { PET_PHOTO_ENABLED } from './constants/petPhoto'
 import { petRouteKey, resolveSpeciesFromLocation, speciesPath } from './utils/petRoute'
 
 // Lazy load pages
@@ -38,7 +39,7 @@ const SpacePage = lazy(() => import('./pages/SpacePage').then(m => ({ default: m
 const PetPage = lazy(() => import('./pages/PetPage').then(m => ({ default: m.PetPage })))
 const PetLibraryPage = lazy(() => import('./pages/PetLibraryPage'))
 const PetAppsPage = lazy(() => import('./pages/PetAppsPage'))
-const PetGeneratePage = import.meta.env.DEV ? lazy(() => import('./pages/PetGeneratePage')) : null
+const PetGeneratePage = PET_PHOTO_ENABLED ? lazy(() => import('./pages/PetGeneratePage')) : null
 const TerrainLabPage = import.meta.env.DEV
   ? lazy(() => import('./pages/TerrainLabPage').then(m => ({ default: m.TerrainLabPage })))
   : () => null

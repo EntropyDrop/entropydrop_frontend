@@ -223,6 +223,8 @@ try {
     if (page) console.error(await page.locator('dialog[open], .pet-generator').last().innerText({ timeout: 1000 }).catch(() => ''))
     throw error
 } finally {
+    // The last queue-status request can still be in flight when the refund appears.
+    await page?.unrouteAll({ behavior: 'wait' })
     await browser?.close()
     await server.close()
 }

@@ -1,3 +1,5 @@
+import { PET_PHOTO_ENABLED } from './petPhoto'
+
 export const TOP_NAV_ITEMS = [
     { key: 'home', icon: 'pixelarticons:home', path: '/' },
     { key: 'skin', icon: 'pixelarticons:avatar', path: '/skin/' },
@@ -10,7 +12,7 @@ export const TOP_NAV_ITEMS = [
 
 export const PET_NAV_ITEMS = [
     { key: 'discover', icon: 'pixelarticons:image-new', path: '/pet/discover' },
-    ...(import.meta.env?.DEV ? [
+    ...(PET_PHOTO_ENABLED ? [
         { key: 'generate', icon: 'pixelarticons:camera', path: '/pet/generate' },
         { key: 'edit', icon: 'pixelarticons:edit', path: '/pet/edit' },
     ] as const : [

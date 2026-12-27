@@ -3,6 +3,7 @@ import { Footer } from '../components/Footer'
 import { SEO } from '../components/SEO'
 import { PageContainer } from '../components/PageContainer'
 import type { LangData } from '../constants/lang'
+import { PET_PHOTO_ENABLED } from '../constants/petPhoto'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { petLibraryPath, resolveSpeciesFromLocation, type PetSpecies } from '../utils/petRoute'
 import { PetWorkshop } from './PetWorkshop'
@@ -44,7 +45,7 @@ function SiteWorkshop({ current, editing, remix, species, session }: {
     return <PetWorkshop
         current={current}
         initialProject={initial ?? undefined}
-        photoTool={import.meta.env.DEV && !editing ? apply => <FromPhoto key={session} current={current} session={session} apply={apply} /> : undefined}
+        photoTool={PET_PHOTO_ENABLED && !editing ? apply => <FromPhoto key={session} current={current} session={session} apply={apply} /> : undefined}
         accountTools={(kind, config) => <SavePet key={JSON.stringify([session, kind])}
             current={current} species={kind} config={config} source={source} updating={!!source && !remix} />}
         seo={<>
