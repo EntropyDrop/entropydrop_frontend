@@ -39,7 +39,7 @@ export function SavePet({ current, species, config, source, updating = false, cl
         try {
             const design = { name: name.trim(), config, schema_version: 1 }
             if (updating && source && !copy) {
-                await petRequest('/' + source.id, 'PATCH', { ...design, revision: source.revision, is_public: isPublic })
+                await petRequest('/' + source.id, 'PATCH', { ...design, revision: source.revision })
             } else {
                 const provenance = source ? { parent_id: source.id }
                     : job ? { photo_job_id: job.id } : {}
@@ -79,9 +79,14 @@ export function SavePet({ current, species, config, source, updating = false, cl
                             <option value="public">{current.collection.public}</option>
                         </select>
                     </label>}
-                    {!pro && <p className="vp-pro-note">{current.edit.privateProRequired}</p>}
+                    <p>
+                        {updating && <strong>{isPublic ? current.collection.public : current.collection.private} · </strong>}
+                        {t.visibilityLocked}
+                    </p>
+                    {!updating && !pro && <p className="vp-pro-note">{current.edit.privateProRequired}</p>}
                     {isPublic && <p>{updating ? t.editPublic : t.hint}</p>}
-                    <SkinLicenseNotice current={current} code={rights} isPublic={isPublic} />
+                    <SkinLicenseNotice current={current} code={rights} isPublic={isPublic}
+                        publicLicense={updating ? source?.license.public_license : undefined} />
                     {isPublic && <PublicLicenseConsent current={current} checked={consent} onChange={setConsent} />}
                 </div>
                 {error && <p role="alert">{error}</p>}

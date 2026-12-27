@@ -12,8 +12,16 @@ export function petNavTarget(path: string, location: Pick<Location, 'pathname' |
         ? { pathname, search, hash } : path
 }
 
+function normalizePath(pathname: string) {
+    return pathname.toLowerCase().replace(/\/+$/, '')
+}
+
+export function isPetNavCurrent(target: ReturnType<typeof petNavTarget>, pathname: string): boolean {
+    return normalizePath(typeof target === 'string' ? target : target.pathname) === normalizePath(pathname)
+}
+
 export function resolveSpeciesFromLocation(pathname: string, search: string): PetSpecies {
-    const normalizedPath = pathname.toLowerCase().replace(/\/+$/, '')
+    const normalizedPath = normalizePath(pathname)
     if (normalizedPath === '/pet/cat' || normalizedPath.startsWith('/pet/cat/')) {
         return 'cat'
     }

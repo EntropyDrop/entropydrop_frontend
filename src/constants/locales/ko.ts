@@ -3,6 +3,17 @@ import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
+    petApps: {
+        title: "펫 앱",
+        intro: "각 버전이 출시되면 여기에서 설치 링크를 확인할 수 있어요.",
+        soon: "출시 예정",
+        install: "설치",
+        macos: "창 가장자리를 걷는 펫과 쉬는 시간에 공놀이를 해 보세요.",
+        android: "휴대폰에서 펫을 꾸미고 가볍게 탭해 함께 놀아 보세요.",
+        windows: "펫을 원하는 자리로 끌어 놓거나 바탕 화면을 자유롭게 걷게 해 보세요.",
+        codexName: "Codex 펫",
+        codex: "Codex에서 코드를 작성할 때 펫이 곁을 지켜 줘요.",
+    },
     petLibrary: {
         companion: "Space 동반자",
         follow: "Space에서 나를 따라다니기",
@@ -26,11 +37,9 @@ export default {
         hint: "공개하면 누구나 반려동물 이름, 내 닉네임과 디자인 설정을 볼 수 있어요. 원본 사진은 공개되지 않아요.",
         publicCopy: "공개 사본 저장",
         editPublic: "저장한 변경 사항은 즉시 공개됩니다. 사본은 저장 공간 한 칸을 더 사용해요.",
-        privateExpired: "이 반려동물은 계속 비공개로 유지됩니다. Pro를 갱신하면 비공개로 수정할 수 있고, 공개한 뒤에는 무료로 수정할 수 있습니다.",
-        publish: "공개하기",
-        unpublish: "비공개로 전환",
+        visibilityLocked: "반려동물을 만든 후에는 공개 설정을 변경할 수 없어요.",
+        privateExpired: "이 반려동물은 비공개로 유지돼요. 계속 수정하려면 Pro를 갱신해 주세요.",
         photoUnavailable: "사진으로 생성한 기록을 찾을 수 없어요. 생성할 때 사용한 계정으로 로그인한 후 다시 시도하세요.",
-        hideHint: "둘러보기에서 사라지며 Space에서도 더 이상 따라오지 않습니다.",
         remix: "리믹스",
         source: "원본 보기",
         photo: "사진으로 생성",
@@ -44,7 +53,6 @@ export default {
         unavailable: "현재 이 반려동물을 볼 수 없어요.",
         close: "닫기",
         total: "저장됨",
-        publicNotice: "공개한 반려동물만 Space에서 함께할 수 있어요.",
         tryAgain: "새로고침",
         motion: "동작",
         noLikes: "좋아요를 누른 반려동물이 여기에 표시됩니다.",
@@ -524,6 +532,7 @@ export default {
         petDog: '강아지',
         petCat: '고양이',
         myPets: "내 반려동물",
+        petApps: "앱",
         space: 'Space',
         spaceIntro: "소개",
         apiKeys: "API 키",

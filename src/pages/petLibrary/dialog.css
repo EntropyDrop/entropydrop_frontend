@@ -12,7 +12,7 @@
   margin: auto;
   pointer-events: auto;
 }
-.pet-dialog::backdrop { background: rgb(0 0 0 / 69%); }
+.pet-dialog::backdrop { background: rgb(0 0 0 / 69%); overflow: hidden; overscroll-behavior: contain; }
 .pet-dialog > header, .vp-editing, .vp-actions {
   display: flex;
   align-items: center;

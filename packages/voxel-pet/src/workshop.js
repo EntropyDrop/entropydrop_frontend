@@ -4,7 +4,7 @@ import { STAGE_STYLES, lights, createGrid, shadowFloor, createContactGroup, crea
 import { repaint } from './voxel.js';
 import { createExpressionOverlay } from './expressions.js';
 import { createReactions } from './reactions.js';
-import { createTapTracker, pickPetZone } from './pet-touch.js';
+import { createTapTracker, pickPetZone, TAP_DURATION } from './pet-touch.js';
 
 const PORTRAIT = 1; // editor-only camera layer; the GLB rig is unchanged
 const ZOOM_MIN = .5;
@@ -31,10 +31,14 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   const grid = createGrid();
   const shadow = shadowFloor();
   const contact = createContactGroup(STAGE_STYLES.teal.contactOpacity, STAGE_STYLES.teal.pawOpacity);
-  scene.add(grid, shadow, contact.group);
+  // Apply pointer displacement independently of the pose and saved camera.
+  const carrier = new THREE.Group();
+  scene.add(grid, shadow, contact.group, carrier);
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
   const pointers = new Map();
   const taps = createTapTracker();
+  let press = null;
+  let grab = null;
   let reactions;
   let hoverDirty = false;
   let hoverZone = null;
@@ -72,7 +76,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   // The preview camera follows the user's selection. A temporary gesture
   // animates the player and face together without switching camera angles.
   const playing = () => currentAnim === 'auto' ? reactions.motion : currentAnim;
-  const canReact = () => currentAnim === 'auto' && !!player && !contextLost && !document.hidden &&
+  const canReact = () => !grab && currentAnim === 'auto' && !!player && !contextLost && !document.hidden &&
     !reveal?.quad.visible && !neckView && !savedView;
 
   function clearHover() {
@@ -81,10 +85,48 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     reactions?.point(null);
   }
 
-  function interrupt() {
-    clearHover();
+  function clearPress() {
+    window.clearTimeout(press?.timer);
+    press = null;
+  }
+
+  function startGrab() {
+    if (!press?.zone || !player) return;
+    window.clearTimeout(press.timer);
+    if (grab) {
+      // Catch the pet mid-return without snapping back to the center.
+      press.x -= grab.dx * grab.weight;
+      press.y -= grab.dy * grab.weight;
+      grab.dx *= grab.weight;
+      grab.dy *= grab.weight;
+      grab.weight = 1;
+      grab.releasedAt = null;
+    } else {
+      grab = { dx: 0, dy: 0, weight: 1 };
+    }
+    player.play('grab', { immediate: reducedMotion?.matches });
+    redraw();
+  }
+
+  function dropPet(animate = false) {
+    if (!grab) return;
+    if (grab.releasedAt == null) player.play(playing());
+    if (animate && !reducedMotion?.matches) grab.releasedAt = performance.now();
+    else grab = null;
+    renderer.shadowMap.needsUpdate = true;
+    redraw();
+  }
+
+  function cancelPointers() {
     taps.cancel();
     pointers.clear();
+    clearPress();
+    dropPet();
+  }
+
+  function interrupt() {
+    clearHover();
+    cancelPointers();
     if (currentAnim === 'auto') reactions?.reset(player);
   }
 
@@ -107,7 +149,18 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
       renderHeight = height;
     }
 
-    const motionActive = currentAnim !== 'none' && Boolean(player);
+    // The grab temporarily owns the rig. Keep the selected motion and the
+    // automatic reaction clock intact until release.
+    carrier.position.set(0, 0, 0);
+    if (grab) {
+      renderer.shadowMap.needsUpdate = true;
+      if (grab.releasedAt != null) {
+        grab.weight = 1 - THREE.MathUtils.smoothstep(now - grab.releasedAt, 0, 220);
+        if (!grab.weight) grab = null;
+      }
+    }
+    const holding = grab && grab.releasedAt == null;
+    const motionActive = Boolean(player) && (holding ? !reducedMotion?.matches : currentAnim !== 'none');
     const exprActive = Boolean(expressionOverlay?.isAnimated());
     const dt = (motionActive || exprActive)
       ? (lastTick ? Math.min(motionActive ? .05 : 4, (now - lastTick) / 1000) : 1 / 60)
@@ -116,7 +169,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
       if (dt > 0) {
         const automatic = currentAnim === 'auto';
         const sense = canReact() && !pointers.size && !reducedMotion?.matches;
-        if (automatic) {
+        if (automatic && !holding) {
           if (hoverDirty && sense && reactions.motion === 'idle') {
             hoverZone = pickPetZone(model, camera, hoverNdcX, hoverNdcY);
             reactions.point(hoverZone);
@@ -145,9 +198,18 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     } else {
       framePet(camera, model, center, size, width / height, yaw, tilt, neckView ? 1 : zoom, false, trueScale, player?.framing);
     }
+    // Apply screen-space displacement *after* fitting, so the automatic
+    // framing cannot follow the pet and cancel the user's movement.
+    if (grab) {
+      carrier.position.set(
+        grab.dx / width * (camera.right - camera.left),
+        -grab.dy / height * (camera.top - camera.bottom),
+        0,
+      ).applyQuaternion(camera.quaternion).multiplyScalar(grab.weight);
+    }
+    carrier.updateMatrixWorld(true);
     contact.update();
-    model.updateMatrixWorld(true);
-    const actual = playing();
+    const actual = holding ? 'grab' : playing();
     // In automatic mode the gesture has already accounted for the pointer.
     // Don't flash a second face during the short hover before a gesture.
     expressionOverlay?.update(dt, actual, currentAnim === 'auto' ? {} : player?.expressionContext?.(), camera);
@@ -165,7 +227,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     drawScene();
     onCamera(yaw, tilt);
 
-    if (motionActive || progress < 1) {
+    if (motionActive || progress < 1 || grab?.releasedAt != null) {
       frameId = requestAnimationFrame(render);
     } else if (faceActive) {
       // A still model only needs another draw when the next pixel changes.
@@ -264,6 +326,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   }
 
   function reset() {
+    cancelPointers();
     setFaceView(false);
     setNeckView(false);
     customView = false;
@@ -285,6 +348,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   }
 
   function setAnimation(name) {
+    cancelPointers();
     clearHover();
     currentAnim = name;
     if (name === 'auto') reactions?.reset(player, currentExpr);
@@ -296,6 +360,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   function setExpression(id) {
     if (currentAnim === 'none') lastTick = 0;
     if (currentAnim === 'auto' && id !== currentExpr) {
+      if (grab) cancelPointers();
       clearHover();
       reactions?.reset(player, id);
     }
@@ -334,6 +399,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
       redraw();
       return;
     }
+    cancelPointers();
     const previous = player?.snapshot();
     const next = build(pet);
     if (expressionOverlay) {
@@ -343,7 +409,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     }
     if (model) {
       player.dispose?.();
-      scene.remove(model);
+      carrier.remove(model);
       dispose(model);
     }
     model = next;
@@ -352,7 +418,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     portrait = standingBounds(head);
     head.traverse(node => node.layers.enable(PORTRAIT));
     contact.fit(model);
-    scene.add(model);
+    carrier.add(model);
     const kind = model.name === 'VoxelCat' ? 'cat' : 'dog';
     reactions ??= createReactions(kind);
     player = createPlayer(model,playing(),previous);
@@ -409,6 +475,17 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     if (event.button !== 0 || pointers.size >= 2) return;
     clearHover();
     reactions?.defer();
+    // Lock the target for the entire drag. A pinch owns both fingers
+    // until they lift, even if one leaves the canvas first.
+    if (!pointers.size) {
+      const zone = pointAt(event) && pickPetZone(model, camera, hoverNdcX, hoverNdcY);
+      press = { zone, x: event.clientX, y: event.clientY };
+      if (zone && grab) startGrab();
+      else if (zone) press.timer = window.setTimeout(startGrab, TAP_DURATION);
+    } else {
+      clearPress();
+      dropPet();
+    }
     taps.down(event);
     canvas.setPointerCapture(event.pointerId);
     pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -430,7 +507,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
       }
       return;
     }
-    if (taps.move(event)) return;
+    if (taps.move(event) && (!grab || grab.releasedAt != null)) return;
     const next = { x: event.clientX, y: event.clientY };
     const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)?.[1];
     if (other) {
@@ -440,28 +517,37 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
         takeControl();
         zoomTo((zoom * newDistance) / oldDistance);
       }
-    } else {
+    } else if (press?.zone) {
+      if (!grab) startGrab();
+      grab.dx = THREE.MathUtils.clamp(next.x - press.x, -.45 * renderWidth, .45 * renderWidth);
+      grab.dy = THREE.MathUtils.clamp(next.y - press.y, -.45 * renderHeight, .45 * renderHeight);
+      redraw();
+    } else if (press) {
       rotate((next.x - previous.x) * 0.009, (next.y - previous.y) * 0.008);
     }
     pointers.set(event.pointerId, next);
   }, { signal });
 
   canvas.addEventListener('pointerup', (event) => {
-    pointers.delete(event.pointerId);
-    if (taps.up(event) && !pointers.size && canReact() && reactions.ready && pointAt(event)) {
-      reactions.touch(player, currentExpr, pickPetZone(model, camera, hoverNdcX, hoverNdcY));
+    if (!pointers.delete(event.pointerId)) return;
+    if (taps.up(event) && press?.zone && canReact() && reactions.ready) {
+      reactions.touch(player, currentExpr, press.zone);
     }
+    clearPress();
+    if (grab && grab.releasedAt == null) dropPet(true);
   }, { signal });
   for (const name of ['pointercancel', 'lostpointercapture']) {
     canvas.addEventListener(name, (event) => {
-      if (pointers.delete(event.pointerId)) taps.cancel();
+      if (pointers.has(event.pointerId)) cancelPointers();
     }, { signal });
   }
   canvas.addEventListener('pointerleave', clearHover, { signal });
+  window.addEventListener('blur', cancelPointers, { signal });
 
   canvas.addEventListener('wheel', (event) => {
     if (event.ctrlKey || event.metaKey) return;
     event.preventDefault();
+    window.clearTimeout(press?.timer);
     taps.cancel();
     takeControl();
     const units = [1, 16, canvas.clientHeight][event.deltaMode] ?? 1;
@@ -525,6 +611,16 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     setBackdrop,
     setAnimation,
     setExpression,
+    // Only remember a user-controlled orbit, never the framing chosen for an animation.
+    getCustomView() {
+      return customView ? { azimuth, elevation, zoom } : null;
+    },
+    setCamera(yaw, tilt, nextZoom = 1) {
+      takeControl();
+      azimuth = yaw;
+      elevation = tilt;
+      zoomTo(nextZoom);
+    },
     toggleGrid(visible) { grid.visible = visible; redraw(); },
     toggleScale(enabled) { setFaceView(false); trueScale = enabled; redraw(); },
     toggleFace() { setFaceView(!savedView); },
@@ -536,7 +632,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     zoomBy(step) { takeControl(); zoomTo(zoom + step); },
     dispose() {
       controller.abort();
-      pointers.clear();
+      cancelPointers();
       if (frameId !== null) {
         cancelAnimationFrame(frameId);
         frameId = null;
@@ -554,7 +650,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
       }
       if (model) {
         player?.dispose?.();
-        scene.remove(model);
+        carrier.remove(model);
         dispose(model);
         model = null;
       }

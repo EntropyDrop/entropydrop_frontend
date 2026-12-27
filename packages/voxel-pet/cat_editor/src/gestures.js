@@ -4,6 +4,26 @@ import { envelope, makeClip, pulse } from './keyframes.js';
 
 const tau = 2 * Math.PI;
 
+// The preview lifts the shoulders first. Let the hindquarters hang below
+// them, counter-rotate the head and let the paws trail the body swing.
+export function grab(model) {
+  const { key, finish } = makeClip(model, 'Grab', 2.4, 48);
+  const { backLegZ, tail } = model.userData.rigMeta;
+  const lift = 1.25 - .35*backLegZ;
+  const swing = u => Math.sin(tau*u);
+  key('BodyRig', u => ({ dy:lift+.10*swing(u), rx:-.32+.04*Math.cos(tau*u), rz:.07*swing(u) }));
+  key('HeadRig', u => ({ rx:.37-.03*Math.cos(tau*u), rz:-.05*swing(u) }));
+  for (const [side, sign] of [['L',1],['R',-1]]) {
+    key('Ear'+side, u => ({ rx:-.14, rz:sign*.12+.03*swing(u) }));
+    key('LegF'+side, u => ({ rx:.22+sign*.12*swing(3*u), rz:sign*.09+.07*swing(u-.08) }));
+    key('Wrist'+side, u => ({ rx:.32+sign*.10*swing(3*u-.1) }));
+    key('LegB'+side, u => ({ rx:.46-sign*.11*swing(3*u-.12), rz:sign*.08+.09*swing(u-.12) }));
+  }
+  key('TailRig', u => ({ rx:tail === 'curved' ? .15 : -.35, ry:.20*swing(u-.18) }));
+  key('TailTipRig', u => ({ rz:.23*swing(u-.32) }));
+  return finish();
+}
+
 function listen(model, { tempo, tailScale }) {
   const { key, finish } = makeClip(model, 'Listen', 3.54 / tempo, 80);
   // The nearer ear locates the sound first. Freeze briefly, then follow

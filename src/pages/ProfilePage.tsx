@@ -49,9 +49,9 @@ function CompanionSettings({ user, current }: { user: CurrentUser, current: Lang
             <Suspense fallback={null}><ProfilePetPreview design={pet} /></Suspense>
             <bdi className="break-all text-sm">{pet.name}</bdi>
         </>}
-        <p className="m-0 text-xs leading-relaxed text-white/65">
-            {error ? explain(error, current) : pet ? current.petLibrary.followHint : current.petLibrary.publicNotice}
-        </p>
+        {(error || pet) && <p className="m-0 text-xs leading-relaxed text-white/65">
+            {error ? explain(error, current) : current.petLibrary.followHint}
+        </p>}
         <Link className="text-sm text-emerald-200 underline underline-offset-4 hover:text-white"
             to={pet ? '/pet/mine?view=' + pet.id : '/pet/mine'}>{pet ? current.petLibrary.manage : current.nav.myPets}</Link>
     </section>

@@ -98,15 +98,42 @@ async function loadHelpers() {
 }
 
 test('Pets Edit retains an active cat, dog or remix without copying unrelated route state', async () => {
-    const { petNavTarget, dom } = await loadHelpers();
+    const { petNavTarget, isPetNavCurrent, dom } = await loadHelpers();
     try {
         for (const pathname of ['/pet/dog', '/pet/cat/']) {
             const location = { pathname, search: '?remix=example', hash: '#preview' };
             const link = petNavTarget('/pet/edit', { ...location, state: { transient: true } });
             assert.deepEqual({ ...link }, location);
+            assert.ok(isPetNavCurrent(link, pathname));
             assert.equal(petNavTarget('/pet/generate', location), '/pet/generate');
         }
         assert.equal(petNavTarget('/pet/edit', { pathname: '/pet/generate' }), '/pet/edit');
+    } finally { dom.window.close(); }
+});
+
+test('Pets Apps follows My pets in both builds and never inherits workshop or library state', async () => {
+    const { petNavTarget, isPetNavCurrent, dom } = await loadHelpers();
+    try {
+        for (const DEV of [false, true]) {
+            const result = await build({
+                entryPoints: [path.join(projectRoot, 'src/constants/nav.ts')],
+                bundle: true, write: false, format: 'cjs',
+                define: { 'import.meta.env': JSON.stringify({ DEV }) },
+            });
+            const module = { exports: {} };
+            vm.runInNewContext(result.outputFiles[0].text, { module });
+            const items = module.exports.PET_NAV_ITEMS;
+            assert.deepEqual(Array.from(items.slice(-2), item => item.key), ['myPets', 'petApps']);
+            const apps = items.at(-1).path;
+            assert.equal(apps, '/pet/apps');
+            assert.equal(petNavTarget(apps, { pathname: '/pet/cat', search: '?edit=abc', hash: '#preview' }), apps);
+            assert.equal(petNavTarget(apps, { pathname: '/pet/mine', search: '?view=abc' }), apps);
+            for (const pathname of [apps, '/PET/APPS/']) {
+                const active = items.filter(item => isPetNavCurrent(petNavTarget(item.path, { pathname }), pathname));
+                assert.deepEqual(Array.from(active, item => item.key), ['petApps']);
+            }
+            assert.equal(isPetNavCurrent(apps, '/pet/mine'), false);
+        }
     } finally { dom.window.close(); }
 });
 

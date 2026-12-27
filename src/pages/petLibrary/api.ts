@@ -72,7 +72,6 @@ export function explain(error: unknown, current: LangData) {
         case 'pet_limit': return text.quota
         case 'pet_changed': return text.conflict
         case 'pet_unavailable': return text.unavailable
-        case 'private_pet': return text.publicNotice
         case 'pet_private_pro_required': return current.edit.privateProRequired
         case 'pet_remix_forbidden': return current.skinLicense.publicUnknown
         case 'invalid_photo_job': return text.photoUnavailable

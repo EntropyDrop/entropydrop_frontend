@@ -51,6 +51,7 @@ const DOG_AUTO_MAP = {
 };
 
 const CAT_AUTO_MAP = {
+  grab: 'surprised',
   knead: 'happy',
   groom: 'normal',
   stretch: 'normal',

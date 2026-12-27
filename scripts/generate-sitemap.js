@@ -14,6 +14,7 @@ const staticRoutes = [
   '/pet/discover',
   '/pet/dog',
   '/pet/cat',
+  '/pet/apps',
   '/space/intro',
   '/figure/3dprint',
   '/figure/origami',

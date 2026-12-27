@@ -2,7 +2,7 @@ import { Icon } from '@iconify/react'
 import { useState, useEffect, type ReactNode } from 'react'
 
 import { Link, useLocation } from 'react-router-dom'
-import { petNavTarget } from '../utils/petRoute'
+import { isPetNavCurrent, petNavTarget } from '../utils/petRoute'
 import { UserMenu } from './UserMenu'
 import { ErrorModal } from './ErrorModal'
 import { ProfileSetup } from './ProfileSetup'
@@ -153,7 +153,7 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
                                 {activeSubNavItems.map((item) => {
                                     const target = petNavTarget(item.path, location)
                                     const isActive = isPetSection
-                                        ? typeof target !== 'string' || normalizedPath.toLowerCase() === item.path
+                                        ? isPetNavCurrent(target, location.pathname)
                                         : item.path === '/skin/'
                                         ? (location.pathname === '/skin/' || location.pathname === '/skin')
                                         : (location.pathname === item.path || location.pathname.startsWith(item.path + '/'))

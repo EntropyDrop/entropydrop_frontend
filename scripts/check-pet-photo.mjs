@@ -69,7 +69,6 @@ try {
     for (const species of ['cat', 'dog', 'invalid']) {
         const cat = species === 'cat'
         const dog = species === 'dog'
-        const panel = dog ? dialog : generator
         await page.setViewportSize({ width: cat ? 1360 : 390, height: cat ? 930 : 844 })
         if (cat) {
             const generate = header.getByRole('link', { name: 'Generate', exact: true })
@@ -82,9 +81,16 @@ try {
         } else {
             await page.evaluate(value => localStorage.setItem('token', value), dog ? proToken : token)
             await page.goto(origin + (dog ? '/pet/cat' : '/pet/generate'))
-            if (dog) await click('From Photo')
+            if (dog) {
+                const link = page.locator('.pet-header').getByRole('link', { name: 'From Photo', exact: true })
+                assert.equal(await link.getAttribute('href'), '/pet/generate')
+                await link.click()
+                await page.waitForURL('**/pet/generate')
+                await generator.waitFor()
+                assert.equal(await dialog.count(), 0)
+            }
         }
-        const input = panel.locator('input[type=file]')
+        const input = generator.locator('input[type=file]')
         if (species === 'invalid') {
             const data = await page.evaluate(() => {
                 const canvas = document.createElement('canvas')
@@ -96,13 +102,12 @@ try {
         } else {
             await input.setInputFiles(cat ? process.env.PET_TEST_CAT : process.env.PET_TEST_DOG)
         }
-        await panel.locator('img[src^="blob:"]').first().waitFor()
-        if (dog) assert.equal(await dialog.getByRole('combobox').count(), 0)
-        assert.equal(await panel.getByText('Source of this work').count(), 0)
+        await generator.locator('img[src^="blob:"]').first().waitFor()
+        assert.equal(await generator.getByText('Source of this work').count(), 0)
         await snap(species + '-start')
         const [submitted] = await Promise.all([
             page.waitForResponse(res => isSubmission(res.request())),
-            click('Generate 1 pet · 5 credits', panel),
+            click('Generate 1 pet · 5 credits', generator),
         ])
         assert.equal(submitted.status(), 202)
         assert.equal(submitted.request().postDataBuffer().includes('name="source_rights"'), false)
@@ -117,8 +122,11 @@ try {
             // The acknowledged request must resume automatically without another charge.
             historyLoaded = false
             await page.reload()
-            const open = generator.getByRole('button', { name: 'Open in workshop', exact: true })
-            await open.waitFor({ timeout: 75000 })
+        }
+        const open = generator.getByRole('button', { name: 'Open in workshop', exact: true })
+        await open.waitFor({ timeout: 75000 })
+        await generator.locator('.vp-stage.vp-' + species).waitFor()
+        if (cat) {
             const recent = generator.locator('.pet-recent-list button')
             await recent.first().waitFor()
             assert.equal(await recent.count(), 1)
@@ -132,10 +140,8 @@ try {
             assert.equal(await dialog.getByLabel('Visibility').inputValue(), 'public')
             await click('Close', dialog)
             await dialog.waitFor({ state: 'hidden' })
-            await open.click()
-        } else {
-            await dialog.waitFor({ state: 'hidden', timeout: 75000 })
         }
+        await open.click()
         await page.waitForURL('**/pet/' + species)
         const waitForDraft = () => page.waitForFunction(({ kind, id }) =>
             JSON.parse(localStorage.getItem('voxelPet.' + kind + '.v1'))?._photoJob?.id === id, { kind: species, id: job.id })

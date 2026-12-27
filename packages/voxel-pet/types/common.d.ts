@@ -101,6 +101,8 @@ export interface WorkshopHandle<TPet = Record<string, unknown>> {
   reset(): void;
   setBackdrop(theme: StageTheme): void;
   setAnimation(name: string): void;
+  getCustomView(): { azimuth: number; elevation: number; zoom: number } | null;
+  setCamera(azimuth: number, elevation: number, zoom?: number): void;
   setExpression(id: ExpressionId): void;
   toggleGrid(visible: boolean): void;
   toggleScale(enabled: boolean): void;

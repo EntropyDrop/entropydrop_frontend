@@ -18,6 +18,7 @@ export const PET_NAV_ITEMS = [
         { key: 'petCat', icon: 'pixelarticons:pet-cat', path: '/pet/cat' },
     ] as const),
     { key: 'myPets', icon: 'pixelarticons:folder', path: '/pet/mine' },
+    { key: 'petApps', icon: 'pixelarticons:device-laptop', path: '/pet/apps' },
 ] as const
 
 export const SPACE_NAV_ITEMS = [

@@ -13,6 +13,34 @@ const pose = (model) => {
   return numbers;
 };
 
+test('a grab lifts every cat, keeps the paws moving and resumes the interrupted stride', () => {
+  for (const id of Object.keys(PRESETS)) {
+    const model = buildCat(presetCat(id));
+    const player = createCatPlayer(model);
+    const floor = createFloorProbe(model);
+    const rest = pose(model);
+    const paw = model.getObjectByName('LegFL');
+    player.play('walk', { immediate:true, time:.23 });
+    const stride = player.time;
+    player.play('grab');
+    player.update(.3);
+    const start = paw.rotation.x;
+    let swing = 0;
+    for (let frame = 0; frame < 72; frame++) {
+      player.update(1/30);
+      assert.ok(floor() > .5, id + ' must clear the ground throughout the hold');
+      swing = Math.max(swing, Math.abs(paw.rotation.x - start));
+    }
+    assert.ok(swing > .1, id + ' hanging paw');
+    player.play('walk');
+    assert.equal(player.time, stride);
+    player.play('none');
+    assert.deepEqual(pose(model), rest);
+    player.dispose();
+    disposeCat(model);
+  }
+});
+
 test('cat rest, startup and every directed transition are grounded and interruptible', t => {
   let pairs=0, stops=0, starts=0, samples=0, minY=Infinity, maxCorrection=0, maxLoafDelta=0;
   for (const id of Object.keys(PRESETS)) {

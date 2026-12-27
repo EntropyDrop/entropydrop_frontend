@@ -3,6 +3,17 @@ import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
+    petApps: {
+        title: "ペットアプリ",
+        intro: "各バージョンの公開後、ここにインストール用のリンクが表示されます。",
+        soon: "近日公開",
+        install: "インストール",
+        macos: "ウィンドウのふちを歩くペットと、休憩時間にボール遊び。",
+        android: "スマホでペットの見た目を変えたり、タップして遊んだりできます。",
+        windows: "好きな場所にドラッグしたり、デスクトップを自由に散歩させたりできます。",
+        codexName: "Codex ペット",
+        codex: "Codex にペットを連れてきて、一緒にコードを書こう。",
+    },
     petLibrary: {
         companion: "Space の相棒",
         follow: "Space でついてくる",
@@ -26,11 +37,9 @@ export default {
         hint: "公開すると、ペットの名前、あなたの表示名、デザイン設定を誰でも見られます。元の写真は公開されません。",
         publicCopy: "公開コピーを保存",
         editPublic: "保存した変更はすぐに公開されます。コピーは保存枠をもう1つ使います。",
-        privateExpired: "このペットは非公開のままです。非公開で編集を続けるには Pro を更新してください。公開すると無料で編集できます。",
-        publish: "公開する",
-        unpublish: "非公開にする",
+        visibilityLocked: "ペットの作成後は公開設定を変更できません。",
+        privateExpired: "このペットは非公開のままです。編集を続けるには Pro を更新してください。",
         photoUnavailable: "写真からの生成記録を確認できません。作成時のアカウントでログインし直してください。",
-        hideHint: "一覧に表示されなくなり、Space でもついてこなくなります。",
         remix: "アレンジする",
         source: "元のペット",
         photo: "写真から生成",
@@ -44,7 +53,6 @@ export default {
         unavailable: "このペットは現在表示できません。",
         close: "閉じる",
         total: "保存済み",
-        publicNotice: "Space で一緒に行動できるのは公開中のペットだけです。",
         tryAgain: "再読み込み",
         motion: "動作",
         noLikes: "いいねしたペットがここに表示されます。",
@@ -524,6 +532,7 @@ export default {
         petDog: '犬',
         petCat: '猫',
         myPets: "マイペット",
+        petApps: "アプリ",
         space: 'Space',
         spaceIntro: "紹介",
         apiKeys: "API キー",

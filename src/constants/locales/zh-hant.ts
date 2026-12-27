@@ -3,6 +3,17 @@ import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
+    petApps: {
+        title: "寵物應用程式",
+        intro: "各版本推出後，安裝連結會在這裡更新。",
+        soon: "即將推出",
+        install: "安裝",
+        macos: "寵物會沿著視窗邊緣走動，還能撿回你丟出去的球。",
+        android: "用手機幫寵物換造型，輕點螢幕和牠互動。",
+        windows: "把寵物拖到桌面一角，或讓牠在螢幕上散步。",
+        codexName: "Codex 寵物",
+        codex: "把寵物帶進 Codex，讓牠陪你寫程式。",
+    },
     petLibrary: {
         companion: "Space 夥伴",
         follow: "在 Space 裡跟著我",
@@ -26,11 +37,9 @@ export default {
         hint: "公開後，所有人都能看到寵物名、你的暱稱和造型設定。原始照片不會公開。",
         publicCopy: "另存為公開副本",
         editPublic: "儲存後，修改會立即公開。另存副本會多佔一個名額。",
-        privateExpired: "這隻寵物仍為私人狀態。續訂 Pro 後可繼續私人編輯，也可以主動發佈後免費編輯。",
-        publish: "公開發布",
-        unpublish: "設為私人",
+        visibilityLocked: "寵物建立後無法變更可見性。",
+        privateExpired: "這隻寵物仍為私人狀態，續訂 Pro 後可繼續編輯。",
         photoUnavailable: "無法讀取這次照片生成的紀錄，請使用生成時的帳號登入後重試。",
-        hideHint: "這隻寵物將從探索頁移除，也不再作為主要寵物跟隨你進入 Space。",
         remix: "二次創作",
         source: "查看原作",
         photo: "照片生成",
@@ -44,7 +53,6 @@ export default {
         unavailable: "這隻寵物已刪除或暫時無法查看。",
         close: "關閉",
         total: "已儲存",
-        publicNotice: "只有公開的寵物才能設為主要寵物，在 Space 裡跟隨你。",
         tryAgain: "重新載入",
         motion: "動作",
         noLikes: "你按過讚的寵物會出現在這裡。",
@@ -524,6 +532,7 @@ export default {
         petDog: '狗狗',
         petCat: '貓咪',
         myPets: "我的寵物",
+        petApps: "應用程式",
         space: 'Space',
         spaceIntro: "Space 介紹",
         apiKeys: "API Keys",

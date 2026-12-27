@@ -44,7 +44,7 @@ export function pickPetZone(model, camera, ndcX, ndcY) {
 }
 
 const TAP_RADIUS = 8; // CSS pixels, independent of the renderer's pixel ratio
-const TAP_DURATION = 450; // ms
+export const TAP_DURATION = 450; // ms
 
 export function createTapTracker() {
   const pointers = new Set();

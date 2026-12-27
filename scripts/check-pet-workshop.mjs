@@ -14,7 +14,7 @@ const built = process.argv.includes('--preview')
 const address = { host: '127.0.0.1', port: 0, open: false }
 const server = built
     ? await preview({ preview: address, logLevel: 'error' })
-    : await createServer({ server: address, cacheDir: 'node_modules/.vite-pet-check', logLevel: 'error' })
+    : await createServer({ server: { ...address, watch: null, hmr: false }, cacheDir: 'node_modules/.vite-pet-check', logLevel: 'error' })
 
 async function check(page, origin) {
     const errors = []
@@ -36,6 +36,13 @@ async function check(page, origin) {
     await page.addInitScript(() => {
         localStorage.setItem('lang', 'en')
         localStorage.setItem('isAuto', 'false')
+        // Read local joint angles through Three's scene observer. Neither a
+        // translated model nor a surprised face can make these change.
+        window.__THREE_DEVTOOLS__ = new EventTarget()
+        window.__THREE_DEVTOOLS__.addEventListener('observe', ({ detail }) => {
+            if (detail.isScene) window.petLegs = () =>
+                ['LegFL', 'LegFR'].map(name => detail.getObjectByName(name).rotation.x)
+        })
     })
 
     const editor = kind => page.locator(`.pet-header a[aria-current="page"][href="/pet/${kind}"]`).waitFor({ state: 'attached' })
@@ -43,7 +50,24 @@ async function check(page, origin) {
     const expression = page.locator('.pet-motion-strip').last()
     const active = row => row.locator('button[aria-pressed=true]').getAttribute('value')
     const idle = motion.locator('button[value=idle]')
+    const panel = page.locator('.pet-tabpanel:not([hidden])')
     async function checkEditor(motions) {
+        // Long customization lists scroll below the tabs without moving the preview.
+        const scrolled = await panel.evaluate(el => {
+            const preview = document.querySelector('.pet-preview-card')
+            const tabs = document.querySelector('.pet-tablist')
+            const top = preview.getBoundingClientRect().top
+            const tabsTop = tabs.getBoundingClientRect().top
+            el.scrollTop = el.scrollHeight
+            return el.scrollTop > 0 && getComputedStyle(el).overscrollBehaviorY === 'contain'
+                && el.closest('.pet-inspector').offsetHeight === preview.offsetHeight
+                && preview.getBoundingClientRect().top === top && tabs.getBoundingClientRect().top === tabsTop
+        })
+        assert.ok(scrolled, 'desktop customization scrolls independently')
+        await page.locator('.pet-tab').nth(1).click()
+        assert.equal(await panel.evaluate(el => el.scrollTop), 0)
+        await page.locator('.pet-tab').first().click()
+
         const options = row => row.locator('button').evaluateAll(items => items.map(item => item.value).sort())
         assert.deepEqual(await options(motion), ['auto', ...motions].sort())
         assert.deepEqual(await options(expression), EXPRESSION_OPTIONS.map(([id]) => id).sort())
@@ -71,12 +95,49 @@ async function check(page, origin) {
     )
     const reset = page.locator('.pet-reset')
 
+    async function checkGrab(kind, previous) {
+        await canvas.scrollIntoViewIfNeeded()
+        const { x, y, width, height } = await canvas.boundingBox()
+        const axis = page.locator('.pet-axes path').first()
+        const rest = await axis.getAttribute('d')
+        const centered = () => page.mouse.move(x + width / 2, y + height / 2)
+        const corner = () => page.mouse.move(x + width * .09, y + height * .22)
+        const held = page.locator('.pet-stage[data-motion=grab][data-expression=surprised]')
+        const resting = page.locator(`.pet-stage[data-motion="${previous}"][data-expression=normal]`)
+        await resting.waitFor()
+        const legs = await page.evaluate(() => window.petLegs())
+        await centered()
+        await page.mouse.down()
+        // A deliberate long press also lifts the pet without a drag.
+        if (previous === 'idle') await held.waitFor()
+        await corner()
+        await held.waitFor()
+        await page.waitForFunction(rest => window.petLegs().some((angle, i) => Math.abs(angle - rest[i]) > .04), legs)
+        assert.equal(await axis.getAttribute('d'), rest, kind + ' moves without orbiting')
+        await page.mouse.move(x - 10, y)
+        await page.mouse.up()
+        await resting.waitFor()
+        await page.waitForFunction(rest => window.petLegs().every((angle, i) => Math.abs(angle - rest[i]) < .001), legs)
+
+        // Crossing the pet after starting on the background still orbits.
+        await corner()
+        await page.mouse.down()
+        await centered()
+        await page.mouse.up()
+        await page.waitForFunction(d => document.querySelector('.pet-axes path').getAttribute('d') !== d, rest)
+        await canvas.press('Home')
+        await page.waitForFunction(d => document.querySelector('.pet-axes path').getAttribute('d') === d, rest)
+    }
+
     async function checkReactions(kind) {
+        await checkGrab(kind, 'none')
         const saved = await storage(kind)
         const automatic = motion.locator('button[value=auto]')
         const stage = page.locator('.pet-stage')
         const pair = (name, face) => page.locator(`.pet-stage[data-motion="${name}"][data-expression="${face}"]`).waitFor()
         await page.emulateMedia({ reducedMotion: 'no-preference' })
+        await idle.click()
+        await checkGrab(kind, 'idle')
         await automatic.click()
         await pair('idle', 'normal')
         await canvas.press('Enter')
@@ -144,6 +205,11 @@ async function check(page, origin) {
         localStorage.setItem('voxelPet.cat.v1', JSON.stringify(cat))
         localStorage.setItem('voxelPet.dog.v1', JSON.stringify(dog))
     }, { cat, dog })
+    if (!built) {
+        await page.goto(origin + '/pet/cat')
+        await page.locator('.pet-header a.pet-from-photo').click({ timeout: 30_000 })
+        await page.waitForURL(origin + '/pet/generate')
+    }
     await page.goto(origin + '/pet?species=cat&ref=check#workshop')
     await editor('cat')
     await page.waitForFunction(() => document.querySelector('.pet-stage-canvas')?.width > 300)
@@ -284,6 +350,7 @@ async function check(page, origin) {
     }))
     assert.equal(layout.scroll, 0)
     assert.equal(layout.overflow, 0)
+    assert.ok(await panel.evaluate(el => el.scrollHeight === el.clientHeight), 'mobile uses a single page scroller')
     assert.ok(await page.locator('.pet-header .pet-cloud > span:last-child').isVisible())
     assert.ok(layout.width >= 44)
     assert.ok(await canvas.evaluate(el => Boolean(el.getContext('webgl2'))))
@@ -357,8 +424,19 @@ async function check(page, origin) {
     await reset.click()
     assert.deepEqual(await storage(), presetDog('shiba'))
     assert.doesNotMatch(await page.locator('.pet-stage [role=alert]').innerText(), /GLB/i)
+
+    // The public announcements work without a login, an API or WebGL.
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const appsLink = page.locator('header a[href="/pet/apps"]:visible')
+    await appsLink.click()
+    const apps = page.locator('.pet-apps-grid')
+    await apps.waitFor()
+    assert.equal(await appsLink.getAttribute('aria-current'), 'page')
+    assert.deepEqual(await apps.locator('h2').allTextContents(), ['macOS', 'Android', 'Windows', 'Codex Pets'])
+    assert.equal(await apps.getByText('Coming soon', { exact: true }).count(), 4)
+    assert.equal(await apps.locator('a, button').count(), 0)
     assert.deepEqual(errors, [])
-    console.log('Passed routes, toolbar, scrollable motion and expression controls, random transitions, reduced motion, editing, undo, mobile, storage and WebGL fallback checks.')
+    console.log('Passed routes, toolbar, customization scrolling, pet dragging and orbit, motion and expression controls, random transitions, reduced motion, editing, undo, mobile, storage and WebGL fallback checks.')
 }
 
 let browser

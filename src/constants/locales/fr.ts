@@ -3,6 +3,17 @@ import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
+    petApps: {
+        title: "Applis pour animaux",
+        intro: "Les liens d’installation seront disponibles ici dès la sortie de chaque version.",
+        soon: "Bientôt disponible",
+        install: "Installer",
+        macos: "Ton animal se promène sur le bord des fenêtres. Lance-lui la balle pendant ta pause.",
+        android: "Change le look de ton animal sur ton téléphone et touche-le pour jouer.",
+        windows: "Fais glisser ton animal dans son coin préféré ou laisse-le se balader sur ton bureau.",
+        codexName: "Animaux Codex",
+        codex: "Emmène ton animal dans Codex pour qu’il te tienne compagnie pendant que tu codes.",
+    },
     petLibrary: {
         companion: "Compagnon dans Space",
         follow: "Me suivre dans Space",
@@ -26,11 +37,9 @@ export default {
         hint: "Une fois publié, le nom de l’animal, votre pseudo et les réglages seront visibles par tous. La photo d’origine reste privée.",
         publicCopy: "Enregistrer une copie publique",
         editPublic: "Les modifications sont publiées dès l’enregistrement. Chaque copie occupe une place supplémentaire.",
-        privateExpired: "Cet animal reste privé. Renouvelez Pro pour le modifier en privé ou publiez-le pour le modifier gratuitement.",
-        publish: "Publier",
-        unpublish: "Rendre privé",
+        visibilityLocked: "Une fois l’animal créé, vous ne pourrez plus modifier sa visibilité.",
+        privateExpired: "Cet animal reste privé. Renouvelez Pro pour continuer à le modifier.",
         photoUnavailable: "Ce modèle issu d’une photo est indisponible. Connectez-vous au compte qui l’a créé et réessayez.",
-        hideHint: "Cet animal n’apparaîtra plus dans Découvrir et ne vous suivra plus dans Space.",
         remix: "Remixer",
         source: "Animal d’origine",
         photo: "À partir d’une photo",
@@ -44,7 +53,6 @@ export default {
         unavailable: "Cet animal n’est plus disponible.",
         close: "Fermer",
         total: "Enregistrés",
-        publicNotice: "Seuls les animaux publics peuvent vous accompagner dans Space.",
         tryAgain: "Actualiser",
         motion: "Mouvement",
         noLikes: "Les animaux que vous aimez apparaîtront ici.",
@@ -524,6 +532,7 @@ export default {
         petDog: 'Chiens',
         petCat: 'Chats',
         myPets: "Mes animaux",
+        petApps: "Applis",
         space: 'Space',
         spaceIntro: "Présentation",
         apiKeys: "Clés API",

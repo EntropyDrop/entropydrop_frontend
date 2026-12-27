@@ -272,7 +272,7 @@ export function PetViewportStage({
                             <Icon icon={playback.ready ? 'pixelarticons:heart' : 'pixelarticons:play'} className="shrink-0 text-[#a6df7a]" aria-hidden="true" />
                             <span className="truncate">
                                 {playback.ready ? petT.viewport.tapPet : [
-                                    petT[species].animations[playback.motion],
+                                    playback.motion === 'grab' ? petT.dog.animations.grab : petT[species].animations[playback.motion],
                                     playback.face !== 'normal' && petT.expressions.items[playback.face],
                                 ].filter(Boolean).join(' · ')}
                             </span>

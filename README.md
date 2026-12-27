@@ -115,9 +115,11 @@ VITE_UMAMI_SCRIPT_URL=https://cloud.umami.is/script.js
 
 ### Voxel Pet Workshop
 
-Open [Discover pets](http://localhost:5173/pet/discover) to browse other creators' public designs, filter by species and sort by publication or likes. Select a pet to inspect its animation, license and source. **Remix** opens a licensed design in the workshop. Saving a remix creates a new pet linked to the original and retains its usage restrictions.
+[Pets → Apps](http://localhost:5173/pet/apps) lists macOS, Android, Windows and Codex Pets. Each platform shows **Coming soon** until you add its public `installUrl` in `src/pages/PetAppsPage.tsx`. The page works without a sign-in or WebGL.
 
-Each account can save up to **30 pets** across cats and dogs. Free accounts save public pets after confirming the sharing license. Pro members can also save privately, and new Pro designs default to private. Copies use a separate slot and preserve the original. In [My pets](http://localhost:5173/pet/mine), you can edit, rename, publish, make private or delete a pet. Publishing requires confirmation of CC BY-NC 4.0 sharing and makes the pet's name, your display name and the design settings public. Making a pet private removes it from discovery and clears its Space companion selection. Previously granted licenses remain valid. If Pro expires, existing private pets stay private. You can view, publish or delete them. Saving further changes privately requires an active Pro membership.
+Open [Discover pets](http://localhost:5173/pet/discover) to browse public designs, including your own. Filter by species or sort by publication date or likes. Open a pet to inspect its license and source. Drag the pet to pick it up, or drag the background to orbit. Scroll or pinch to zoom and use the reset button to restore the default view. The preview remembers your camera angle and zoom across pets. Choose **Auto** to interact with the pet or pick a motion from the floating controls. **Remix** opens a licensed design in the workshop. Saving a remix creates a new pet linked to the original and retains its usage restrictions.
+
+Each account can save up to **30 pets** across cats and dogs. Free accounts save public pets after confirming the sharing license. Pro members can also save privately, and new Pro designs default to private. Copies use a separate slot and preserve the original. Choose visibility when you first save a pet. [My pets](http://localhost:5173/pet/mine) lets you edit, rename or delete it. Visibility stays fixed. A public save requires confirmation of CC BY-NC 4.0 sharing and makes the pet's name, your display name and the design settings public. If Pro expires, existing private pets stay private. You can view or delete them and renew Pro to resume editing.
 
 For a public pet, open **Manage** and check **Follow me in Space**. The [profile page](http://localhost:5173/profile) shows your selected companion. Selecting another replaces the previous choice. Only you see the companion in the game. Return to the game window to refresh it. Use **Explore Space together** for the default world or pick a world on the Space introduction page. During online maintenance the action passes the current appearance to the offline client in the same tab. The short-lived transfer excludes account credentials and is removed on receipt.
 
@@ -131,6 +133,8 @@ Open [the dog workshop](http://localhost:5173/pet/dog) or
 The shared viewport requires WebGL 2. Editing and saving remain available
 if the preview cannot start. Scroll the **Motions** and **Expressions** rows
 independently by swiping, dragging the scrollbar or using the page arrows.
+On desktop, scroll the **Customization** options independently of the preview.
+Drag the background to orbit. Drag the pet to pick it up and release to put it back.
 Both rows start on **Auto**. Tap the head, muzzle, front paws, body or tail
 to get different responses. Tap a front paw and a dog offers to shake while
 a cat bats at your hand. Hover over a part for 0.7 seconds to get the same
@@ -158,15 +162,16 @@ its paw once, then moves its head against the paw while the camera stays still.
 Each species has its own 60-step undo history and local save. Changing species
 retains the editing session. Reloading restores the design. The first visit
 can read standalone saves on the same origin. Signed-in users can save editable
-designs to **My Pets** and choose when to publish. Expressions and camera
+designs to **My Pets** and choose visibility on the first save. Expressions and camera
 settings stay in the preview.
 
-In development, **Pets → Generate** opens [Photo to Pet](http://localhost:5173/pet/generate).
+In development, open [Photo to Pet](http://localhost:5173/pet/generate) from **Pets → Generate**
+or select **From Photo** next to **Randomize** when creating a pet in the workshop.
 Upload a photo of one cat or dog, preview the result, then save or open it in
 the workshop. The last 12 successful generations are visible only to their
 creator and can be reopened without another charge. **Pets → Edit** opens
-the manual workshop, where you can switch species and still use **From Photo**
-beside **Randomize**. The browser sends a reduced image without camera metadata
+the manual workshop, where you can switch species.
+The browser sends a reduced image without camera metadata
 when you confirm generation. Each request costs 5 credits for one editable
 design. Reopening a pending result resumes the same request. A failed job
 refunds the charge. Publishing a design never publishes its source photo.

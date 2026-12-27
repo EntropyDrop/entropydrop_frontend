@@ -150,7 +150,9 @@
   inline-size: 100%;
   block-size: 100%;
   cursor: grab;
-  touch-action: pan-y;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .pet-workshop .pet-stage-canvas:active {
@@ -314,6 +316,29 @@
 
 .pet-workshop .pet-tabpanel-inner {
   padding: 0.95rem 1rem 1.05rem;
+}
+
+/* In two columns the preview sets the row height. Keep the inspector header
+   and tabs in view while the selected panel scrolls independently. */
+@container workshop (inline-size >= 56rem) {
+  .pet-workshop .pet-inspector {
+    container-type: size;
+    align-self: stretch;
+  }
+
+  .pet-workshop .pet-tabpanel-stack {
+    flex: 1;
+    min-block-size: 0;
+  }
+
+  .pet-workshop .pet-tabpanel:not([hidden]) {
+    block-size: 100%;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    scrollbar-color: #6a9260 #242825;
+    scrollbar-width: thin;
+  }
 }
 
 /* Radio choice grids */

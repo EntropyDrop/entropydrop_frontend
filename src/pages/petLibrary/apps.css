@@ -1,0 +1,65 @@
+.pet-apps {
+  container: pet-apps / inline-size;
+  color-scheme: dark;
+  overflow-wrap: anywhere;
+}
+.pet-apps > * { flex-shrink: 0; }
+.pet-apps-heading h1 {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  margin: 0;
+  font-size: clamp(1.3rem, 3cqi, 1.7rem);
+  line-height: 1.2;
+}
+.pet-apps-heading svg { color: #a6df7a; flex: none; }
+.pet-apps-heading p { margin: .55rem 0 0; color: #bfc4be; font-size: .95rem; }
+
+.pet-apps-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(.65rem, 1.4cqi, 1.1rem);
+}
+.pet-apps-grid article {
+  --pad: clamp(.75rem, 1.6cqi, 1.25rem);
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: subgrid;
+  border: 1px solid #353935;
+  background: #191b19;
+}
+/* The transparent workshop pets sit on the ledges of four 160 × 120 scenes. */
+.pet-apps-grid img {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background-size: 100% 100%;
+  box-sizing: border-box;
+}
+.pet-app-macos { background-image: url('./apps/macos.svg'); padding-block: 9% 5%; }
+.pet-app-android { background-image: url('./apps/android.svg'); padding-block: 15% 17%; }
+.pet-app-windows { background-image: url('./apps/windows.svg'); padding-block: 6% 9%; }
+.pet-app-codex { background-image: url('./apps/codex.svg'); padding-block: 12% 15%; }
+.pet-apps-grid :is(h2, p, footer) { margin: 0 var(--pad); }
+.pet-apps-grid h2 { font-size: clamp(1.05rem, 2cqi, 1.4rem); line-height: 1.2; }
+.pet-apps-grid p { color: #c2c8c1; font-size: .9rem; line-height: 1.5; text-wrap: balance; }
+.pet-apps-grid footer {
+  border-block-start: 1px solid #ffffff1a;
+  padding-block: .85rem;
+  display: flex;
+  align-items: center;
+  color: #b4e99c;
+  font-size: .86rem;
+}
+.pet-apps-grid footer > :is(span, a) { display: inline-flex; align-items: center; gap: .45rem; }
+.pet-apps-grid footer svg { font-size: 1.12rem; flex: none; }
+.pet-apps-grid footer a { color: inherit; text-underline-offset: .22em; }
+.pet-apps-grid footer a:hover { color: white; }
+@container pet-apps (inline-size < 58rem) {
+  .pet-apps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container pet-apps (inline-size < 21rem) {
+  .pet-apps-grid { grid-template-columns: minmax(0, 1fr); }
+}

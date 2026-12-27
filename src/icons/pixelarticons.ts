@@ -274,6 +274,10 @@ const pixelarticons = {
       "body": "<path fill=\"currentColor\" d=\"M19 2H3v20h10v-2H5V4h14v10h2V2zm-2 4H7v2h10zM7 10h10v2H7zm6 4H7v2h6zm6 4h-2v-2h-2v2h2v2h-2v2h2v-2h2v2h2v-2h-2zm0 0h2v-2h-2z\"/>",
       "hidden": true
     },
+    "pause": {
+      "body": "<path fill=\"currentColor\" d=\"M10 4H5v16h5zm9 0h-5v16h5z\"/>",
+      "hidden": true
+    },
     "pet-cat": {
       "body": "<path fill=\"currentColor\" fill-rule=\"evenodd\" d=\"M3 3h3v2h2v2h8V5h2V3h3v15h-2v2H5v-2H3zm2 4v11h6v-2h-1v-2h4v2h-1v2h6V7h-1v2H6V7zm2 4h2v2H7zm8 0h2v2h-2zM1 13h2v2H1zm20 0h2v2h-2z\"/>"
     },

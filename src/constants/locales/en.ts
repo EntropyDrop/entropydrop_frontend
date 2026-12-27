@@ -3,6 +3,17 @@ import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
+    petApps: {
+        title: "Pet apps",
+        intro: "Installation links will appear here as each version launches.",
+        soon: "Coming soon",
+        install: "Install",
+        macos: "Watch your pet walk along window edges and play fetch on your break.",
+        android: "Give your pet a new look on your phone and tap to play.",
+        windows: "Drag your pet to a favorite spot or let it roam your desktop.",
+        codexName: "Codex Pets",
+        codex: "Bring your pet into Codex to keep you company while you code.",
+    },
     petLibrary: {
         companion: "Space companion",
         follow: "Follow me in Space",
@@ -26,11 +37,9 @@ export default {
         hint: "Publishing lets anyone see the pet’s name, your display name and the design settings. Your source photo stays private.",
         publicCopy: "Save a public copy",
         editPublic: "Saving updates the public pet immediately. Each copy uses a separate slot.",
-        privateExpired: "This pet stays private. Renew Pro to edit it privately, or publish it to continue editing for free.",
-        publish: "Publish",
-        unpublish: "Make private",
+        visibilityLocked: "You can’t change visibility after creating a pet.",
+        privateExpired: "This pet stays private. Renew Pro to keep editing it.",
         photoUnavailable: "This photo design is unavailable. Sign in with the account that created it and try again.",
-        hideHint: "This pet will disappear from Discover and stop following you in Space.",
         remix: "Remix",
         source: "Original pet",
         photo: "From a photo",
@@ -44,7 +53,6 @@ export default {
         unavailable: "This pet is no longer available.",
         close: "Close",
         total: "Saved",
-        publicNotice: "Only public pets can be selected as your Space companion.",
         tryAgain: "Reload",
         motion: "Motion",
         noLikes: "Pets you like will appear here.",
@@ -524,6 +532,7 @@ export default {
         petDog: 'Dogs',
         petCat: 'Cats',
         myPets: "My pets",
+        petApps: "Apps",
         space: 'Space',
         spaceIntro: "Introduction",
         apiKeys: "API Keys",

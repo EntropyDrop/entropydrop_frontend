@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom'
 import { speciesPath } from '../../utils/petRoute'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '@iconify/react'
 import * as dog from '@entropydrop/voxel-pet/dog'
 import * as cat from '@entropydrop/voxel-pet/cat'
 import type { WorkshopHandle } from '@entropydrop/voxel-pet/workshop'
 import type { LangData } from '../../constants/lang'
+import { SkinPreviewStars } from '../../components/SkinPreviewStars'
+import { readLocal, removeLocal, savePreference } from '../../utils/browserStorage'
 import type { PetConfigUnion } from '../pet/PetViewportStage'
 import type { CloudPet } from './api'
 import { callbacks, release, useThumbnails, type Design } from './useThumbnails'
@@ -25,48 +27,98 @@ export function Thumbnail({ design, url, current }: { design: Design, url?: stri
     </div>
 }
 
-export function LivePet({ design, current }: { design: Pick<CloudPet, 'name' | 'species' | 'config'>, current: LangData }) {
+const viewKey = 'voxelPet.preview.view.v1'
+const shortcuts = ['auto', 'idle', 'walk', 'none']
+
+function restoreView(handle: WorkshopHandle<PetConfigUnion>) {
+    try {
+        const view = JSON.parse(readLocal(viewKey) || 'null')
+        if (view && [view.azimuth, view.elevation, view.zoom].every(Number.isFinite)
+            && view.elevation >= -.12 && view.elevation <= 1.24 && view.zoom > 0) {
+            handle.setCamera(view.azimuth, view.elevation, view.zoom)
+        }
+    } catch { removeLocal(viewKey) }
+}
+
+export function LivePet({ design, current, children }: {
+    design: Pick<CloudPet, 'name' | 'species' | 'config'>
+    current: LangData
+    children?: ReactNode
+}) {
     const { species, config } = design
+    const help = useId()
     const canvas = useRef<HTMLCanvasElement>(null)
     const viewport = useRef<WorkshopHandle<PetConfigUnion> | null>(null)
-    const [motion, setMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'idle')
+    const [motion, setMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'auto')
+    const initialMotion = useEffectEvent(() => motion)
     const [failed, setFailed] = useState(false)
     const engine = species === 'dog' ? dog : cat
-    const labels: Readonly<Record<string, string>> = current.pet[species].animations
+    const labels: Readonly<Record<string, string>> = {
+        ...current.pet[species].animations, auto: current.pet.expressions.items.auto, none: current.petLibrary.still,
+    }
+    const more = !shortcuts.includes(motion)
     useEffect(() => {
         const element = canvas.current!
         let cancelled = false
+        function rememberView() {
+            if (!viewport.current) return
+            const view = viewport.current.getCustomView()
+            if (view) savePreference(viewKey, JSON.stringify(view))
+            else removeLocal(viewKey)
+        }
         queueMicrotask(() => {
             if (cancelled) return
             const handle: WorkshopHandle<PetConfigUnion> | null = engine.createViewport(element, {
-                ...callbacks, onError: message => setFailed(!!message),
+                ...callbacks, initialAnimation: initialMotion(), interactive: true,
+                onError: message => setFailed(!!message),
             })
             viewport.current = handle
             if (!handle) return setFailed(true)
             handle.toggleGrid(false)
+            handle.setBackdrop('dark')
             handle.update(config)
+            restoreView(handle)
+            window.addEventListener('pagehide', rememberView)
         })
         return () => {
             cancelled = true
+            window.removeEventListener('pagehide', rememberView)
+            rememberView()
             release(element, viewport.current)
             viewport.current = null
         }
     }, [engine, config])
-    useEffect(() => {
-        const frame = requestAnimationFrame(() => viewport.current?.setAnimation(motion))
-        return () => cancelAnimationFrame(frame)
-    }, [config, motion])
-    return <>
-        <div className={'vp-stage vp-' + species}>
-            <canvas tabIndex={0} aria-label={design.name + ' · ' + current.pet.viewport.title} ref={canvas} />
-            {failed && <span>{current.mcmodal.previewUnavailable}</span>}
-        </div>
-        <label className="vp-motion">{current.petLibrary.motion}
-            <select value={motion} onChange={e => setMotion(e.target.value)} disabled={failed}>
-                {engine.ANIMATION_OPTIONS.map(([id]) => <option key={id} value={id}>{id === 'none' ? current.petLibrary.still : labels[id] || id}</option>)}
-            </select>
-        </label>
-    </>
+    function play(id: string) {
+        setMotion(id)
+        viewport.current?.setAnimation(id)
+    }
+    return <div className={'vp-stage skin-preview-background vp-' + species}>
+        <SkinPreviewStars />
+        <canvas tabIndex={failed ? -1 : 0} aria-label={design.name + ' · ' + current.pet.viewport.title}
+            aria-describedby={help} ref={canvas} />
+        <span id={help} hidden>{current.pet.viewport.helpKeyboard}</span>
+        {children}
+        {failed ? <span className="vp-preview-error" role="status">{current.mcmodal.previewUnavailable}</span> : <>
+            <div className="vp-view-tools">
+                <button type="button" aria-label={current.headSymmetry.resetView} title={current.headSymmetry.resetView}
+                    onClick={() => viewport.current?.reset()}>
+                    <Icon icon="pixelarticons:reload" aria-hidden="true" />
+                </button>
+            </div>
+            <div className="vp-motion" role="group" aria-label={current.pet.actions.groupLabel}>
+                {shortcuts.map(id => <button key={id} type="button" value={id} aria-pressed={motion === id}
+                    aria-label={labels[id]} title={id === 'auto' ? current.pet.viewport.tapPet : labels[id]} onClick={() => play(id)}>
+                    {id === 'none' ? <Icon icon="pixelarticons:pause" aria-hidden="true" /> : labels[id]}
+                </button>)}
+                <select aria-label={current.petLibrary.motion} value={more ? motion : ''} data-active={more}
+                    onChange={e => play(e.target.value)}>
+                    <option value="" disabled>{current.petLibrary.motion}</option>
+                    {engine.ANIMATION_OPTIONS.filter(([id]) => !shortcuts.includes(id)).map(([id]) =>
+                        <option key={id} value={id}>{labels[id] || id}</option>)}
+                </select>
+            </div>
+        </>}
+    </div>
 }
 
 const starters: Design[] = [

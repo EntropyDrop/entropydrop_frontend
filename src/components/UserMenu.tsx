@@ -8,7 +8,7 @@ import { Icon } from '@iconify/react'
 import { useState, useRef, useId, useEffect, lazy, Suspense, useTransition } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { petNavTarget } from '../utils/petRoute'
+import { isPetNavCurrent, petNavTarget } from '../utils/petRoute'
 import { getGoogleSignInLocale, getIntlLocale, type LangData, type LangKey } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
 import { revokeAuthSession } from '../utils/authClient'
@@ -531,12 +531,17 @@ export function UserMenu({ current }: UserMenuProps) {
                         ] as const).map(([label, items]) => (
                             <div key={label} className="border-t border-white/10">
                                 <span className="text-white/70 text-[10px] uppercase px-4 py-1 block">{label}</span>
-                                {items.map(item => (
-                                    <Link key={item.key} to={petNavTarget(item.path, location)} onClick={() => setIsOpen(false)}
-                                        className="py-2 pl-6 pr-4 text-white/90 hover:bg-white/10 no-underline text-xs flex items-center gap-3">
-                                        <Icon icon={item.icon} className="text-sm shrink-0" /> {current.nav[item.key]}
-                                    </Link>
-                                ))}
+                                {items.map(item => {
+                                    const target = petNavTarget(item.path, location)
+                                    const active = items === PET_NAV_ITEMS && isPetNavCurrent(target, location.pathname)
+                                    return (
+                                        <Link key={item.key} to={target} onClick={() => setIsOpen(false)}
+                                            aria-current={active ? 'page' : undefined}
+                                            className="py-2 pl-6 pr-4 text-white/90 hover:bg-white/10 aria-[current=page]:bg-white/10 aria-[current=page]:font-bold no-underline text-xs flex items-center gap-3">
+                                            <Icon icon={item.icon} aria-hidden="true" className="text-sm shrink-0" /> {current.nav[item.key]}
+                                        </Link>
+                                    )
+                                })}
                             </div>
                         ))}
                     </nav>

@@ -91,7 +91,6 @@ function Library({ current, mine, session }: Props & { session: string | null })
         </div>
         {usage && <div className="vp-quota">
             <span>{t.total} <strong>{usage.total} / {usage.limit}</strong></span>
-            <span>{t.publicNotice}</span>
             {usage.total >= usage.limit && <span>{t.quota}</span>}
         </div>}
         {!locked && <div className="vp-filters">

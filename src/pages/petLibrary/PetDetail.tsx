@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '@iconify/react'
-import { PublicLicenseConsent, SkinLicenseNotice } from '../../components/SkinLicenseNotice'
+import { SkinLicenseNotice } from '../../components/SkinLicenseNotice'
 import type { LangData } from '../../constants/lang'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
+import { formatDate } from '../../utils/date'
 import { speciesPath } from '../../utils/petRoute'
 import { Dialog } from './Dialog'
 import { LivePet } from './Preview'
@@ -26,7 +27,7 @@ export function PetDetail({ current, id, close, session }: Props) {
     return <Details current={current} initial={data} close={close} session={session} />
 }
 
-type Action = 'rename' | 'delete' | 'visibility'
+type Action = 'rename' | 'delete'
 function Details({ current, initial, session, close }: Omit<Props, 'id'> & { initial: CloudPet }) {
     const t = current.petLibrary
     const c = current.collection
@@ -35,28 +36,34 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
     const [pet, setPet] = useState(initial)
     const [name, setName] = useState(pet.name)
     const [task, setTask] = useState<Action>()
-    const [consent, setConsent] = useState(false)
+    const renameButton = useRef<HTMLButtonElement>(null)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
     const [notice, setNotice] = useState('')
     const [link, setLink] = useState('')
     const dirty = pet !== initial
-    const canEdit = pet.is_public || pro
-    const canToggle = !pet.is_public || pro
-    const visibilityAction = pet.is_public ? t.unpublish : t.publish
+    const canEdit = pet.is_mine && (pet.is_public || pro)
+    const remix = !pet.is_mine && canRemix(pet)
+    const canRename = canEdit && name.trim() !== '' && name.trim() !== pet.name
+    const photo = pet.source_type === 'image-to-pet'
     const done = () => close(dirty || !!error)
+
+    useEffect(() => {
+        if (!notice) return
+        const timer = window.setTimeout(() => setNotice(''), 3000)
+        return () => window.clearTimeout(timer)
+    }, [notice])
 
     function choose(action?: Action) {
         setTask(action)
-        setConsent(false)
+        if (task === 'rename' && !action) requestAnimationFrame(() => renameButton.current?.focus())
         setError('')
         setNotice('')
         setLink('')
         setName(pet.name)
     }
     async function act(action: Action | 'like' | 'primary') {
-        if (busy || (action === 'rename' && !canEdit)
-            || (action === 'visibility' && (!canToggle || (!pet.is_public && !consent)))) return
+        if (busy || (action === 'rename' && !canRename)) return
         setBusy(true)
         setError('')
         setNotice('')
@@ -73,11 +80,11 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
                 const result = await petRequest<Pick<CloudPet, 'likes' | 'liked'>>(path + '/like', 'PUT', { liked: !pet.liked })
                 setPet({ ...pet, ...result })
             } else {
-                const change = action === 'visibility' ? { is_public: !pet.is_public } : { name: name.trim() }
-                const changed = await petRequest<CloudPet>(path, 'PATCH', { ...change, revision })
-                setPet(changed)
+                const changed = await petRequest<CloudPet>(path, 'PATCH', { name: name.trim(), revision })
+                // A rename returns a fresh JSON object for the same model. Keep its renderer and camera.
+                setPet({ ...changed, config: pet.config })
+                choose()
                 setNotice(t.total)
-                setTask(undefined)
             }
         } catch (reason) {
             setError(explain(reason, current))
@@ -86,83 +93,120 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
         finally { setBusy(false) }
     }
     async function share() {
+        setLink('')
+        setNotice('')
         const url = new URL('/pet/discover', location.origin)
         url.searchParams.set('view', pet.id)
+        if (navigator.share) {
+            try {
+                await navigator.share({ title: pet.name, url: url.href })
+                return
+            } catch (reason) {
+                if (reason instanceof Error && reason.name === 'AbortError') return
+            }
+        }
         try {
             await navigator.clipboard.writeText(url.href)
             setNotice(c.linkCopied)
         } catch { setLink(url.href) }
     }
 
-    if (task) {
-        const label = task === 'rename' ? c.btnRename : task === 'delete' ? c.btnDelete : visibilityAction
-        return <Dialog key={task} current={current} title={pet.name} close={() => choose()} busy={busy}>
-            <form onSubmit={e => { e.preventDefault(); void act(task) }}>
-                {task === 'rename' ? <label>{c.name}
-                    <input required maxLength={32} autoComplete="off" value={name} onChange={e => setName(e.target.value)} data-focus />
-                </label> : task === 'delete' ? <p>{t.remove}</p> : <div className="vp-license">
-                    <p>{pet.is_public ? t.hideHint : t.hint}</p>
-                    <SkinLicenseNotice current={current} code={viewerRights(pet)} isPublic={!pet.is_public}
-                        publicLicense={pet.is_public ? pet.license.public_license : 'cc-by-nc-4.0'} />
-                    {!pet.is_public && <PublicLicenseConsent current={current} checked={consent} onChange={setConsent} />}
-                </div>}
-                {error && <p role="alert">{error}</p>}
-                <div className="vp-actions">
-                    <button type="button" data-focus={task !== 'rename' ? '' : undefined} className="vp-btn" disabled={busy} onClick={() => choose()}>{current.modal.cancel}</button>
-                    <button type="submit" className={'vp-btn ' + (task === 'delete' ? 'vp-danger' : 'vp-main')}
-                        disabled={busy || (task === 'rename' && (!canEdit || !name.trim() || name.trim() === pet.name))
-                            || (task === 'visibility' && (!canToggle || (!pet.is_public && !consent)))}>{label}</button>
+    return <>
+        <Dialog current={current} title={pet.name} close={done} busy={busy} preview={
+            <LivePet design={pet} current={current}>
+                {(canEdit || remix) && <Link className="vp-edit"
+                    to={speciesPath(pet.species) + (remix ? '?remix=' : '?edit=') + pet.id}>
+                    <Icon icon={remix ? 'pixelarticons:git-branch' : 'pixelarticons:edit'} aria-hidden="true" />
+                    {remix ? t.remix : current.nav.edit}
+                </Link>}
+            </LivePet>
+        }>
+            <div className="vp-detail-info">
+                <div className="vp-badges">
+                    <span><Icon icon={'pixelarticons:pet-' + pet.species} aria-hidden="true" />{current.pet.species[pet.species]}</span>
+                    <span className={pet.is_public ? 'vp-public' : 'vp-private'}>
+                        <Icon icon={pet.is_public ? 'pixelarticons:globe' : 'pixelarticons:lock'} aria-hidden="true" />
+                        {pet.is_public ? c.public : c.private}
+                    </span>
                 </div>
-            </form>
+                <div className="vp-detail-scroll custom-scrollbar">
+                    {task === 'rename' ? <form className="vp-title" onSubmit={e => { e.preventDefault(); void act('rename') }}
+                        onKeyDown={e => {
+                            if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+                                e.preventDefault()
+                                if (!busy) choose()
+                            }
+                        }}>
+                        <input autoFocus aria-label={c.name} type="text" required maxLength={32} dir="auto" value={name}
+                            onFocus={e => e.target.select()} onChange={e => setName(e.target.value)} disabled={busy}
+                            onKeyDown={e => { if (e.key === 'Enter' && e.nativeEvent.isComposing) e.preventDefault() }} />
+                        <button type="submit" className="vp-btn vp-icon vp-main" aria-label={c.btnRename} disabled={busy || !canRename}>
+                            <Icon icon="pixelarticons:check" aria-hidden="true" />
+                        </button>
+                        <button type="button" className="vp-btn vp-icon" aria-label={current.modal.cancel} disabled={busy} onClick={() => choose()}>
+                            <Icon icon="pixelarticons:close" aria-hidden="true" />
+                        </button>
+                    </form> : <div className="vp-title">
+                        <h1 dir="auto">{pet.name}</h1>
+                        {canEdit && <button ref={renameButton} type="button" className="vp-rename"
+                            aria-label={c.btnRename} title={c.btnRename} disabled={busy} onClick={() => choose('rename')}>
+                            <Icon icon="pixelarticons:edit" aria-hidden="true" />
+                        </button>}
+                        {pet.is_mine && <button className="vp-delete" type="button" aria-label={c.btnDelete}
+                            title={c.btnDelete} disabled={busy} onClick={() => choose('delete')}>
+                            <Icon icon="pixelarticons:trash" aria-hidden="true" />
+                        </button>}
+                    </div>}
+                    <div className="vp-byline">
+                        <Icon icon="pixelarticons:user" aria-hidden="true" />
+                        <bdi>{pet.creator ? '@' + pet.creator : current.figurePrint.unknownPublisher}</bdi>
+                    </div>
+                    <div className="vp-origin">
+                        <span><Icon icon={photo ? 'pixelarticons:camera' : 'pixelarticons:edit'} aria-hidden="true" />{photo ? t.photo : t.manual}</span>
+                        {pet.parent_id && <Link to={'/pet/discover?view=' + pet.parent_id}>{t.source} →</Link>}
+                        <span><Icon icon="pixelarticons:clock" aria-hidden="true" />{current.skinDiff.saved}</span>
+                        <time dateTime={pet.updated_at}>{formatDate(pet.updated_at, current.lang)}</time>
+                    </div>
+                    <details className="vp-license">
+                        <summary>{current.skinLicense.sharing} · {pet.is_public
+                            ? pet.license.public_license ? current.skinLicense.publicSharing : current.skinLicense.publicUnknown
+                            : current.skinLicense.privateSharing}</summary>
+                        <SkinLicenseNotice current={current} code={viewerRights(pet)} isPublic={pet.is_public}
+                            publicLicense={pet.license.public_license} />
+                    </details>
+                    {pet.is_mine && !pet.is_public && user && !pro && <p className="vp-private-note">{t.privateExpired}</p>}
+                    {pet.is_mine && pet.is_public && <div className="vp-space-option">
+                        <label title={t.followHint}>
+                            <input type="checkbox" checked={pet.is_primary} disabled={busy} onChange={() => void act('primary')} />
+                            {t.follow}
+                        </label>
+                        {pet.is_primary && <SpacePetLaunch current={current} id={pet.id} />}
+                    </div>}
+                </div>
+                {error && task !== 'delete' && <p role="alert">{error}</p>}
+                <div className="vp-feedback" role="status">{notice}</div>
+                {link && <input autoFocus aria-label={c.share} className="vp-share" readOnly value={link} onFocus={e => e.target.select()} />}
+                {pet.is_public && <div className="vp-social">
+                    {pet.is_mine ? <span className="vp-heart">
+                        <Icon icon="pixelarticons:heart" aria-hidden="true" />
+                        <span className="sr-only">{t.heart} </span>{pet.likes}
+                    </span> : <LikeButton current={current} pet={pet} busy={busy}
+                        onClick={() => session ? void act('like') : setNotice(t.login)} />}
+                    <button type="button" aria-label={c.share} title={c.share} onClick={share}>
+                        <Icon icon={notice === c.linkCopied ? 'pixelarticons:check' : 'pixelarticons:forward'} aria-hidden="true" />
+                    </button>
+                </div>}
+            </div>
         </Dialog>
-    }
-    return <Dialog key="view" current={current} title={pet.name} close={done} busy={busy}>
-        <LivePet design={pet} current={current} />
-        <div className="vp-byline">
-            <span>{current.pet.species[pet.species]} · <bdi>{pet.creator ? '@' + pet.creator : current.figurePrint.unknownPublisher}</bdi></span>
-            {pet.is_public && (pet.is_mine ? <span>♥ {pet.likes}</span>
-                : <LikeButton current={current} pet={pet} busy={busy}
-                    onClick={() => session ? void act('like') : setNotice(t.login)} />)}
-        </div>
-        <div className="vp-origin">
-            <span>{pet.is_public ? c.public : c.private} · {pet.source_type === 'image-to-pet' ? t.photo : t.manual}</span>
-            {pet.parent_id && <Link to={'/pet/discover?view=' + pet.parent_id}>{t.source} →</Link>}
-        </div>
-        <details className="vp-license">
-            <summary>{current.skinLicense.sharing} · {pet.is_public
-                ? pet.license.public_license ? current.skinLicense.publicSharing : current.skinLicense.publicUnknown
-                : current.skinLicense.privateSharing}</summary>
-            <SkinLicenseNotice current={current} code={viewerRights(pet)} isPublic={pet.is_public}
-                publicLicense={pet.license.public_license} />
-        </details>
-        <div className="vp-actions">
-            {pet.is_mine && <>
-                {canEdit && <Link to={speciesPath(pet.species) + '?edit=' + pet.id} className="vp-btn vp-main">{current.nav.edit}</Link>}
-                <button className="vp-btn" type="button" disabled={!canToggle} onClick={() => choose('visibility')}
-                    title={!canToggle ? current.edit.privateProRequired : undefined}>
-                    {visibilityAction}
-                    {!canToggle && <span className="vp-pro-note" aria-hidden="true">PRO</span>}
-                </button>
-                {canEdit && <button className="vp-btn" type="button" onClick={() => choose('rename')}>{c.btnRename}</button>}
-            </>}
-            {!pet.is_mine && canRemix(pet) && <Link className="vp-btn vp-main"
-                to={speciesPath(pet.species) + '?remix=' + pet.id}>{t.remix}</Link>}
-            {pet.is_public && <button type="button" className="vp-btn" onClick={share}>{c.share}</button>}
-            {pet.is_mine && <button className="vp-btn vp-danger vp-icon" type="button" aria-label={c.btnDelete}
-                onClick={() => choose('delete')}><Icon icon="pixelarticons:trash" aria-hidden="true" /></button>}
-        </div>
-        {pet.is_mine && !pet.is_public && <p className="vp-private-note">{user && !pro ? t.privateExpired : t.publicNotice}</p>}
-        {pet.is_mine && pet.is_public && <div className="vp-space-option">
-            <label title={t.followHint}>
-                <input type="checkbox" checked={pet.is_primary} disabled={busy} onChange={() => void act('primary')} />
-                {t.follow}
-            </label>
-            {pet.is_primary && <SpacePetLaunch current={current} id={pet.id} />}
-        </div>}
-        {link && <input aria-label={c.share} className="vp-share" readOnly value={link} onFocus={e => e.target.select()} />}
-        {notice && <p role="status">{notice}</p>}
-        {error && <p role="alert">{error}</p>}
-    </Dialog>
+        {task === 'delete' && <Dialog current={current} title={pet.name} close={() => choose()} busy={busy}>
+            <p>{t.remove}</p>
+            {error && <p role="alert">{error}</p>}
+            <div className="vp-actions">
+                <button type="button" data-focus className="vp-btn" disabled={busy} onClick={() => choose()}>{current.modal.cancel}</button>
+                <button type="button" className="vp-btn vp-danger" disabled={busy} onClick={() => void act('delete')}>{c.btnDelete}</button>
+            </div>
+        </Dialog>}
+    </>
 }
 
 export function LikeButton({ current, pet, busy, onClick }: {

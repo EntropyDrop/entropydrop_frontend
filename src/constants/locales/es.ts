@@ -3,6 +3,17 @@ import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
+    petApps: {
+        title: "Apps de mascotas",
+        intro: "Aquí encontrarás los enlaces de instalación a medida que se publique cada versión.",
+        soon: "Próximamente",
+        install: "Instalar",
+        macos: "Tu mascota pasea por los bordes de las ventanas. En tus descansos, lánzale la pelota.",
+        android: "Cambia el aspecto de tu mascota en el móvil y tócala para jugar.",
+        windows: "Arrastra a tu mascota a su rincón favorito o deja que pasee por el escritorio.",
+        codexName: "Mascotas de Codex",
+        codex: "Lleva a tu mascota a Codex para que te acompañe mientras programas.",
+    },
     petLibrary: {
         companion: "Compañero en Space",
         follow: "Seguirme en Space",
@@ -26,11 +37,9 @@ export default {
         hint: "Al publicar, cualquiera podrá ver el nombre de tu mascota, tu nombre visible y el diseño. La foto original seguirá siendo privada.",
         publicCopy: "Guardar una copia pública",
         editPublic: "Los cambios se publican al guardar. Cada copia ocupa una plaza más.",
-        privateExpired: "Tu mascota sigue siendo privada. Renueva Pro para editarla en privado o publícala para editarla gratis.",
-        publish: "Publicar",
-        unpublish: "Hacer privada",
+        visibilityLocked: "No podrás cambiar la visibilidad después de crear la mascota.",
+        privateExpired: "Tu mascota sigue siendo privada. Renueva Pro para seguir editándola.",
         photoUnavailable: "No se puede acceder a este diseño. Inicia sesión con la cuenta que lo creó e inténtalo de nuevo.",
-        hideHint: "Esta mascota dejará de aparecer en Descubrir y de seguirte en Space.",
         remix: "Remezclar",
         source: "Mascota original",
         photo: "A partir de una foto",
@@ -44,7 +53,6 @@ export default {
         unavailable: "Esta mascota ya no está disponible.",
         close: "Cerrar",
         total: "Guardadas",
-        publicNotice: "Solo las mascotas públicas pueden acompañarte en Space.",
         tryAgain: "Recargar",
         motion: "Movimiento",
         noLikes: "Aquí aparecerán las mascotas que te gustan.",
@@ -524,6 +532,7 @@ export default {
         petDog: 'Perros',
         petCat: 'Gatos',
         myPets: "Mis mascotas",
+        petApps: "Apps",
         space: 'Space',
         spaceIntro: "Introducción",
         apiKeys: "Claves API",

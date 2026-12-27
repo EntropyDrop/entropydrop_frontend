@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ANIMATION_OPTIONS, buildCatAnimations, createFloorProbe } from './animations.js';
+import { grab } from './gestures.js';
 
 const snapshot = node => ({
   position: node.position.clone(), quaternion: node.quaternion.clone(), scale: node.scale.clone(),
@@ -77,6 +78,7 @@ export function createCatPlayer(model) {
   const parts = [];
   let target, mixer, action, solve, unroll, wash;
   let initialFraming = 0;
+  let interrupted;
   let active = 'none', elapsed = 0, duration = 0, reaching = false;
   function prepare() {
     target = model.clone();
@@ -131,8 +133,15 @@ export function createCatPlayer(model) {
   }
 
   function play(name, { immediate = false, time = 0 } = {}) {
-    if (!ANIMATION_OPTIONS.some(([id]) => id === name)) name = 'none';
+    // Grab is a pointer gesture, kept out of the button list and GLB clips.
+    if (name !== 'grab' && !ANIMATION_OPTIONS.some(([id]) => id === name)) name = 'none';
     if (active === name && !unroll && !immediate) return;
+    if (name === 'grab') {
+      interrupted = { name:active, time:action?.time ?? 0 };
+    } else if (interrupted) {
+      if (name === interrupted.name) time = interrupted.time;
+      interrupted = null;
+    }
     unroll = null;
     if (active === 'roll' && name !== 'roll' && name !== 'none' && !immediate && elapsed >= duration) {
       const length = action.getClip().duration;
@@ -153,7 +162,7 @@ export function createCatPlayer(model) {
       // from rest without disturbing the arc back to the floor.
       const source = unroll ? target.clone() : target;
       if (unroll) for (const { node, rest } of parts) copyPose(source.getObjectByName(node.name),rest);
-      cache.set(name,buildCatAnimations(source,name)[name]);
+      cache.set(name, name === 'grab' ? grab(source) : buildCatAnimations(source,name)[name]);
     }
     return cache.get(name);
   }
