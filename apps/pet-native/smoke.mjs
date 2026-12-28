@@ -138,10 +138,10 @@ try {
     await page.goto('https://app.local/editor.html')
     await page.waitForSelector('.pet-workshop canvas')
     assert.equal(await page.title(), 'EntropyDrop Pets')
-    assert.equal(await page.locator('.pet-header h1').textContent(), 'EntropyDrop Pets')
+    assert.equal(await page.locator('.pet-header h1').textContent(), 'Pets')
     await page.click('.pet-species a:last-child')
     await page.waitForFunction(() => window.events.some(x => x.type === 'save' && x.species === 'cat'))
-    assert.equal(await page.locator('.pet-header h1').textContent(), 'EntropyDrop Pets')
+    assert.equal(await page.locator('.pet-header h1').textContent(), 'Pets')
     await page.locator('input[name$="-head"][value="wide"] + label').click()
     await page.locator('input[name$="-cheeks"][value="full"] + label').click()
     await page.waitForFunction(() => {

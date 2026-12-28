@@ -525,7 +525,7 @@ export function UserMenu({ current }: UserMenuProps) {
                         </Link>
                         {([
                             [current.nav.skin, SKIN_NAV_ITEMS],
-                            [current.pet.title, PET_NAV_ITEMS],
+                            [current.nav.pet, PET_NAV_ITEMS],
                             [current.nav.space, SPACE_NAV_ITEMS],
                             [current.nav.figure, FIGURE_NAV_ITEMS],
                         ] as const).map(([label, items]) => (

@@ -1,4 +1,5 @@
 import pet from './pet/ko'
+import { PET_SHORT_NAME } from '../petBrand'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
@@ -536,7 +537,7 @@ export default {
         blog: '블로그',
         monitor: '모니터',
         skin: '스킨',
-        pet: '펫',
+        pet: PET_SHORT_NAME,
         petDog: '강아지',
         petCat: '고양이',
         myPets: "내 반려동물",
@@ -2495,7 +2496,7 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
         carousels: {
             hero: {
                 pet: {
-                    badge: pet.title,
+                    badge: PET_SHORT_NAME,
                     title: "Photo to Pet",
                     desc: "사진 속 강아지나 고양이가 움직이는 3D 픽셀 펫으로 변해요.",
                     imageAlt: "검은 시바견과 랙돌 고양이의 원본 사진과 각 사진으로 만든 픽셀 펫",

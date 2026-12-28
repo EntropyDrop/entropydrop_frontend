@@ -1,4 +1,5 @@
 import pet from './pet/ja'
+import { PET_SHORT_NAME } from '../petBrand'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
@@ -536,7 +537,7 @@ export default {
         blog: 'ブログ',
         monitor: 'モニター',
         skin: 'スキン',
-        pet: 'ペット',
+        pet: PET_SHORT_NAME,
         petDog: '犬',
         petCat: '猫',
         myPets: "マイペット",
@@ -2495,7 +2496,7 @@ Space API キーは現在のページセッション内にのみ保持され、l
         carousels: {
             hero: {
                 pet: {
-                    badge: pet.title,
+                    badge: PET_SHORT_NAME,
                     title: "Photo to Pet",
                     desc: "愛犬や愛猫の写真が、動く3Dピクセルペットに。",
                     imageAlt: "黒柴とラグドールの元写真と、それぞれのピクセルペット",

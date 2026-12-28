@@ -201,7 +201,8 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
         assert.equal(loaded.space_page.title, 'EntropyDrop Space');
         assert.equal(loaded.pet.title, 'EntropyDrop Pets', lang);
         assert.equal(loaded.petApps.title, loaded.pet.title, lang);
-        assert.equal(loaded.home.carousels.hero.pet.badge, loaded.pet.title, lang);
+        assert.equal(loaded.nav.pet, 'Pets', lang);
+        assert.equal(loaded.home.carousels.hero.pet.badge, 'Pets', lang);
         assert.ok(loaded.pet.files.invalidFile.includes(loaded.pet.title), lang);
         assert.notEqual(loaded.pet.seo.dogTitle, loaded.pet.seo.catTitle, lang);
         assert.equal(loaded.pro.perks.free.price, '0');

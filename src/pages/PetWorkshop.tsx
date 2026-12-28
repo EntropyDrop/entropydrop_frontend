@@ -1,4 +1,5 @@
 import './pet/petWorkshop.css'
+import { PET_SHORT_NAME } from '../constants/petBrand'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
@@ -542,7 +543,7 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
                     <div className="pet-header-title">
                         <PetSvgIcon markup={dogIcon('paw')} />
                         <h1 className="m-0 text-lg sm:text-2xl font-bold text-white">
-                            {petT.title}
+                            {PET_SHORT_NAME}
                         </h1>
                     </div>
                     {!initialProject && <nav aria-label={petT.species.switcherLabel}

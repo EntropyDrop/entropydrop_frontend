@@ -1,4 +1,5 @@
 import pet from './pet/zh-hant'
+import { PET_SHORT_NAME } from '../petBrand'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
@@ -536,7 +537,7 @@ export default {
         blog: '部落格',
         monitor: '監控',
         skin: '皮膚',
-        pet: '寵物',
+        pet: PET_SHORT_NAME,
         petDog: '狗狗',
         petCat: '貓咪',
         myPets: "我的寵物",
@@ -2495,7 +2496,7 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
         carousels: {
             hero: {
                 pet: {
-                    badge: pet.title,
+                    badge: PET_SHORT_NAME,
                     title: "Photo to Pet",
                     desc: "把貓咪或狗狗的照片變成會動的 3D 像素寵物。",
                     imageAlt: "黑柴犬和布偶貓的原照與各自的 3D 像素造型對照",

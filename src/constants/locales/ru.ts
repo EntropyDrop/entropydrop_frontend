@@ -1,4 +1,5 @@
 import pet from './pet/ru'
+import { PET_SHORT_NAME } from '../petBrand'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
@@ -536,7 +537,7 @@ export default {
         blog: 'Блог',
         monitor: 'Монитор',
         skin: 'Скины',
-        pet: 'Питомцы',
+        pet: PET_SHORT_NAME,
         petDog: 'Собаки',
         petCat: 'Кошки',
         myPets: "Мои питомцы",
@@ -2495,7 +2496,7 @@ API-ключи Space хранятся только в текущей сесси�
         carousels: {
             hero: {
                 pet: {
-                    badge: pet.title,
+                    badge: PET_SHORT_NAME,
                     title: "Photo to Pet",
                     desc: "Кот или пёс с фото оживает в виде пиксельного 3D-питомца.",
                     imageAlt: "Исходные фото чёрного сиба-ину и кота породы рэгдолл рядом с их пиксельными копиями",

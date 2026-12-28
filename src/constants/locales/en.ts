@@ -1,4 +1,5 @@
 import pet from './pet/en'
+import { PET_SHORT_NAME } from '../petBrand'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
@@ -536,7 +537,7 @@ export default {
         blog: 'Blog',
         monitor: 'Monitor',
         skin: 'Skins',
-        pet: 'Pets',
+        pet: PET_SHORT_NAME,
         petDog: 'Dogs',
         petCat: 'Cats',
         myPets: "My pets",
@@ -2482,7 +2483,7 @@ Email: support@entropydrop.com`
         carousels: {
             hero: {
                 pet: {
-                    badge: pet.title,
+                    badge: PET_SHORT_NAME,
                     title: "Photo to Pet",
                     desc: "Turn a photo of your cat or dog into an animated 3D pixel pet.",
                     imageAlt: "A black Shiba Inu and a Ragdoll cat shown alongside their 3D pixel versions",

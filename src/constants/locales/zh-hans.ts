@@ -1,4 +1,5 @@
 import pet from './pet/zh-hans'
+import { PET_SHORT_NAME } from '../petBrand'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
 import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
@@ -536,7 +537,7 @@ export default {
         blog: '博客',
         monitor: '监控',
         skin: '皮肤',
-        pet: '宠物',
+        pet: PET_SHORT_NAME,
         petDog: '狗狗',
         petCat: '猫咪',
         myPets: "我的宠物",
@@ -2495,7 +2496,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
         carousels: {
             hero: {
                 pet: {
-                    badge: pet.title,
+                    badge: PET_SHORT_NAME,
                     title: "Photo to Pet",
                     desc: "把猫咪或狗狗的照片变成会动的 3D 像素宠物。",
                     imageAlt: "黑柴犬和布偶猫的原照与各自的 3D 像素形象对比",

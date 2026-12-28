@@ -72,7 +72,7 @@ async function check(page, origin) {
         assert.equal(await page.locator('.pet-photo-open, .pet-photo, .pet-inspector input[type=file]').count(), 0)
         assert.doesNotMatch(await page.locator('.pet-workshop').innerText(), /JSON|GLB/i)
         assert.doesNotMatch(await page.title(), /GLB/i)
-        assert.equal(await page.locator('.pet-header h1').textContent(), 'EntropyDrop Pets')
+        assert.equal(await page.locator('.pet-header h1').textContent(), 'Pets')
         assert.match(await page.title(), / \| EntropyDrop Pets$/)
         assert.equal(await page.locator('meta[property="og:site_name"]').getAttribute('content'), 'EntropyDrop Pets')
         for (const selector of ['meta[property="og:title"]', 'meta[name="twitter:title"]']) {
