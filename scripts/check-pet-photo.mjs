@@ -119,10 +119,13 @@ try {
         assert.equal(await privateOption.isChecked(), dog)
         assert.equal(await publicOption.isChecked(), !dog)
         if (dog) {
-            // Exercise Pro's non-default selection, then override it only at save time.
             await visibility.getByText('Public', { exact: true }).click()
             assert.ok(await publicOption.isChecked())
+            await generator.getByText(/By saving publicly/).waitFor()
+            await visibility.getByText('Private', { exact: true }).click()
         }
+        assert.equal(await generator.locator('a[href="/skin/tos#pets"], a[href="/skin/privacy#pets"]').count(), 2)
+        assert.equal(await generator.getByText(/By saving publicly/).count(), dog ? 0 : 1)
         assert.equal(await generator.getByText('Source of this work').count(), 0)
         await snap(species + '-start')
         const [submitted] = await Promise.all([
@@ -142,7 +145,9 @@ try {
         assert.ok(file.size > 0 && file.size <= 480 * 1024)
         const job = await submitted.json()
         assert.ok(job.id)
-        assert.equal(job.is_public, true)
+        assert.equal(form.get('auto_save'), 'true')
+        assert.equal(form.get('is_public'), String(!dog))
+        assert.equal(job.is_public, !dog)
         if (species === 'invalid') {
             await generator.getByRole('alert').filter({ hasText: /refunded/ }).waitFor({ timeout: 75000 })
             await snap('invalid-refund')
@@ -150,70 +155,75 @@ try {
         }
         if (cat) {
             // The acknowledged request must resume automatically without another charge.
-            historyLoaded = false
             await page.reload()
         }
-        const open = generator.getByRole('button', { name: 'Open in workshop', exact: true })
+        const actions = generator.locator('.pg-actions')
+        const open = actions.getByRole('link', { name: 'Open in workshop', exact: true })
         await open.waitFor({ timeout: 75000 })
         await generator.locator('.vp-stage.vp-' + species).waitFor()
-        if (cat) {
-            const recent = generator.locator('.pet-recent-list button')
-            await recent.first().waitFor()
-            assert.equal(await recent.count(), 1)
-            assert.ok(historyLoaded)
-            await recent.first().click()
-            await generator.locator('.vp-stage.vp-cat').waitFor()
-            assert.equal(submissions, 1)
-            await snap('cat-generated')
-            await click('Save to my pets', generator)
-            await dialog.getByRole('textbox').waitFor()
-            assert.equal(await dialog.getByLabel('Visibility').inputValue(), 'public')
-            assert.equal(await dialog.locator('input[type=checkbox]').count(), 0)
-            await click('Close', dialog)
-            await dialog.waitFor({ state: 'hidden' })
-        }
+        await generator.locator('.pg-saved').waitFor()
+        assert.equal(await actions.getByRole('button', { name: 'Save to my pets' }).count(), 0)
+        const editPath = await open.getAttribute('href')
+        const petId = new URL(editPath, origin).searchParams.get('edit')
+        assert.match(petId, /^[A-Za-z0-9]{16}$/)
+        assert.notEqual(petId, job.id)
+        await snap(species + '-generated')
+
+        // The generated pet must exist in the real lists before any workshop save.
+        const ownerPath = '/pet/' + (dog ? 'PhotoPro' : 'Photo')
+        await actions.getByRole('link', { name: 'My pets', exact: true }).click()
+        await page.waitForURL(origin + ownerPath + '?view=' + petId)
+        await dialog.locator('.vp-origin').waitFor()
+        await click('Close', dialog)
+        const grid = page.locator('.vp-grid')
+        await grid.locator('.vp-visibility').filter({ hasText: dog ? 'Private' : 'Public' }).waitFor()
+        assert.equal(await grid.locator('li').count(), 1)
+        assert.equal(await grid.locator('.vp-manage a').getAttribute('href'), editPath)
+        const name = await grid.locator('.vp-open').getAttribute('aria-label')
+        const [discovery] = await Promise.all([
+            page.waitForResponse(res => res.url().startsWith(api + '/api/pets?scope=discover')),
+            page.locator('.vp-tools a[href="/pet/discover"]').click(),
+        ])
+        assert.equal((await discovery.json()).items.some(item => item.id === petId), cat)
+        await page.getByRole('heading', { name: 'Discover pets' }).waitFor()
+        await grid.locator('.vp-thumb.vp-cat').waitFor()
+        assert.equal(await grid.locator('li').count(), 1)
+        assert.equal(await grid.getByRole('button', { name, exact: true }).count(), cat ? 1 : 0)
+        await snap(species + '-discover')
+
+        // History points to the same editable cloud record, including after a reload.
+        historyLoaded = false
+        await page.goto(origin + '/pet/generate')
+        const recent = generator.locator('.pet-recent-list button')
+        await recent.first().waitFor()
+        assert.equal(await recent.count(), 1)
+        assert.ok(historyLoaded)
+        await recent.first().click()
+        assert.equal(await open.getAttribute('href'), editPath)
+        assert.equal(submissions, cat ? 1 : 2)
         await open.click()
-        await page.waitForURL('**/pet/' + species)
-        const waitForDraft = () => page.waitForFunction(({ kind, id }) =>
-            JSON.parse(localStorage.getItem('voxelPet.' + kind + '.v1'))?._photoJob?.id === id, { kind: species, id: job.id })
-        await waitForDraft()
-        assert.equal(await page.evaluate(kind =>
-            JSON.parse(localStorage.getItem('voxelPet.' + kind + '.v1'))._photoJob.isPublic, species), true)
+        await page.waitForURL(origin + editPath)
         await page.locator('.pet-stage-canvas').waitFor()
-        if (cat) {
-            assert.equal(await header.getByRole('link', { name: 'Edit', exact: true }).getAttribute('aria-current'), 'page')
-            await page.locator('.pet-species a[href="/pet/dog"]').waitFor({ state: 'visible' })
-            await click('Undo')
-            await page.waitForFunction(() => {
-                const draft = JSON.parse(localStorage.getItem('voxelPet.cat.v1'))
-                return draft?.preset && !draft._photoJob
-            })
-            await click('Redo')
-            await waitForDraft()
-        }
+        await page.locator('.vp-editing').getByText(name, { exact: true }).waitFor()
         await snap(species + '-result')
-        // Confirm that a real manual edit retains the job's source and license.
         await page.getByText('Narrow', { exact: true }).first().click()
-        await page.waitForFunction(kind => JSON.parse(localStorage.getItem('voxelPet.' + kind + '.v1'))?.head === 'narrow', species)
-        await click('Save to my pets')
+        await click('Save changes')
         await dialog.getByRole('textbox').fill('Photo ' + species)
-        assert.equal(await dialog.getByLabel('Visibility').inputValue(), 'public')
-        if (dog) await dialog.getByLabel('Visibility').selectOption('private')
-        assert.equal(await dialog.locator('option[value=private]').isDisabled(), cat)
-        assert.equal(await dialog.locator('input[type=checkbox]').count(), 0)
-        assert.ok(await dialog.getByRole('button', { name: 'Save to my pets' }).isEnabled())
+        assert.equal(await dialog.getByLabel('Visibility').count(), 0)
         await snap(species + '-save')
-        const saved = page.waitForResponse(res => res.request().method() === 'POST' && res.url().endsWith('/api/pets'))
-        await click('Save to my pets', dialog)
-        const response = await saved
-        assert.equal(response.request().postDataJSON().photo_job_id, job.id)
-        const pet = await response.json()
+        const saved = page.waitForResponse(res => res.request().method() === 'PATCH' && res.url() === api + '/api/pets/' + petId)
+        await click('Save changes', dialog)
+        const pet = await (await saved).json()
+        assert.equal(pet.id, petId)
+        assert.equal(pet.revision, 2)
         assert.equal(pet.species, species)
         assert.equal(pet.config.head, 'narrow')
         assert.equal(pet.source_type, 'image-to-pet')
         assert.equal(pet.is_public, cat)
         assert.equal(pet.license.code, cat ? 'cc-by-nc-4.0' : 'entropydrop-commercial-1.0')
-        await page.waitForURL('**/pet/' + (dog ? 'PhotoPro' : 'Photo'))
+        await page.waitForURL(origin + ownerPath)
+        await grid.getByRole('button', { name: 'Photo ' + species, exact: true }).waitFor()
+        assert.equal(await grid.locator('li').count(), 1)
         console.log('PASS', species, pet.config.preset, pet.config.ears, pet.config.pattern)
     }
     assert.equal(submissions, 3)

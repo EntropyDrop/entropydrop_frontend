@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import type { LangData } from '../constants/lang'
@@ -8,8 +8,10 @@ import { SEO } from '../components/SEO'
 import { PageContainer } from '../components/PageContainer'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { useCurrentUser, type CurrentUser } from '../hooks/useCurrentUser'
+import { readLocal } from '../utils/browserStorage'
 import { petLibraryPath, speciesPath } from '../utils/petRoute'
 import { explain, petRequest, usePetResource, type CloudPet, type PetList } from './petLibrary/api'
+import { clearPendingPhoto, pendingPhotoKey, watchPhotoReceipt } from './petLibrary/photoReceipt'
 import { FirstPets, Thumbnail } from './petLibrary/Preview'
 import { useThumbnails } from './petLibrary/useThumbnails'
 import { CreatorLink, PetDetail, LikeButton } from './petLibrary/PetDetail'
@@ -17,6 +19,29 @@ import { sharePetLink } from './petLibrary/share'
 import './petLibrary/library.css'
 
 type Props = { current: LangData, mine?: boolean }
+
+// The owner can switch to a list before generation finishes, or leave it open in another tab.
+function useGeneratedPetRefresh(session: string | null, reload: () => void) {
+    const refresh = useEffectEvent(reload)
+    useEffect(() => {
+        if (!PET_PHOTO_ENABLED || !session) return
+        const key = pendingPhotoKey(session)
+        const requestId = readLocal(key)
+        const stop = requestId ? watchPhotoReceipt(requestId, job => {
+            // Leave failures and legacy previews available for recovery on the generator.
+            if (job.status !== 'completed' || !job.saved_pet_id) return
+            clearPendingPhoto(key, requestId)
+            refresh()
+        }) : undefined
+        function changed(event: StorageEvent) {
+            if (event.key !== key || event.newValue !== null) return
+            if (event.oldValue === requestId) stop?.()
+            refresh()
+        }
+        window.addEventListener('storage', changed)
+        return () => { stop?.(); window.removeEventListener('storage', changed) }
+    }, [session])
+}
 
 export default function PetLibraryPage({ current, mine: mineAlias }: Props) {
     const session = useAuthSession()
@@ -60,6 +85,7 @@ function Library({ current, mine, session, ownerId, viewer }: Props & {
     if (species) query.set('species', species)
     if (q) query.set('q', q)
     const { data, error, reload, update } = usePetResource<PetList>(locked ? null : '?' + query)
+    useGeneratedPetRefresh(mine || discover ? session : null, reload)
     const ownerName = mine ? viewer?.username : data?.owner?.username
     const publicTitle = ownerName ? t.ownerTitle.replace('{name}', () => '@' + ownerName) : t.publicPets
     const title = mine ? current.nav.myPets : discover ? t.title : publicTitle

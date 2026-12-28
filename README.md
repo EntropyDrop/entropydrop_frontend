@@ -183,11 +183,15 @@ When enabled, open [Photo to Pet](http://localhost:5173/pet/generate) from **Pet
 or select **From Photo** next to **Randomize** when creating a pet in the workshop.
 The examples play in the workshop viewport. Drag the background to orbit, or tap and stroke the pet to see how it reacts. With the preview focused, press Escape to pause or resume. Reduced motion and devices without WebGL use a static front view.
 
-Choose **Visibility** before generating. Free members can save public designs. Pro members default to private and can select public. The choice follows the generation through history, edits and local drafts. You can revise this choice until the first save. A design becomes public only when you save it with **Public** selected.
-Upload a photo of one cat or dog, preview the result, then save or open it in
-the workshop. The last 12 successful generations are visible only to their
-creator and can be reopened without another charge. **Pets → Edit** opens
-the manual workshop, where you can switch species.
+Upload a photo of one cat or dog and choose **Visibility**. Press **Generate 1 pet** to save the finished design to **My pets**. Public pets
+also appear in **Discover**. Pro members default to private visibility.
+The account service finishes saving even if you close the page. Use **My pets**
+to rename the pet or **Open in workshop** to edit it in place.
+
+The last 12 successful generations remain in your private history and can be
+reopened without another charge. For older previews or deleted library entries,
+**Save to my pets** lets you explicitly save the original design again.
+**Pets → Edit** opens the manual workshop, where you can switch species.
 Photo to Pet uses the skin generator’s image processing.
 The browser fits the whole photo on a white 768 × 768 canvas and encodes a JPEG
 of at most 480 KiB without camera metadata. Only this copy is uploaded when
@@ -207,7 +211,11 @@ Use **Undo** to return to the previous design. In the dog workshop, choose
 - `npm run test:pet` checks the shared package, routing, storage, saved designs,
   painting, photo sampling, grooming during shape edits and the component lifecycle.
 - `node scripts/check-pet-generation-hints.mjs` checks the license card, queue estimates,
-  Pro priority and job status on desktop and mobile using local API fixtures.
+  visibility, quota errors and legacy previews on desktop and mobile using local API fixtures.
+- From the sibling account backend, run `python scripts/check_pet_photo.py --offline`
+  for the Chrome test with a disposable account database and a simulated worker.
+  Release the account migration `b738e0649c25`, background service and API before
+  enabling this build. Older servers ignore the `auto_save` field.
 - `npm run test:pet:browser` starts a temporary loopback Vite server and tests
   the real editor in headless Chrome. It checks the menus, local draft recovery,
   randomization and editing when WebGL is unavailable. After `npm run build`,

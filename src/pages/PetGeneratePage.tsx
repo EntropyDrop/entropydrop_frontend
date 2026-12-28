@@ -9,22 +9,21 @@ import { PageContainer } from '../components/PageContainer'
 import { SEO } from '../components/SEO'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { formatDate } from '../utils/date'
-import { petLibraryPath, speciesPath, type PetSpecies } from '../utils/petRoute'
+import { petLibraryPath, speciesPath } from '../utils/petRoute'
 import { GenerationSignIn } from './GenerationSignIn'
 import { withPhotoJob } from './pet/petHistory'
-import { parsePetProject } from './pet/petProject'
 import { petRequest, usePetResource } from './petLibrary/api'
+import { PetPolicyNotice } from './petLibrary/PetPolicyNotice'
+import type { PhotoRecord } from './petLibrary/photoReceipt'
 import { PhotoExamples } from './petLibrary/PhotoExamples'
 import { FirstPets, LivePet, Thumbnail } from './petLibrary/Preview'
 import { SavePet } from './petLibrary/SavePet'
-import { usePetPhoto } from './petLibrary/usePetPhoto'
-import { useThumbnails, type Design } from './petLibrary/useThumbnails'
+import { readGeneratedPet, usePetPhoto, type GeneratedPet } from './petLibrary/usePetPhoto'
+import { useThumbnails } from './petLibrary/useThumbnails'
 import './petLibrary/library.css'
 import './petLibrary/generate.css'
 
-type Result = Design & { code: string, isPublic?: boolean | null }
-type History = { items: { id: string, created_at: string, license: { code: string }, is_public?: boolean | null,
-    result: { species: PetSpecies, config: object } }[] }
+type History = { items: (PhotoRecord & { created_at: string })[] }
 
 // The preview is for a new job. After submission the receipt provides the actual position.
 function PetQueuePreview({ current, isPro }: { current: LangData, isPro: boolean }) {
@@ -55,19 +54,17 @@ export default function PetGeneratePage({ current }: { current: LangData }) {
 function Generator({ current, session }: { current: LangData, session: string | null }) {
     const t = current.pet.fromPhoto
     const navigate = useNavigate()
-    const [result, setResult] = useState<Result>()
+    const [result, setResult] = useState<GeneratedPet>()
     const [dragging, setDragging] = useState(false)
     const resultHeading = useRef<HTMLHeadingElement>(null)
     const history = usePetResource<History>(session ? '/photo-jobs' : null)
     const recent = useMemo(() => history.data?.items.flatMap(item => {
-        const project = parsePetProject(JSON.stringify(item.result.config))
-        if (project?.species !== item.result.species) return []
-        return [{ id: item.id, species: project.species, config: project.pet,
-            code: item.license.code, isPublic: item.is_public, date: item.created_at }]
+        const pet = readGeneratedPet(item)
+        return pet ? [{ ...pet, date: item.created_at }] : []
     }) ?? [], [history.data])
     const thumbs = useThumbnails(recent)
 
-    function showResult(next: Result) {
+    function showResult(next: GeneratedPet) {
         setResult(next)
         requestAnimationFrame(() => {
             resultHeading.current?.focus({ preventScroll: true })
@@ -77,8 +74,8 @@ function Generator({ current, session }: { current: LangData, session: string | 
 
     const job = usePetPhoto({
         current, session,
-        apply(project, id, code, isPublic) {
-            showResult({ id, code, isPublic, species: project.species, config: project.pet })
+        apply(pet) {
+            showResult(pet)
             history.reload()
         },
     })
@@ -135,9 +132,12 @@ function Generator({ current, session }: { current: LangData, session: string | 
                     {!result && !job.requestId && <>
                         <GenerationVisibility current={current} {...job.visibility} />
                         {job.userId && <>
+                            <div className="pg-save-hint">{isPrivate ? t.savePrivateHint : t.savePublicHint}</div>
                             <GeneratedLicenseCard current={current} isPublic={!isPrivate} isPro={isPro} hasParent={false}
                                 code={isPro ? 'entropydrop-commercial-1.0' : 'cc-by-nc-4.0'} onUpgrade={() => navigate('/pro')} />
                             <PetQueuePreview key={String(isPro)} current={current} isPro={isPro} />
+                            {job.photo && <PetPolicyNotice current={current}
+                                message={isPrivate ? current.skinLicense.uploadConsent : current.petLibrary.publishNotice} />}
                         </>}
                     </>}
                     {!result && !job.requestId && job.retryProfile && <button type="button" className="vp-btn" onClick={job.retryProfile}>
@@ -157,6 +157,9 @@ function Generator({ current, session }: { current: LangData, session: string | 
                             <h2 id="pg-preview-title" tabIndex={-1} ref={resultHeading}>
                                 {result ? t.result : current.nav.generate}
                             </h2>
+                            {result?.savedPetId && <span className="pg-saved" role="status">
+                                <Icon icon="pixelarticons:check" aria-hidden="true" />{current.petLibrary.total}
+                            </span>}
                         </div>
                         {result ? <LivePet key={result.id} current={current}
                             design={{ ...result, name: current.pet.species[result.species] }} />
@@ -171,13 +174,18 @@ function Generator({ current, session }: { current: LangData, session: string | 
                             </div>}
                     </> : <PhotoExamples current={current} />}
                     {result && <div className="pg-actions">
-                        <button className="vp-btn" type="button" onClick={() => void navigate(speciesPath(result.species), {
-                            state: { petPhoto: { id: result.id, config: result.config, code: result.code, isPublic: result.isPublic } },
-                        })}>
+                        <Link className="vp-btn" to={speciesPath(result.species) + (result.savedPetId ? '?edit=' + result.savedPetId : '')}
+                            state={result.savedPetId ? null : { petPhoto: {
+                                id: result.id, config: result.config, code: result.code, isPublic: result.isPublic,
+                            } }}>
                             <Icon icon="pixelarticons:edit" aria-hidden="true" />{t.edit}
-                        </button>
-                        <SavePet className="vp-btn vp-main" key={result.id} current={current} species={result.species}
-                            config={withPhotoJob(result.config, result.id, result.code, result.isPublic)} />
+                        </Link>
+                        {result.savedPetId
+                            ? <Link className="vp-btn vp-main" to={petLibraryPath(job.userId) + '?view=' + result.savedPetId}>
+                                <Icon icon="pixelarticons:folder" aria-hidden="true" />{current.nav.myPets}
+                            </Link>
+                            : <SavePet className="vp-btn vp-main" key={result.id} current={current} species={result.species}
+                                config={withPhotoJob(result.config, result.id, result.code, result.isPublic)} />}
                     </div>}
                 </section>
             </div>

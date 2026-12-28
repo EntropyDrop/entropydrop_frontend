@@ -52,6 +52,8 @@ export default {
         login: "Sign in to create a pet from a photo.",
         invalidImage: "Choose a valid JPG, PNG or WebP image.",
         generate: "Generate 1 pet · 5 credits",
+        savePublicHint: "Generating a pet automatically saves it to My pets and publishes it in Discover. Your photo stays private.",
+        savePrivateHint: "Generating a pet automatically saves it to My pets. Only you can see it.",
         waiting: "Waiting for a worker…",
         ahead: "{count} jobs ahead",
         working: "Matching coat, face and ears…",

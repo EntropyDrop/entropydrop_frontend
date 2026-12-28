@@ -1530,7 +1530,7 @@ Direct messages, chats limited to specified participants, and non-public friend 
             {
                 anchor: 'pets',
                 title: '7.1 Pet designs, photos, and remixes',
-                content: `Only submit photos and designs you have permission to use for the intended purpose. Where available, Photo to Pet charges the AI Credits shown before submission. Section 5 governs refunds, including credits returned for failed jobs. A successful generation uses credits even if you never save it. The visibility choice sets a preference for saving. Generation alone publishes nothing. Your photo and generation history remain private even if you publish the design.
+                content: `Only submit photos and designs you have permission to use for the intended purpose. Where available, Photo to Pet charges the AI Credits shown before submission. Section 5 governs refunds, including credits returned for failed jobs. A successful generation uses credits even if you never save it. Generation alone publishes nothing in the earlier preview-only workflow. On the current Photo to Pet page, selecting Generate requests both generation and saving. The finished pet is automatically saved to My pets. If you select Public, it is also published in Discover. Your photo and generation history remain private even if you publish the design.
 
 Free accounts can save pets to their library publicly. Saving or updating a private pet requires active Pro. When Pro ends, existing private pets stay private and you can still view or delete them. The web workshop locks visibility when you first save a pet. Cats, dogs, copies, and remixes share the account limit. Each copy uses a separate slot. Only your own public pet can be your primary pet.
 

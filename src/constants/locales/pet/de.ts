@@ -52,6 +52,8 @@ export default {
         login: "Melde dich an, um ein Tier aus einem Foto zu erstellen.",
         invalidImage: "Wähle eine gültige JPG-, PNG- oder WebP-Datei.",
         generate: "1 Tier erstellen · 5 Credits",
+        savePublicHint: "Beim Erstellen wird dein Tier automatisch unter „Meine Tiere“ gespeichert und unter „Entdecken“ veröffentlicht. Dein Foto bleibt privat.",
+        savePrivateHint: "Beim Erstellen wird dein Tier automatisch unter „Meine Tiere“ gespeichert. Nur du kannst es sehen.",
         waiting: "In der Warteschlange…",
         ahead: "Noch {count} Aufträge vor dir",
         working: "Fell, Gesicht und Ohren werden angepasst…",

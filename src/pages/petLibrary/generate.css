@@ -60,12 +60,16 @@
 .pg-drop { cursor: pointer; }
 .pg-drop:has(:disabled) { cursor: wait; }
 .pg-drop:is(:hover, :focus-within, [data-dragging=true]) { border-color: var(--pg-accent); background: #222f20; }
+.pg-upload:has(.pg-drop img) { gap: .65rem; }
+.pg-drop:has(img) { min-block-size: 9rem; padding: .65rem; gap: .45rem; }
 .pg-drop input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; opacity: 0; cursor: inherit; }
 .pg-drop > :not(input) { pointer-events: none; }
-.pg-drop img { object-fit: contain; display: block; inline-size: 100%; block-size: min(14rem, 24dvh); }
+.pg-drop img { object-fit: contain; display: block; inline-size: 100%; block-size: min(11rem, 18dvh); }
 .pg-drop small { color: #b9bfb6; font-size: .78rem; }
 .pg-choose { color: var(--pg-accent); text-decoration: underline; text-underline-offset: .25rem; }
 .pg-drop > svg, .pg-guest > svg { font-size: 2.6rem; color: var(--pg-accent); }
+.pg-save-hint { font-size: .8rem; line-height: 1.5; color: #def9ce; margin-block-start: -.35rem; }
+.pg-saved { display: inline-flex; align-items: center; gap: .4rem; color: var(--pg-accent); font-size: .875rem; }
 .pg-submit { font-size: 1rem; }
 .pg-preview { container: pet-preview / inline-size; }
 .pg-pair {

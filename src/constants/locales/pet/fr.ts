@@ -52,6 +52,8 @@ export default {
         login: "Connectez-vous pour créer un animal à partir d’une photo.",
         invalidImage: "Choisissez un fichier JPG, PNG ou WebP valide.",
         generate: "Créer 1 animal · 5 crédits",
+        savePublicHint: "Dès sa création, votre animal sera automatiquement enregistré dans « Mes animaux » et publié dans « Découvrir ». Votre photo restera privée.",
+        savePrivateHint: "Dès sa création, votre animal sera automatiquement enregistré dans « Mes animaux ». Vous seul pourrez le voir.",
         waiting: "En attente…",
         ahead: "{count} tâches avant la vôtre",
         working: "Ajustement du pelage, du visage et des oreilles…",

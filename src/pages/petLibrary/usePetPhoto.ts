@@ -2,20 +2,20 @@ import { useEffect, useRef, useState } from 'react'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import type { LangData } from '../../constants/lang'
 import { apiFetch, apiResponseJson } from '../../utils/api'
-import { readLocal, removeLocal, savePreference } from '../../utils/browserStorage'
+import { readLocal, savePreference } from '../../utils/browserStorage'
 import { encodeGenerationImage } from '../../utils/generationImage'
-import { parsePetProject, type ApplyPhoto } from '../pet/petProject'
+import { parsePetProject } from '../pet/petProject'
+import type { Design } from './useThumbnails'
+import { clearPendingPhoto, pendingPhotoKey, photoEndpoint, watchPhotoReceipt, type PhotoRecord } from './photoReceipt'
 
-const endpoint = '/api/pets/photo-jobs'
+export type GeneratedPet = Design & { code: string, isPublic?: boolean | null, savedPetId?: string | null }
 
-interface Receipt {
-    id: string
-    status: 'pending' | 'processing' | 'completed' | 'failed'
-    queue_position: number | null
-    license: { code: string }
-    is_public?: boolean | null
-    result?: { species: string, config: object }
-    error?: string
+export function readGeneratedPet(job: PhotoRecord): GeneratedPet | null {
+    const project = parsePetProject(JSON.stringify(job.result?.config))
+    if (!project || project.species !== job.result?.species) return null
+    // The receipt identifies the original design. Only the separate pet ID can be opened for edits.
+    return { id: job.id, species: project.species, config: project.pet,
+        code: job.license.code, isPublic: job.is_public, savedPetId: job.saved_pet_id }
 }
 
 async function preparePetPhoto(file: File) {
@@ -32,7 +32,7 @@ async function preparePetPhoto(file: File) {
 export function usePetPhoto({ current, session, apply }: {
     current: LangData
     session: string | null
-    apply: ApplyPhoto
+    apply: (pet: GeneratedPet) => void
 }) {
     const t = current.pet.fromPhoto
     const { user, profileUnavailable, refresh } = useCurrentUser()
@@ -40,7 +40,7 @@ export function usePetPhoto({ current, session, apply }: {
     // Match SavePet's existing defaults until the owner makes an explicit choice.
     const [privateChoice, setPrivateChoice] = useState<boolean>()
     const isPrivate = isPro && (privateChoice ?? true)
-    const localKey = 'pet.photo.pending.' + session
+    const localKey = pendingPhotoKey(session)
     const [requestId, setRequestId] = useState(() => session && readLocal(localKey))
     const [photo, setPhoto] = useState<File>()
     const [preview, setPreview] = useState('')
@@ -85,6 +85,7 @@ export function usePetPhoto({ current, session, apply }: {
         const id = crypto.randomUUID()
         const form = new FormData()
         form.append('request_id', id)
+        form.append('auto_save', 'true')
         form.append('is_public', String(!isPrivate))
         form.append('file', photo)
         const controller = new AbortController()
@@ -93,14 +94,15 @@ export function usePetPhoto({ current, session, apply }: {
         setError('')
         savePreference(localKey, id)
         try {
-            const response = await apiFetch(endpoint, {
+            const response = await apiFetch(photoEndpoint, {
                 method: 'POST', auth: 'required', body: form, skipGlobalError: true, signal: controller.signal,
             })
             if (!response.ok && (response.status < 500 || response.status === 503)) {
                 const { detail } = await apiResponseJson(response)
-                removeLocal(localKey)
+                clearPendingPhoto(localKey, id)
                 if (detail === 'pet_private_pro_required') void refresh(true)
                 setError(detail === 'pet_private_pro_required' ? current.edit.privateProRequired
+                    : detail === 'pet_limit' ? current.petLibrary.quota
                     : detail === 'insufficient_credits' ? t.insufficient : detail === 'worker_unavailable'
                     ? t.unavailable : detail === 'invalid_image' ? t.invalidImage
                     : response.status === 429 ? t.busy : current.common.requestFailed)
@@ -117,54 +119,36 @@ export function usePetPhoto({ current, session, apply }: {
 
     useEffect(() => {
         if (!requestId || !session) return
-        const controller = new AbortController()
-        let timer: number | undefined
-        let missing = 0
         const finish = () => {
-            removeLocal(localKey)
+            clearPendingPhoto(localKey, requestId)
             setRequestId(null)
             setPhase('')
             window.dispatchEvent(new Event('user-updated'))
         }
-        const poll = async () => {
-            try {
-                const response = await apiFetch(endpoint + '/' + encodeURIComponent(requestId), {
-                    cache: 'no-store', auth: 'required', skipGlobalError: true, signal: controller.signal,
-                })
-                if (response.status === 404) {
-                    if (++missing < 4) { timer = window.setTimeout(poll, 1500); return }
-                    finish()
-                    setError(current.common.requestFailed)
-                    return
-                }
-                if (!response.ok) throw Error()
-                const job: Receipt = await apiResponseJson(response)
-                if (controller.signal.aborted) return
-                if (job.status === 'failed') {
-                    finish()
-                    setError(job.error === 'not_a_single_pet' ? t.notPet : t.refunded)
-                } else if (job.status === 'completed') {
-                    const project = parsePetProject(JSON.stringify(job.result?.config))
-                    if (!project || project.species !== job.result?.species) throw Error()
-                    applyRef.current(project, job.id, job.license.code, job.is_public)
-                    finish()
-                } else {
-                    const ahead = job.queue_position
-                    setPhase(job.status === 'processing' ? t.working
-                        : ahead != null && Number.isSafeInteger(ahead) && ahead >= 0 ? { ahead } : t.waiting)
-                    timer = window.setTimeout(poll, 1300)
-                }
-            } catch {
-                if (!controller.signal.aborted) {
-                    setPhase('')
-                    setError(current.common.requestFailed)
-                }
-            }
-        }
         setError('')
         setPhase(t.waiting)
-        void poll()
-        return () => { controller.abort(); window.clearTimeout(timer) }
+        return watchPhotoReceipt(requestId, job => {
+            if (job.status === 'failed') {
+                finish()
+                setError(job.error === 'not_a_single_pet' ? t.notPet
+                    : job.error === 'pet_limit' ? current.petLibrary.quota + ' ' + t.refunded
+                    : job.error === 'pet_private_pro_required' ? current.edit.privateProRequired + ' ' + t.refunded
+                    : t.refunded)
+            } else if (job.status === 'completed') {
+                const pet = readGeneratedPet(job)
+                if (!pet) throw Error()
+                applyRef.current(pet)
+                finish()
+            } else {
+                const ahead = job.queue_position
+                setPhase(job.status === 'processing' ? t.working
+                    : ahead != null && Number.isSafeInteger(ahead) && ahead >= 0 ? { ahead } : t.waiting)
+            }
+        }, missing => {
+            if (missing) finish()
+            else setPhase('')
+            setError(current.common.requestFailed)
+        })
     }, [requestId, session, retry, localKey, current, t])
 
     const visibility = { isPro, isPrivate, disabled: !user || !!phase || !!requestId, onChange: setPrivateChoice }

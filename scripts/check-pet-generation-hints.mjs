@@ -1,5 +1,6 @@
 // Run with node scripts/check-pet-generation-hints.mjs. All API replies are local fixtures.
 import assert from 'node:assert/strict'
+import { presetCat } from '@entropydrop/voxel-pet/cat'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 
@@ -27,7 +28,13 @@ try {
             localStorage.setItem('lang', 'en')
             localStorage.setItem('isAuto', 'false')
         }, id)
-        let count, requestId, processing = false
+        let count, requestId, processing = false, completed = false
+        const record = {
+            id: 'originalReceipt1', license: { code: 'entropydrop-commercial-1.0' },
+            created_at: '2026-11-01T10:00:00Z', is_public: false,
+            result: { species: 'cat', config: presetCat('ragdoll') },
+        }
+        const saved = { ...record, id: 'recentReceipt123', saved_pet_id: 'savedPet12345678' }
         await page.route('**/*', async route => {
             const req = route.request()
             const url = new URL(req.url())
@@ -38,15 +45,25 @@ try {
             if (path === '/api/users/me') return route.fulfill({ json: {
                 id, username: id, is_pro: pro, terms_agreed: true, profile_setup_completed: true, credits: 10,
             } })
+            if (path === '/api/pets' && url.searchParams.get('scope') === 'mine') {
+                const items = completed ? [{ ...saved.result, id: saved.saved_pet_id, is_public: false,
+                    name: 'Snow', creator_id: id, is_mine: true, license: saved.license }] : []
+                return route.fulfill({ json: { items, total: items.length, page: 1, page_size: 12,
+                    usage: { total: items.length, limit: 30 } } })
+            }
             if (path === jobs + '/queue-status' && req.method() === 'GET') return route.fulfill(
                 count === null ? { status: 503, json: {} } : { json: { queued_count: count, estimated_minutes: count === 6 ? 9 : null } })
-            if (path === jobs && req.method() === 'GET') return route.fulfill({ json: { items: [] } })
+            if (path === jobs && req.method() === 'GET') return route.fulfill({ json: { items: completed ? [saved, record] : [] } })
             if (path === jobs && req.method() === 'POST') {
                 const form = await new Response(req.postDataBuffer(), { headers: req.headers() }).formData()
                 requestId = form.get('request_id')
+                assert.equal(form.get('auto_save'), 'true')
+                assert.equal(form.get('is_public'), String(!pro))
+                if (!pro) return route.fulfill({ status: 409, json: { detail: 'pet_limit' } })
                 return route.fulfill({ status: 202, json: { status: 'pending', request_id: requestId } })
             }
             if (requestId && path === jobs + '/' + requestId && req.method() === 'GET') {
+                if (completed) return route.fulfill({ json: { ...saved, status: 'completed' } })
                 return route.fulfill({ json: processing ? { status: 'processing', queue_position: 0 }
                     : { status: 'pending', queue_position: 3 } })
             }
@@ -77,19 +94,23 @@ try {
         await text('~9 min').waitFor()
         await text(pro ? 'PRO priority queue access active' : 'Upgrade to PRO for priority queue access').waitFor()
         assert.ok(await generator.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+        const image = await page.evaluate(() => {
+            const canvas = document.createElement('canvas')
+            canvas.width = canvas.height = 32
+            canvas.getContext('2d').fillRect(0, 0, 32, 32)
+            return canvas.toDataURL().split(',')[1]
+        })
+        await generator.locator('input[type=file]').setInputFiles({
+            name: 'fixture.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64'),
+        })
+        await generator.locator('a[href="/skin/tos#pets"]').waitFor()
         if (!pro) {
+            await generator.getByText(/By saving publicly/).waitFor()
+            await button('Generate 1 pet · 5 credits').click()
+            await generator.getByRole('alert').filter({ hasText: /library is full/ }).waitFor()
             await text('Upgrade').click()
             await page.waitForURL(origin + '/pro')
         } else {
-            const image = await page.evaluate(() => {
-                const canvas = document.createElement('canvas')
-                canvas.width = canvas.height = 32
-                canvas.getContext('2d').fillRect(0, 0, 32, 32)
-                return canvas.toDataURL().split(',')[1]
-            })
-            await generator.locator('input[type=file]').setInputFiles({
-                name: 'fixture.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64'),
-            })
             await button('Generate 1 pet · 5 credits').click()
             const preview = generator.locator('.pg-preview')
             await preview.getByText('3 jobs ahead').waitFor()
@@ -98,6 +119,29 @@ try {
             processing = true
             await preview.getByText('Matching coat, face and ears…').waitFor()
             assert.doesNotMatch(await generator.innerText(), /3 jobs ahead|Q: #3|waiting in queue|~9 min/)
+            // Leave the generator early. The already-open library must update without a reload.
+            await generator.getByRole('link', { name: 'My pets', exact: true }).click()
+            await page.locator('.vp-quota strong').filter({ hasText: '0 / 30' }).waitFor()
+            completed = true
+            await page.locator('.vp-grid').getByRole('button', { name: 'Snow', exact: true }).waitFor()
+            assert.equal(await page.locator('.vp-quota strong').innerText(), '1 / 30')
+            assert.equal(await page.evaluate(() => localStorage.getItem('pet.photo.pending.TestPro')), null)
+            await page.goto(origin + '/pet/generate')
+            await generator.locator('.pet-recent-list button').first().click()
+            await preview.locator('a[href="/pet/TestPro?view=' + saved.saved_pet_id + '"]').waitFor()
+            const edit = preview.getByRole('link', { name: 'Open in workshop' })
+            assert.equal(await edit.getAttribute('href'), '/pet/cat?edit=' + saved.saved_pet_id)
+            assert.equal(await button('Save to my pets').count(), 0)
+            // Legacy receipts still require an explicit save and can be edited as local drafts.
+            await generator.locator('.pet-recent-list button').nth(1).click()
+            await button('Save to my pets').click()
+            const dialog = page.getByRole('dialog')
+            assert.equal(await dialog.getByLabel('Visibility').inputValue(), 'private')
+            await dialog.getByRole('button', { name: 'Close' }).click()
+            await edit.click()
+            await page.waitForURL(origin + '/pet/cat')
+            await page.waitForFunction(jobId =>
+                JSON.parse(localStorage.getItem('voxelPet.cat.v1'))?._photoJob?.id === jobId, record.id)
         }
         await page.close()
         console.log('PASS', id, viewport.width)

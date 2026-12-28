@@ -52,6 +52,8 @@ export default {
         login: "Inicia sesión para crear una mascota a partir de una foto.",
         invalidImage: "Elige un archivo JPG, PNG o WebP válido.",
         generate: "Crear 1 mascota · 5 créditos",
+        savePublicHint: "Al crear tu mascota, se guardará automáticamente en «Mis mascotas» y se publicará en «Descubrir». Tu foto seguirá siendo privada.",
+        savePrivateHint: "Al crear tu mascota, se guardará automáticamente en «Mis mascotas». Solo tú podrás verla.",
         waiting: "En cola…",
         ahead: "{count} tareas por delante",
         working: "Ajustando pelaje, cara y orejas…",
