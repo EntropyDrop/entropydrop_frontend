@@ -11,7 +11,8 @@ import { Icon } from '@iconify/react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import type { LangData } from '../constants/lang'
 import { GenerationQueueNotice } from '../components/GenerationQueueNotice'
-import { GenerationVisibility } from '../components/GenerationVisibility'
+import { GenerationVisibility, PublicationConsent } from '../components/GenerationVisibility'
+import { usePublicationConsent } from '../hooks/usePublicationConsent'
 import { GenerationSignIn } from './GenerationSignIn'
 import { SEO } from '../components/SEO'
 import { Skin2D } from '../components/utils'
@@ -83,7 +84,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const [modelOptions, setModelOptions] = useState<Record<string, GenerationModelOption>>({})
     const [modelMaintenanceStates, setModelMaintenanceStates] = useState<Record<string, boolean>>({})
     const [isGenerating, setIsGenerating] = useState(false)
-    const [isPrivate, setIsPrivate] = useState(false)
+    const [privateChoice, setPrivateChoice] = useState<boolean>()
     const { user: currentUser, refresh: refreshCurrentUser } = useCurrentUser()
     const isPro = currentUser?.is_pro === true
     const modelVersion = resolveGenerationModel(selectedModelVersion, modelOptions, isPro, modelMaintenanceStates)
@@ -92,6 +93,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const [reference, setReference] = useState(emptyReference)
     const { file: imageFile, preview: imagePreviewUrl, parent: sourceId, type: editSourceType } = reference
     const isSourcePrivate = reference.private
+    const isPrivate = sourceId ? isSourcePrivate : isPro && (privateChoice ?? true)
     const [isModelDropdownOpen, setIsModelDropdownOpen] = useState(false)
     const modelDropdownRef = useRef<HTMLDivElement>(null)
 
@@ -112,11 +114,15 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const licensePolicy = useSkinLicensePolicy({ operation: 'generate', parentId: sourceId,
         sourceRights: hasLocalReference ? 'external' : undefined, isPublic: !isPrivate })
     const effectiveLicense = licensePolicy.code
+    const visibilityReady = !!currentUser && licensePolicy.ready
+        && (!sourceId || licensePolicy.policy?.parent_is_private === isPrivate)
+    const inputsReady = !reference.pending && (genMode === 'aigc_text_to_skin' || !!imageFile)
+        && (genMode === 'aigc_image_to_skin' || !!prompt.trim())
     useEffect(() => {
         if (sourceId && licensePolicy.policy) {
             const parentPrivate = licensePolicy.policy.parent_is_private
-            setIsPrivate(parentPrivate)
-            setReference(previous => previous.parent === sourceId ? { ...previous, private: parentPrivate } : previous)
+            setReference(previous => previous.parent === sourceId && previous.private !== parentPrivate
+                ? { ...previous, private: parentPrivate } : previous)
         }
     }, [sourceId, licensePolicy.policy])
     const queueRequests = useLatestRequest()
@@ -213,7 +219,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const clearReference = useCallback(() => {
         imageRequests.cancel()
         setReference(emptyReference)
-        setIsPrivate(false)
+        setPrivateChoice(undefined)
     }, [imageRequests])
 
     const loadReference = useCallback(async (input: string | File, initial: Reference, failure: string) => {
@@ -244,7 +250,6 @@ export function GeneratePage({ current }: GeneratePageProps) {
         const source = location.state
         if (source?.sourceImage && source.mode === 'aigc_image_edit_to_skin') {
             setGenMode(source.mode)
-            setIsPrivate(source.isPublic === false)
             void loadReference(source.sourceImage, {
                 ...emptyReference, parent: source.sourceId || null, type: source.sourceType || null,
                 preview: source.sourceImage, private: source.isPublic === false,
@@ -262,6 +267,17 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const [modelProStates, setModelProStates] = useState<Record<string, boolean>>({})
 
     const generationCreditCost = modelCosts[modelVersion] ?? null
+    const isCurrentModeDisabled = (genMode === 'aigc_text_to_skin' && !isTextToSkinEnabled)
+        || (genMode === 'aigc_image_to_skin' && !isImageToSkinEnabled)
+        || (genMode === 'aigc_image_edit_to_skin' && !isImageEditToSkinEnabled)
+    const isModelLoading = modelVersion === 'unknown' || !modelVersion || generationCreditCost === null
+    const shouldSubscribePro = !isModelLoading && !isCurrentModeDisabled && !isPro
+        && (modelProStates[modelVersion] || isPrivate)
+    const needsConsent = visibilityReady && !isPrivate && inputsReady && !isGenerating
+        && !shouldSubscribePro && !isCurrentModeDisabled && !isModelLoading
+    const consent = usePublicationConsent(needsConsent
+        ? { scope: JSON.stringify([licensePolicy.key, genMode, modelVersion]), file: imageFile, prompt } : null)
+    const canGenerate = visibilityReady && (isPrivate ? isPro : consent.checked)
     const fetchModels = async (signal: AbortSignal) => {
         try {
             const response = await apiFetch('/api/models', { signal })
@@ -515,7 +531,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
     }, [isGenerating])
 
     const handleGenerate = async () => {
-        if (isGenerating || reference.pending || generationCreditCost === null || modelVersion === 'unknown' || !modelVersion || !licensePolicy.ready) return
+        if (isGenerating || reference.pending || generationCreditCost === null || modelVersion === 'unknown' || !modelVersion || !canGenerate) return
 
         const isModelMaintenance = modelMaintenanceStates[modelVersion]
         if (isModelMaintenance) {
@@ -586,9 +602,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
         const newSeed = seed ?? Math.floor(Math.random() * max_seed)
 
         setIsGenerating(true)
-        // setShowResult removed
-
-
+        consent.onChange(false)
 
         try {
             const formData = new FormData()
@@ -600,7 +614,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
             }
             formData.append('mode', genMode)
             formData.append('is_public', String(!isPrivate))
-            formData.append('public_license_consent', String(!isPrivate))
+            formData.append('public_license_consent', String(consent.checked))
             if (sourceId) {
                 formData.append('parent', sourceId)
             }
@@ -969,7 +983,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                 <div key={genMode} className="flex items-center">
                                     <Icon icon="pixelarticons:image" className={`text-lg lg:text-xl ${genMode === 'aigc_image_to_skin' ? 'text-[#a6df7a]' : 'opacity-60'}`} />
                                 </div>
-                                <span className={`text-[10px] lg:text-xs font-bold ${current.fontClass}`}>Image to skin</span>
+                                <span className={`text-[10px] lg:text-xs font-bold ${current.fontClass}`}>{current.generate.modeImageToSkin}</span>
                             </button>
                             <button
                                 onClick={() => handleModeChange('aigc_text_to_skin')}
@@ -978,7 +992,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                 <div key={genMode} className="flex items-center">
                                     <Icon icon="pixelarticons:notes" className={`text-lg lg:text-xl ${genMode === 'aigc_text_to_skin' ? 'text-[#a6df7a]' : 'opacity-60'}`} />
                                 </div>
-                                <span className={`text-[10px] lg:text-xs font-bold ${current.fontClass}`}>Text to skin</span>
+                                <span className={`text-[10px] lg:text-xs font-bold ${current.fontClass}`}>{current.generate.modeTextToSkin}</span>
                             </button>
                             <button
                                 onClick={() => handleModeChange('aigc_image_edit_to_skin')}
@@ -987,7 +1001,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                 <div key={genMode} className="flex items-center">
                                     <Icon icon="pixelarticons:edit" className={`text-lg lg:text-xl ${genMode === 'aigc_image_edit_to_skin' ? 'text-[#a6df7a]' : 'opacity-60'}`} />
                                 </div>
-                                <span className={`text-[10px] lg:text-xs font-bold ${current.fontClass}`}>Image Edit to skin</span>
+                                <span className={`text-[10px] lg:text-xs font-bold ${current.fontClass}`}>{current.generate.modeImageEditToSkin}</span>
                             </button>
                         </div>
                     </div>
@@ -996,6 +1010,9 @@ export function GeneratePage({ current }: GeneratePageProps) {
                         {/* Area 1: Upload & Prompt */}
                         <div className="w-full lg:w-60 xl:w-72 2xl:flex-1 flex flex-col gap-4 overflow-y-auto custom-scrollbar pr-1 shrink-0">
                             <div className="flex flex-col gap-4">
+                                {!isPrivate && <p id="skin-public-scope" className={`m-0 text-xs leading-relaxed text-amber-200 ${current.fontClass}`}>
+                                    {current.generate.publicScope}
+                                </p>}
                                 {(genMode === 'aigc_image_to_skin' || genMode === 'aigc_image_edit_to_skin') && (
                                     <div className="flex flex-col gap-3 lg:gap-4 animate-in fade-in duration-300">
                                         <h3 className={`text-white text-xs lg:text-sm m-0 opacity-60 ${current.fontClass}`}>{current.generate.uploadTitle}</h3>
@@ -1027,11 +1044,13 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                             </div>
                                         ) : (
                                             <label
-                                                className="w-full aspect-square border-2 border-dashed border-white/10 flex flex-col items-center justify-center gap-2 lg:gap-3 cursor-pointer hover:bg-white/5 transition-colors group relative overflow-hidden"
+                                                className="w-full aspect-square border-2 border-dashed border-white/10 flex flex-col items-center justify-center gap-2 lg:gap-3 cursor-pointer hover:bg-white/5 focus-within:border-[#a6df7a] transition-colors group relative overflow-hidden"
                                             >
                                                 <input
                                                     type="file"
-                                                    className="hidden"
+                                                    className="sr-only"
+                                                    aria-label={current.generate.uploadTitle}
+                                                    aria-describedby={isPrivate ? undefined : 'skin-public-scope'}
                                                     accept="image/*"
                                                     onChange={(e) => {
                                                         const file = e.target.files?.[0]
@@ -1062,6 +1081,8 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                         <h3 className={`text-white text-xs lg:text-sm m-0 opacity-60 ${current.fontClass}`}>{current.generate.textTitle}</h3>
                                         <textarea
                                             value={prompt}
+                                            aria-label={current.generate.textTitle}
+                                            aria-describedby={isPrivate ? undefined : 'skin-public-scope'}
                                             onChange={(e) => setPrompt(e.target.value)}
                                             placeholder={genMode === 'aigc_image_edit_to_skin' ? current.generate.imageEditTextPlaceholder : current.generate.textPlaceholder}
                                             className={`w-full h-32 lg:flex-1 bg-white/5 border border-white/10 p-3 text-white text-[11px] lg:text-xs resize-none focus:outline-none focus:border-green-500/30 transition-colors ${current.fontClass}`}
@@ -1072,9 +1093,9 @@ export function GeneratePage({ current }: GeneratePageProps) {
                         </div> {/* End Area 1 */}
 
                         {/* Area 2: Settings & Action */}
-                        <div className="flex-1 flex flex-col gap-4 min-h-0">
+                        <div className="flex-1 flex flex-col gap-4 min-h-0 min-w-0 lg:overflow-y-auto custom-scrollbar">
                             {/* Unified Settings Card: Model Version & Advanced Settings */}
-                            <div className={`bg-white/5 border border-white/10 p-4 flex flex-col gap-4 overflow-y-auto custom-scrollbar ${isAdvancedOpen ? 'flex-1 min-h-0' : 'shrink-0'}`}>
+                            <div className={`bg-white/5 border border-white/10 p-4 flex flex-col gap-4 overflow-y-auto custom-scrollbar ${isAdvancedOpen ? 'lg:flex-1 lg:min-h-48' : 'shrink-0'}`}>
                                 {/* Model Version Dropdown */}
                                 <div className="flex flex-col gap-2 relative" ref={modelDropdownRef}>
                                     <span className={`text-white/60 text-[10px] ${current.fontClass}`}>
@@ -1246,7 +1267,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                             </div>
                             <div className="flex flex-col gap-3 mt-auto shrink-0">
                                 <GenerationVisibility current={current} isPro={isPro} isPrivate={isPrivate}
-                                    disabled={!!sourceId} onChange={setIsPrivate} />
+                                    disabled={!!sourceId || !currentUser || isGenerating} onChange={setPrivateChoice} />
                                 {sourceId && (
                                     <div className="text-yellow-500/80 text-[10px] flex items-center gap-1 -mt-1 animate-in fade-in duration-200">
                                         <Icon icon={isSourcePrivate ? "pixelarticons:lock" : "pixelarticons:bullseye"} className="text-xs" />
@@ -1272,77 +1293,74 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                 {queueStatus && <GenerationQueueNotice current={current} isPro={isPro}
                                     count={queueStatus.queued_count} estimatedMinutes={2 * (queueStatus.queued_count + 1)} />}
 
-                                {(() => {
-                                    const isCurrentModeDisabled = (genMode === 'aigc_text_to_skin' && !isTextToSkinEnabled)
-                                        || (genMode === 'aigc_image_to_skin' && !isImageToSkinEnabled)
-                                        || (genMode === 'aigc_image_edit_to_skin' && !isImageEditToSkinEnabled)
-                                    const isModelLoading = modelVersion === 'unknown' || !modelVersion || generationCreditCost === null
-                                    const shouldSubscribePro = Boolean(!isModelLoading && !isCurrentModeDisabled && modelProStates[modelVersion] && !isPro)
-                                    return (
-                                        <button
-                                            disabled={
-                                                isGenerating || reference.pending || (Boolean(sourceId) && !imageFile) ||
-                                                isModelLoading ||
-                                                isCurrentModeDisabled ||
-                                                (!licensePolicy.ready && !shouldSubscribePro)
-                                            }
-                                            onClick={() => {
-                                                if (isCurrentModeDisabled) return
-                                                if (shouldSubscribePro) {
-                                                    navigate('/pro')
-                                                    return
-                                                }
-                                                void handleGenerate()
-                                            }}
-                                            className={`py-3 lg:py-4 border-2 border-black cursor-pointer disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 text-xs lg:text-sm active:transform active:translate-y-0.5 w-full ${current.fontClass} ${
-                                                (isCurrentModeDisabled || (!licensePolicy.ready && !shouldSubscribePro))
-                                                    ? 'bg-gray-700 text-white/40 cursor-not-allowed border-black'
-                                                    : shouldSubscribePro
-                                                        ? 'bg-gradient-to-r from-yellow-600 via-amber-500 to-yellow-600 hover:from-yellow-500 hover:to-amber-400 text-black font-bold border-yellow-400'
-                                                        : 'bg-[#3c8527] hover:bg-[#4ea632] disabled:bg-gray-700 text-white'
-                                            }`}
-                                        >
-                                            {isGenerating ? (
-                                                <span key="generating" className="flex items-center justify-center gap-2">
-                                                    <Icon icon="pixelarticons:reload" className="animate-spin" />
-                                                    {current.generate.btnGenerating}
-                                                </span>
-                                            ) : isCurrentModeDisabled ? (
-                                                <span key="disabled" className="flex items-center justify-center gap-2 opacity-50">
-                                                    <Icon icon="pixelarticons:close" />
-                                                    {current.monitor.temporarilyUnavailable}
-                                                </span>
-                                            ) : isModelLoading ? (
-                                                <span key="loading-model" className="flex items-center justify-center gap-2">
-                                                    <Icon icon="pixelarticons:reload" className="animate-spin" />
-                                                    {current.generate.btnLoadingModel}
-                                                </span>
-                                            ) : shouldSubscribePro ? (
-                                                <span key="subscribe" className="flex items-center justify-center gap-1.5">
-                                                    <Icon icon="pixelarticons:crown" className="text-black" />
-                                                    <span>{current.generate.btnSubscribePro}</span>
-                                                </span>
-                                            ) : effectiveLicense === 'loading' ? (
-                                                <span key="loading-license" className="flex items-center justify-center gap-2">
-                                                    <Icon icon="pixelarticons:reload" className="animate-spin" />
-                                                    {current.generate.licenseLoading}
-                                                </span>
-                                            ) : effectiveLicense === 'unavailable' ? (
-                                                <span key="failed-license" className="flex items-center justify-center gap-2 opacity-60">
-                                                    <Icon icon="pixelarticons:close" />
-                                                    {current.generate.licenseUnavailable}
-                                                </span>
-                                            ) : (
-                                                <span key="start" className="flex items-center justify-center gap-1.5">
-                                                    <span className="flex items-center gap-0.5 text-white font-mono">
-                                                        {generationCreditCost !== null ? generationCreditCost : '...'} <Icon icon="pixelarticons:zap" className="text-white" />
-                                                    </span>
-                                                    <span>{current.generate.btnStart}</span>
-                                                </span>
-                                            )}
-                                        </button>
-                                    )
-                                })()}
+                                {needsConsent && <PublicationConsent {...consent} label={current.generate.publicConsent}
+                                    describedBy="skin-public-scope" />}
+                                {isPrivate && hasLocalReference && <p className="m-0 text-xs leading-relaxed text-white/80">
+                                    {current.skinLicense.referenceConsent}
+                                </p>}
+
+                                <button type="button"
+                                    disabled={
+                                        isGenerating || reference.pending || (Boolean(sourceId) && !imageFile) ||
+                                        isModelLoading ||
+                                        isCurrentModeDisabled ||
+                                        (!canGenerate && !shouldSubscribePro)
+                                    }
+                                    onClick={() => {
+                                        if (isCurrentModeDisabled) return
+                                        if (shouldSubscribePro) {
+                                            navigate('/pro')
+                                            return
+                                        }
+                                        void handleGenerate()
+                                    }}
+                                    className={`py-3 lg:py-4 border-2 border-black cursor-pointer disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 text-xs lg:text-sm active:transform active:translate-y-0.5 w-full ${current.fontClass} ${
+                                        (isCurrentModeDisabled || (!canGenerate && !shouldSubscribePro))
+                                            ? 'bg-gray-700 text-white/40 cursor-not-allowed border-black'
+                                            : shouldSubscribePro
+                                                ? 'bg-gradient-to-r from-yellow-600 via-amber-500 to-yellow-600 hover:from-yellow-500 hover:to-amber-400 text-black font-bold border-yellow-400'
+                                                : 'bg-[#3c8527] hover:bg-[#4ea632] disabled:bg-gray-700 text-white'
+                                    }`}
+                                >
+                                    {isGenerating ? (
+                                        <span key="generating" className="flex items-center justify-center gap-2">
+                                            <Icon icon="pixelarticons:reload" className="animate-spin" />
+                                            {current.generate.btnGenerating}
+                                        </span>
+                                    ) : isCurrentModeDisabled ? (
+                                        <span key="disabled" className="flex items-center justify-center gap-2 opacity-50">
+                                            <Icon icon="pixelarticons:close" />
+                                            {current.monitor.temporarilyUnavailable}
+                                        </span>
+                                    ) : isModelLoading ? (
+                                        <span key="loading-model" className="flex items-center justify-center gap-2">
+                                            <Icon icon="pixelarticons:reload" className="animate-spin" />
+                                            {current.generate.btnLoadingModel}
+                                        </span>
+                                    ) : shouldSubscribePro ? (
+                                        <span key="subscribe" className="flex items-center justify-center gap-1.5">
+                                            <Icon icon="pixelarticons:crown" className="text-black" />
+                                            <span>{current.generate.btnSubscribePro}</span>
+                                        </span>
+                                    ) : effectiveLicense === 'loading' ? (
+                                        <span key="loading-license" className="flex items-center justify-center gap-2">
+                                            <Icon icon="pixelarticons:reload" className="animate-spin" />
+                                            {current.generate.licenseLoading}
+                                        </span>
+                                    ) : effectiveLicense === 'unavailable' ? (
+                                        <span key="failed-license" className="flex items-center justify-center gap-2 opacity-60">
+                                            <Icon icon="pixelarticons:close" />
+                                            {current.generate.licenseUnavailable}
+                                        </span>
+                                    ) : (
+                                        <span key="start" className="flex items-center justify-center gap-1.5">
+                                            <span className="flex items-center gap-0.5 text-white font-mono">
+                                                {generationCreditCost !== null ? generationCreditCost : '...'} <Icon icon="pixelarticons:zap" className="text-white" />
+                                            </span>
+                                            <span>{current.generate.btnStart}</span>
+                                        </span>
+                                    )}
+                                </button>
                             </div>
                         </div>
 

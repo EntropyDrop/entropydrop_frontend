@@ -293,6 +293,10 @@ export function CreditsPage({ current }: CreditsPageProps) {
                             </div>
 
                             <PaymentNotice current={current} payment={payment} message={c.paymentUnderMaintenance} />
+                            <p className="m-0 flex items-start gap-2 text-xs leading-relaxed text-white/85">
+                                <Icon icon="pixelarticons:lock" className="mt-0.5 shrink-0 text-[#a6df7a]" aria-hidden="true" />
+                                {c.privateGenerationNotice}
+                            </p>
                             <CreditUsageExample current={current} credits={selectedPack * CREDIT_RATE} />
 
                             {/* Fixed AI Generation Pack Choice Cards + Pay Action */}

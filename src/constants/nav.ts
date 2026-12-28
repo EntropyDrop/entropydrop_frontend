@@ -1,14 +1,5 @@
 import { PET_PHOTO_ENABLED } from './petPhoto'
-
-export const TOP_NAV_ITEMS = [
-    { key: 'home', icon: 'pixelarticons:home', path: '/' },
-    { key: 'skin', icon: 'pixelarticons:avatar', path: '/skin/' },
-    { key: 'pet', icon: 'pixelarticons:pet-cat', path: '/pet/discover' },
-    { key: 'space', icon: 'pixelarticons:earth', path: '/space/intro' },
-    { key: 'figure', icon: 'pixelarticons:box', path: '/figure/3dprint' },
-    { key: 'pro', icon: 'pixelarticons:crown', path: '/pro' },
-    { key: 'public', icon: 'pixelarticons:binary', path: '/public' },
-] as const
+import { isPetNavCurrent, petNavTarget } from '../utils/petRoute'
 
 export const PET_NAV_ITEMS = [
     { key: 'discover', icon: 'pixelarticons:image-new', path: '/pet/discover' },
@@ -46,6 +37,27 @@ export const PUBLIC_NAV_ITEMS = [
     { key: 'about', icon: 'pixelarticons:buildings', path: '/public/about' },
     { key: 'blog', icon: 'pixelarticons:notes', path: '/public/blog' },
 ] as const
+
+export const TOP_NAV_ITEMS = [
+    { key: 'home', icon: 'pixelarticons:home', path: '/' },
+    { key: 'skin', icon: 'pixelarticons:avatar', path: '/skin/', children: SKIN_NAV_ITEMS },
+    { key: 'pet', icon: 'pixelarticons:pet-cat', path: '/pet/discover', children: PET_NAV_ITEMS },
+    { key: 'space', icon: 'pixelarticons:earth', path: '/space/intro', children: SPACE_NAV_ITEMS },
+    { key: 'figure', icon: 'pixelarticons:box', path: '/figure/3dprint', children: FIGURE_NAV_ITEMS },
+    { key: 'pro', icon: 'pixelarticons:crown', path: '/pro' },
+    { key: 'public', icon: 'pixelarticons:binary', path: '/public', children: PUBLIC_NAV_ITEMS },
+] as const
+
+export function resolveSubNavLink(path: string, location: Pick<Location, 'pathname' | 'search' | 'hash'>, userId?: string) {
+    if (path.startsWith('/pet/')) {
+        const target = petNavTarget(path, location, userId)
+        return { target, isActive: isPetNavCurrent(target, location.pathname) }
+    }
+    // Discovery is the skin index. Other links also cover their detail pages.
+    const pathname = location.pathname.toLowerCase().replace(/\/+$/, '')
+    const isActive = path === '/skin/' ? pathname === '/skin' : pathname === path || pathname.startsWith(path + '/')
+    return { target: path, isActive }
+}
 
 export type TopNavKey = typeof TOP_NAV_ITEMS[number]['key']
 export type PetNavKey = typeof PET_NAV_ITEMS[number]['key']

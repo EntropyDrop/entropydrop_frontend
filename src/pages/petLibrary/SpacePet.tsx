@@ -2,10 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon } from '@iconify/react'
 import type { LangData } from '../../constants/lang'
 import { getAuthSessionKey } from '../../utils/authSession'
-import {
-    SPACE_LAUNCH_UNDER_MAINTENANCE,
-    spaceOfflineWorldLaunchUrl, spaceWorldLaunchUrl, type SpaceEntranceWorld,
-} from '../../utils/spaceWorlds'
+import { spaceOfflineWorldLaunchUrl, type SpaceEntranceWorld } from '../../utils/spaceWorlds'
 import { explain, offlineAppearance, petRequest, publicCompanion, usePetResource, type CompanionChoice } from './api'
 
 function SpacePetLaunch({ current, id, world }: {
@@ -15,13 +12,6 @@ function SpacePetLaunch({ current, id, world }: {
     const [error, setError] = useState('')
     const pending = useRef<AbortController | null>(null)
     useEffect(() => () => pending.current?.abort(), [id])
-    const label = current.petLibrary.playTogether
-    const className = 'inline-flex items-center gap-1 min-h-10 cursor-pointer text-[#b4e99c] hover:underline'
-    const arrow = <Icon icon="pixelarticons:arrow-right" aria-hidden="true" />
-    if (!SPACE_LAUNCH_UNDER_MAINTENANCE) {
-        const app = import.meta.env.VITE_SPACE_URL || (import.meta.env.DEV ? '/space/app/' : 'https://space.entropydrop.com/')
-        return <a className={className} href={spaceWorldLaunchUrl(app, world, location.href)}>{label}{arrow}</a>
-    }
 
     async function launch() {
         if (busy) return
@@ -40,14 +30,16 @@ function SpacePetLaunch({ current, id, world }: {
         } finally { setBusy(false) }
     }
     return <>
-        <button type="button" className={className} onClick={launch} disabled={busy} title={current.space_page.offlineCta}>
-            {busy ? current.common.pageLoading : label}{arrow}
+        <button type="button" className="inline-flex items-center gap-1 min-h-10 cursor-pointer text-[#b4e99c] hover:underline"
+            onClick={launch} disabled={busy} title={current.space_page.offlineCta}>
+            {busy ? current.common.pageLoading : current.petLibrary.playTogether}
+            <Icon icon="pixelarticons:arrow-right" aria-hidden="true" />
         </button>
         {error && <span role="alert">{error}</span>}
     </>
 }
 
-export function WorldPet({ current, world, session }: { current: LangData, world: SpaceEntranceWorld, session: string }) {
+export function OfflineWorldPet({ current, world, session }: { current: LangData, world: SpaceEntranceWorld, session: string }) {
     const { data } = usePetResource<CompanionChoice>('/primary')
     const pet = publicCompanion(data, session)
     if (!pet) return null

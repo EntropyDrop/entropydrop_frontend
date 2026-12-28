@@ -3,7 +3,7 @@ import { Icon } from '@iconify/react'
 import { spaceAgentConnection, spaceAgentPrompt } from '@entropydrop/space/agent-guide'
 
 import { useAuthSession } from '../hooks/useAuthSession'
-import { WorldPet } from './petLibrary/SpacePet'
+import { OfflineWorldPet } from './petLibrary/SpacePet'
 import { PageContainer } from '../components/PageContainer'
 import { Footer } from '../components/Footer'
 import { SpaceWorldBackground, SpaceWorldControls } from '../components/SpaceWorldCarousel'
@@ -231,10 +231,9 @@ export function SpacePage({ current }: SpacePageProps) {
                     }}
                 />
 
-                {session && <WorldPet key={session} current={current} session={session} world={selectedWorld} />}
-
                 {SPACE_LAUNCH_UNDER_MAINTENANCE ? (
                     <div className="flex flex-col gap-3 max-w-[560px]">
+                        {session && <OfflineWorldPet key={session} current={current} session={session} world={selectedWorld} />}
                         <div className="flex flex-wrap items-center gap-3">
                             <button
                                 type="button"

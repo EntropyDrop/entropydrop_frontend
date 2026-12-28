@@ -11,6 +11,7 @@ interface GoogleSignInButtonProps {
     onError: () => void
     configErrorText?: string
     loadingText?: string
+    iconLabel?: string
     locale?: string
     className?: string
 }
@@ -20,6 +21,7 @@ export function GoogleSignInButton({
     onError,
     configErrorText = 'Google sign-in unavailable',
     loadingText = 'Loading Google sign-in…',
+    iconLabel,
     locale,
     className = '',
 }: GoogleSignInButtonProps) {
@@ -57,13 +59,14 @@ export function GoogleSignInButton({
 
     return (
         <GoogleOAuthProvider clientId={clientId} locale={locale} onScriptLoadError={onError}>
-            <div className={className}>
+            <div className={className} title={iconLabel}>
                 <GoogleLogin
                     onSuccess={onSuccess}
                     onError={onError}
                     useOneTap={false}
+                    type={iconLabel ? 'icon' : 'standard'}
                     shape="square"
-                    size={isMobile ? "medium" : "large"}
+                    size={isMobile && !iconLabel ? "medium" : "large"}
                     text="signin"
                 />
             </div>

@@ -1,8 +1,7 @@
 import { Icon } from '@iconify/react'
-import { useState, useEffect, type ReactNode } from 'react'
+import { useState, useEffect, useRef, type ReactNode } from 'react'
 
 import { Link, useLocation } from 'react-router-dom'
-import { isPetNavCurrent, petNavTarget } from '../utils/petRoute'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { UserMenu } from './UserMenu'
 import { ErrorModal } from './ErrorModal'
@@ -11,7 +10,7 @@ import { ProfileSetup } from './ProfileSetup'
 import { type LangKey, type LangData, getHtmlLang } from '../constants/lang'
 import { LanguageContext } from '../context/LanguageContext'
 
-import { SPACE_NAV_ITEMS, SKIN_NAV_ITEMS, PET_NAV_ITEMS, FIGURE_NAV_ITEMS, TOP_NAV_ITEMS, PUBLIC_NAV_ITEMS } from '../constants/nav'
+import { TOP_NAV_ITEMS, resolveSubNavLink } from '../constants/nav'
 
 interface LayoutProps {
     children: ReactNode
@@ -27,29 +26,35 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
     const { user, setUser } = useCurrentUser()
     const [errorModal, setErrorModal] = useState({ isOpen: false, title: '', message: '' })
     const isHomeSection = location.pathname === '/'
-    const isPetSection = /^\/pet(?:\/|$)/i.test(location.pathname)
-    const isSpaceSection = location.pathname === '/space' || location.pathname.startsWith('/space/')
-    const isFigureSection = location.pathname.startsWith('/figure')
-    const isSkinSection = location.pathname.startsWith('/skin')
-    const isProSection = location.pathname === '/pro' || location.pathname.startsWith('/pro/')
-    const isPublicSection = location.pathname.startsWith('/public')
-
-    const activeSubNavItems = isHomeSection
-        ? []
-        : isPetSection
-        ? PET_NAV_ITEMS
-        : isSpaceSection
-        ? SPACE_NAV_ITEMS
-        : isFigureSection
-        ? FIGURE_NAV_ITEMS
-        : isSkinSection
-            ? SKIN_NAV_ITEMS
-            : isPublicSection
-                ? PUBLIC_NAV_ITEMS
-                : []
+    const sectionKey = isHomeSection ? 'home' : location.pathname.split('/')[1]?.toLowerCase()
+    const activeSection = TOP_NAV_ITEMS.find(item => item.key === sectionKey)
+    const activeSubNavItems = activeSection && 'children' in activeSection ? activeSection.children : []
 
     const normalizedPath = location.pathname.replace(/\/+$/, '') || '/'
     const pageOwnsGoogleSignIn = normalizedPath === '/space/login' || normalizedPath === '/space/authorize'
+    const brandTitle = useRef<HTMLSpanElement>(null)
+    const actions = useRef<HTMLDivElement>(null)
+    const [compactSignIn, setCompactSignIn] = useState(false)
+    const fullRowWidth = useRef(0)
+
+    // Google sizes its button after the fonts and the localized iframe load.
+    // Keep the last full width while compact so the smaller icon cannot trigger a resize loop.
+    useEffect(() => {
+        const title = brandTitle.current
+        const row = actions.current
+        if (!title || !row || user || pageOwnsGoogleSignIn || typeof ResizeObserver === 'undefined') return
+        const measure = () => {
+            const bounds = row.getBoundingClientRect()
+            if (!compactSignIn) fullRowWidth.current = bounds.width
+            const available = bounds.right - title.getBoundingClientRect().right - 8
+            setCompactSignIn(fullRowWidth.current > available)
+        }
+        const observer = new ResizeObserver(measure)
+        observer.observe(title)
+        observer.observe(row)
+        window.addEventListener('resize', measure)
+        return () => { observer.disconnect(); window.removeEventListener('resize', measure) }
+    }, [compactSignIn, pageOwnsGoogleSignIn, user])
 
     // Keep <html lang> in sync with the current language
     useEffect(() => {
@@ -98,7 +103,7 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
                         className={`brand-home-link relative z-[9999] text-white text-left ${current.fontClass} flex flex-col justify-center min-w-0 min-h-10 sm:min-h-0 pointer-events-auto cursor-pointer no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-emerald-400`}
                         style={{ textShadow: '2px 2px 0px #000' }}
                     >
-                        <span className="whitespace-nowrap text-base min-[360px]:text-xl sm:text-4xl md:text-5xl lg:text-3xl xl:text-4xl min-[1400px]:text-5xl leading-tight">{current.title}</span>
+                        <span ref={brandTitle} className="w-max whitespace-nowrap text-base min-[360px]:text-xl sm:text-4xl md:text-5xl lg:text-3xl xl:text-4xl min-[1400px]:text-5xl leading-tight">{current.title}</span>
                         {current.subtitle ? <span className="text-balance leading-tight sm:text-base md:text-xl lg:text-sm xl:text-lg min-[1400px]:text-xl text-gray-400 hidden sm:block">{current.subtitle}</span> : null}
                         <span className="sr-only">{current.nav.home}</span>
                     </Link>
@@ -107,23 +112,11 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
                         {/* Stacked Navigation Container */}
                         <div className="flex flex-col items-end gap-1.5 shrink-0">
                             {/* Top Row: Switcher and UserMenu */}
-                            <div className="flex items-center gap-2 xl:gap-4 shrink-0">
+                            <div ref={actions} className="flex items-center gap-2 xl:gap-4 shrink-0">
                                 {/* First-Level Navigation Switcher */}
                                 <nav aria-label={current.nav.menu} className="relative z-[9999] hidden lg:flex items-center border border-white/10 p-0.5 bg-black/40 backdrop-blur-md gap-0.5 pointer-events-auto shrink-0">
                                     {TOP_NAV_ITEMS.map((item) => {
-                                        const isCurrentSection = item.key === 'home'
-                                            ? isHomeSection
-                                            : item.key === 'pet'
-                                            ? isPetSection
-                                            : item.key === 'space'
-                                            ? isSpaceSection
-                                            : item.key === 'skin'
-                                            ? isSkinSection
-                                            : item.key === 'figure'
-                                            ? isFigureSection
-                                            : item.key === 'pro'
-                                            ? isProSection
-                                            : location.pathname.startsWith(item.path)
+                                        const isCurrentSection = item === activeSection
                                         return (
                                             <Link
                                                 key={item.key}
@@ -144,6 +137,7 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
 
                                 {!pageOwnsGoogleSignIn && <UserMenu
                                     current={current}
+                                    compactSignIn={compactSignIn}
                                     lang={lang}
                                     setLang={setLang}
                                     isAuto={isAuto}
@@ -154,12 +148,7 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
                             {/* Second-Level Sub-Navigation */}
                             <div className="relative z-[9999] hidden lg:flex gap-5 sm:gap-7 shrink-0 pointer-events-auto items-center h-8">
                                 {activeSubNavItems.map((item) => {
-                                    const target = petNavTarget(item.path, location, user?.id)
-                                    const isActive = isPetSection
-                                        ? isPetNavCurrent(target, location.pathname)
-                                        : item.path === '/skin/'
-                                        ? (location.pathname === '/skin/' || location.pathname === '/skin')
-                                        : (location.pathname === item.path || location.pathname.startsWith(item.path + '/'))
+                                    const { target, isActive } = resolveSubNavLink(item.path, location, user?.id)
                                     const label = current.nav[item.key as keyof typeof current.nav]
                                     return (
                                         <Link

@@ -47,6 +47,7 @@ function catalog(current: LangData, prefix = '') {
       <a href="${prefix}#terms">${html(termsOfService.title)}</a>
       <a href="${prefix}#privacy">${html(privacyPolicy.title)}</a></nav>
     <h2 id="credits">${html(credits.topUpTitle)}</h2><ul>${packs}</ul>
+    <p>${html(credits.privateGenerationNotice)}</p>
     <p>${html(checkout.packDelivery)}</p><p>${html(credits.purchasePolicyNotice)}</p>
     <h2 id="pro">${html(pro.title)}</h2><p>${html(pro.billingFootnote)}</p>${passes}
     <p>${html(checkout.proDelivery)}</p><p>${html(checkout.licenseLimits)}</p>

@@ -256,6 +256,61 @@ test('credit direction filters before pagination and resets the page', async () 
     }, [], history);
 });
 
+test('mobile navigation starts collapsed, allows manual toggling and resets on reopen', async () => {
+    await fixture(async ({ render, click }) => {
+        await render('UserMenu');
+        const trigger = document.querySelector('button[aria-label="CampaignUser"]');
+        await click(trigger);
+        assert.equal(document.querySelector('nav details[open]'), null);
+        assert.ok(document.querySelector('nav > a[href="/"][aria-current="page"]'));
+        const groups = [...document.querySelectorAll('nav details')];
+        assert.ok(groups[0].getAttribute('name'));
+        assert.equal(new Set(groups.map(group => group.getAttribute('name'))).size, 1);
+
+        const skins = document.querySelector('nav a[href="/skin/generate"]').closest('details');
+        const summary = skins.querySelector('summary');
+        await click(summary);
+        assert.ok(skins.open);
+        await click(summary);
+        assert.ok(!skins.open);
+        await click(summary);
+        await click(trigger);
+        await click(trigger);
+        assert.equal(document.querySelector('nav details[open]'), null);
+    });
+});
+
+test('mobile navigation expands only a matching subpage, including nested and personal routes', async () => {
+    await fixture(async ({ render, click }) => {
+        await render('UserMenu');
+        const trigger = document.querySelector('button[aria-label="CampaignUser"]');
+        await click(trigger);
+        for (const [url, label] of [
+            ['/skin', 'Discover'], ['/skin/generate/', 'Generate'],
+            ['/skin/collection/owner/42?view=grid', 'Collections'], ['/skin/orders', null],
+            ['/pet/user-1', 'My pets'], ['/pet/User-1', null], ['/pet/apps', 'Apps'],
+            ['/space/intro', 'Introduction'], ['/figure/discussions?postId=2', 'Discussions'],
+            ['/figure/manage', null], ['/public/blog/article', 'Blog'],
+        ]) {
+            window.history.replaceState(null, '', url);
+            await render('UserMenu');
+            const open = document.querySelectorAll('nav details[open]');
+            assert.equal(open.length, label ? 1 : 0, url);
+            const current = document.querySelector('nav a[aria-current="page"]');
+            assert.equal(current?.textContent ?? null, label, url);
+            if (label) assert.ok(open[0].contains(current), url);
+        }
+        await click(document.querySelector('nav details[open] summary'));
+        assert.equal(document.querySelector('nav details[open]'), null);
+        await click(trigger);
+        await click(trigger);
+        const blog = document.querySelector('nav details[open] a[href="/public/blog"]');
+        blog.addEventListener('click', event => event.preventDefault());
+        await click(blog);
+        assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+    });
+});
+
 test('admin menu opens the shared monitor and logout leaves the protected route', async () => {
     await fixture(async ({ render, click, navigations }) => {
         await render('UserMenu');
