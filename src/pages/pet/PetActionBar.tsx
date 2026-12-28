@@ -1,3 +1,4 @@
+import './petActionBar.css'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from '@iconify/react'
 import type { ExpressionId, ExpressionOptionTuple } from '@entropydrop/voxel-pet/workshop'

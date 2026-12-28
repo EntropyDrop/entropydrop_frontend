@@ -2,10 +2,26 @@
 import assert from 'node:assert/strict'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { presetCat } from '@entropydrop/voxel-pet/cat'
-import { presetDog } from '@entropydrop/voxel-pet/dog'
+import { ANIMATION_OPTIONS as catMotions, presetCat } from '@entropydrop/voxel-pet/cat'
+import { ANIMATION_OPTIONS as dogMotions, presetDog } from '@entropydrop/voxel-pet/dog'
+import { EXPRESSION_OPTIONS } from '@entropydrop/voxel-pet/workshop'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
+
+// Playwright's touchscreen.tap cannot exercise native horizontal scrolling.
+async function swipeLeft(page, strip) {
+    const { x, y, width, height } = await strip.boundingBox()
+    const session = await page.context().newCDPSession(page)
+    try {
+        for (let i = 0; i <= 7; i++) {
+            await session.send('Input.dispatchTouchEvent', {
+                type: i ? 'touchMove' : 'touchStart',
+                touchPoints: [{ x: x + width * (.85 - i / 10), y: y + height / 2 }],
+            })
+        }
+        await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    } finally { await session.detach() }
+}
 
 process.env.VITE_API_BASE_URL = '/'
 const output = process.env.PET_TEST_SCREENSHOTS
@@ -81,6 +97,9 @@ try {
                 const paper = await freeze.boundingBox(), codex = await install.boundingBox()
                 assert.ok(paper.y + paper.height <= codex.y && Math.abs(paper.x - codex.x) < 1)
             } else {
+                await page.setViewportSize({ width: 844, height: 390 })
+                assert.ok(await page.locator('.vp-stage canvas').evaluate(canvas => canvas.clientHeight >= 220))
+                await snap('landscape')
                 for (const width of [320, 375]) {
                     await page.setViewportSize({ width, height: viewport.height })
                     assert.ok(await freeze.evaluate(el => {
@@ -89,7 +108,37 @@ try {
                     }))
                 }
             }
-            await page.locator('.vp-motion select').selectOption('happy')
+            const controls = page.locator('.vp-motion')
+            assert.ok(await controls.evaluate(el => {
+                const canvas = el.closest('.vp-stage').querySelector('canvas').getBoundingClientRect()
+                return canvas.height > 0 && canvas.bottom <= el.getBoundingClientRect().top + 1
+            }), 'Both toolbars fit below the preview canvas')
+            const strips = controls.locator('.pet-motion-strip[role=toolbar]')
+            const motion = strips.first(), expression = strips.last()
+            const choices = async (action, face) => assert.deepEqual(await strips.evaluateAll(rows =>
+                rows.map(row => [...row.querySelectorAll('button[aria-pressed=true]')].map(b => b.value))),
+            [[action], [face]])
+            assert.equal(await controls.locator('select').count(), 0)
+            assert.deepEqual(await strips.evaluateAll(rows => rows.map(row => row.getAttribute('aria-label'))),
+                mobile ? ['动作预览', '表情预览'] : ['Animation preview', 'Expression preview'])
+            const options = row => row.locator('button').evaluateAll(items => items.map(b => b.value).sort())
+            const motions = (mobile ? catMotions : dogMotions).map(([id]) => id).filter(id => id !== 'grab')
+            assert.deepEqual(await options(motion), ['auto', ...motions].sort())
+            assert.deepEqual(await options(expression), EXPRESSION_OPTIONS.map(([id]) => id).sort())
+            await choices('auto', 'auto')
+            for (const [i, row] of [motion, expression].entries()) {
+                assert.ok(await row.evaluate(el => el.scrollWidth > el.clientWidth && el.scrollHeight === el.clientHeight))
+                assert.equal(await row.locator('button[value=auto] span').last().textContent(), mobile ? '自动' : 'Auto')
+                if (mobile) await swipeLeft(page, row)
+                else await controls.getByRole('button', { name: i ? 'More expressions' : 'More motions' }).click()
+                await page.waitForFunction(id => document.getElementById(id).scrollLeft > 1, await row.getAttribute('id'))
+                if (!i) assert.equal(await expression.evaluate(el => el.scrollLeft), 0)
+                await choices('auto', 'auto')
+            }
+            await expression.locator('button[value=wink]').click()
+            await choices('auto', 'wink')
+            await motion.locator('button[value=happy]').click()
+            await choices('happy', 'wink')
             const confirmation = page.locator('.vp-paper-confirm')
             const canvas = page.locator('.vp-stage canvas')
             const stageBounds = await canvas.boundingBox()
@@ -102,6 +151,7 @@ try {
             assert.ok(paused.equals(await canvas.screenshot()), 'opening the popover must freeze the visible frame')
             await confirmation.locator('button').first().click()
             await confirmation.waitFor({ state: 'hidden' })
+            await choices('happy', 'wink')
             assert.ok(await freeze.evaluate(button => button.matches(':focus')))
             const playing = await canvas.screenshot()
             assert.ok(!playing.equals(await canvas.screenshot()), 'cancelling the popover must resume playback')
@@ -109,10 +159,11 @@ try {
             await page.keyboard.press('Escape')
             await confirmation.waitFor({ state: 'hidden' })
             assert.ok(await freeze.isVisible(), 'Escape dismisses only the popover')
+            await choices('happy', 'wink')
             await freeze.click()
             await page.locator('.vp-detail-info .vp-title h1').click()
             await confirmation.waitFor({ state: 'hidden' })
-            assert.equal(await page.locator('.vp-motion select').inputValue(), 'happy')
+            await choices('happy', 'wink')
             await freeze.click()
             await confirmation.waitFor()
             assert.ok(await confirmation.evaluate(el => {
@@ -126,6 +177,8 @@ try {
             await page.locator('.pp-stage canvas').waitFor()
             const captured = await page.evaluate(() => history.state.usr.paper.pose)
             assert.equal(captured.motion, 'happy')
+            assert.equal(captured.face.mode, 'wink')
+            assert.equal(captured.face.active, 'wink')
             assert.ok(await page.locator('.pet-paper').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
             await snap('paper')
             assert.ok(Number((await page.locator('.pp-pager span').textContent()).split('/')[1]) > 1)
@@ -148,6 +201,9 @@ try {
             await page.locator('.vp-pose-time button').last().click()
             assert.ok(Math.abs(Number(await time.inputValue()) - .533) < .002)
             await page.locator('.vp-pose-time button').first().click()
+            await page.locator('.pp-editor .vp-pose > .vp-btn:not(.vp-confirm-pose)').click()
+            await choices('happy', 'wink')
+            await page.locator('.pp-editor .vp-paper').click()
             await page.locator('.vp-confirm-pose').click()
             await page.locator('.pp-editor').waitFor({ state: 'detached' })
             await page.reload()

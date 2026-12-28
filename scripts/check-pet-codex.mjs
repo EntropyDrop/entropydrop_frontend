@@ -63,6 +63,7 @@ try {
     })
     await page.goto(origin + '/pet/discover?view=' + pet.id)
     const trigger = page.locator('.vp-stage .vp-install-codex')
+    const strips = page.locator('.vp-motion .pet-motion-strip[role=toolbar]')
     const dialog = page.locator('.vp-codex-dialog')
     const create = dialog.getByRole('button', { name: 'Prepare installation' })
     const install = dialog.locator('a[href^="codex://pets/install?"]')
@@ -70,6 +71,7 @@ try {
     await trigger.waitFor()
     await page.evaluate(() => document.fonts.ready)
     assert.equal(await trigger.innerText(), 'Install in Codex')
+    assert.equal(await strips.count(), 2)
     assert.ok(await trigger.evaluate(button => {
         const stage = button.closest('.vp-stage')
         const bounds = stage.getBoundingClientRect()
@@ -161,6 +163,8 @@ try {
         await trigger.waitFor({ state: 'hidden' })
         assert.equal(await page.getByRole('button', { name: 'Install in Codex' }).count(), 0)
         assert.ok(await page.locator('.vp-motion').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+        assert.ok(await strips.evaluateAll(rows => rows.length === 2 && rows.every(row =>
+            row.clientWidth > 0 && row.scrollWidth > row.clientWidth && row.scrollHeight === row.clientHeight)))
         assert.ok(await page.getByRole('button', { name: 'Share', exact: true }).isVisible())
         if (width === 360) await snap('mobile-detail')
     }

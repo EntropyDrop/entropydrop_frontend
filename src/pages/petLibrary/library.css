@@ -145,6 +145,8 @@
 /* Shared live preview in the library and Photo to Pet results. */
 .vp-stage {
   container: pet-stage / inline-size;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   position: relative;
   overflow: hidden;
   color: white;
@@ -158,8 +160,13 @@
   position: absolute; inset: var(--inset) 0 auto; width: 100%; height: calc(100% - 2 * var(--inset));
   touch-action: none;
 }
+.vp-stage[data-frozen=false] canvas {
+  grid-row: 1 / 2;
+  inset-block-start: 0;
+  height: 100%;
+}
 .vp-stage canvas:focus-visible { outline: 2px solid #b1ed98; outline-offset: -3px; }
-.vp-stage :is(.vp-view-tools, .vp-motion, .vp-edit, .vp-preview-error) {
+.vp-stage :is(.vp-view-tools, .vp-edit, .vp-preview-error) {
   position: absolute;
   display: flex;
   align-items: center;
@@ -186,8 +193,10 @@
 }
 .vp-stage .vp-edit:hover { background-color: #000a; color: white; }
 .vp-stage-controls {
-  position: absolute;
-  inset: auto var(--edge) var(--edge);
+  position: relative;
+  grid-row: 2;
+  margin: 0 var(--edge) var(--edge);
+  min-inline-size: 0;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -265,14 +274,26 @@
 @container pet-stage (width < 32rem) {
   .vp-stage-actions { position: absolute; inset: auto 0 calc(100% + .45rem) auto; }
   .vp-stage .vp-paper { padding-inline: .65rem; font-size: .8rem; }
-  .vp-stage .vp-motion { flex: 1; }
 }
-.vp-stage .vp-motion {
-  position: static;
+
+/* Keep both scrollable rows below the model, including in compact previews. */
+.vp-motion {
+  --pet-border: #ffffff26;
+  --pet-surface: #090c0acc;
+  --pet-accent: #71bc56;
+  --pet-accent-bright: #a6df7a;
+  container: preview / inline-size;
   min-inline-size: 0;
-  max-inline-size: 100%;
-  padding: .25rem;
+  flex: 1;
+  border: 1px solid var(--pet-border);
+  backdrop-filter: blur(10px);
+  line-height: 1.2;
 }
+.vp-motion .pet-action-rows .pet-motion-row { padding: .25rem .4rem; gap: .4rem; }
+.vp-motion .pet-motion-row:first-child { border: 0; }
+.vp-motion .pet-motion-strip { padding-block: 0; }
+.vp-motion .pet-motion-strip .pet-tool-btn { min-block-size: 2.8rem; gap: .15rem; }
+.vp-motion .pet-scroll-buttons button:disabled { opacity: .4; cursor: default; }
 .vp-stage .vp-install-codex { display: none; }
 @container pet-stage (width >= 32rem) {
   .vp-stage .vp-install-codex {
@@ -281,43 +302,16 @@
     padding-inline: 1rem;
   }
 }
-.vp-stage :is(.vp-view-tools, .vp-motion) button, .vp-stage .vp-motion select {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .45rem;
-  min-inline-size: 0;
-  min-block-size: 2.15rem;
-  padding: .45rem .72rem;
-  font: inherit;
-  color: inherit;
-  border: 0;
-  background: transparent;
+.vp-stage .vp-view-tools button {
+  display: grid;
+  place-items: center;
+  min-inline-size: 2.35rem;
+  min-block-size: 2.35rem;
   cursor: pointer;
-  white-space: nowrap;
 }
+.vp-stage .vp-view-tools button:hover { background-color: #ffffff1a; color: white; }
 .vp-stage button { flex: none; }
-.vp-stage .vp-view-tools button { min-inline-size: 2.35rem; min-block-size: 2.35rem; padding: 0; }
 .vp-stage :is(button, .vp-edit) svg { font-size: 1rem; flex: none; }
-.vp-stage .vp-motion select { flex: 1 1 8rem; width: 8rem; min-inline-size: 4.75rem; padding-inline: .45rem; color-scheme: dark; text-overflow: ellipsis; }
-.vp-motion option { background-color: #171917; color: white; }
-.vp-stage :where(.vp-motion, .vp-view-tools) :is(button, select):hover { background-color: #ffffff1a; color: white; }
-.vp-stage .vp-motion :is(button, select) { text-transform: uppercase; }
-.vp-stage .vp-motion :is(button[aria-pressed=true], select[data-active=true]) {
-  color: #97db6d; background: #ffffff1a;
-}
-.vp-stage .vp-motion button[aria-pressed=true]::before {
-  content: ""; inline-size: .28rem; block-size: .28rem; background: currentColor; flex: none;
-}
-@container pet-stage (width < 28rem) {
-  .vp-stage .vp-motion { gap: .1rem; padding: .18rem; font-size: .74rem; align-items: stretch; }
-  .vp-stage .vp-motion button { padding-inline: .5rem; gap: .25rem; }
-  .vp-stage .vp-motion select { flex-basis: 4.75rem; }
-  .vp-stage .vp-motion button[value=walk] { flex-shrink: 1; min-inline-size: min-content; white-space: normal; }
-}
-@container pet-stage (width < 21rem) {
-  .vp-stage .vp-motion button { padding-inline: .35rem; }
-}
 
 /* Match MCModal's 600px preview, 360px details pane and 2px border. */
 .pet-dialog.vp-detail {
@@ -472,11 +466,11 @@
   .vp-social .vp-heart[aria-pressed=true] svg { animation: vp-like .25s ease-out; }
   @keyframes vp-like { 50% { transform: scale(1.28); } }
 }
-@media (width < 32rem), (width < 64rem) and (height >= 32rem), (40rem <= width < 64rem) {
-  /* Keep the preview square when there is room for the scrollable details. */
+@media (width < 32rem), (width < 64rem) and (height >= 32rem) {
+  /* Allow room for the second toolbar while keeping the details reachable. */
   .vp-detail[open] {
     grid-template-columns: 100%;
-    grid-template-rows: min(var(--preview-side), max(50%, 100% - 11.5rem)) minmax(0, 1fr);
+    grid-template-rows: min(calc(var(--preview-side) + 4rem), max(50%, 100% - 11.5rem)) minmax(0, 1fr);
   }
   .vp-detail > .vp-close { inset: .6rem .6rem auto auto; }
   .vp-detail .vp-stage { --edge: .5rem; }
@@ -488,19 +482,19 @@
   .vp-origin { margin-top: .3rem; padding-block: .7rem; gap: .4rem; }
   .vp-social { padding-block: .65rem; border-top: 1px solid #ffffff1a; }
 }
-@media (32rem <= width < 40rem) and (height < 32rem) {
-  .vp-detail[open] { grid-template-columns: minmax(0, 1fr) 44%; }
-  .vp-detail-info { --pad: .8rem; }
-}
-@media (width < 64rem) and (height < 32rem) {
-  /* The motion bar spans the bottom, while the top controls leave the center free. */
-  .vp-detail .vp-stage canvas {
-    --inset: max(0px, 3rem - 10%);
-    inset-block-start: max(0px, var(--inset) - 1rem);
+@media (32rem <= width < 64rem) and (height < 32rem) {
+  /* Landscape phones need the full height for the model and both toolbars. */
+  .pet-dialog.vp-detail[open] {
+    inline-size: 100%;
+    block-size: 100dvh;
+    margin-block: 0;
+    grid-template-columns: minmax(0, 1fr) 44%;
   }
+  .vp-detail-info { --pad: .8rem; }
+  .vp-detail .vp-stage { --edge: .5rem; }
 }
 @media (pointer: coarse) {
-  .vp-detail :is(.vp-close, .vp-rename, .vp-delete), .vp-stage :is(button, .vp-edit, .vp-motion select) {
+  .vp-detail :is(.vp-close, .vp-rename, .vp-delete), .vp-stage :is(.vp-view-tools button, .vp-btn, .vp-edit) {
     min-inline-size: 44px; min-block-size: 44px;
   }
 }

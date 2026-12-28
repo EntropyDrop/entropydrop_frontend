@@ -134,7 +134,7 @@
   .pg-model img { block-size: 74%; }
 }
 .pg-preview .vp-stage, .pg-wait {
-  min-block-size: 16rem;
+  min-block-size: 20rem;
   inline-size: 100%;
   aspect-ratio: 1.3;
   max-block-size: 29rem;

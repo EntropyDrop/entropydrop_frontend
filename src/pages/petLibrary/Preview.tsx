@@ -4,11 +4,12 @@ import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type React
 import { Icon } from '@iconify/react'
 import * as dog from '@entropydrop/voxel-pet/dog'
 import * as cat from '@entropydrop/voxel-pet/cat'
-import type { FrozenPose, WorkshopHandle } from '@entropydrop/voxel-pet/workshop'
+import { EXPRESSION_OPTIONS, type ExpressionId, type FrozenPose, type WorkshopHandle } from '@entropydrop/voxel-pet/workshop'
 import type { PaperSource } from '../figure/petPaper/types'
 import type { LangData } from '../../constants/lang'
 import { SkinPreviewStars } from '../../components/SkinPreviewStars'
 import { readLocal, removeLocal, savePreference } from '../../utils/browserStorage'
+import { PetActionBar } from '../pet/PetActionBar'
 import type { PetConfigUnion } from '../pet/PetViewportStage'
 import { usePetFeedback } from '../pet/usePetFeedback'
 import type { CloudPet } from './api'
@@ -30,7 +31,6 @@ export function Thumbnail({ design, url, current }: { design: Design, url?: stri
 }
 
 const viewKey = 'voxelPet.preview.view.v1'
-const shortcuts = ['auto', 'idle', 'walk', 'none']
 
 function restoreView(handle: WorkshopHandle<PetConfigUnion>) {
     try {
@@ -56,20 +56,23 @@ export function LivePet({ design, current, children, action, paper, busy, initia
     const navigate = useNavigate()
     const t = current.petPaper
     const [pose, setPose] = useState(initialPose)
+    const canvasId = useId()
     const help = useId()
     const confirmationId = useId()
     const trigger = useRef<HTMLButtonElement>(null)
     const canvas = useRef<HTMLCanvasElement>(null)
     const { onGesture, feedback } = usePetFeedback()
     const viewport = useRef<WorkshopHandle<PetConfigUnion> | null>(null)
-    const [motion, setMotion] = useState(() => initialPose?.motion ?? (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'auto'))
-    const initialMotion = useEffectEvent(() => motion)
+    const [motion, setMotion] = useState(initialPose?.motion ?? 'auto')
+    const [expression, setExpression] = useState<ExpressionId>(() =>
+        EXPRESSION_OPTIONS.find(([id]) => id === initialPose?.face.mode)?.[0] ?? 'auto')
+    const initialPlayback = useEffectEvent(() => ({ motion, expression }))
     const [failed, setFailed] = useState(false)
     const engine = species === 'dog' ? dog : cat
     const labels: Readonly<Record<string, string>> = {
         ...current.pet[species].animations, auto: current.pet.expressions.items.auto, none: current.petLibrary.still,
     }
-    const more = !shortcuts.includes(motion)
+    const animationOptions = engine.ANIMATION_OPTIONS.filter(([id]) => id !== 'grab' && id !== 'none')
     useEffect(() => {
         const element = canvas.current!
         let cancelled = false
@@ -81,14 +84,16 @@ export function LivePet({ design, current, children, action, paper, busy, initia
         }
         queueMicrotask(() => {
             if (cancelled) return
+            const playback = initialPlayback()
             const handle: WorkshopHandle<PetConfigUnion> | null = engine.createViewport(element, {
-                ...callbacks, initialAnimation: initialMotion(), interactive: true, onGesture,
+                ...callbacks, initialAnimation: playback.motion, interactive: true, onGesture,
                 onError: message => setFailed(!!message),
             })
             viewport.current = handle
             if (!handle) return setFailed(true)
             handle.toggleGrid(false)
             handle.setBackdrop('dark')
+            handle.setExpression(playback.expression)
             handle.update(config)
             if (initialPose) {
                 if (!handle.restorePose(initialPose)) setFailed(true)
@@ -106,6 +111,10 @@ export function LivePet({ design, current, children, action, paper, busy, initia
     function play(id: string) {
         setMotion(id)
         viewport.current?.setAnimation(id)
+    }
+    function express(id: ExpressionId) {
+        setExpression(id)
+        viewport.current?.setExpression(id)
     }
     function freeze(time?: number) {
         const handle = viewport.current
@@ -131,7 +140,7 @@ export function LivePet({ design, current, children, action, paper, busy, initia
     const motionLabel = pose && (labels[pose.motion] || labels[motion] || pose.motion)
     return <div className={'vp-stage skin-preview-background vp-' + species} data-frozen={!!pose}>
         <SkinPreviewStars />
-        <canvas tabIndex={failed ? -1 : 0} aria-label={design.name + ' · ' + current.pet.viewport.title}
+        <canvas id={canvasId} tabIndex={failed ? -1 : 0} aria-label={design.name + ' · ' + current.pet.viewport.title}
             aria-describedby={help} ref={canvas} />
         {feedback}
         <span id={help} hidden>{current.pet.viewport.helpKeyboard}</span>
@@ -170,17 +179,12 @@ export function LivePet({ design, current, children, action, paper, busy, initia
                     <Icon icon="pixelarticons:check" aria-hidden="true" />{t.confirm}
                 </button>
             </div> : <div className="vp-stage-controls">
-                <div className="vp-motion" role="group" aria-label={current.pet.actions.groupLabel}>
-                    {shortcuts.map(id => <button key={id} type="button" value={id} aria-pressed={motion === id}
-                        aria-label={labels[id]} title={id === 'auto' ? current.pet.viewport.tapPet : labels[id]} onClick={() => play(id)}>
-                        {id === 'none' ? <Icon icon="pixelarticons:pause" aria-hidden="true" /> : labels[id]}
-                    </button>)}
-                    <select aria-label={current.petLibrary.motion} value={more ? motion : ''} data-active={more}
-                        onChange={e => play(e.target.value)}>
-                        <option value="" disabled>{current.petLibrary.motion}</option>
-                        {engine.ANIMATION_OPTIONS.filter(([id]) => id !== 'grab' && !shortcuts.includes(id)).map(([id]) =>
-                            <option key={id} value={id}>{labels[id] || id}</option>)}
-                    </select>
+                <div className="vp-motion">
+                    <PetActionBar species={species} petT={current.pet} canvasId={canvasId} disabled={!!busy}
+                        getIconMarkup={engine.icon}
+                        animationOptions={[['none', current.petLibrary.still, 'anim-pause'], ...animationOptions]}
+                        expressionOptions={EXPRESSION_OPTIONS} motion={{ id: motion, playing: true }}
+                        activeExpression={expression} onSelectAnimation={play} onSelectExpression={express} />
                 </div>
                 <div className="vp-stage-actions">
                     {paper && <button ref={trigger} type="button" className="vp-btn vp-paper" disabled={busy}
