@@ -12,6 +12,8 @@ import { formatDate } from '../utils/date'
 import { petLibraryPath, speciesPath } from '../utils/petRoute'
 import { GenerationSignIn } from './GenerationSignIn'
 import { petRequest, usePetResource } from './petLibrary/api'
+import { Dialog } from './petLibrary/Dialog'
+import { PetDetail } from './petLibrary/PetDetail'
 import { PetPolicyNotice } from './petLibrary/PetPolicyNotice'
 import type { PhotoRecord } from './petLibrary/photoReceipt'
 import { PhotoExamples } from './petLibrary/PhotoExamples'
@@ -22,6 +24,37 @@ import './petLibrary/library.css'
 import './petLibrary/generate.css'
 
 type History = { items: (PhotoRecord & { created_at: string })[] }
+type RecentPet = GeneratedPet & { date: string }
+
+function workshopLink(pet: GeneratedPet, savedPetId?: string | null) {
+    return savedPetId
+        ? { to: speciesPath(pet.species) + '?edit=' + savedPetId }
+        : { to: speciesPath(pet.species), state: { petPhoto: {
+            id: pet.id, config: pet.config, code: pet.code, isPublic: pet.isPublic,
+        } } }
+}
+
+// An old preview or a deleted pet has only a private receipt, with no live pet to manage.
+function ReceiptPreview({ current, item, close }: { current: LangData, item: RecentPet, close: () => void }) {
+    const name = current.pet.species[item.species]
+    return <Dialog current={current} title={name} close={close}
+        preview={<LivePet design={{ ...item, name }} current={current} />}>
+        <div className="vp-detail-info">
+            <div className="vp-badges">
+                <span><Icon icon="pixelarticons:camera" aria-hidden="true" />{current.petLibrary.photo}</span>
+            </div>
+            <div className="vp-detail-scroll custom-scrollbar">
+                <div className="vp-title"><h1>{name}</h1></div>
+                <time className="vp-byline" dateTime={item.date}>{formatDate(item.date, current.lang)}</time>
+                <div className="vp-actions">
+                    <Link className="vp-btn vp-main" {...workshopLink(item)}>
+                        <Icon icon="pixelarticons:edit" aria-hidden="true" />{current.pet.fromPhoto.edit}
+                    </Link>
+                </div>
+            </div>
+        </div>
+    </Dialog>
+}
 
 // The preview is for a new job. After submission the receipt provides the actual position.
 function PetQueuePreview({ current, isPro }: { current: LangData, isPro: boolean }) {
@@ -53,6 +86,7 @@ function Generator({ current, session }: { current: LangData, session: string | 
     const t = current.pet.fromPhoto
     const navigate = useNavigate()
     const [result, setResult] = useState<GeneratedPet>()
+    const [selected, setSelected] = useState<RecentPet>()
     const [dragging, setDragging] = useState(false)
     const resultHeading = useRef<HTMLHeadingElement>(null)
     const history = usePetResource<History>(session ? '/photo-jobs' : null)
@@ -66,19 +100,20 @@ function Generator({ current, session }: { current: LangData, session: string | 
     const currentRecord = recent.find(item => item.id === result?.id)
     const savedPetId = currentRecord?.savedPetId === undefined ? result?.savedPetId : currentRecord.savedPetId
 
-    function showResult(next: GeneratedPet) {
-        setResult(next)
-        requestAnimationFrame(() => {
-            resultHeading.current?.focus({ preventScroll: true })
-            resultHeading.current?.closest('section')?.scrollIntoView({ block: 'nearest' })
-        })
+    function closeDetail(refresh = false) {
+        setSelected(undefined)
+        if (refresh) history.reload()
     }
 
     const job = usePetPhoto({
         current, session,
         apply(pet) {
-            showResult(pet)
+            setResult(pet)
             history.reload()
+            if (!selected) requestAnimationFrame(() => {
+                resultHeading.current?.focus({ preventScroll: true })
+                resultHeading.current?.closest('section')?.scrollIntoView({ block: 'nearest' })
+            })
         },
     })
     const busy = !!job.requestId || !!job.phase
@@ -134,7 +169,6 @@ function Generator({ current, session }: { current: LangData, session: string | 
                     {!result && !job.requestId && <>
                         <GenerationVisibility current={current} {...job.visibility} />
                         {job.userId && <>
-                            <div className="pg-save-hint">{isPrivate ? t.savePrivateHint : t.savePublicHint}</div>
                             <GeneratedLicenseCard current={current} isPublic={!isPrivate} isPro={isPro} hasParent={false}
                                 code={isPro ? 'entropydrop-commercial-1.0' : 'cc-by-nc-4.0'} onUpgrade={() => navigate('/pro')} />
                             <PetQueuePreview key={String(isPro)} current={current} isPro={isPro} />
@@ -176,10 +210,7 @@ function Generator({ current, session }: { current: LangData, session: string | 
                             </div>}
                     </> : <PhotoExamples current={current} />}
                     {result && <div className="pg-actions">
-                        <Link className="vp-btn" to={speciesPath(result.species) + (savedPetId ? '?edit=' + savedPetId : '')}
-                            state={savedPetId ? null : { petPhoto: {
-                                id: result.id, config: result.config, code: result.code, isPublic: result.isPublic,
-                            } }}>
+                        <Link className="vp-btn" {...workshopLink(result, savedPetId)}>
                             <Icon icon="pixelarticons:edit" aria-hidden="true" />{t.edit}
                         </Link>
                         {savedPetId && <Link className="vp-btn vp-main" to={petLibraryPath(job.userId) + '?view=' + savedPetId}>
@@ -197,8 +228,8 @@ function Generator({ current, session }: { current: LangData, session: string | 
                     <p role="alert">{current.common.requestFailed}</p>
                     <button className="vp-btn" type="button" onClick={history.reload}>{current.collection.retry}</button>
                 </div> : recent.length ? <div className="pet-recent-list custom-scrollbar">
-                    {recent.map(item => <button type="button" key={item.id} aria-pressed={item.id === result?.id}
-                        disabled={busy} onClick={() => { job.reset(); showResult(item) }}>
+                    {recent.map(item => <button type="button" key={item.id} aria-haspopup="dialog"
+                        onClick={() => setSelected(item)}>
                         <Thumbnail design={item} url={thumbs[item.id]} current={current} />
                         <span>{current.pet.species[item.species]}<time dateTime={item.date}>{formatDate(item.date, current.lang)}</time></span>
                     </button>)}
@@ -211,5 +242,9 @@ function Generator({ current, session }: { current: LangData, session: string | 
                 <FirstPets current={current} />
             </aside>
         </div>
+        {selected && (selected.savedPetId
+            ? <PetDetail current={current} id={selected.savedPetId} session={session} ownerId={job.userId}
+                close={closeDetail} unavailable={<ReceiptPreview current={current} item={selected} close={() => closeDetail(true)} />} />
+            : <ReceiptPreview current={current} item={selected} close={() => closeDetail()} />)}
     </PageContainer>
 }

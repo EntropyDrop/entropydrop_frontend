@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { PreviewLicenseCard } from '../../components/PreviewLicenseCard'
@@ -22,9 +22,11 @@ interface Props {
     close: (refresh?: boolean) => void
 }
 
-export function PetDetail({ current, id, ownerId, close, session }: Props) {
+export function PetDetail({ current, id, ownerId, close, session, unavailable }: Props & { unavailable?: ReactNode }) {
     const valid = /^[A-Za-z0-9]{16}$/.test(id)
     const { data, error, reload } = usePetResource<CloudPet>(valid ? '/' + id : null)
+    // The owner may have deleted a pet in another tab since history loaded.
+    if (unavailable && error?.message === 'pet_unavailable') return unavailable
     const title = error ? explain(error, current) : !valid || data ? current.petLibrary.unavailable : current.common.pageLoading
     if (!data || (ownerId && data.creator_id !== ownerId)) return <Dialog current={current} title={title} close={() => close()}>
         {error && <button type="button" className="vp-btn" onClick={reload}>{current.collection.retry}</button>}

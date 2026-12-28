@@ -49,6 +49,7 @@ export function HomeHeroCarousel({ data, fontClass, petPhotoAction }: HomeHeroCa
             imageAlt: data.pet.imageAlt,
             ctaText: petPhotoAction?.text ?? data.pet.ctaText,
             ctaLink: petPhotoAction?.link ?? '/pet/discover',
+            secondaryCta: petPhotoAction ? { text: data.pet.ctaText, link: '/pet/discover' } : undefined,
             accentColor: 'amber'
         },
         {
@@ -423,7 +424,11 @@ export function HomeHeroCarousel({ data, fontClass, petPhotoAction }: HomeHeroCa
                                     </p>
                                 </div>
 
-                                <div className="flex max-w-full flex-wrap items-center justify-end gap-2 self-end md:self-auto shrink-0">
+                                <div className={`flex max-w-full justify-end gap-2 self-end md:self-auto shrink-0 ${
+                                    slide.id === 'pet' && slide.secondaryCta
+                                        ? 'md:max-w-[48%] max-[360px]:*:px-1 md:max-lg:*:px-2 md:max-lg:*:text-xs'
+                                        : 'flex-wrap items-center'
+                                }`}>
                                     <Link
                                         to={slide.ctaLink}
                                         onClick={(e) => e.stopPropagation()}

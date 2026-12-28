@@ -125,7 +125,7 @@
   .vp-switch button { padding-inline: .35rem; }
 }
 
-.vp-space-option, .vp-space-option label, .vp-together {
+.vp-space-option, .vp-detail .vp-space-option label, .vp-together {
   display: flex;
   align-items: center;
   gap: .5rem;
@@ -133,7 +133,7 @@
   font-size: .83rem;
 }
 .vp-space-option { flex-wrap: wrap; justify-content: space-between; gap: 0 .8rem; margin-top: .5rem; }
-.vp-space-option label { cursor: pointer; color: #bec6be; }
+.vp-detail .vp-space-option label { cursor: pointer; color: #bec6be; }
 .vp-space-option input[type=checkbox] {
   accent-color: #a6df7a; cursor: pointer; padding: 0; margin: 0;
   min-block-size: 0; width: 1rem; height: 1rem; flex: none;

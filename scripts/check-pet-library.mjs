@@ -87,6 +87,16 @@ try {
     const visibility = dialog.getByRole('combobox', { name: 'Visibility' })
     const privateOption = visibility.locator('option[value="private"]')
     const follow = dialog.getByRole('checkbox', { name: 'Set as primary pet', exact: true })
+    async function checkPrimaryRow() {
+        assert.ok(await follow.evaluate(input => {
+            const box = input.getBoundingClientRect()
+            const text = document.createRange()
+            text.selectNodeContents(input.parentElement)
+            text.setStartAfter(input)
+            const label = text.getBoundingClientRect()
+            return label.left > box.right && label.top < box.bottom && label.bottom > box.top
+        }), 'The primary pet checkbox and its label must share a row')
+    }
     const together = dialog.getByRole('link', { name: 'Explore Space together', exact: true })
     const marker = list.locator('[aria-label="Primary pet"] svg')
     const close = async () => { await button('Close', dialog).click(); await dialog.waitFor({ state: 'hidden' }) }
@@ -261,8 +271,10 @@ try {
     await waitForPreview()
     assert.deepEqual(await previewSize(), [964, 736], 'Short desktop windows keep 16px above and below')
     await page.setViewportSize({ width: 1360, height: 930 })
+    await checkPrimaryRow()
     await follow.click()
     await together.waitFor()
+    await checkPrimaryRow()
     assert.equal(await together.getAttribute('href'), '/space/intro')
     assert.deepEqual((await apiCall(mint, '/primary', 'GET')).pet.config, draft)
     assert.equal((await apiCall(maple, '/primary', 'GET')).pet, null)
@@ -598,6 +610,9 @@ try {
     await account(mint)
     await page.goto(origin + '/pet/mine?view=' + saved.id)
     await page.waitForURL(origin + '/pet/Mint?view=' + saved.id)
+    await page.setViewportSize({ width: 320, height: 844 })
+    await checkPrimaryRow()
+    await page.setViewportSize({ width: 768, height: 844 })
     await button('Delete', dialog).click()
     await button('Cancel', dialog).click()
     await button('Delete', dialog).click()

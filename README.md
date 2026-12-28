@@ -188,10 +188,11 @@ also appear in **Discover**. Pro members default to private visibility.
 The account service finishes saving even if you close the page. Use **My pets**
 to rename the pet or **Open in workshop** to edit it in place.
 
-The last 12 successful generations remain in your private history and can be
-reopened without another charge. **Open in workshop** edits the linked pet.
-If an older preview has no linked pet or you deleted the pet, the workshop opens
-the original design as a local draft. You can save that draft from the workshop.
+Select a pet under **Recent generations** to open its details without leaving the
+generator or clearing an upload. The 12 most recent successful generations are
+private to your account. **Edit** opens the linked pet in the workshop.
+If an older preview has no linked pet or you deleted the pet, the dialog shows
+the original design. **Open in workshop** opens that design as a local draft.
 **Pets → Edit** opens the manual workshop, where you can switch species.
 Photo to Pet uses the skin generator’s image processing.
 The browser fits the whole photo on a white 768 × 768 canvas and encodes a JPEG

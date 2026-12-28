@@ -58,13 +58,6 @@ export function usePetPhoto({ current, session, apply }: {
         return () => URL.revokeObjectURL(url)
     }, [photo])
 
-    function reset() {
-        setPhoto(undefined)
-        setPreview('')
-        setPhase('')
-        setError('')
-    }
-
     async function select(file: File) {
         if (phase || requestId) return
         const controller = new AbortController()
@@ -154,7 +147,7 @@ export function usePetPhoto({ current, session, apply }: {
 
     const visibility = { isPro, isPrivate, disabled: !user || !!phase || !!requestId, onChange: setPrivateChoice }
     return {
-        userId: user?.id, requestId, photo, preview, error, phase, reset, select, generate, visibility,
+        userId: user?.id, requestId, photo, preview, error, phase, select, generate, visibility,
         retry: () => setRetry(n => n + 1),
         retryProfile: profileUnavailable ? () => void refresh(true) : undefined,
     }

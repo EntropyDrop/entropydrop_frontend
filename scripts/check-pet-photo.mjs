@@ -22,12 +22,16 @@ try {
     page.setDefaultTimeout(20000)
     const isSubmission = req => req.method() === 'POST' && req.url() === api + '/api/pets/photo-jobs'
     let submissions = 0
+    let manualSaves = 0
     let historyLoaded = false
-    page.on('request', req => { if (isSubmission(req)) submissions++ })
+    page.on('request', req => {
+        if (isSubmission(req)) submissions++
+        if (req.method() === 'POST' && req.url() === api + '/api/pets') manualSaves++
+    })
     page.on('pageerror', error => { console.error(error.message); errors.push(error.message) })
     page.on('response', async res => {
         if (!res.url().includes('/photo-jobs') || res.request().method() !== 'GET') return
-        if (res.ok() && res.request().method() === 'GET' && new URL(res.url()).pathname === '/api/pets/photo-jobs') {
+        if (res.ok() && new URL(res.url()).pathname === '/api/pets/photo-jobs') {
             historyLoaded = true
         }
         const data = await res.json().catch(() => ({}))
@@ -111,7 +115,7 @@ try {
         } else {
             await input.setInputFiles(cat ? process.env.PET_TEST_CAT : process.env.PET_TEST_DOG)
         }
-        const preview = generator.locator('img[src^="blob:"]').first()
+        const preview = generator.locator('.pg-drop img[src^="blob:"]')
         await preview.waitFor()
         assert.deepEqual(await preview.evaluate(async image => {
             await image.decode()
@@ -134,6 +138,8 @@ try {
         assert.equal(await generator.locator('a[href="/skin/tos#pets"], a[href="/skin/privacy#pets"]').count(), 2)
         assert.equal(await generator.getByText(/By saving publicly/).count(), dog ? 0 : 1)
         assert.equal(await generator.getByText('Source of this work').count(), 0)
+        assert.equal(await generator.locator('.pg-save-hint').count(), 0)
+        assert.doesNotMatch(await generator.innerText(), /Generating a pet automatically saves it to My pets|The reference image is saved privately for you/i)
         await snap(species + '-start')
         const [submitted] = await Promise.all([
             page.waitForResponse(res => isSubmission(res.request())),
@@ -240,18 +246,48 @@ try {
         assert.equal(await grid.getByRole('button', { name, exact: true }).count(), cat ? 1 : 0)
         await snap(species + '-discover')
 
-        // History points to the same editable cloud record, including after a reload.
+        // Opening a saved generation uses the live detail dialog and preserves the next upload.
         historyLoaded = false
         await page.goto(origin + '/pet/generate')
         const recent = generator.locator('.pet-recent-list button')
         await recent.first().waitFor()
         assert.equal(await recent.count(), 1)
         assert.ok(historyLoaded)
+        await input.setInputFiles(cat ? process.env.PET_TEST_DOG : process.env.PET_TEST_CAT)
+        await preview.waitFor()
+        const photoUrl = await preview.getAttribute('src')
+        const generate = generator.getByRole('button', { name: 'Generate 1 pet · 5 credits', exact: true })
+        assert.ok(await generate.isEnabled())
         await recent.first().click()
-        assert.equal(await open.getAttribute('href'), editPath)
+        await detail.getByRole('heading', { name, exact: true }).waitFor()
+        assert.equal(page.url(), origin + '/pet/generate')
+        assert.equal(await preview.getAttribute('src'), photoUrl)
+        assert.equal(await actions.count(), 0)
+        assert.equal(await detail.getByRole('button', { name: 'Save to my pets' }).count(), 0)
+        const edit = detail.getByRole('link', { name: 'Edit', exact: true })
+        assert.equal(await edit.getAttribute('href'), editPath)
+        await thumbnail.locator('img').waitFor()
+        await thumbnail.locator('img').evaluate(image => image.decode())
+        await snap(species + '-history')
+        await thumbnail.click()
+        await viewer.locator('.vp-close svg').waitFor()
+        assert.deepEqual(await viewer.locator('img').evaluate(async image => {
+            await image.decode()
+            return [image.naturalWidth, image.naturalHeight]
+        }), [768, 768])
+        await page.keyboard.press('Escape')
+        await viewer.waitFor({ state: 'hidden' })
+        await click('Close', detail)
+        await detail.waitFor({ state: 'hidden' })
+        assert.equal(page.url(), origin + '/pet/generate')
+        assert.equal(await preview.getAttribute('src'), photoUrl)
+        await generator.locator('.pg-preview .pg-pair').waitFor()
+        assert.ok(await generate.isEnabled())
         assert.equal(await generator.getByRole('button', { name: 'Save to my pets' }).count(), 0)
         assert.equal(submissions, cat ? 1 : 2)
-        await open.click()
+        await snap(species + '-after-history')
+        await recent.first().click()
+        await edit.click()
         await page.waitForURL(origin + editPath)
         await page.locator('.pet-stage-canvas').waitFor()
         await page.locator('.vp-editing').getByText(name, { exact: true }).waitFor()
@@ -277,6 +313,7 @@ try {
         console.log('PASS', species, pet.config.preset, pet.config.ears, pet.config.pattern)
     }
     assert.equal(submissions, 3)
+    assert.equal(manualSaves, 0)
     assert.deepEqual(errors, [])
 } catch (error) {
     if (page && output) await page.screenshot({ path: output + '/photo-failure.png' }).catch(() => {})
