@@ -37,7 +37,7 @@ try {
         const data = await res.json().catch(() => ({}))
         console.log(res.status(), data.status, data.error || data.detail || data.result?.config?.preset || '')
     })
-    await page.route('**/*', async route => {
+    async function routeLocal(route) {
         const url = new URL(route.request().url())
         if (url.origin === origin) return route.continue()
         if (url.origin === api) {
@@ -51,6 +51,7 @@ try {
                 return route.fulfill({ response, headers })
             }
             if (url.pathname === '/api/users/me') {
+                if (!route.request().headers().authorization) return route.fulfill({ headers, status: 401, json: {} })
                 const pro = route.request().headers().authorization === 'Bearer ' + proToken
                 const id = pro ? 'PhotoPro' : 'Photo'
                 return route.fulfill({ headers, json: {
@@ -62,7 +63,8 @@ try {
         if (url.hostname === 'accounts.google.com') return route.fulfill({ contentType: 'application/javascript',
             body: 'window.google={accounts:{id:{initialize(){},renderButton(){},cancel(){}}}}' })
         return route.abort()
-    })
+    }
+    await page.route('**/*', routeLocal)
     await page.addInitScript(({ origin, token }) => {
         if (location.origin !== origin) return
         localStorage.setItem('lang', 'en')
@@ -70,8 +72,52 @@ try {
         if (!localStorage.getItem('token')) localStorage.setItem('token', token)
     }, { origin, token })
     await page.goto(origin + '/pet/discover')
-    const snap = async name => {
-        if (output) await page.screenshot({ path: output + '/photo-' + name + '.png' })
+    const snap = async (name, target = page) => {
+        if (output) await target.screenshot({ path: output + '/photo-' + name + '.png' })
+    }
+    function checkReference(response) {
+        assert.equal(response.status(), 200)
+        assert.equal(response.headers()['content-type'], 'image/jpeg')
+        assert.match(response.headers()['cache-control'], /private, no-store/)
+    }
+    async function checkImage(container) {
+        const image = container.locator('img')
+        await image.waitFor()
+        assert.deepEqual(await image.evaluate(async image => {
+            await image.decode()
+            return [image.naturalWidth, image.naturalHeight]
+        }), [768, 768])
+    }
+    async function checkPublicReference(petId, name, referenceUrl) {
+        // A new browser context has neither the owner's credentials nor its image cache.
+        const guest = await browser.newPage({ locale: 'en-US', reducedMotion: 'reduce', serviceWorkers: 'block' })
+        guest.setDefaultTimeout(20000)
+        guest.on('pageerror', error => errors.push(error.message))
+        await guest.route('**/*', routeLocal)
+        try {
+            const [reference] = await Promise.all([
+                guest.waitForResponse(res => res.request().method() === 'GET' && res.url() === referenceUrl),
+                guest.goto(origin + '/pet/discover?view=' + petId),
+            ])
+            assert.equal(await guest.evaluate(() => localStorage.getItem('token')), null)
+            assert.equal(await reference.request().headerValue('authorization'), null)
+            checkReference(reference)
+            const detail = guest.locator('dialog.vp-detail[open]')
+            await detail.getByRole('heading', { name, exact: true }).waitFor()
+            const thumbnail = detail.locator('.vp-reference')
+            await checkImage(thumbnail)
+            await snap('cat-guest-detail', guest)
+            await thumbnail.click()
+            const viewer = guest.locator('dialog.vp-reference-viewer[open]')
+            await checkImage(viewer)
+            await snap('cat-guest-reference', guest)
+            await guest.keyboard.press('Escape')
+            await viewer.waitFor({ state: 'hidden' })
+            await thumbnail.waitFor()
+        } finally {
+            await guest.unrouteAll({ behavior: 'wait' })
+            await guest.close()
+        }
     }
     const dialog = page.getByRole('dialog')
     const generator = page.locator('.pet-generator')
@@ -129,17 +175,23 @@ try {
         assert.equal(await privateOption.isDisabled(), !dog)
         assert.equal(await privateOption.isChecked(), dog)
         assert.equal(await publicOption.isChecked(), !dog)
+        const consent = generator.getByRole('checkbox', {
+            name: /^I have permission to publish this pet and its reference image.*CC BY-NC 4\.0\./,
+        })
         if (dog) {
             await visibility.getByText('Public', { exact: true }).click()
             assert.ok(await publicOption.isChecked())
-            await generator.getByText(/By saving publicly/).waitFor()
+            assert.equal(await consent.isChecked(), false)
             await visibility.getByText('Private', { exact: true }).click()
+        } else {
+            assert.ok(await generator.locator('.pg-submit').isDisabled())
+            await consent.check()
         }
         assert.equal(await generator.locator('a[href="/skin/tos#pets"], a[href="/skin/privacy#pets"]').count(), 2)
-        assert.equal(await generator.getByText(/By saving publicly/).count(), dog ? 0 : 1)
+        assert.equal(await consent.count(), dog ? 0 : 1)
         assert.equal(await generator.getByText('Source of this work').count(), 0)
-        assert.equal(await generator.locator('.pg-save-hint').count(), 0)
-        assert.doesNotMatch(await generator.innerText(), /Generating a pet automatically saves it to My pets|The reference image is saved privately for you/i)
+        assert.match(await generator.locator('#pet-photo-scope').innerText(),
+            /Anyone can view the processed reference image for a public pet\. Only you can view it for a private pet\./)
         await snap(species + '-start')
         const [submitted] = await Promise.all([
             page.waitForResponse(res => isSubmission(res.request())),
@@ -161,6 +213,7 @@ try {
         assert.equal(form.get('auto_save'), 'true')
         assert.equal(form.get('retain_reference'), 'true')
         assert.equal(form.get('is_public'), String(!dog))
+        assert.equal(form.get('public_license_consent'), String(!dog))
         assert.equal(job.is_public, !dog)
         if (species === 'invalid') {
             await generator.getByRole('alert').filter({ hasText: /refunded/ }).waitFor({ timeout: 75000 })
@@ -185,30 +238,21 @@ try {
 
         // The generated pet must exist in the real lists before any workshop save.
         const ownerPath = '/pet/' + (dog ? 'PhotoPro' : 'Photo')
+        const referenceUrl = api + '/api/pets/' + petId + '/reference'
         const [reference] = await Promise.all([
-            page.waitForResponse(res => res.request().method() === 'GET' && res.url() === api + '/api/pets/' + petId + '/reference'),
+            page.waitForResponse(res => res.request().method() === 'GET' && res.url() === referenceUrl),
             actions.getByRole('link', { name: 'My pets', exact: true }).click(),
         ])
         await page.waitForURL(origin + ownerPath + '?view=' + petId)
-        assert.equal(reference.status(), 200)
-        assert.equal(reference.headers()['content-type'], 'image/jpeg')
-        assert.match(reference.headers()['cache-control'], /private, no-store/)
+        checkReference(reference)
         const detail = page.locator('dialog.vp-detail[open]')
         const thumbnail = detail.locator('.vp-reference')
-        await thumbnail.locator('img').waitFor()
-        assert.ok(await thumbnail.locator('img').evaluate(async image => {
-            await image.decode()
-            return image.naturalWidth > 0 && image.naturalHeight > 0
-        }))
+        await checkImage(thumbnail)
         await snap(species + '-detail')
         await thumbnail.click()
         const viewer = page.locator('dialog.vp-reference-viewer[open]')
-        await viewer.locator('img').waitFor()
         await viewer.locator('.vp-close svg').waitFor()
-        assert.deepEqual(await viewer.locator('img').evaluate(async image => {
-            await image.decode()
-            return [image.naturalWidth, image.naturalHeight]
-        }), [768, 768])
+        await checkImage(viewer)
         assert.ok(await viewer.evaluate(node => {
             const close = node.querySelector('.vp-close')
             const image = node.querySelector('img')
@@ -245,6 +289,13 @@ try {
         assert.equal(await grid.locator('li').count(), 1)
         assert.equal(await grid.getByRole('button', { name, exact: true }).count(), cat ? 1 : 0)
         await snap(species + '-discover')
+        if (cat) await checkPublicReference(petId, name, referenceUrl)
+        else {
+            // Direct anonymous request from Node, without the owner's browser session.
+            const response = await fetch(referenceUrl, { redirect: 'manual' })
+            assert.equal(response.status, 404)
+            assert.equal((await response.json()).detail, 'pet_unavailable')
+        }
 
         // Opening a saved generation uses the live detail dialog and preserves the next upload.
         historyLoaded = false
@@ -257,6 +308,11 @@ try {
         await preview.waitFor()
         const photoUrl = await preview.getAttribute('src')
         const generate = generator.getByRole('button', { name: 'Generate 1 pet · 5 credits', exact: true })
+        if (cat) {
+            assert.equal(await consent.isChecked(), false)
+            assert.ok(await generate.isDisabled())
+            await consent.check()
+        }
         assert.ok(await generate.isEnabled())
         await recent.first().click()
         await detail.getByRole('heading', { name, exact: true }).waitFor()
@@ -266,15 +322,11 @@ try {
         assert.equal(await detail.getByRole('button', { name: 'Save to my pets' }).count(), 0)
         const edit = detail.getByRole('link', { name: 'Edit', exact: true })
         assert.equal(await edit.getAttribute('href'), editPath)
-        await thumbnail.locator('img').waitFor()
-        await thumbnail.locator('img').evaluate(image => image.decode())
+        await checkImage(thumbnail)
         await snap(species + '-history')
         await thumbnail.click()
         await viewer.locator('.vp-close svg').waitFor()
-        assert.deepEqual(await viewer.locator('img').evaluate(async image => {
-            await image.decode()
-            return [image.naturalWidth, image.naturalHeight]
-        }), [768, 768])
+        await checkImage(viewer)
         await page.keyboard.press('Escape')
         await viewer.waitFor({ state: 'hidden' })
         await click('Close', detail)
@@ -282,6 +334,7 @@ try {
         assert.equal(page.url(), origin + '/pet/generate')
         assert.equal(await preview.getAttribute('src'), photoUrl)
         await generator.locator('.pg-preview .pg-pair').waitFor()
+        if (cat) assert.ok(await consent.isChecked())
         assert.ok(await generate.isEnabled())
         assert.equal(await generator.getByRole('button', { name: 'Save to my pets' }).count(), 0)
         assert.equal(submissions, cat ? 1 : 2)

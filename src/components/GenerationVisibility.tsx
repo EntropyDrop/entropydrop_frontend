@@ -2,6 +2,20 @@ import { Icon } from '@iconify/react'
 import { useNavigate } from 'react-router-dom'
 import type { LangData } from '../constants/lang'
 
+export function PublicationConsent({ checked, onChange, label, describedBy }: {
+    checked: boolean
+    onChange: (value: boolean) => void
+    label: string
+    describedBy: string
+}) {
+    return <label className="flex min-h-11 cursor-pointer items-start gap-2 border border-amber-300/30 bg-amber-300/5 p-2.5 text-xs leading-relaxed text-amber-100 font-pixel-hans [overflow-wrap:anywhere]">
+        <input type="checkbox" name="public_license_consent" required checked={checked}
+            aria-describedby={describedBy} onChange={event => onChange(event.currentTarget.checked)}
+            className="mt-0.5 size-4 shrink-0 cursor-pointer accent-[#a6df7a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" />
+        <span>{label}</span>
+    </label>
+}
+
 export function GenerationVisibility({ current, isPrivate, isPro, disabled, onChange }: {
     current: LangData
     isPrivate: boolean

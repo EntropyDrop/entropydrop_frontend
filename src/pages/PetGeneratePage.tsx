@@ -4,7 +4,7 @@ import { Icon } from '@iconify/react'
 import type { LangData } from '../constants/lang'
 import { GeneratedLicenseCard } from '../components/GeneratedLicenseCard'
 import { GenerationQueueNotice } from '../components/GenerationQueueNotice'
-import { GenerationVisibility } from '../components/GenerationVisibility'
+import { GenerationVisibility, PublicationConsent } from '../components/GenerationVisibility'
 import { PageContainer } from '../components/PageContainer'
 import { SEO } from '../components/SEO'
 import { useAuthSession } from '../hooks/useAuthSession'
@@ -139,6 +139,9 @@ function Generator({ current, session }: { current: LangData, session: string | 
                         if (!result) void job.generate()
                     }}>
                     <h2 id="pg-upload-title">{current.generate.uploadTitle}</h2>
+                    {session && !result && !job.requestId && <div id="pet-photo-scope" className="text-xs leading-relaxed text-white/85">
+                        {current.petLibrary.photoStorage} {current.petLibrary.visibilityLocked}
+                    </div>}
                     {session ? <label className="pg-drop" htmlFor="pg-file" data-dragging={dragging}
                         onDragOver={event => {
                             event.preventDefault()
@@ -151,6 +154,7 @@ function Generator({ current, session }: { current: LangData, session: string | 
                             select(event.dataTransfer.files[0])
                         }}>
                         <input id="pg-file" type="file" name="file" accept="image/jpeg,image/png,image/webp"
+                            aria-describedby={!result && !job.requestId ? 'pet-photo-scope' : undefined}
                             disabled={busy} onChange={event => {
                                 select(event.currentTarget.files?.[0])
                                 event.currentTarget.value = ''
@@ -172,8 +176,11 @@ function Generator({ current, session }: { current: LangData, session: string | 
                             <GeneratedLicenseCard current={current} isPublic={!isPrivate} isPro={isPro} hasParent={false}
                                 code={isPro ? 'entropydrop-commercial-1.0' : 'cc-by-nc-4.0'} onUpgrade={() => navigate('/pro')} />
                             <PetQueuePreview key={String(isPro)} current={current} isPro={isPro} />
-                            {job.photo && <PetPolicyNotice current={current}
-                                message={isPrivate ? current.skinLicense.uploadConsent : current.petLibrary.publishNotice} />}
+                            {job.photo && <>
+                                <PetPolicyNotice current={current} message={isPrivate ? current.skinLicense.referenceConsent : undefined} />
+                                {!isPrivate && <PublicationConsent {...job.consent} describedBy="pet-photo-scope"
+                                    label={current.petLibrary.publicPhotoConsent} />}
+                            </>}
                         </>}
                     </>}
                     {!result && !job.requestId && job.retryProfile && <button type="button" className="vp-btn" onClick={job.retryProfile}>
@@ -182,7 +189,7 @@ function Generator({ current, session }: { current: LangData, session: string | 
                     {job.requestId && job.error
                         ? <button className="vp-btn" type="button" onClick={job.retry}>{current.collection.retry}</button>
                         : !result && <button className="vp-btn vp-main pg-submit" type="submit"
-                            disabled={!job.photo || job.visibility.disabled}>
+                            disabled={!job.canGenerate}>
                             <Icon icon={busy ? 'pixelarticons:clock' : 'pixelarticons:zap'} aria-hidden="true" />
                             {busy ? current.generate.btnGenerating : t.generate}
                         </button>}

@@ -43,10 +43,10 @@ function ReferenceImage({ id, current }: Pick<Props, 'id' | 'current'>) {
     useEffect(() => {
         const controller = new AbortController()
         let objectUrl: string | undefined
-        // The image must go through the signed-in API. Never put tokens in an image URL.
+        // The API checks visibility again, even if the detail was opened before a change.
         async function load() {
             const response = await apiFetch('/api/pets/' + id + '/reference', {
-                auth: 'required', cache: 'no-store', signal: controller.signal, skipGlobalError: true,
+                auth: 'optional', cache: 'no-store', signal: controller.signal, skipGlobalError: true,
             })
             if (!response.ok || response.headers.get('content-type') !== 'image/jpeg') throw Error()
             const image = await response.blob()
@@ -208,7 +208,7 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
                         <span><Icon icon="pixelarticons:clock" aria-hidden="true" />{current.skinDiff.saved}</span>
                         <time dateTime={pet.updated_at}>{formatDate(pet.updated_at, current.lang)}</time>
                     </div>
-                    {photo && pet.is_mine && pet.has_reference && session &&
+                    {photo && pet.has_reference && (pet.is_public || (pet.is_mine && session)) &&
                         <ReferenceImage key={pet.id} id={pet.id} current={current} />}
                     <PetLicense current={current} pet={pet} />
                     {pet.is_mine && !pet.is_public && user && !pro && <p className="vp-private-note">{t.privateExpired}</p>}

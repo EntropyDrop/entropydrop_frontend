@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
+import { usePublicationConsent } from '../../hooks/usePublicationConsent'
 import type { LangData } from '../../constants/lang'
 import { apiFetch, apiResponseJson } from '../../utils/api'
 import { readLocal, savePreference } from '../../utils/browserStorage'
@@ -46,6 +47,9 @@ export function usePetPhoto({ current, session, apply }: {
     const [preview, setPreview] = useState('')
     const [error, setError] = useState('')
     const [phase, setPhase] = useState<string | { ahead: number }>('')
+    const consent = usePublicationConsent(photo && user && !isPrivate && !phase && !requestId
+        ? { scope: user.id, file: photo } : null)
+    const canGenerate = !!photo && !!session && !!user && !phase && !requestId && (isPrivate || consent.checked)
     const [retry, setRetry] = useState(0)
     const active = useRef<AbortController | null>(null)
     const applyRef = useRef(apply)
@@ -74,14 +78,16 @@ export function usePetPhoto({ current, session, apply }: {
     }
 
     async function generate() {
-        if (!photo || phase || requestId || !session || !user) return
+        if (!canGenerate || !photo) return
         const id = crypto.randomUUID()
         const form = new FormData()
         form.append('request_id', id)
         form.append('auto_save', 'true')
         form.append('retain_reference', 'true')
         form.append('is_public', String(!isPrivate))
+        form.append('public_license_consent', String(consent.checked))
         form.append('file', photo)
+        consent.onChange(false)
         const controller = new AbortController()
         active.current = controller
         setPhase(t.waiting)
@@ -147,7 +153,7 @@ export function usePetPhoto({ current, session, apply }: {
 
     const visibility = { isPro, isPrivate, disabled: !user || !!phase || !!requestId, onChange: setPrivateChoice }
     return {
-        userId: user?.id, requestId, photo, preview, error, phase, select, generate, visibility,
+        userId: user?.id, requestId, photo, preview, error, phase, select, generate, visibility, consent, canGenerate,
         retry: () => setRetry(n => n + 1),
         retryProfile: profileUnavailable ? () => void refresh(true) : undefined,
     }

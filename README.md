@@ -183,8 +183,13 @@ When enabled, open [Photo to Pet](http://localhost:5173/pet/generate) from **Pet
 or select **From Photo** next to **Randomize** when creating a pet in the workshop.
 The examples play in the workshop viewport. Drag the background to orbit, or tap and stroke the pet to see how it reacts. With the preview focused, press Escape to pause or resume. Reduced motion and devices without WebGL use a static front view.
 
-Upload a photo of one cat or dog and choose **Visibility**. Press **Generate 1 pet** to save the finished design to **My pets**. Public pets
-also appear in **Discover**. Pro members default to private visibility.
+Upload a photo of one cat or dog and choose **Visibility**. For a public pet,
+confirm that you have permission to publish both the pet and the processed
+reference image. Anyone can view the image in the pet’s details without signing
+in. The CC BY-NC 4.0 license covers only the pet design. Pro members default
+to private visibility, which keeps the image visible only to its owner.
+Press **Generate 1 pet** to save the finished design to **My pets**. Public pets
+also appear in **Discover**.
 The account service finishes saving even if you close the page. Use **My pets**
 to rename the pet or **Open in workshop** to edit it in place.
 
@@ -199,10 +204,15 @@ The browser fits the whole photo on a white 768 × 768 canvas and encodes a JPEG
 of at most 480 KiB without camera metadata. Only this copy is uploaded when
 you confirm generation. Each request costs 5 credits for one editable
 design. Reopening a pending result resumes the same request. A failed job
-refunds the charge. Publishing a design never publishes its source photo.
-For new generations the owner can open the reference image in the pet details
-and click to enlarge it. This is the cleaned 768 × 768 generation input. Deleting
-the pet removes the stored reference. Older designs have no retained image.
+refunds the charge.
+
+Open the pet’s details and click its reference image to enlarge the processed
+768 × 768 generation input. Every saved reference image follows the pet’s
+visibility, regardless of when the pet was created. Anyone can view a public
+pet’s image without signing in. Only the owner can view a private pet’s image.
+Pets without a stored image have no photo preview. Deleting a pet removes the
+stored reference. Reference photos are never used for model training.
+
 This tool appears when creating a pet. Choose a photo you have permission to
 use. The license for a photo design depends on your plan when you submit the
 job. New manual designs default to original works. Edits preserve the existing

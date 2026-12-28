@@ -44,6 +44,10 @@ try {
         const libraryPet = { ...saved.result, id: saved.saved_pet_id, is_public: false, source_type: 'image-to-pet',
             name: 'Snow', creator: id, creator_id: id, is_mine: true, revision: 1, schema_version: 1,
             license: saved.license, updated_at: saved.created_at }
+        const legacyPet = { ...libraryPet, id: 'olderPet12345678', is_public: true, has_reference: true,
+            creator: 'Other', creator_id: 'anotherOwner1234', is_mine: false }
+        const legacyPath = '/api/pets/' + legacyPet.id
+        let legacyImage
         let referenceRequests = 0
         let submissions = 0
         let manualSaves = 0
@@ -62,7 +66,15 @@ try {
                 return route.fulfill({ json: { items, total: items.length, page: 1, page_size: 12,
                     usage: { total: items.length, limit: 30 } } })
             }
+            if (path === '/api/pets' && url.searchParams.get('scope') === 'discover') {
+                return route.fulfill({ json: { items: [legacyPet], total: 1, page: 1, page_size: 12 } })
+            }
             if (path === '/api/pets/' + libraryPet.id) return route.fulfill({ json: libraryPet })
+            if (path === legacyPath) {
+                assert.equal(req.method(), 'GET')
+                return route.fulfill({ json: legacyPet })
+            }
+            if (path === legacyPath + '/reference') return route.fulfill({ contentType: 'image/jpeg', body: legacyImage })
             if (path === '/api/pets/' + removedPetId) {
                 // Another tab deleted this pet after the history was loaded.
                 stale.saved_pet_id = null
@@ -83,6 +95,7 @@ try {
                 assert.equal(form.get('auto_save'), 'true')
                 assert.equal(form.get('retain_reference'), 'true')
                 assert.equal(form.get('is_public'), String(!pro))
+                assert.equal(form.get('public_license_consent'), String(!pro))
                 if (!pro) return route.fulfill({ status: 409, json: { detail: 'pet_limit' } })
                 return route.fulfill({ status: 202, json: { status: 'pending', request_id: requestId } })
             }
@@ -96,9 +109,11 @@ try {
         const generator = page.locator('.pet-generator')
         const text = value => generator.getByText(value, { exact: true })
         const button = name => generator.getByRole('button', { name, exact: true })
-        async function checkNoSaveHint() {
-            assert.equal(await generator.locator('.pg-save-hint').count(), 0)
-            assert.doesNotMatch(await generator.innerText(), /Generating a pet automatically saves it to My pets|The reference image is saved privately for you/i)
+        async function checkPhotoDisclosure() {
+            const scope = generator.locator('#pet-photo-scope')
+            assert.equal(await scope.count(), 1)
+            assert.match(await scope.innerText(), /Anyone can view.*reference image.*public pet.*Only you can view.*private pet.*visibility/)
+            assert.equal(await generator.locator('#pg-file').getAttribute('aria-describedby'), 'pet-photo-scope')
         }
         for (count of [0, null, 1, 6]) {
             const [queue] = await Promise.all([
@@ -106,7 +121,8 @@ try {
             ])
             await queue.finished()
             await text(pro ? 'Creator Digital Commercial License' : 'CC BY-NC 4.0').waitFor()
-            await checkNoSaveHint()
+            await checkPhotoDisclosure()
+            assert.equal(await generator.locator('input[name=public_license_consent]').count(), 0)
             assert.doesNotMatch(await generator.innerText(), /Use a photo you have permission|Crop out people/)
             assert.equal(await generator.locator('a[href="/skin/tos#pets"], a[href="/skin/privacy#pets"]').count(), 0)
             if (!count) assert.doesNotMatch(await generator.innerText(), /waiting in queue|priority queue access|~9 min/i)
@@ -133,15 +149,40 @@ try {
             name: 'fixture.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64'),
         })
         await generator.locator('a[href="/skin/tos#pets"]').waitFor()
-        await checkNoSaveHint()
+        await checkPhotoDisclosure()
+        const consent = generator.getByRole('checkbox', { name: /publish this pet and its reference image.*CC BY-NC 4.0/ })
+        const generate = button('Generate 1 pet · 5 credits')
         if (!pro) {
-            await generator.getByText(/By saving publicly/).waitFor()
-            await button('Generate 1 pet · 5 credits').click()
+            assert.equal(await consent.isChecked(), false)
+            assert.ok(await generate.isDisabled())
+            await generator.locator('form').evaluate(form => form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })))
+            await consent.check()
+            assert.ok(await generate.isEnabled())
+            await generator.locator('input[type=file]').setInputFiles({
+                name: 'fixture.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64'),
+            })
+            await consent.waitFor()
+            assert.equal(await consent.isChecked(), false)
+            assert.ok(await generate.isDisabled())
+            assert.equal(submissions, 0)
+            await consent.check()
+            await generate.click()
             await generator.getByRole('alert').filter({ hasText: /library is full/ }).waitFor()
+            assert.equal(await consent.isChecked(), false)
+            assert.ok(await generate.isDisabled())
             await text('Upgrade').click()
             await page.waitForURL(origin + '/pro')
         } else {
-            await button('Generate 1 pet · 5 credits').click()
+            assert.equal(await consent.count(), 0)
+            await text('Public').click()
+            assert.ok(await generate.isDisabled())
+            await consent.check()
+            await text('Private').click()
+            await text('Public').click()
+            assert.equal(await consent.isChecked(), false)
+            await text('Private').click()
+            assert.equal(await consent.count(), 0)
+            await generate.click()
             const preview = generator.locator('.pg-preview')
             await preview.getByText('3 jobs ahead').waitFor()
             await preview.getByText('Q: #3', { exact: true }).waitFor()
@@ -165,7 +206,7 @@ try {
             await page.locator('.vp-grid').getByRole('button', { name: 'Snow', exact: true }).waitFor()
             assert.equal(await page.locator('.vp-quota strong').innerText(), '1 / 30')
             assert.equal(await page.evaluate(() => localStorage.getItem('pet.photo.pending.TestPro')), null)
-            // Older generated pets have no retained photo. Never request it or show a broken viewer.
+            // A pet without a retained photo should not request it or show a broken viewer.
             await page.locator('.vp-grid').getByRole('button', { name: 'Snow', exact: true }).click()
             await details.locator('.vp-origin').waitFor()
             assert.equal(await details.locator('.vp-reference').count(), 0)
@@ -216,6 +257,14 @@ try {
             const dialog = page.getByRole('dialog')
             assert.equal(await dialog.getByLabel('Visibility').inputValue(), 'private')
             await dialog.getByRole('button', { name: 'Close' }).click()
+
+            // A different account can open an existing public pet's photo directly.
+            legacyImage = Buffer.from(await page.evaluate(() =>
+                document.createElement('canvas').toDataURL('image/jpeg').split(',')[1]), 'base64')
+            await page.goto(origin + '/pet/discover?view=' + legacyPet.id)
+            await details.locator('.vp-reference img').evaluate(img => img.decode())
+            await details.locator('.vp-reference').click()
+            await page.locator('dialog.vp-reference-viewer[open] img').evaluate(img => img.decode())
         }
         assert.equal(submissions, 1)
         assert.equal(manualSaves, 0)
