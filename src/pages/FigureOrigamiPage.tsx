@@ -32,6 +32,7 @@ import { HeadSymmetryWarning } from './figure/HeadSymmetryWarning'
 import { FigureCommissionComingSoon } from './figure/FigureCommissionComingSoon'
 import { LocalSkinImportError, readLocalSkinPng, type LocalSkinImportFailure } from './figure/localSkinImport'
 import { SkinPngImportControl } from './figure/SkinPngImportControl'
+import { OrigamiTabs } from './figure/OrigamiTabs'
 
 const HeadSymmetryModal = lazy(() => import('./figure/HeadSymmetryModal').then(m => ({ default: m.HeadSymmetryModal })))
 
@@ -364,6 +365,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
             <PageContainer outerClassName="max-h-dvh" className={current.fontClass}>
                 <SEO title={t.title} description={t.description} />
                 <div className="flex min-h-full shrink-0 flex-col gap-6">
+                    <OrigamiTabs current={current} />
                     <p role={linkedSource.error ? 'alert' : 'status'} className="text-sm text-white/65">
                         {linkedSource.error === 'unavailable'
                             ? printT.sharedSourceUnavailable
@@ -410,6 +412,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                             onDrop={handleHeroDrop}
                             className={`flex flex-col items-center text-center gap-3.5 max-w-2xl mx-auto w-full p-4 sm:p-5 backdrop-blur-md border shadow-2xl transition-colors ${isHeroDragOver ? 'bg-black/50 border-[#84c96b]' : 'bg-black/30 border-white/20'}`}
                         >
+                            <OrigamiTabs current={current} />
                             <div className="flex items-center gap-2">
                                 <span className={`px-2.5 py-0.5 text-[10px] sm:text-xs ${current.fontClass || 'font-pixel-hans'} uppercase tracking-wider border border-amber-500/40 bg-amber-500/20 text-amber-300 backdrop-blur-md`}>
                                     {t.badge}
@@ -492,6 +495,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                 <Icon icon="pixelarticons:scissors" className="text-[#71bc56] text-2xl" />
                                 <h2 className="text-xl sm:text-2xl m-0">{t.title}</h2>
                             </div>
+                            <OrigamiTabs current={current} />
                             <div className="flex flex-wrap items-center gap-3 max-w-full">
                                 <label className="flex items-center gap-2 text-xs text-white/60 max-w-full">
                                     <span className="shrink-0">{printT.modelType}</span>

@@ -38,7 +38,7 @@ function workshopLink(pet: GeneratedPet, savedPetId?: string | null) {
 function ReceiptPreview({ current, item, close }: { current: LangData, item: RecentPet, close: () => void }) {
     const name = current.pet.species[item.species]
     return <Dialog current={current} title={name} close={close}
-        preview={<LivePet design={{ ...item, name }} current={current} />}>
+        preview={<LivePet design={{ ...item, name }} paper={{ kind: 'photo', id: item.id }} current={current} />}>
         <div className="vp-detail-info">
             <div className="vp-badges">
                 <span><Icon icon="pixelarticons:camera" aria-hidden="true" />{current.petLibrary.photo}</span>
@@ -170,10 +170,8 @@ function Generator({ current, session }: { current: LangData, session: string | 
                     </div>}
                     {job.error && <p role="alert">{job.error}</p>}
                     {!result && !job.requestId && <>
-                        <GenerationVisibility current={current} {...job.visibility} helpId="pet-photo-scope" />
-                        <div id="pet-photo-scope" popover="auto" className="pg-visibility-help">
-                            {current.petLibrary.photoVisibility} {current.petLibrary.visibilityLocked}
-                        </div>
+                        <GenerationVisibility current={current} {...job.visibility} helpId="pet-photo-scope"
+                            helpText={`${current.petLibrary.photoVisibility} ${current.petLibrary.visibilityLocked}`} />
                         {job.userId && <>
                             <GeneratedLicenseCard current={current} isPublic={!isPrivate} isPro={isPro} hasParent={false}
                                 code={isPro ? 'entropydrop-commercial-1.0' : 'cc-by-nc-4.0'} onUpgrade={() => navigate('/pro')} />
@@ -208,7 +206,7 @@ function Generator({ current, session }: { current: LangData, session: string | 
                                 <PetId id={savedPetId} />
                             </div>}
                         </div>
-                        {result ? <LivePet key={result.id} current={current}
+                        {result ? <LivePet key={result.id} current={current} paper={{ kind: 'photo', id: result.id }}
                             design={{ ...result, name: current.pet.species[result.species] }} />
                             : <div className="pg-wait">
                                 {typeof job.phase === 'object'

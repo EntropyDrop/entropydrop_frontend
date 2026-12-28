@@ -5,7 +5,6 @@ const vm = require('node:vm');
 const { build } = require('esbuild');
 const { JSDOM } = require('jsdom');
 const React = require('react');
-const { createRoot } = require('react-dom/client');
 const { MemoryRouter, Routes, Route, useNavigate } = require('react-router-dom');
 
 const projectRoot = path.resolve(__dirname, '..');
@@ -116,6 +115,8 @@ async function mount(fetch, { userId = 42, width = 1920, collectionId, loggedIn 
     global.document = window.document;
     global.IS_REACT_ACT_ENVIRONMENT = true;
     const node = window.document.getElementById('root');
+    // React detects browser input events on first import.
+    const { createRoot } = require('react-dom/client');
     const root = createRoot(node);
     let navigate;
     function Navigation() {
@@ -1143,3 +1144,101 @@ for (const lostLink of ['committed', 'not-committed']) {
         } finally { await env.close(); }
     });
 }
+
+function emptyCollectionResponse(userId = 42) {
+    return json({
+        items: [], page: 1, total: 0, total_pages: 1,
+        original_items: originals(userId, userId === 42).map(folder => ({ ...folder, item_count: 0 })),
+    });
+}
+
+test('mobile onboarding waits for both scopes and keeps all three default folders accessible', async () => {
+    const privateScope = deferred();
+    const env = await mount(async input => {
+        const url = new URL(input);
+        if (url.pathname === '/api/users/me') return json({ id: 42 });
+        return url.searchParams.get('is_public') === 'false' ? privateScope.promise : emptyCollectionResponse();
+    }, { width: 320, locale: 'zh-hans' });
+    try {
+        assert.equal(env.node.textContent.includes(env.current.collection.startHint), false);
+        await React.act(() => privateScope.resolve(emptyCollectionResponse()));
+        assertOwnDefaults(env);
+        assert.ok(env.node.textContent.includes(env.current.collection.startHint));
+        assert.ok(env.node.querySelector('a[href="/skin/?view=list"]'));
+        assert.ok(env.node.querySelector('a[href="/skin/generate"]'));
+        assert.ok(env.node.querySelector('img[src="/images/skin_example_cosmic.webp"]'));
+    } finally { await env.close(); }
+});
+
+test('a non-empty built-in collection suppresses onboarding even with no custom folders', async () => {
+    const env = await mount(async input => new URL(input).pathname === '/api/users/me'
+        ? json({ id: 42 }) : json({ page: 1, total_pages: 1, items: [], original_items: originals() }));
+    try {
+        assertOwnDefaults(env);
+        assert.equal(env.node.textContent.includes(env.current.collection.startHint), false);
+        assert.equal(env.node.querySelector('a[href="/skin/generate"]'), null);
+    } finally { await env.close(); }
+});
+
+test('empty public libraries do not suggest managing another user’s collections', async () => {
+    const env = await mount(async input => new URL(input).pathname === '/api/users/99/collections'
+        ? emptyCollectionResponse(99) : visitorFetch(input), { width: 320, userId: 99 });
+    try {
+        assertNoManagement(env);
+        assert.ok(env.node.textContent.includes(env.current.collection.empty));
+        assert.ok(env.node.querySelector('a[href="/skin/?view=list"]'));
+        assert.equal(env.node.querySelector('a[href="/skin/generate"]'), null);
+    } finally { await env.close(); }
+});
+
+test('a failed private library request offers retry without presenting an empty account', async () => {
+    let failed = false;
+    const env = await mount(async input => {
+        const url = new URL(input);
+        if (url.pathname === '/api/users/me') return json({ id: 42 });
+        if (!failed && url.searchParams.get('is_public') === 'false') {
+            failed = true;
+            return new Response('{}', { status: 503 });
+        }
+        return emptyCollectionResponse();
+    });
+    try {
+        assert.ok(env.node.textContent.includes(env.current.common.requestFailed));
+        assert.equal(env.node.textContent.includes(env.current.collection.startHint), false);
+        await click(env, env.current.collection.retry);
+        assert.ok(env.node.textContent.includes(env.current.collection.startHint));
+        assert.equal(env.node.textContent.includes(env.current.common.requestFailed), false);
+    } finally { await env.close(); }
+});
+
+test('clearing an empty folder search resets the form and requests the unfiltered first page', async () => {
+    const queries = [];
+    const env = await mount(async input => {
+        const url = new URL(input);
+        if (url.pathname === '/api/users/me') return json({ id: 42 });
+        queries.push(url.searchParams);
+        return emptyCollectionResponse();
+    }, { collectionId: 'liked', width: 320 });
+    try {
+        const select = env.node.querySelector('select');
+        const input = env.node.querySelector('input[type=text]');
+        await React.act(() => {
+            Object.getOwnPropertyDescriptor(env.window.HTMLInputElement.prototype, 'value').set.call(input, 'robot');
+            input.dispatchEvent(new env.window.Event('input', { bubbles: true }));
+            select.value = 'human_upload';
+            select.dispatchEvent(new env.window.Event('change', { bubbles: true }));
+        });
+        await click(env, env.current.collection.search);
+        assert.ok(env.node.textContent.includes(env.current.discovery.noResults));
+        assert.equal(env.node.querySelector('a[href="/skin/?view=list"]'), null);
+        assert.equal(queries.at(-1).get('mode'), 'human_upload');
+        assert.equal(queries.at(-1).get('name'), 'robot');
+        await click(env, env.current.collection.clearFilters);
+        assert.equal(select.value, '');
+        assert.equal(input.value, '');
+        assert.equal(queries.at(-1).get('page'), '1');
+        assert.equal(queries.at(-1).has('mode'), false);
+        assert.equal(queries.at(-1).has('name'), false);
+        assert.ok(env.node.querySelector('a[href="/skin/?view=list"]'));
+    } finally { await env.close(); }
+});

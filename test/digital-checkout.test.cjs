@@ -14,13 +14,15 @@ const compiled = build({
                    export * from './src/hooks/usePaymentStatus';
                    export * from './src/components/CheckoutNotice';
                    export * from './src/components/CreditUsageExample';
+                   export { CreditsPage } from './src/pages/CreditsPage';
                    export { default as en } from './src/constants/locales/en';`,
         resolveDir: path.resolve(__dirname, '..'), loader: 'tsx',
     },
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
-    external: ['react', 'react/jsx-runtime', 'react-router-dom'],
+    external: ['react', 'react/jsx-runtime', 'react-router-dom', '@iconify/react'],
     plugins: [{ name: 'fake-payment-transport', setup(builder) {
         builder.onResolve({ filter: /\/api$/ }, () => ({ path: 'fixture-api', external: true }));
+        builder.onResolve({ filter: /\/(useCurrentUser|useAuthSession|GenerationSignIn)$/ }, args => ({ path: args.path, external: true }));
     } }],
 }).then(result => result.outputFiles[0].text);
 
@@ -36,6 +38,8 @@ const pro = { status: 'success', session_id: 'cs_1', credits_awarded: 0,
 
 async function fixture(options, check) {
     const dom = new JSDOM('<div id="root"></div>', { url: 'https://shop.test/' });
+    // A browser may return a promise here. React effects must not return it as cleanup.
+    dom.window.HTMLElement.prototype.scrollIntoView = async () => {};
     const before = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
     global.window = dom.window; global.document = dom.window.document; global.IS_REACT_ACT_ENVIRONMENT = true;
     const root = require('react-dom/client').createRoot(document.querySelector('#root'));
@@ -57,10 +61,24 @@ async function fixture(options, check) {
     vm.runInNewContext(await compiled, {
         module, exports: module.exports, console, AbortController, URL, URLSearchParams, Event: window.Event,
         setTimeout, clearTimeout, window: checkoutWindow(window, redirects),
-        require: name => name === 'fixture-api' ? api : require(name),
+        require(name) {
+            if (name === 'fixture-api') return api;
+            if (name === '@iconify/react') return { Icon: () => null };
+            if (name.endsWith('/useAuthSession')) return { useAuthSession: () => auth };
+            if (name.endsWith('/useCurrentUser')) return { useCurrentUser: () => {
+                const [user, setUser] = React.useState({ credits: 10 });
+                return { user: auth ? user : null, setUser };
+            } };
+            if (name.endsWith('/GenerationSignIn')) return { GenerationSignIn: () => React.createElement('button', { id: 'sign-in' }) };
+            return require(name);
+        },
     });
     const { useCheckoutReturn, useCheckoutStart, usePaymentStatus, PaymentNotice, CheckoutNotice, CreditUsageExample, en } = module.exports;
     const product = options.product ?? 'credits';
+    function CreditsScreen() {
+        latest = { location: useLocation(), navigate: useNavigate() };
+        return React.createElement(module.exports.CreditsPage, { current: en });
+    }
     function Screen() {
         const payment = usePaymentStatus();
         const checkout = useCheckoutReturn(product, auth, data => successes.push(data), options.onReview);
@@ -74,7 +92,7 @@ async function fixture(options, check) {
     }
     const render = () => root.render(React.createElement(React.StrictMode, null,
         React.createElement(MemoryRouter, { initialEntries: ['/' + product + (options.query ?? '?session_id=cs_1')] },
-            React.createElement(Screen))));
+            React.createElement(options.creditsPage ? CreditsScreen : Screen))));
     const posts = () => calls.filter(r => r.method === 'POST');
     try {
         await React.act(async () => render());
@@ -94,6 +112,99 @@ async function fixture(options, check) {
         global.IS_REACT_ACT_ENVIRONMENT = before.act;
     }
 }
+
+const currentSection = () => document.querySelector('nav a[aria-current="page"]').textContent;
+const openSection = tab => React.act(async () => document.querySelector(`nav a[href*="tab=${tab}"]`).click());
+const payButton = () => document.querySelector('form button[type="submit"]');
+
+test('credits opens the ledger first and restores independent sections on Back and Forward', async () => {
+    await fixture({
+        creditsPage: true, query: '?source=gift', example: { model: 'Demo', credits: 5 },
+        reply: () => ok({ total: 0, items: [] }),
+    }, async e => {
+        const c = e.en.credits;
+        assert.equal(currentSection(), c.tabHistory);
+        assert.ok(e.text().includes(c.empty));
+        assert.equal(payButton(), null);
+        assert.ok(!e.calls.some(call => call.path === '/api/credits/usage-example'));
+        await openSection('topup');
+        assert.equal(e.current().location.search, '?source=gift&tab=topup');
+        assert.equal(currentSection(), c.tabTopUp);
+        assert.equal(payButton().disabled, false);
+        assert.equal(document.querySelector(`section[aria-label="${c.logsTitle}"]`), null);
+        const pack = document.querySelector('input[type=radio]:not(:checked)');
+        await React.act(async () => pack.click());
+        await openSection('earn');
+        assert.equal(currentSection(), c.tabEarn);
+        assert.ok(e.text().includes(c.earnMonthlyTitle));
+        assert.equal(payButton(), null);
+        await React.act(async () => e.current().navigate(-1));
+        assert.equal(currentSection(), c.tabTopUp);
+        assert.equal(document.querySelector('input:checked').value, pack.value);
+        await React.act(async () => e.current().navigate(1));
+        assert.equal(currentSection(), c.tabEarn);
+        await openSection('history');
+        assert.equal(e.current().location.search, '?source=gift&tab=history');
+        assert.equal(currentSection(), c.tabHistory);
+        assert.equal(e.posts().length, 0);
+    });
+});
+
+test('a guest can preview a linked pack and sign in without loading private history', async () => {
+    await fixture({
+        creditsPage: true, query: '?tab=topup', guest: true, example: { model: 'Demo', credits: 5 },
+    }, async e => {
+        assert.equal(currentSection(), e.en.credits.tabTopUp);
+        assert.ok(document.querySelector('#sign-in'));
+        assert.equal(payButton().disabled, true);
+        assert.ok(e.text().includes(e.en.credits.privateGenerationNotice));
+        await openSection('history');
+        assert.ok(document.querySelector('#sign-in'));
+        assert.ok(!e.calls.some(call => call.path.startsWith('/api/users/me/credits/history')));
+        await openSection('earn');
+        assert.ok(e.text().includes(e.en.credits.earnMonthlyTitle));
+        assert.equal(e.posts().length, 0);
+    });
+});
+
+test('switching sections mid-confirmation keeps checkout locked and never replays the return', async () => {
+    const receipt = deferred();
+    await fixture({
+        creditsPage: true, query: '?session_id=cs_1&source=gift', example: { model: 'Demo', credits: 5 },
+        reply: path => path === '/api/credits/capture' ? receipt.promise : ok({ total: 0, items: [] }),
+    }, async e => {
+        await openSection('earn');
+        const footerLink = document.querySelector('footer a[href*="tab=topup"]');
+        assert.equal(new URL(footerLink.href).searchParams.get('session_id'), 'cs_1');
+        await React.act(async () => footerLink.click());
+        assert.equal(currentSection(), e.en.credits.tabTopUp);
+        assert.equal(payButton().disabled, true);
+        assert.equal(e.posts().length, 1);
+        await React.act(async () => receipt.resolve(ok({ credits_awarded: 50, new_balance: 60 })));
+        assert.equal(e.current().location.search, '?source=gift&tab=topup');
+        assert.ok(e.text().includes(e.en.credits.purchaseSuccessMsg.replace('{credits}', '50')));
+        assert.equal(payButton().disabled, false);
+        await React.act(async () => e.current().navigate(-1));
+        assert.equal(e.posts().length, 1);
+        assert.equal(e.updates(), 1);
+    });
+});
+
+test('leaving the pack form cancels a pending handoff to Stripe', async () => {
+    const checkout = deferred();
+    await fixture({
+        creditsPage: true, query: '?tab=topup', example: { model: 'Demo', credits: 5 },
+        reply: () => checkout.promise,
+    }, async e => {
+        await React.act(async () => payButton().click());
+        assert.equal(payButton().disabled, true);
+        assert.equal(e.posts().length, 1);
+        await openSection('earn');
+        assert.equal(e.posts()[0].signal.aborted, true);
+        await React.act(async () => checkout.resolve(ok({ session_id: 'cs_1', checkout_url: 'https://checkout.stripe.com/pay' })));
+        assert.deepEqual(e.redirects, []);
+    });
+});
 
 test('verified order reversals refresh orders and clear only checkout params without reporting success', async () => {
     for (const status of ['partially_refunded', 'refunded', 'refund_pending', 'disputed']) {

@@ -1765,6 +1765,7 @@ export function createDogPhysicsRig(model) {
   return {
     setState,
     getState: () => targetState,
+    get time() { return time; },
     get hugWeight() { return THREE.MathUtils.smoothstep(hugBlend,0,1); },
     getRollCycles: () => rollCyclesCompleted,
     setKinematics,

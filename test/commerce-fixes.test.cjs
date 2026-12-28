@@ -349,6 +349,64 @@ test('Apps and paused Pro checkout share one Discord invite without replacing pa
     }
 });
 
+test('mobile Pro comparison keeps terms per plan and only starts checkout on explicit purchase', async () => {
+    const env = await runEnv({ token: jwt('u1'), currentUser: { user: { id: 'u1', is_pro: false } } });
+    try {
+        await env.render(React.createElement(
+            MemoryRouter, { initialEntries: ['/pro'] }, React.createElement(env.ProPage, { current: env.en }),
+        ));
+        const plans = [...env.node.querySelectorAll('input[name="pro-plan"]')];
+        assert.deepEqual(plans.map(input => input.value), ['free', 'pro_plus', 'pro_max']);
+        for (const input of plans) {
+            const perks = env.en.pro.perks[input.value];
+            const summary = input.closest('label').textContent;
+            for (const text of [perks.title, '$' + perks.price, perks.totalCreditsLabel, perks.totalCreditsValue, perks.private]) {
+                assert.ok(summary.includes(text), text);
+            }
+        }
+        const selected = () => env.node.querySelector('input[name="pro-plan"]:checked');
+        const panel = () => env.node.querySelector('#' + selected().getAttribute('aria-controls'));
+        const click = el => React.act(async () => el.click());
+        const term = label => [...panel().querySelectorAll('button[aria-pressed]')].find(el => el.textContent.startsWith(label));
+        assert.equal(selected().value, 'pro_plus');
+        await click(term(env.en.pro.duration3m));
+        await click(plans[2]);
+        assert.equal(term(env.en.pro.duration1m).getAttribute('aria-pressed'), 'true');
+        await click(term(env.en.pro.duration1y));
+        await click(plans[0]);
+        assert.equal(panel().querySelector('button'), null);
+        await click(plans[1]);
+        assert.equal(term(env.en.pro.duration3m).getAttribute('aria-pressed'), 'true');
+        assert.ok(panel().textContent.includes(env.en.pro.billingFootnote));
+        assert.ok(env.node.querySelector('a[href="/credits?tab=topup"]'));
+        assert.equal(env.apiCalls.length, 0);
+        await click([...panel().querySelectorAll('button')].find(button => button.textContent.includes('Buy 3 Months · $21.00 USD')));
+        assert.equal(env.apiCalls.length, 1);
+        const { tier, action, duration_days } = JSON.parse(env.apiCalls[0].body);
+        assert.deepEqual([tier, action, duration_days], ['pro_plus', 'purchase', 93]);
+    } finally {
+        await env.close();
+    }
+});
+
+test('Pro-Max opens its own renewal and switching plans preserves the downgrade restriction', async () => {
+    const env = await runEnv({ token: jwt('u1'), currentUser: { user: { id: 'u1', is_pro: true, pro_level: 'pro-max' } } });
+    try {
+        await env.render(React.createElement(
+            MemoryRouter, { initialEntries: ['/pro'] }, React.createElement(env.ProPage, { current: env.en }),
+        ));
+        assert.equal(env.node.querySelector('input[name="pro-plan"]:checked').value, 'pro_max');
+        assert.match(env.node.querySelector('#plan-details-pro_max').textContent, /Extend \+1 Month/);
+        await React.act(async () => env.node.querySelector('input[value="pro_plus"]').click());
+        const plus = env.node.querySelector('#plan-details-pro_plus');
+        assert.ok(plus.textContent.includes(env.en.pro.cannotDowngradeNote));
+        assert.ok([...plus.querySelectorAll('button')].find(button => button.textContent.includes('Buy 1 Month')).disabled);
+        assert.equal(env.apiCalls.length, 0);
+    } finally {
+        await env.close();
+    }
+});
+
 test('CONTRACT-2: ProPage sends expected_amount_cents & expected_credits on upgrade and refreshes quote on 409 quote_changed', async () => {
     let quoteReads = 0;
     const env = await runEnv({
@@ -385,6 +443,7 @@ test('CONTRACT-2: ProPage sends expected_amount_cents & expected_credits on upgr
             React.createElement(env.ProPage, { current: env.en }),
         ));
         assert.equal(quoteReads, 1);
+        await React.act(async () => env.node.querySelector('input[value="pro_max"]').click());
         const upgradeBtn = [...env.node.querySelectorAll('button')].find(b => b.textContent.includes('Upgrade Remaining 31 Days'));
         assert.ok(upgradeBtn);
         await React.act(async () => upgradeBtn.click());

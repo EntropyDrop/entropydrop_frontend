@@ -419,6 +419,13 @@ for (const [isPro, isPublic] of [[false, true], [true, true], [true, false]]) {
 }
 
 async function checkPublicationChoice(env, generate, isPublic) {
+    const help = env.node.querySelector('[role="radiogroup"] button[popovertarget]');
+    assert.equal(help.type, 'button');
+    assert.equal(help.disabled, false);
+    const scope = env.node.querySelector('#' + help.getAttribute('popovertarget'));
+    assert.equal(scope.getAttribute('popover'), 'auto');
+    assert.equal(help.getAttribute('aria-describedby'), scope.id);
+    assert.equal(scope.textContent, env.current.generate.visibilityHelp);
     const consent = env.node.querySelector('input[name="public_license_consent"]');
     if (!isPublic) {
         assert.equal(consent, null);

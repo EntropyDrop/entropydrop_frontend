@@ -2,6 +2,7 @@ import type {
   ExpressionContext,
   ExpressionId,
   ExpressionOptionTuple,
+  FrozenPose,
   PetPlayer,
   StageTheme,
   VoxelModel,
@@ -13,6 +14,7 @@ export type {
   ExpressionContext,
   ExpressionId,
   ExpressionOptionTuple,
+  FrozenPose,
   PetPlayer,
   StageTheme,
   VoxelModel,
@@ -50,6 +52,11 @@ export interface ExpressionOverlayHandle {
 
 export const EXPRESSION_OPTIONS: readonly ExpressionOptionTuple[];
 export const STAGE_STYLES: Readonly<Record<StageTheme, StageStyle>>;
+
+/** Transparent Head +Z eye and cheek decals at two pixels per voxel. */
+export function getFrozenFace(model: VoxelModel, snapshot: FrozenPose): HTMLCanvasElement | null;
+
+export function applyFrozenPose(model: VoxelModel, snapshot: FrozenPose): boolean;
 
 export function createWorkshop<TPet = Record<string, unknown>>(
   canvas: HTMLCanvasElement,

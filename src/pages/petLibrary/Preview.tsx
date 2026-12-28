@@ -1,10 +1,11 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { speciesPath } from '../../utils/petRoute'
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon } from '@iconify/react'
 import * as dog from '@entropydrop/voxel-pet/dog'
 import * as cat from '@entropydrop/voxel-pet/cat'
-import type { WorkshopHandle } from '@entropydrop/voxel-pet/workshop'
+import type { FrozenPose, WorkshopHandle } from '@entropydrop/voxel-pet/workshop'
+import type { PaperSource } from '../figure/petPaper/types'
 import type { LangData } from '../../constants/lang'
 import { SkinPreviewStars } from '../../components/SkinPreviewStars'
 import { readLocal, removeLocal, savePreference } from '../../utils/browserStorage'
@@ -41,18 +42,27 @@ function restoreView(handle: WorkshopHandle<PetConfigUnion>) {
     } catch { removeLocal(viewKey) }
 }
 
-export function LivePet({ design, current, children, action }: {
+export function LivePet({ design, current, children, action, paper, busy, initialPose, onConfirm }: {
     design: Pick<CloudPet, 'name' | 'species' | 'config'>
     current: LangData
     children?: ReactNode
     action?: ReactNode
+    paper?: PaperSource
+    busy?: boolean
+    initialPose?: FrozenPose
+    onConfirm?: (pose: FrozenPose) => void
 }) {
     const { species, config } = design
+    const navigate = useNavigate()
+    const t = current.petPaper
+    const [pose, setPose] = useState(initialPose)
     const help = useId()
+    const confirmationId = useId()
+    const trigger = useRef<HTMLButtonElement>(null)
     const canvas = useRef<HTMLCanvasElement>(null)
     const { onGesture, feedback } = usePetFeedback()
     const viewport = useRef<WorkshopHandle<PetConfigUnion> | null>(null)
-    const [motion, setMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'auto')
+    const [motion, setMotion] = useState(() => initialPose?.motion ?? (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'auto'))
     const initialMotion = useEffectEvent(() => motion)
     const [failed, setFailed] = useState(false)
     const engine = species === 'dog' ? dog : cat
@@ -80,7 +90,9 @@ export function LivePet({ design, current, children, action }: {
             handle.toggleGrid(false)
             handle.setBackdrop('dark')
             handle.update(config)
-            restoreView(handle)
+            if (initialPose) {
+                if (!handle.restorePose(initialPose)) setFailed(true)
+            } else restoreView(handle)
             window.addEventListener('pagehide', rememberView)
         })
         return () => {
@@ -90,18 +102,40 @@ export function LivePet({ design, current, children, action }: {
             release(element, viewport.current)
             viewport.current = null
         }
-    }, [engine, config, onGesture])
+    }, [engine, config, onGesture, initialPose])
     function play(id: string) {
         setMotion(id)
         viewport.current?.setAnimation(id)
     }
-    return <div className={'vp-stage skin-preview-background vp-' + species}>
+    function freeze(time?: number) {
+        const handle = viewport.current
+        if (!handle) return
+        if (time !== undefined) handle.seekPose(time)
+        const snapshot = handle.freezePose()
+        if (snapshot) setPose(snapshot)
+    }
+    function confirm() {
+        const snapshot = viewport.current?.freezePose()
+        if (!snapshot || !paper) return
+        if (onConfirm) onConfirm(snapshot)
+        else navigate('/figure/origami/pet', { state: { paper: { source: paper, pose: snapshot } } })
+    }
+    function openPaper() {
+        // Only the dedicated pose editor needs a timeline. In the main
+        // preview, the popover owns the pause, including light dismissal.
+        if (initialPose) return freeze()
+        if ('popover' in HTMLElement.prototype || !viewport.current?.freezePose()) return
+        if (window.confirm(t.prompt)) confirm()
+        else viewport.current.resumePose()
+    }
+    const motionLabel = pose && (labels[pose.motion] || labels[motion] || pose.motion)
+    return <div className={'vp-stage skin-preview-background vp-' + species} data-frozen={!!pose}>
         <SkinPreviewStars />
         <canvas tabIndex={failed ? -1 : 0} aria-label={design.name + ' · ' + current.pet.viewport.title}
             aria-describedby={help} ref={canvas} />
         {feedback}
         <span id={help} hidden>{current.pet.viewport.helpKeyboard}</span>
-        {children}
+        {!pose && children}
         {failed ? <span className="vp-preview-error" role="status">{current.mcmodal.previewUnavailable}</span> : <>
             <div className="vp-view-tools">
                 <button type="button" aria-label={current.headSymmetry.resetView} title={current.headSymmetry.resetView}
@@ -109,7 +143,33 @@ export function LivePet({ design, current, children, action }: {
                     <Icon icon="pixelarticons:reload" aria-hidden="true" />
                 </button>
             </div>
-            <div className="vp-stage-controls">
+            {pose ? <div className="vp-pose">
+                <div className="vp-pose-time">
+                    <span>{motionLabel}</span>
+                    {pose.duration > 0 && <>
+                        <button type="button" className="vp-btn vp-icon" disabled={pose.time <= 0}
+                            aria-label={t.previous} onClick={() => freeze(Math.max(0, pose.time - 1 / 30))}>
+                            <Icon icon="pixelarticons:chevron-left" aria-hidden="true" />
+                        </button>
+                        <input type="range" aria-label={t.time} min={0} max={pose.duration} step={0.001}
+                            value={pose.time} onChange={e => freeze(e.currentTarget.valueAsNumber)} />
+                        <button type="button" className="vp-btn vp-icon" disabled={pose.time >= pose.duration}
+                            aria-label={t.next} onClick={() => freeze(Math.min(pose.duration, pose.time + 1 / 30))}>
+                            <Icon icon="pixelarticons:chevron-right" aria-hidden="true" />
+                        </button>
+                        <output>{pose.time.toFixed(2)}s</output>
+                    </>}
+                </div>
+                <button className="vp-btn" type="button" onClick={() => {
+                    viewport.current?.resumePose()
+                    setPose(undefined)
+                }}>
+                    <Icon icon="pixelarticons:play" aria-hidden="true" />{t.resume}
+                </button>
+                <button className="vp-btn vp-main vp-confirm-pose" type="button" disabled={busy} onClick={confirm}>
+                    <Icon icon="pixelarticons:check" aria-hidden="true" />{t.confirm}
+                </button>
+            </div> : <div className="vp-stage-controls">
                 <div className="vp-motion" role="group" aria-label={current.pet.actions.groupLabel}>
                     {shortcuts.map(id => <button key={id} type="button" value={id} aria-pressed={motion === id}
                         aria-label={labels[id]} title={id === 'auto' ? current.pet.viewport.tapPet : labels[id]} onClick={() => play(id)}>
@@ -122,8 +182,29 @@ export function LivePet({ design, current, children, action }: {
                             <option key={id} value={id}>{labels[id] || id}</option>)}
                     </select>
                 </div>
-                {action}
-            </div>
+                <div className="vp-stage-actions">
+                    {paper && <button ref={trigger} type="button" className="vp-btn vp-paper" disabled={busy}
+                        popoverTarget={initialPose ? undefined : confirmationId} onClick={openPaper}>
+                        <Icon icon="pixelarticons:scissors" aria-hidden="true" />{current.figureOrigami.title}
+                    </button>}
+                    {paper && !initialPose && <div className="vp-paper-confirm" id={confirmationId}
+                        popover="auto" role="dialog" aria-labelledby={confirmationId + '-label'}
+                        onBeforeToggle={event => {
+                            if (event.newState === 'closed') viewport.current?.resumePose()
+                            else if (!viewport.current?.freezePose()) event.preventDefault()
+                        }}>
+                        <p id={confirmationId + '-label'}>{t.prompt}</p>
+                        <div>
+                            <button type="button" className="vp-btn" popoverTarget={confirmationId} popoverTargetAction="hide"
+                                onClick={() => trigger.current?.focus({ preventScroll: true })}>{current.modal.cancel}</button>
+                            <button type="button" className="vp-btn vp-main vp-confirm-pose" disabled={busy} onClick={confirm}>
+                                {current.modal.confirm}
+                            </button>
+                        </div>
+                    </div>}
+                    {action}
+                </div>
+            </div>}
         </>}
     </div>
 }

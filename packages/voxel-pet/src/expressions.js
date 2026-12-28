@@ -744,11 +744,11 @@ export function createExpressionOverlay(model, { petKind, options, continuous = 
     if (group.parent) group.matrix.premultiply(inverse.copy(group.parent.matrixWorld).invert());
     group.matrixWorldNeedsUpdate = true;
   }
-  function draw(camera) {
+  function draw(camera, frozen = false) {
     if (!parts || disposed) return;
     group.visible = active !== 'normal';
     if (!group.visible) return;
-    const phase = reduced ? 0 : nextFrame();
+    const phase = frozen ? frame : reduced ? 0 : nextFrame();
     if (dirty) paintCheeks(parts, active, anim);
     if (dirty || frame !== phase) {
       for (const eye of parts.eyes) paintEye(eye, active, phase, cat);
@@ -787,6 +787,16 @@ export function createExpressionOverlay(model, { petKind, options, continuous = 
   syncPalette(model, options ?? model?.userData);
   return {
     group,
+    captureFrame: () => ({ mode, active, anim, frame, cueTime }),
+    restoreFrame(saved) {
+      if (!VALID_MODES.has(saved?.mode) || !VALID_MODES.has(saved.active) || saved.active === 'auto' ||
+          typeof saved.anim !== 'string' || ![0,1,'blink'].includes(saved.frame) ||
+          (cat && saved.active === 'angry' && saved.frame === 'blink') || !Number.isFinite(saved.cueTime)) return false;
+      selectFace(saved.active);
+      ({ mode, anim, frame, cueTime } = saved);
+      return true;
+    },
+    drawFrozen(camera) { draw(camera, true); },
     withPose(render) {
       return scowl && !disposed && active === 'angry' ? scowl(render) : render();
     },
@@ -839,4 +849,31 @@ export function createExpressionOverlay(model, { petKind, options, continuous = 
       for (const map of Object.values(parts.maps)) map.dispose();
     },
   };
+}
+
+// Flatten only the front-facing eye and cheek decals. The floating emote
+// follows the camera and does not belong to any face of the paper model.
+export function getFrozenFace(model, pose) {
+  const head = model.getObjectByName('Head');
+  if (!head || !pose?.face || pose.face.active === 'normal') return null;
+  const overlay = createExpressionOverlay(model);
+  try {
+    if (!overlay.restoreFrame(pose.face)) return null;
+    overlay.drawFrozen();
+    const { width, height } = head.geometry.parameters;
+    const canvas = createCanvasElement(width * 2, height * 2);
+    const ctx = canvas.getContext('2d');
+    if (!ctx?.drawImage) return null;
+    ctx.imageSmoothingEnabled = false;
+    for (const mesh of overlay.group.children) {
+      if (!mesh.isMesh || !mesh.visible) continue;
+      const { width:w, height:h } = mesh.geometry.parameters;
+      const x = width + 2 * (mesh.position.x - head.position.x) - w;
+      const y = height + 2 * (head.position.y - mesh.position.y) - h;
+      ctx.drawImage(mesh.material.map.image, x, y, 2 * w, 2 * h);
+    }
+    return canvas;
+  } finally {
+    overlay.dispose();
+  }
 }

@@ -164,7 +164,9 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
 
     return <>
         <Dialog current={current} title={pet.name} close={done} busy={busy} preview={
-            <LivePet design={pet} current={current} action={canRemix(pet) &&
+            <LivePet design={pet} current={current}
+                paper={canRemix(pet) ? { kind: 'pet', id: pet.id, revision: pet.revision } : undefined}
+                busy={busy || task === 'rename'} action={canRemix(pet) &&
                 <button type="button" className="vp-btn vp-main vp-install-codex"
                     aria-haspopup="dialog" disabled={busy || task === 'rename'} onClick={() => choose('codex')}>
                     <Icon icon="pixelarticons:code" aria-hidden="true" />{current.petApps.codexPrepare}

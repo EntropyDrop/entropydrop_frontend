@@ -8,23 +8,24 @@ const width = 192
 const height = 208
 const elevation = .22
 const columns = 8
-const counts = [6, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8]
-// Codex V2 adds a separate straight-ahead pose after the six idle frames.
-const frames = counts.flatMap((count, row) => Array.from(
-    { length: row === 0 ? count + 1 : count },
-    (_, col) => ({ row, col, count }),
-))
-type Frame = typeof frames[number]
+const layouts = {
+    2: [6, 8, 8, 4, 5, 8, 6, 6, 6, 8, 8],
+    3: [4, 4, 4, 4, 4, 4, 4, 4, 4, 8, 8, 4, 4, 4, 4, 4, 4],
+}
+// V3 continues after gaze with up, down, up-right, up-left, down-right and down-left.
+const travelAngles = [Math.PI, 0, .75 * Math.PI, -.75 * Math.PI, .25 * Math.PI, -.25 * Math.PI]
+const gazeRow = (row: number) => row === 9 || row === 10
+type Frame = { row: number, col: number, count: number }
 
 function sampleTime({ row, col, count }: Frame, cat: boolean) {
     // Sample the actual takeoff/landing and paw extension, which vary by species.
+    if (row === 1 || row === 2 || row >= 11) return col / count + .035
+    if (gazeRow(row) || (row === 0 && col === 6)) return .16
     switch (row) {
-        case 0: return [.08, .23, .38, .46, .69, .86, .16][col]
-        case 1: case 2: return col / count + .035
+        case 0: return (count === 4 ? [.1, .34, .47, .8] : [.08, .23, .38, .46, .69, .86])[col]
         case 3: return (cat ? [0, .31, .402, .95] : [.375, .125, .625, .875])[col]
-        case 4: return [.12, .33, .50, .67, .97][col]
+        case 4: return (count === 4 ? [.12, .50, .67, .97] : [.12, .33, .50, .67, .97])[col]
         case 8: return col / count + (cat ? 0 : .08)
-        case 9: case 10: return .16
         default: return col / count
     }
 }
@@ -46,8 +47,16 @@ export async function renderCodexAtlas(
     pet: Pick<CloudPet, 'species' | 'config'>,
     signal: AbortSignal,
     progress: (completed: number, total: number) => void,
+    version: 2 | 3 = 2,
 ): Promise<Blob> {
     signal.throwIfAborted()
+    const counts = layouts[version]
+    const frames = counts.flatMap((count, row) => {
+        const cells = Array.from({ length: count }, (_, col) => ({ row, col, count }))
+        // Both formats reserve column 6 for neutral gaze. V3 leaves columns 4 and 5 empty.
+        if (row === 0) cells.push({ row, col: 6, count })
+        return cells
+    })
     const canvas = document.createElement('canvas')
     canvas.width = columns * width
     canvas.height = counts.length * height
@@ -58,6 +67,12 @@ export async function renderCodexAtlas(
     const states = ['idle', 'run', 'run', cat ? 'bat' : 'shake', 'happy', cat ? 'loaf' : 'guilty',
         cat ? 'listen' : 'beg', cat ? 'knead' : 'sniff', cat ? 'sit' : 'tilt', 'idle', 'idle']
     const angles = [0, 1.39, -1.39, cat ? .34 : .46, 0, -.19, .1, cat ? -.5 : .62, .05, 0, 0]
+    if (version === 3) {
+        for (const angle of travelAngles) {
+            states.push('run')
+            angles.push(angle)
+        }
+    }
     const model = (cat ? buildCat(pet.config as CatConfig) : buildDog(pet.config as DogConfig)) as T.Group
     const mixer = new T.AnimationMixer(model)
     let face: ExpressionOverlayHandle | undefined
@@ -100,10 +115,10 @@ export async function renderCodexAtlas(
             mixer.clipAction(clip).reset().play()
             mixer.setTime(phase * clip.duration)
             pivot.rotation.y = angles[row]
-            if (row >= 9 || (row === 0 && col === 6)) {
+            if (gazeRow(row) || (row === 0 && col === 6)) {
                 // Clockwise in screen space, starting at 12 o'clock. Keep the body planted.
                 head.rotation.set(-elevation, 0, 0)
-                if (row >= 9) {
+                if (gazeRow(row)) {
                     const angle = ((row - 9) * columns + col) * Math.PI / 8
                     head.rotateY(.65 * Math.sin(angle))
                     head.rotateX(-.45 * Math.cos(angle))
@@ -124,7 +139,7 @@ export async function renderCodexAtlas(
 
         // Fit all poses before drawing. Share the baseline with idle for jumps and gaze.
         const bounds = counts.map(() => new T.Box3())
-        const framing = (row: number) => bounds[row === 4 || row >= 9 ? 0 : row]
+        const framing = (row: number) => bounds[row === 4 || gazeRow(row) ? 0 : row]
         const matrix = new T.Matrix4()
         const box = new T.Box3()
         for (const frame of frames) {

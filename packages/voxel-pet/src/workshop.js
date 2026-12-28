@@ -4,6 +4,7 @@ import { STAGE_STYLES, lights, createGrid, shadowFloor, createContactGroup, crea
 import { repaint } from './voxel.js';
 import { createExpressionOverlay } from './expressions.js';
 import { createReactions } from './reactions.js';
+import { createPoseController } from './frozen-pose.js';
 import { createTapTracker, pickPetZone, TAP_DURATION } from './pet-touch.js';
 
 const PORTRAIT = 1; // editor-only camera layer; the GLB rig is unchanged
@@ -44,6 +45,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   let lastMotion, lastFace, lastReady;
   let model;
   let player;
+  let poses;
   let expressionOverlay = null;
   let randomTarget;
   let reveal;
@@ -77,7 +79,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   // The preview camera follows the user's selection. A temporary gesture
   // animates the player and face together without switching camera angles.
   const playing = () => currentAnim === 'auto' ? reactions.motion : currentAnim;
-  const canReact = () => !paused && currentAnim === 'auto' && !!player && !contextLost && !document.hidden &&
+  const canReact = () => !paused && !poses?.current && currentAnim === 'auto' && !!player && !contextLost && !document.hidden &&
     !reveal?.quad.visible && !neckView && !savedView;
 
   function hand(pose) {
@@ -136,11 +138,11 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
 
   function interrupt() {
     cancelPointers();
-    if (currentAnim === 'auto') reactions?.reset(player);
+    if (!poses?.current && currentAnim === 'auto') reactions?.reset(player);
   }
 
   function drawScene() {
-    if (expressionOverlay) expressionOverlay.withPose(() => renderer.render(scene, camera));
+    if (!poses?.current && expressionOverlay) expressionOverlay.withPose(() => renderer.render(scene, camera));
     else renderer.render(scene, camera);
   }
 
@@ -158,8 +160,9 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
       renderHeight = height;
     }
 
-    const motionActive = !paused && Boolean(player) && currentAnim !== 'none';
-    const exprActive = !paused && Boolean(expressionOverlay?.isAnimated());
+    const frozen = poses.current;
+    const motionActive = !paused && !frozen && Boolean(player) && currentAnim !== 'none';
+    const exprActive = !paused && !frozen && Boolean(expressionOverlay?.isAnimated());
     const dt = (motionActive || exprActive)
       ? (lastTick ? Math.min(motionActive ? .05 : 4, (now - lastTick) / 1000) : 1 / 60)
       : 0;
@@ -168,6 +171,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
         const automatic = currentAnim === 'auto';
         const sense = canReact() && !pointers.size && !reducedMotion?.matches;
         if (automatic) reactions.update(dt, player, currentExpr, sense);
+        player.recordPose?.();
         player.update(dt, {
           model, camera, ndcX:hoverNdcX, ndcY:hoverNdcY, inside:hoverInside,
           managed: interactive || automatic, touching: !!hoverZone,
@@ -193,13 +197,18 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     model.updateMatrixWorld(true);
     contact.update();
     updateHover(now);
-    const actual = playing();
-    // A comparison can keep the pet's original eyes for the opening gesture.
-    // Later interactions always use the selected expression or automatic match.
-    if (reactions.resting) greetingFace = undefined;
-    expressionOverlay?.setMode(greetingFace ?? currentExpr);
-    // Automatic reactions already pair each motion with an expression.
-    expressionOverlay?.update(dt, actual, currentAnim === 'auto' ? {} : player?.expressionContext?.(), camera);
+    const actual = frozen?.motion ?? playing();
+    if (frozen) {
+      // Reproject the same expression for orbit/zoom without advancing a blink.
+      expressionOverlay.drawFrozen(camera);
+    } else {
+      // A comparison can keep the pet's original eyes for the opening gesture.
+      // Later interactions always use the selected expression or automatic match.
+      if (reactions.resting) greetingFace = undefined;
+      expressionOverlay?.setMode(greetingFace ?? currentExpr);
+      // Automatic reactions already pair each motion with an expression.
+      expressionOverlay?.update(dt, actual, currentAnim === 'auto' ? {} : player?.expressionContext?.(), camera);
+    }
     const face = expressionOverlay?.getActiveExpression();
     const ready = canReact() && reactions.ready;
     if (actual !== lastMotion || face !== lastFace || ready !== lastReady) {
@@ -209,7 +218,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
       onPlayback?.(actual, face, ready);
     }
 
-    const faceActive = !paused && expressionOverlay?.isAnimated();
+    const faceActive = !paused && !frozen && expressionOverlay?.isAnimated();
     lastTick = motionActive || faceActive ? now : 0;
     drawScene();
     onCamera(yaw, tilt);
@@ -309,7 +318,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     takeControl();
     azimuth -= dx;
     elevation = THREE.MathUtils.clamp(elevation + dy, -0.12, 1.24);
-    player?.drag?.(dx, dy);
+    if (!poses?.current) player?.drag?.(dx, dy);
     redraw();
   }
 
@@ -336,6 +345,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   }
 
   function setAnimation(name, { rest = 'idle', greeting } = {}) {
+    if (poses?.current) return;
     cancelPointers();
     currentAnim = name;
     greetingFace = undefined;
@@ -351,6 +361,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   }
 
   function setExpression(id) {
+    if (poses?.current) return;
     if (currentAnim === 'none') lastTick = 0;
     if (currentAnim === 'auto' && id !== currentExpr) {
       cancelPointers();
@@ -400,6 +411,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
       expressionOverlay = null;
     }
     if (model) {
+      poses.dispose();
       player.dispose?.();
       scene.remove(model);
       dispose(model);
@@ -413,6 +425,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     scene.add(model);
     const kind = model.name === 'VoxelCat' ? 'cat' : 'dog';
     reactions ??= createReactions(kind);
+    poses = createPoseController(model, createPlayer);
     player = createPlayer(model,playing(),previous);
     if (!previous && currentAnim === 'auto' && currentExpr !== 'auto') reactions.reset(player, currentExpr);
     expressionOverlay = createExpressionOverlay(model, {
@@ -426,6 +439,14 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     // on the previous pet. Keep the body clock intact while it is moving.
     if (currentAnim === 'none') lastTick = 0;
     scene.add(expressionOverlay.group);
+    renderer.shadowMap.needsUpdate = true;
+    redraw();
+  }
+
+  function refreshPose() {
+    cancelPointers();
+    reveal?.clear();
+    lastTick = 0;
     renderer.shadowMap.needsUpdate = true;
     redraw();
   }
@@ -469,7 +490,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
     // The first hit owns the gesture. A stroke never rotates the camera,
     // and a drag from empty space never pets a limb that crosses its path.
     if (!pointers.size) {
-      const zone = pointAt(event) && pickPetZone(model, camera, hoverNdcX, hoverNdcY, true);
+      const zone = !poses?.current && pointAt(event) && pickPetZone(model, camera, hoverNdcX, hoverNdcY, true);
       press = { zone, mouse: event.pointerType !== 'touch', stroked: false, x: event.clientX, y: event.clientY };
       if (zone) {
         if (press.mouse) hand('press');
@@ -490,7 +511,7 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
   }
 
   function hover(event) {
-    if (event.pointerType === 'touch' || event.buttons || pointers.size || !pointAt(event)) return;
+    if (poses?.current || event.pointerType === 'touch' || event.buttons || pointers.size || !pointAt(event)) return;
     hoverInside = hoverDirty = true;
     // Still poses have no frame loop. No need to repaint WebGL to change the cursor.
     if (frameId === null) updateHover(performance.now());
@@ -619,6 +640,41 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
       elevation = tilt;
       zoomTo(nextZoom);
     },
+    freezePose() {
+      if (!model || contextLost) return null;
+      if (!poses.current) {
+        poses.freeze(player, expressionOverlay, playing());
+        refreshPose();
+      }
+      const [azimuth, elevation] = viewAngles();
+      return { ...poses.current, camera:{ azimuth, elevation, zoom } };
+    },
+    seekPose(time) {
+      if (!poses?.current) return;
+      poses.seek(time, expressionOverlay);
+      refreshPose();
+    },
+    readPose() { return poses?.current ? model : null; },
+    restorePose(snapshot) {
+      if (!model || !poses.restore(snapshot, player, expressionOverlay)) return false;
+      ({ azimuth, elevation } = snapshot.camera);
+      customView = true;
+      zoomTo(snapshot.camera.zoom);
+      refreshPose();
+      return true;
+    },
+    resumePose() {
+      if (!poses?.current) return;
+      const { motion, time, timeline } = poses.current;
+      const selected = poses.resume();
+      if (selected) {
+        player.dispose?.();
+        player = selected;
+        if (currentAnim === 'auto' && motion === reactions.motion) reactions.seek(time - timeline.time);
+        else currentAnim = motion;
+      }
+      refreshPose();
+    },
     setPaused(value) {
       if (paused === value) return;
       paused = value;
@@ -657,6 +713,8 @@ export function createWorkshop(canvas, { onZoom, onCamera, onError, onNeckView, 
         expressionOverlay = null;
       }
       if (model) {
+        poses.dispose();
+        poses = null;
         player?.dispose?.();
         scene.remove(model);
         dispose(model);

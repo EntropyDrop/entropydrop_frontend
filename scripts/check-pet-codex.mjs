@@ -1,6 +1,7 @@
 // Run from the frontend root. No external requests or real desktop installs.
 import assert from 'node:assert/strict'
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { unzipSync } from 'fflate'
 import { join } from 'node:path'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
@@ -64,7 +65,8 @@ try {
     const trigger = page.locator('.vp-stage .vp-install-codex')
     const dialog = page.locator('.vp-codex-dialog')
     const create = dialog.getByRole('button', { name: 'Prepare installation' })
-    const install = dialog.locator('a[href^="codex:"]')
+    const install = dialog.locator('a[href^="codex://pets/install?"]')
+    const chat = dialog.locator('a[href^="codex://new?"]')
     await trigger.waitFor()
     await page.evaluate(() => document.fonts.ready)
     assert.equal(await trigger.innerText(), 'Install in Codex')
@@ -82,6 +84,7 @@ try {
     await trigger.click()
     await create.waitFor()
     assert.equal(uploads.length, 0)
+    assert.equal(await chat.count(), 0)
     await snap('consent')
     await create.click()
     await dialog.locator('progress').waitFor()
@@ -90,6 +93,7 @@ try {
     assert.equal(uploads.length, 0)
     assert.ok(await trigger.evaluate(el => el.matches(':focus')))
     await trigger.click()
+    await dialog.getByRole('radio', { name: /V2/ }).check()
     const download = page.waitForEvent('download')
     await dialog.getByRole('button', { name: /Download V2/ }).click()
     const image = await readFile(await (await download).path())
@@ -116,6 +120,25 @@ try {
     assert.equal(url.searchParams.get('spriteVersionNumber'), '2')
     assert.equal(url.searchParams.get('imageUrl'), api + '/api/pets/' + pet.id + '/codex/' + key + '.webp')
     assert.match(url.searchParams.get('description'), /@Ember.*CC BY-NC 4.0/)
+    assert.equal(await chat.innerText(), 'Install via Codex Chat')
+    const draft = new URL(await chat.getAttribute('href'))
+    assert.deepEqual([...draft.searchParams.keys()], ['prompt'])
+    const [instructions, imageUrl, metadata] = draft.searchParams.get('prompt').split('\n\n')
+    assert.match(instructions, /EntropyDrop Pets V2/)
+    assert.match(instructions, /1536×2288/)
+    assert.equal(imageUrl, url.searchParams.get('imageUrl'))
+    assert.deepEqual(JSON.parse(Buffer.from(metadata, 'base64').toString('utf8')), {
+        id: 'pets-petdemo012345678', displayName: pet.name, description: url.searchParams.get('description'),
+        spriteVersionNumber: 2, spritesheetPath: 'spritesheet.webp',
+    })
+    // Observe a real click without letting the browser launch the OS handler.
+    await page.evaluate(() => window.addEventListener('click', event => {
+        window.chatClick = { allowed: !event.defaultPrevented, href: event.target.closest('a')?.href }
+        event.preventDefault()
+    }, { once: true }))
+    await chat.click()
+    assert.deepEqual(await page.evaluate(() => window.chatClick), { allowed: true, href: draft.href })
+    assert.equal(uploads.length, 2)
     const sprite = dialog.locator('.vp-codex-sprite')
     const box = await sprite.boundingBox()
     const direction = async (x, y, expected) => {
@@ -131,6 +154,7 @@ try {
     await install.click()
     await dialog.getByRole('alert').filter({ hasText: /expired/ }).waitFor()
     assert.equal(await install.count(), 0)
+    assert.equal(await chat.count(), 0)
     await page.keyboard.press('Escape')
     for (const [width, height] of [[320, 640], [360, 740], [844, 390]]) {
         await page.setViewportSize({ width, height })
@@ -141,11 +165,51 @@ try {
         if (width === 360) await snap('mobile-detail')
     }
     await page.setViewportSize({ width: 1024, height: 768 })
-    // Most visitors will create the link directly, with no existing local download.
+    // V3 is the default. Generate a complete desktop ZIP without an upload.
     await trigger.click()
+    assert.equal(await dialog.getByRole('radio', { name: /V3/ }).isChecked(), true)
+    const pkg = page.waitForEvent('download', { timeout: 60000 })
+    await dialog.getByRole('button', { name: /Download V3 ZIP/ }).click()
+    const archive = await readFile(await (await pkg).path())
+    if (output) await writeFile(join(output, 'sample-v3.zip'), archive)
+    const files = unzipSync(archive)
+    const prefix = 'pets-petdemo012345678/'
+    assert.deepEqual(Object.keys(files).sort(), [prefix + 'pet.json', prefix + 'spritesheet.webp'])
+    const manifest = JSON.parse(new TextDecoder().decode(files[prefix + 'pet.json']))
+    assert.equal(manifest.spriteVersionNumber, 3)
+    assert.equal(manifest.displayName, pet.name)
+    assert.equal(manifest.spritesheetPath, 'spritesheet.webp')
+    assert.match(manifest.description, /@Ember.*CC BY-NC 4.0/)
+    const webp = Buffer.from(files[prefix + 'spritesheet.webp'])
+    assert.equal(webp.toString('ascii', 8, 16), 'WEBPVP8L')
+    assert.equal(uploads.length, 2)
     await create.click()
-    await install.waitFor()
+    await chat.waitFor()
     assert.equal(uploads.length, 3)
+    assert.equal(uploads[2].body.readUInt32BE(20), 3536)
+    assert.equal(await install.count(), 0)
+    const v3Draft = new URL(await chat.getAttribute('href')).searchParams.get('prompt')
+    const [task, asset, encoded] = v3Draft.split('\n\n')
+    assert.match(task, /V3/)
+    assert.match(task, /1536×3536/)
+    assert.equal(asset, imageUrl)
+    assert.deepEqual(JSON.parse(Buffer.from(encoded, 'base64').toString()), manifest)
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true,
+        value: { writeText: async value => { window.testCopied = value } },
+    }))
+    const copy = dialog.getByRole('button', { name: 'Copy install request' })
+    await copy.click()
+    assert.equal(await page.evaluate(() => window.testCopied), v3Draft)
+    await snap('v3-install')
+    await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
+    await copy.click()
+    assert.equal(await dialog.getByRole('textbox').inputValue(), v3Draft)
+    assert.equal(uploads.length, 3)
+    await page.evaluate(() => { const time = Date.now(); Date.now = () => time + 610000 })
+    await chat.click()
+    await dialog.getByRole('alert').filter({ hasText: /expired/ }).waitFor()
+    assert.equal(await chat.count(), 0)
+    assert.equal(await install.count(), 0)
     await page.keyboard.press('Escape')
     pet.license.public_license = null
     await page.reload()
@@ -162,13 +226,27 @@ try {
     await snap('zh-detail')
     await trigger.click()
     await dialog.getByRole('button', { name: '准备安装' }).click()
+    await chat.waitFor()
+    assert.equal(await install.count(), 0)
+    const v3Private = new URL(await chat.getAttribute('href')).searchParams.get('prompt')
+    assert.match(v3Private, /^请在本机安装这只 EntropyDrop Pets V3 宠物/)
+    assert.match(v3Private, /1536×3536/)
+    await snap('zh-v3-install')
+    await dialog.getByRole('radio', { name: /V2/ }).check()
+    assert.equal(await chat.count(), 0)
+    assert.equal(await sprite.count(), 0)
+    await dialog.getByRole('button', { name: '准备安装' }).click()
     await install.waitFor()
     const ownerUrl = new URL(await install.getAttribute('href'))
     assert.equal(ownerUrl.searchParams.get('name'), pet.name)
     assert.equal(ownerUrl.searchParams.get('description'), 'EntropyDrop Pets')
+    assert.equal(await chat.innerText(), '通过 Codex 对话安装')
+    const ownerPrompt = new URL(await chat.getAttribute('href')).searchParams.get('prompt')
+    assert.match(ownerPrompt, /^请在本机安装这只 EntropyDrop Pets V2 宠物/)
+    assert.ok(ownerPrompt.includes(ownerUrl.searchParams.get('imageUrl')))
     await snap('zh-install')
     assert.deepEqual(errors, [])
-    console.log('Codex V2: cancel, local-only download, upload retry, link, expiry, layout and reuse permissions passed.')
+    console.log('Codex V2/V3: cancel, local ZIP, copy fallback, local download, upload retry, native and chat links, expiry, layout and permissions passed.')
 } finally {
     await browser?.close()
     await server.close()

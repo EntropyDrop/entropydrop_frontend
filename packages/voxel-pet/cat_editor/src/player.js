@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ANIMATION_OPTIONS, buildCatAnimations, createFloorProbe } from './animations.js';
 import { grab } from './gestures.js';
+import { packPose, unpackPose, validPose } from '../../src/frozen-pose.js';
 
 const snapshot = node => ({
   position: node.position.clone(), quaternion: node.quaternion.clone(), scale: node.scale.clone(),
@@ -224,6 +225,34 @@ export function createCatPlayer(model) {
   }
   return {
     play, update, dispose,
+    poseTimeline() {
+      const motion = active === 'batR' ? 'bat' : active;
+      if (!action) return { motion, time:0, duration:0 };
+      // An interrupted roll is still showing its own arc, not the queued
+      // action. On the first loop preserve the entrance blend as well.
+      const period = action.getClip().duration;
+      const lift = active === 'groom' ? duration : 0;
+      const first = !unroll && elapsed < period + lift;
+      return {
+        motion, time:first && lift ? Math.min(lift,elapsed) + action.time : action.time,
+        duration:period + (first ? lift : 0), shakeSide:active === 'batR' ? -1 : 1,
+        blend:first ? duration : 0, reaching, start:packPose(parts.map(p => p.start)),
+      };
+    },
+    validTimeline({ motion, shakeSide, blend, reaching, start }) {
+      return (motion === 'grab' || ANIMATION_OPTIONS.some(([name]) => name === motion && name !== 'none')) &&
+        (shakeSide === 1 || shakeSide === -1) && typeof reaching === 'boolean' &&
+        Number.isFinite(blend) && blend >= 0 && blend <= 2 && validPose(parts, start);
+    },
+    samplePose(timeline, time) {
+      duration = timeline.blend;
+      reaching = timeline.reaching;
+      unpackPose(parts.map(p => p.start), timeline.start);
+      elapsed = time;
+      const period = action.getClip().duration;
+      action.time = Math.max(0, time - (active === 'groom' ? duration : 0)) % period;
+      update(0);
+    },
     get reactionDuration() {
       const name = unroll?.name ?? active;
       if (!action || name === 'idle') return 0;

@@ -18,6 +18,8 @@ interface ProPageProps {
     current: LangData
 }
 
+type TierKey = 'free' | keyof typeof PASS_PRICING
+
 interface UpgradeQuote {
     eligible: boolean
     fallback_to_new_pass?: boolean
@@ -72,6 +74,9 @@ export function ProPage({ current }: ProPageProps) {
 
     const isActiveProPlus = Boolean(userProfile?.is_pro && userProfile?.pro_level === 'pro-plus')
     const isActiveProMax = Boolean(userProfile?.is_pro && userProfile?.pro_level === 'pro-max')
+
+    const [tierChoice, setTierChoice] = useState<TierKey | null>(null)
+    const selectedTier = tierChoice ?? (isActiveProMax ? 'pro_max' : 'pro_plus')
 
     const quoteKey = isActiveProPlus && authSession
         ? JSON.stringify([authSession, userProfile?.pro_expires_at, quoteRetry]) : null
@@ -163,17 +168,75 @@ export function ProPage({ current }: ProPageProps) {
               ? current.pro.duration3m
               : current.pro.duration1y
 
+    const tiers = [
+        {
+            key: 'free' as const,
+            perks: current.pro.perks.free,
+            icon: 'pixelarticons:user',
+            isCurrent: Boolean(userProfile && !userProfile.is_pro),
+            styles: {
+                border: 'border-white/10',
+                bg: 'bg-white/5',
+                activeBorder: 'border-white/40',
+                activeBg: 'bg-white/10',
+                ring: 'ring-white/20',
+                text: 'text-white',
+                icon: 'text-white/70',
+                button: 'bg-white/20 hover:bg-white/30 text-white',
+            },
+        },
+        {
+            key: 'pro_plus' as const,
+            perks: current.pro.perks.pro_plus,
+            icon: 'pixelarticons:crown',
+            isCurrent: isActiveProPlus,
+            styles: {
+                border: 'border-green-500/20',
+                bg: 'bg-green-500/5',
+                activeBorder: 'border-green-500',
+                activeBg: 'bg-green-500/10',
+                ring: 'ring-green-500/50',
+                text: 'text-green-500',
+                icon: 'text-green-500/70',
+                button: 'bg-green-500 hover:bg-green-600 text-black',
+            },
+        },
+        {
+            key: 'pro_max' as const,
+            perks: current.pro.perks.pro_max,
+            icon: 'pixelarticons:crown',
+            isCurrent: isActiveProMax,
+            styles: {
+                border: 'border-purple-500/20',
+                bg: 'bg-purple-500/5',
+                activeBorder: 'border-purple-500',
+                activeBg: 'bg-purple-500/10',
+                ring: 'ring-purple-500/50',
+                text: 'text-purple-500',
+                icon: 'text-purple-500/70',
+                button: 'bg-purple-500 hover:bg-purple-600 text-black',
+            },
+        },
+    ]
+    const activeTier = tiers.find(tier => tier.isCurrent)
     const fontClass = current.fontClass || 'font-pixel-hans'
 
     return (
-        <PageContainer className={fontClass}>
+        <PageContainer className={fontClass} gap="gap-3 lg:gap-6">
             <SEO title={current.nav.pro} description={current.pro.benefits} />
 
             {/* Header */}
-            <div className="flex flex-col gap-2 border-b border-white/10 pb-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3 lg:pb-6">
                 <h1 className={`text-2xl sm:text-3xl font-bold ${current.fontClass}`}>
                     {current.pro.title}
                 </h1>
+                {activeTier && (
+                    <span className="inline-flex items-center gap-1.5 text-xs text-white/75 lg:hidden">
+                        <Icon icon="pixelarticons:check-double" aria-hidden="true" />
+                        {current.pro.currentPlan}
+                        <strong className={activeTier.styles.text}>{activeTier.perks.title}</strong>
+                    </span>
+                )}
             </div>
 
             <CheckoutNotice current={current} checkout={checkout} error={start.error} product="pro" />
@@ -194,7 +257,7 @@ export function ProPage({ current }: ProPageProps) {
             )}
 
             {activeExpiryLabel && checkout.state.phase !== 'success' && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 my-4 border border-white/15 bg-white/5 text-xs text-white/80">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3.5 lg:my-4 border border-white/15 bg-white/5 text-xs text-white/80">
                     <div className="flex items-center gap-2">
                         <Icon icon="pixelarticons:crown" className="text-base text-green-400 shrink-0" />
                         <span className={current.fontClass}>{activeExpiryLabel}</span>
@@ -222,58 +285,42 @@ export function ProPage({ current }: ProPageProps) {
                 </div>
             )}
 
-            {/* Tiers Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-2 mb-0">
-                {[
-                    {
-                        key: 'free' as const,
-                        perks: current.pro.perks.free,
-                        icon: 'pixelarticons:user',
-                        isCurrent: Boolean(userProfile && !userProfile.is_pro),
-                        styles: {
-                            border: 'border-white/10',
-                            bg: 'bg-white/5',
-                            activeBorder: 'border-white/40',
-                            activeBg: 'bg-white/10',
-                            ring: 'ring-white/20',
-                            text: 'text-white',
-                            icon: 'text-white/70',
-                            button: 'bg-white/20 hover:bg-white/30 text-white',
-                        },
-                    },
-                    {
-                        key: 'pro_plus' as const,
-                        perks: current.pro.perks.pro_plus,
-                        icon: 'pixelarticons:crown',
-                        isCurrent: isActiveProPlus,
-                        styles: {
-                            border: 'border-green-500/20',
-                            bg: 'bg-green-500/5',
-                            activeBorder: 'border-green-500',
-                            activeBg: 'bg-green-500/10',
-                            ring: 'ring-green-500/50',
-                            text: 'text-green-500',
-                            icon: 'text-green-500/70',
-                            button: 'bg-green-500 hover:bg-green-600 text-black',
-                        },
-                    },
-                    {
-                        key: 'pro_max' as const,
-                        perks: current.pro.perks.pro_max,
-                        icon: 'pixelarticons:crown',
-                        isCurrent: isActiveProMax,
-                        styles: {
-                            border: 'border-purple-500/20',
-                            bg: 'bg-purple-500/5',
-                            activeBorder: 'border-purple-500',
-                            activeBg: 'bg-purple-500/10',
-                            ring: 'ring-purple-500/50',
-                            text: 'text-purple-500',
-                            icon: 'text-purple-500/70',
-                            button: 'bg-purple-500 hover:bg-purple-600 text-black',
-                        },
-                    },
-                ].map((tier) => {
+            {/* Compare the same 31-day term even when the selected card shows an upgrade quote. */}
+            <fieldset className="min-w-0 shrink-0 lg:hidden">
+                <legend className="mb-2 text-sm text-white/85">{current.pro.plans}</legend>
+                <div className="grid grid-cols-3 gap-x-1.5 gap-y-2">
+                    {tiers.map(({ key, perks, styles }) => (
+                        <label key={key}
+                            className={`row-span-4 grid min-w-0 grid-rows-subgrid cursor-pointer border px-1 py-2.5 text-center text-xs [overflow-wrap:anywhere] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-white ${key === selectedTier
+                                ? `${styles.activeBorder} ${styles.activeBg}` : 'border-white/15 bg-white/[0.03]'}`}>
+                            <span className="flex flex-wrap items-center justify-center gap-1 font-bold">
+                                <input type="radio" name="pro-plan" value={key}
+                                    aria-labelledby={`plan-title-${key}`} aria-describedby={`plan-price-${key} plan-credits-${key} plan-private-${key}`}
+                                    aria-controls={`plan-details-${key}`}
+                                    checked={key === selectedTier} onChange={() => setTierChoice(key)}
+                                    className="size-3.5 shrink-0 cursor-pointer accent-[#a6df7a]" />
+                                <span id={`plan-title-${key}`}>{perks.title}</span>
+                            </span>
+                            <span id={`plan-price-${key}`}>
+                                <strong className={`block text-xl leading-tight tabular-nums ${styles.text}`}>
+                                    ${key === 'free' ? 0 : PASS_PRICING[key][31]}
+                                </strong>
+                                <span className="text-white/65">
+                                    USD / <span className="inline-block max-w-full">{current.checkout.termDays.replace('{days}', '31')}</span>
+                                </span>
+                            </span>
+                            <span id={`plan-credits-${key}`} className="border-t border-white/10 pt-2">
+                                <strong className="block tabular-nums">{perks.totalCreditsValue}</strong>
+                                <span className="text-white/70">{perks.totalCreditsLabel}</span>
+                            </span>
+                            <span id={`plan-private-${key}`} className="text-balance text-white/80">{perks.private}</span>
+                        </label>
+                    ))}
+                </div>
+            </fieldset>
+
+            <div className="grid shrink-0 grid-cols-1 gap-6 lg:mt-2 lg:grid-cols-3">
+                {tiers.map((tier) => {
                     const isProratedUpgrade = tier.key === 'pro_max' && isActiveProPlus && Boolean(upgradeQuote?.eligible)
                     const isFreeFallbackUpgrade =
                         tier.key === 'pro_max' && isActiveProPlus && Boolean(upgradeQuote?.fallback_to_new_pass)
@@ -311,7 +358,8 @@ export function ProPage({ current }: ProPageProps) {
                     return (
                         <div
                             key={tier.key}
-                            className={`relative min-w-0 flex flex-col p-4 sm:p-6 border [overflow-wrap:anywhere] transition-all duration-300 ${
+                            id={`plan-details-${tier.key}`}
+                            className={`relative min-w-0 ${tier.key === selectedTier ? 'flex' : 'hidden lg:flex'} flex-col p-3 sm:p-6 border [overflow-wrap:anywhere] transition-colors ${
                                 tier.isCurrent
                                     ? `${tier.styles.activeBorder} ${tier.styles.activeBg} ring-1 ${tier.styles.ring}`
                                     : `${tier.styles.border} ${tier.styles.bg} hover:border-white/30`
@@ -319,7 +367,7 @@ export function ProPage({ current }: ProPageProps) {
                         >
                             {tier.isCurrent && (
                                 <div
-                                    className={`absolute -top-3 right-4 px-2 py-1 flex items-center gap-1 text-black font-bold text-[10px] ${
+                                    className={`absolute -top-3 right-4 px-2 py-1 hidden lg:flex items-center gap-1 text-black font-bold text-[10px] ${
                                         tier.key === 'free'
                                             ? 'bg-white'
                                             : tier.key === 'pro_plus'
@@ -332,9 +380,9 @@ export function ProPage({ current }: ProPageProps) {
                                 </div>
                             )}
 
-                            <div className="flex items-center gap-3 mb-6">
+                            <div className="flex items-center gap-3 mb-1 lg:mb-6">
                                 <div
-                                    className={`p-2 border ${
+                                    className={`hidden lg:block p-2 border ${
                                         tier.key === 'free'
                                             ? 'bg-white/10 border-white/20'
                                             : tier.key === 'pro_plus'
@@ -348,11 +396,11 @@ export function ProPage({ current }: ProPageProps) {
                             </div>
 
                             <div
-                                className={`flex flex-wrap items-baseline gap-1.5 ${
-                                    paidTierKey && !isProratedUpgrade ? 'mb-4' : 'mb-6'
+                                className={`flex flex-wrap items-baseline gap-1.5 mb-3 ${
+                                    paidTierKey && !isProratedUpgrade ? 'lg:mb-4' : 'lg:mb-6'
                                 }`}
                             >
-                                <span className={`text-3xl font-bold ${current.fontClass} ${tier.styles.text}`}>
+                                <span className={`text-xl lg:text-3xl font-bold ${current.fontClass} ${tier.styles.text}`}>
                                     {displayPrice}
                                 </span>
                                 <span className={`text-white/50 text-xs ${fontClass}`}>
@@ -369,7 +417,7 @@ export function ProPage({ current }: ProPageProps) {
                             </div>
 
                             {paidTierKey && !isProratedUpgrade && (
-                                <div role="group" aria-label={tier.perks.title} className="grid grid-cols-3 gap-1.5 mb-5">
+                                <div role="group" aria-label={tier.perks.title} className="grid grid-cols-3 gap-1.5 mb-3 lg:mb-5">
                                     {durationOptions.map((opt) => {
                                         const active = tierDuration === opt.days
                                         return (
@@ -384,7 +432,7 @@ export function ProPage({ current }: ProPageProps) {
                                                         [paidTierKey]: opt.days,
                                                     }))
                                                 }
-                                                className={`min-w-0 min-h-[42px] [overflow-wrap:anywhere] px-1.5 py-1.5 border text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                                                className={`min-w-0 min-h-12 [overflow-wrap:anywhere] px-1.5 py-1.5 border text-center transition-colors cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                                                     active
                                                         ? paidTierKey === 'pro_plus'
                                                             ? 'border-green-500 bg-green-500/15 text-green-300'
@@ -404,7 +452,7 @@ export function ProPage({ current }: ProPageProps) {
 
                             {/* Automatic plan grants and conditional login rewards are separate. */}
                             <div
-                                className={`p-3.5 mb-6 border flex flex-col gap-2 ${
+                                className={`p-2.5 mb-3 lg:p-3.5 lg:mb-6 border flex flex-col gap-2 ${
                                     tier.key === 'free'
                                         ? 'bg-white/[0.03] border-white/10'
                                         : tier.key === 'pro_plus'
@@ -412,7 +460,7 @@ export function ProPage({ current }: ProPageProps) {
                                           : 'bg-purple-500/[0.08] border-purple-500/30 shadow-[0_0_15px_rgba(168,85,247,0.06)]'
                                 }`}
                             >
-                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="hidden lg:flex flex-wrap items-center justify-between gap-2">
                                     <div className={`flex items-center gap-1.5 text-white/70 text-[11px] ${current.fontClass}`}>
                                         <Icon icon="pixelarticons:zap" className={`text-sm shrink-0 ${tier.styles.text}`} />
                                         <span>{tier.perks.totalCreditsLabel}</span>
@@ -430,7 +478,7 @@ export function ProPage({ current }: ProPageProps) {
                                     </span>
                                 </div>
                                 <div
-                                    className={`text-[11px] leading-relaxed text-white/80 pt-2 border-t border-dashed ${current.fontClass} ${
+                                    className={`text-xs lg:text-[11px] leading-relaxed text-white/80 lg:pt-2 lg:border-t border-dashed ${current.fontClass} ${
                                         tier.key === 'free'
                                             ? 'border-white/10'
                                             : tier.key === 'pro_plus'
@@ -444,7 +492,7 @@ export function ProPage({ current }: ProPageProps) {
                                 </div>
                             </div>
 
-                            <div className="flex-1 flex flex-col gap-4 mb-6">
+                            <div className="flex-1 flex flex-col gap-2 mb-3 lg:gap-4 lg:mb-6">
                                 {tier.perks.figureRedeem && (
                                     <div className="flex items-start gap-3">
                                         <Icon icon="pixelarticons:gift" className={`text-lg mt-0.5 ${tier.styles.icon}`} />
@@ -453,7 +501,7 @@ export function ProPage({ current }: ProPageProps) {
                                         </span>
                                     </div>
                                 )}
-                                <div className="flex items-start gap-3">
+                                <div className="hidden lg:flex items-start gap-3">
                                     <Icon icon="pixelarticons:lock" className={`text-lg mt-0.5 ${tier.styles.icon}`} />
                                     <span className={`text-xs text-white/70 leading-relaxed ${current.fontClass}`}>
                                         {tier.perks.private}
@@ -487,6 +535,9 @@ export function ProPage({ current }: ProPageProps) {
 
                             {tier.key !== 'free' && (
                                 <div className="flex flex-col gap-2 mt-auto">
+                                    {!isProratedUpgrade && !isLowerTier && !needsQuote && (
+                                        <p className="m-0 text-xs leading-relaxed text-white/75">{current.pro.billingFootnote}</p>
+                                    )}
                                     {isProratedUpgrade && (
                                         <p className={`m-0 text-[11px] leading-relaxed text-purple-200/85 bg-purple-500/10 border border-purple-500/30 p-2 ${current.fontClass}`}>
                                             {current.pro.upgradeSummaryNote
@@ -520,7 +571,7 @@ export function ProPage({ current }: ProPageProps) {
                                             )
                                         }
                                         disabled={isProcessing || awaitingProfile || isLowerTier || needsQuote || isPaymentUnderMaintenance}
-                                        className={`w-full py-3 px-3 font-bold transition-all flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer disabled:cursor-not-allowed ${
+                                        className={`w-full min-h-12 py-3 px-3 font-bold transition-colors flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer disabled:cursor-not-allowed ${
                                             isPaymentUnderMaintenance || needsQuote || awaitingProfile
                                                 ? 'bg-white/10 text-white/30 border border-white/10'
                                                 : isLowerTier
@@ -582,8 +633,8 @@ export function ProPage({ current }: ProPageProps) {
                     </span>
                 </div>
                 <Link
-                    to="/credits"
-                    className={`no-underline flex items-center gap-1.5 border border-[#a6df7a]/40 bg-[#a6df7a]/12 hover:bg-[#a6df7a]/20 px-4 py-2 text-xs font-bold text-[#a6df7a] hover:text-[#a6df7a] hover:shadow-[0_0_12px_rgba(166,223,122,0.12)] cursor-pointer transition-all self-start sm:self-center shrink-0 ${current.fontClass}`}
+                    to="/credits?tab=topup"
+                    className={`no-underline flex min-h-12 items-center justify-center gap-1.5 border border-[#a6df7a]/40 bg-[#a6df7a]/12 hover:bg-[#a6df7a]/20 px-4 py-2 text-xs font-bold text-[#a6df7a] hover:text-[#a6df7a] hover:shadow-[0_0_12px_rgba(166,223,122,0.12)] cursor-pointer transition-colors sm:self-center shrink-0 ${current.fontClass}`}
                 >
                     <span>{current.pro.buyCreditsBtn}</span>
                     <Icon icon="pixelarticons:arrow-right" className="text-xs" />

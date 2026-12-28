@@ -1,5 +1,5 @@
 import { readLocal, savePreference } from '../utils/browserStorage'
-import { Link } from 'react-router-dom'
+import { Link, type LinkProps } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import {
     type LangData,
@@ -15,6 +15,7 @@ import { useLanguage } from '../context/LanguageContext'
 
 export interface FooterProps {
     current: LangData
+    topUpLink?: Pick<LinkProps, 'to' | 'replace' | 'onClick'>
     lang?: LangKey
     setLang?: (l: LangKey) => void
     isAuto?: boolean
@@ -23,6 +24,7 @@ export interface FooterProps {
 
 export function Footer({
     current,
+    topUpLink = { to: '/credits?tab=topup' },
     lang: propLang,
     setLang: propSetLang,
     isAuto: propIsAuto,
@@ -84,7 +86,7 @@ export function Footer({
                 {/* Navigation, Legal Links & Language Settings */}
                 <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
                     <Link
-                        to="/credits"
+                        {...topUpLink}
                         className="text-white/50 hover:text-white transition-colors no-underline"
                     >
                         {current.credits.topUpTitle}

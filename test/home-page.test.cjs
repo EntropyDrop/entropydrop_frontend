@@ -111,7 +111,7 @@ test('HomePage.tsx renders Footer with contact info, terms of service, and priva
     }
 
     // About us, AI Generation Packs, terms of service and privacy policy links
-    assert.match(footerSource, /to="\/credits"/);
+    assert.match(footerSource, /topUpLink = \{ to: '\/credits\?tab=topup' \}/);
     assert.match(footerSource, /current\.credits\.topUpTitle/);
     assert.match(footerSource, /to="\/public"/);
     assert.match(footerSource, /data\.links\.aboutUs/);
@@ -122,7 +122,7 @@ test('HomePage.tsx renders Footer with contact info, terms of service, and priva
     // Desktop unauthenticated visitors can also reach /credits from top-right UserMenu and HomePage Skin Studio section
     const userMenuSource = readFileSync(join(__dirname, '../src/components/UserMenu.tsx'), 'utf8');
     assert.match(userMenuSource, /to="\/credits"[\s\S]*?hidden lg:inline-flex[\s\S]*?current\.user\.credits/);
-    assert.match(homeSource, /to="\/credits"[\s\S]*?current\.credits\.topUpTitle/);
+    assert.match(homeSource, /to="\/credits\?tab=topup"[\s\S]*?current\.credits\.topUpTitle/);
 });
 
 test('Footer.tsx renders language selector and UserMenu no longer contains it', () => {
@@ -157,7 +157,7 @@ test('GeneratePage, SpacePage, PublicPage, ProPage, CreditsPage, FigurePrintPage
     ]) {
         const source = readFileSync(join(__dirname, '..', file), 'utf8');
         assert.match(source, /import\s+.*Footer.*from\s+['"]\.\.\/components\/Footer['"]/);
-        assert.match(source, /<Footer\s+current=\{current\}\s*\/>/);
+        assert.match(source, /<Footer\s+current=\{current\}[^>]*\/>/);
     }
 });
 
@@ -189,4 +189,30 @@ test('Home page and figure/public copy avoid MineFigure, third-party IP names, a
     assert.doesNotMatch(svgVectorizer, /Generator:\s*Minefigure/i);
     const sitemapScript = readFileSync(join(__dirname, '../scripts/generate-sitemap.js'), 'utf8');
     assert.doesNotMatch(sitemapScript, /\/public\/(roadmap|financials|fixed-assets)/);
+});
+
+test('mobile home shows all four product destinations independently of the current slide', () => {
+    const { buildSync } = require('esbuild');
+    const React = require('react');
+    const { renderToStaticMarkup } = require('react-dom/server');
+    const { MemoryRouter } = require('react-router-dom');
+    const { JSDOM } = require('jsdom');
+    const { outputFiles } = buildSync({
+        stdin: {
+            contents: `export { HomePage } from './src/pages/HomePage';
+                export { default as current } from './src/constants/locales/zh-hans';`,
+            resolveDir: join(__dirname, '..'),
+        },
+        platform: 'node', bundle: true, write: false, format: 'cjs', jsx: 'automatic',
+        packages: 'external', loader: { '.css': 'empty' }, define: { 'import.meta.env': '{}' },
+    });
+    const module = { exports: {} };
+    require('node:vm').runInNewContext(outputFiles[0].text, { require, module, URL, URLSearchParams });
+    const { HomePage, current } = module.exports;
+    const html = renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(HomePage, { current })));
+    const doc = JSDOM.fragment(html);
+    const links = [...doc.querySelectorAll('#section-overview > nav a')];
+    assert.deepEqual(links.map(link => link.getAttribute('href')), ['/skin/', '/pet/discover', '/space/intro', '/figure/3dprint']);
+    assert.deepEqual(links.map(link => link.textContent), ['skin', 'pet', 'space', 'figure'].map(key => current.nav[key]));
+    assert.ok(doc.querySelector('a[href="/space/intro#space-features"]'));
 });

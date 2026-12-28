@@ -10,7 +10,17 @@ import { SpaceShowcaseCarousel } from '../components/SpaceShowcaseCarousel'
 import { FigureShowcaseCarousel } from '../components/FigureShowcaseCarousel'
 import { Footer } from '../components/Footer'
 import type { LangData } from '../constants/lang'
+import { TOP_NAV_ITEMS } from '../constants/nav'
 import { PET_PHOTO_ENABLED } from '../constants/petPhoto'
+
+const productLinks = TOP_NAV_ITEMS.filter(item =>
+    item.key === 'skin' || item.key === 'pet' || item.key === 'space' || item.key === 'figure')
+const productIcons = {
+    skin: 'text-[#a6df7a]',
+    pet: 'text-orange-300',
+    space: 'text-sky-300',
+    figure: 'text-amber-300',
+}
 
 interface HomePageProps {
     current: LangData
@@ -158,12 +168,22 @@ export function HomePage({ current }: HomePageProps) {
                     {/* Apple-style Monumental Headline */}
                     <ScrollReveal delay={0} y={16}>
                         <h1 className={`m-0 text-balance text-3xl sm:text-5xl lg:text-6xl font-bold text-white leading-tight max-w-4xl bg-gradient-to-b from-white via-white/95 to-white/50 bg-clip-text text-transparent ${fontClass}`}>
-                            {data.hero.headlineMain}<br className="hidden sm:inline" />{data.hero.headlineSub}
+                            {data.hero.headlineMain}{' '}<br className={current.lang.startsWith('zh') ? '' : 'hidden sm:inline'} />{data.hero.headlineSub}
                         </h1>
                     </ScrollReveal>
 
+                    <nav aria-label={data.hero.exploreCta} className="grid w-full max-w-md grid-cols-4 divide-x divide-white/15 border border-white/20 bg-black/70 backdrop-blur-md lg:hidden">
+                        {productLinks.map(({ key, path, icon }) => (
+                            <Link key={key} to={path}
+                                className="flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-xs text-white no-underline hover:bg-white/10 active:bg-white/15 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#a6df7a] [overflow-wrap:anywhere]">
+                                <Icon icon={icon} aria-hidden="true" className={`text-2xl ${productIcons[key]}`} />
+                                {current.nav[key]}
+                            </Link>
+                        ))}
+                    </nav>
+
                     {/* Hero Product Carousel */}
-                    <ScrollReveal delay={120} y={12} className="w-full mt-2 sm:mt-3">
+                    <ScrollReveal delay={120} y={12} className="w-full lg:mt-3">
                         <HomeHeroCarousel data={data.carousels.hero} fontClass={fontClass} petPhotoAction={petPhotoAction} />
                     </ScrollReveal>
                 </section>
@@ -322,7 +342,7 @@ export function HomePage({ current }: HomePageProps) {
                         <Link to="/skin/" className={`text-xs font-bold text-white/70 hover:text-white no-underline ${fontClass}`}>
                             {data.services.skin.ctaSecondary} ›
                         </Link>
-                        <Link to="/credits" className={`text-xs font-bold text-[#a6df7a] hover:underline no-underline ${fontClass}`}>
+                        <Link to="/credits?tab=topup" className={`text-xs font-bold text-[#a6df7a] hover:underline no-underline ${fontClass}`}>
                             {current.credits.topUpTitle} ›
                         </Link>
                         <Link to="/pro" className={`text-xs font-bold text-amber-300/90 hover:text-amber-200 hover:underline no-underline ${fontClass}`}>
@@ -428,7 +448,7 @@ export function HomePage({ current }: HomePageProps) {
                         <Link to="/space/intro" className={`text-xs font-bold text-sky-400 hover:underline no-underline ${fontClass}`}>
                             {data.services.space.ctaPrimary} ›
                         </Link>
-                        <Link to="/space/intro" className={`text-xs font-bold text-white/70 hover:text-white no-underline ${fontClass}`}>
+                        <Link to="/space/intro#space-features" className={`text-xs font-bold text-white/70 hover:text-white no-underline ${fontClass}`}>
                             {data.services.space.ctaSecondary} ›
                         </Link>
                     </div>

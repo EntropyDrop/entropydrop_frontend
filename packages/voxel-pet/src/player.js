@@ -50,6 +50,16 @@ function jumpBounds(model) {
   return { boxes, weight:0 };
 }
 
+// Imported checkpoints end up in physics springs. Only accept the finite,
+// scalar state exported by this rig, including all of its nested limb arrays.
+function sameStateShape(value, template) {
+  if (typeof template === 'number') return Number.isFinite(value);
+  if (typeof template !== 'object') return typeof value === typeof template;
+  return value && typeof value === 'object' && Array.isArray(value) === Array.isArray(template)
+    && Object.keys(value).length === Object.keys(template).length
+    && Object.keys(template).every(key => Object.hasOwn(value, key) && sameStateShape(value[key], template[key]));
+}
+
 export function createPlayer(model, initial, previous) {
   const rig = createDogPhysicsRig(model);
   const neutral = { nuzzle:false, rub:0, sniff:false, activeAction:null };
@@ -60,7 +70,56 @@ export function createPlayer(model, initial, previous) {
   rig.setState(initial);
   if (previous) rig.importState({ ...previous, targetState:initial });
 
+  // The live dog uses spring physics and stochastic blinks, not the exported
+  // GLB clips. Keep a bounded set of checkpoints for the current gesture.
+  let timeline;
+  const future = [];
+  function recordPose() {
+    if (future.length) future.length = 0;
+    const motion = rig.getState();
+    if (motion !== timeline?.motion || rig.time - timeline.frames[0].time >= timeline.duration) {
+      const duration = motion === 'idle' ? 3.6 : reactionSeconds(motion, model.userData.rigMeta);
+      timeline = { motion, duration, frames:[rig.exportState()] };
+    } else if (rig.time - timeline.frames.at(-1).time >= .4) {
+      timeline.frames.push(rig.exportState());
+    }
+  }
+
   return {
+    recordPose,
+    poseTimeline() {
+      recordPose();
+      const frames = [...timeline.frames, rig.exportState()];
+      return { ...timeline, frames, time:rig.time - frames[0].time };
+    },
+    validTimeline({ motion, duration, frames }) {
+      const template = rig.exportState();
+      return Array.isArray(frames) && frames.length > 0 && frames.length <= 32 &&
+        frames.every(state => sameStateShape(state, template) && state.targetState === motion &&
+          state.time >= frames[0].time && state.time - frames[0].time <= duration);
+    },
+    samplePose(saved, time) {
+      const end = saved.frames[0].time + time;
+      const frames = saved.frames.filter(frame => frame.time <= end);
+      let frame = frames.at(-1);
+      if (frames.length === saved.frames.length) {
+        // Past the capture point, simulate each .4s interval just once. The
+        // physics step clamps deltas above .06, so advance in eight steps.
+        const count = Math.floor((end - frame.time) / .4);
+        while (future.length < count) {
+          rig.importState(future.at(-1) ?? frame);
+          for (let i = 0; i < 8; i++) rig.update(.05);
+          future.push(rig.exportState());
+        }
+        if (count) frame = future[count - 1];
+        // The last checkpoint is the moment of capture, not a regular interval.
+        if (frames.length > 1) frames.pop();
+        frames.push(...future.slice(0, count));
+      }
+      rig.importState(frame);
+      for (let dt = end - frame.time; dt > 0; dt -= .05) rig.update(Math.min(dt, .05));
+      timeline = { motion:saved.motion, duration:saved.duration, frames };
+    },
     get reactionDuration() { return reactionSeconds(requested,model.userData.rigMeta); },
     get framing() {
       if (!rig.hugWeight) return null;

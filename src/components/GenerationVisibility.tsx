@@ -16,13 +16,14 @@ export function PublicationConsent({ checked, onChange, label, describedBy }: {
     </label>
 }
 
-export function GenerationVisibility({ current, isPrivate, isPro, disabled, onChange, helpId }: {
+export function GenerationVisibility({ current, isPrivate, isPro, disabled, onChange, helpId, helpText }: {
     current: LangData
     isPrivate: boolean
     isPro: boolean
     disabled?: boolean
     onChange: (value: boolean) => void
-    helpId?: string
+    helpId: string
+    helpText: string
 }) {
     const t = current.generate
     const navigate = useNavigate()
@@ -45,11 +46,14 @@ export function GenerationVisibility({ current, isPrivate, isPro, disabled, onCh
         className={`generation-visibility flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-white/70 lg:text-xs ${current.fontClass}`}>
         <span className="inline-flex items-center">
             {t.visibility}
-            {helpId ? <button type="button" popoverTarget={helpId} aria-describedby={helpId}
+            <button type="button" popoverTarget={helpId} aria-describedby={helpId}
                 aria-label={`${t.visibility} · ${t.licenseViewDetails}`}
                 className="grid size-7 cursor-pointer place-items-center hover:text-[#a6df7a] focus-visible:outline-2 focus-visible:outline-[#a6df7a]">
-                <span aria-hidden="true" className="grid size-4 place-items-center rounded-full border font-sans text-xs font-bold leading-none">?</span>
-            </button> : ':'}
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor" shapeRendering="crispEdges">
+                    <path d="M2 0h14v2H2zM0 2h2v14H0zM16 2h2v14h-2zM2 16h14v2H2z" />
+                    <path d="M5 4h8v5h-3v2H8V7h3V6H7v1H5zM8 12h2v2H8z" />
+                </svg>
+            </button>
         </span>
         {option(false)}
         <div className="flex flex-wrap items-center gap-2">
@@ -59,5 +63,6 @@ export function GenerationVisibility({ current, isPrivate, isPro, disabled, onCh
                 {t.privateTip}
             </button>}
         </div>
+        <div id={helpId} popover="auto" className="generation-visibility-help">{helpText}</div>
     </div>
 }

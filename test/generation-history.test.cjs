@@ -127,7 +127,7 @@ test('shows contextual Discover and Collection links across unauthenticated, emp
         const links = linkHrefs(loggedOut.node);
         assert.deepEqual(links, [
             { href: '/skin/', text: 'Discover Public Skins' },
-            { href: '/credits', text: 'AI Generation Packs' },
+            { href: '/credits?tab=topup', text: 'AI Generation Packs' },
             { href: '/pro', text: 'Pro Membership' },
         ]);
         assert.ok(loggedOut.node.textContent.includes('One-time AI Generation Packs · $5, $10, $20, or $50 USD'));

@@ -4,8 +4,8 @@ import { Icon } from '@iconify/react'
 import { DiscoveryBackground } from '../components/DiscoveryBackground'
 import { LoadingPlaceholder } from '../components/LoadingPlaceholder'
 import { SEO } from '../components/SEO'
-import { useAuthSession } from '../hooks/useAuthSession'
-import { useDiscoverySelection } from './discovery/useDiscoverySelection'
+import type { GenerationLogItemBrief } from '../types/log'
+import { useDiscoverySelection, type ResultPosition } from './discovery/useDiscoverySelection'
 import { useDiscoverySearch } from './discovery/useDiscoverySearch'
 import { DiscoveryListView } from './discovery/DiscoveryListView'
 import type { LangData } from '../constants/lang'
@@ -15,9 +15,10 @@ const MCModal = lazy(() => import('../components/MCModal').then(module => ({ def
 
 export function DiscoveryPage({ current }: { current: LangData }) {
     const navigate = useNavigate()
-    const { view, selected, select, setView } = useDiscoverySelection()
-    const search = useDiscoverySearch(view, current)
-    const authSession = useAuthSession()
+    const { view, selected, select, setView, origin } = useDiscoverySelection()
+    const search = useDiscoverySearch(view, current, origin?.search)
+    const openSkin = (item: GenerationLogItemBrief, position: ResultPosition) =>
+        select(item, { search: search.snapshot, position })
     const closeModal = () => {
         const id = selected?.id
         select(null)
@@ -34,10 +35,12 @@ export function DiscoveryPage({ current }: { current: LangData }) {
                     <Icon icon="pixelarticons:list" className="text-base" /><span>{current.discovery.modeList}</span>
                 </button>
             </div>
-            {authSession && <div className="absolute bottom-10 left-1/2 transform -translate-x-1/2 z-30 pointer-events-auto shadow-2xl">
-                <Suspense fallback={null}><DiscoverySearch current={current} search={search} onSelect={select} selectedItem={selected} /></Suspense>
-            </div>}
-        </> : <DiscoveryListView current={current} search={search} selectedItem={selected} onSelect={select} onView3D={() => setView('3d')} />}
+            <div className="absolute bottom-10 left-1/2 transform -translate-x-1/2 z-30 pointer-events-auto shadow-2xl">
+                <Suspense fallback={null}><DiscoverySearch current={current} search={search} onSelect={openSkin}
+                    selectedItem={selected} initialPosition={origin?.position} /></Suspense>
+            </div>
+        </> : <DiscoveryListView current={current} search={search} selectedItem={selected} onSelect={openSkin}
+            initialPosition={origin?.position} onView3D={() => setView('3d')} />}
         {selected && <Suspense fallback={<LoadingPlaceholder current={current} />}>
             <MCModal item={selected} textureUrl={selected.result} current={current} closeModal={closeModal}
                 onEdit={(textureUrl, passedLogId, isPublic, name) => navigate('/skin/edit', { state: { textureUrl, passedLogId, isPublic, name } })}

@@ -7,6 +7,15 @@ import type { ModelSeries } from '../../types/discovery'
 import type { LangData } from '../../constants/lang'
 
 export type DiscoverySearchItem = GenerationLogItemBrief & Partial<Omit<GenerationLogItem, keyof GenerationLogItemBrief>>
+export type DiscoverySearchState = {
+    query: string
+    submittedQuery: string
+    page: number
+    sortBy: 'created_at' | 'likes'
+    modelSeries: ModelSeries
+    isOpen: boolean
+}
+
 function normalizeItem(item: unknown): DiscoverySearchItem | null {
     if (!item || typeof item !== 'object') return null
     const raw = item as Record<string, unknown>
@@ -15,27 +24,28 @@ function normalizeItem(item: unknown): DiscoverySearchItem | null {
 }
 
 /** Both views share search criteria, results and pagination. Only the latest request can commit. */
-export function useDiscoverySearch(view: 'list' | '3d', current: LangData) {
-    const [query, setQuery] = useState('')
-    const [criteria, setCriteria] = useState({ query: '', page: 1, revision: 0 })
-    const [sortBy, setSortByState] = useState<'created_at' | 'likes'>('created_at')
-    const [modelSeries, setModelSeriesState] = useState<ModelSeries>('')
+export function useDiscoverySearch(view: 'list' | '3d', current: LangData, initial?: DiscoverySearchState) {
+    const authSession = useAuthSession()
+    const [query, setQuery] = useState(initial?.query ?? '')
+    const [criteria, setCriteria] = useState({ query: initial?.submittedQuery ?? '', page: initial?.page ?? 1, revision: 0 })
+    const [sortBy, setSortByState] = useState<DiscoverySearchState['sortBy']>(initial?.sortBy ?? 'created_at')
+    const [modelSeries, setModelSeriesState] = useState<ModelSeries>(initial?.modelSeries ?? '')
     const [items, setItems] = useState<DiscoverySearchItem[]>([])
     const [total, setTotal] = useState(0)
     const [isLoading, setIsLoading] = useState(false)
-    const [openSession, setOpenSession] = useState<string | null>(null)
+    // null is a guest session. Only undefined means the results panel is closed.
+    const [openSession, setOpenSession] = useState<string | null | undefined>(initial?.isOpen ? authSession : undefined)
     const [prevView, setPrevView] = useState(view)
-    if (prevView !== view) {
+    if (prevView !== view || (openSession !== undefined && openSession !== authSession)) {
         setPrevView(view)
-        if (openSession !== null) setOpenSession(null)
+        setOpenSession(undefined)
     }
     const [resultKey, setResultKey] = useState<string | null>(null)
     const [settledKey, setSettledKey] = useState<string | null>(null)
     const requests = useLatestRequest()
     const metadata = useLatestRequest()
     const likingIdsRef = useRef(new Set<string>())
-    const authSession = useAuthSession()
-    const isOpen = openSession !== null && openSession === authSession
+    const isOpen = view === '3d' && openSession === authSession
     const active = view === 'list' || isOpen
     const key = JSON.stringify([authSession, criteria.query, criteria.page, sortBy, modelSeries])
     const pageSize = 24
@@ -92,7 +102,7 @@ export function useDiscoverySearch(view: 'list' | '3d', current: LangData) {
     }
     const setSortBy = (value: typeof sortBy) => { setSortByState(value); setCriteria(previous => ({ ...previous, page: 1 })) }
     const setModelSeries = (value: ModelSeries) => { setModelSeriesState(value); setCriteria(previous => ({ ...previous, page: 1 })) }
-    const closeSearch = () => { setOpenSession(null); requests.cancel() }
+    const closeSearch = () => { setOpenSession(undefined); requests.cancel() }
     const refreshItem = async (id: string) => {
         const ticket = metadata.begin()
         try {
@@ -113,12 +123,13 @@ export function useDiscoverySearch(view: 'list' | '3d', current: LangData) {
         } catch (error) { console.error('Failed to like skin', error) }
         finally { likingIdsRef.current.delete(item.id) }
     }
+    const snapshot: DiscoverySearchState = { query, submittedQuery: criteria.query, page: criteria.page, sortBy, modelSeries, isOpen }
     return {
-        query, setQuery, submittedQuery: criteria.query,
+        ...snapshot, snapshot, setQuery,
         items: resultKey === key ? items : [], total: resultKey === key ? total : 0,
-        page: criteria.page, totalPages: Math.ceil((resultKey === key ? total : 0) / pageSize),
-        isLoading: active && (isLoading || settledKey !== key), isOpen: isOpen && view === '3d',
-        closeSearch, handleSearch, goToPage, sortBy, setSortBy, modelSeries, setModelSeries, refreshItem, handleLike,
+        totalPages: Math.ceil((resultKey === key ? total : 0) / pageSize),
+        isLoading: active && (isLoading || settledKey !== key),
+        closeSearch, handleSearch, goToPage, setSortBy, setModelSeries, refreshItem, handleLike,
     }
 }
 export type DiscoverySearchController = ReturnType<typeof useDiscoverySearch>

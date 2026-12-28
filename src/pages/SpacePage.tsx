@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { spaceAgentConnection, spaceAgentPrompt } from '@entropydrop/space/agent-guide'
 
@@ -104,6 +105,10 @@ function SpaceImageSlot({
 
 export function SpacePage({ current }: SpacePageProps) {
     const session = useAuthSession()
+    const { hash } = useLocation()
+    useEffect(() => {
+        if (hash === '#space-features') document.getElementById('space-features')?.scrollIntoView()
+    }, [hash])
     const data = current.space_page
     const fontClass = current.fontClass || 'font-pixel-hans'
     const defaultSpaceUrl = import.meta.env.DEV ? '/space/app/' : 'https://space.entropydrop.com/'

@@ -58,7 +58,7 @@ export function CollectionUploadPicker({
                     <div className={`text-[11px] text-white/80 ${current.fontClass}`}>
                         {current.collection.upload}
                     </div>
-                    <div className={`mt-1 text-[9px] text-white/30 ${current.fontClass}`}>
+                    <div className={`mt-1 text-[10px] text-white/60 ${current.fontClass}`}>
                         {current.collection.uploadDestination}
                     </div>
                 </div>
@@ -66,7 +66,7 @@ export function CollectionUploadPicker({
                     type="button"
                     onClick={onClose}
                     aria-label={current.modal.cancel}
-                    className="shrink-0 cursor-pointer p-0.5 text-white/30 transition-colors hover:text-white"
+                    className="-m-2 grid size-11 shrink-0 cursor-pointer place-items-center text-white/70 transition-colors hover:text-white"
                 >
                     <Icon icon="pixelarticons:close" className="text-sm" />
                 </button>
@@ -75,10 +75,11 @@ export function CollectionUploadPicker({
             <div className="flex border-b border-white/5 bg-black/20">
                 <button
                     type="button"
+                    aria-current={activeTab === 'public'}
                     onClick={() => onTabChange('public')}
-                    className={`flex flex-1 cursor-pointer items-center justify-center gap-1 p-2 text-center text-[10px] transition-colors ${current.fontClass} ${activeTab === 'public'
+                    className={`flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-1 p-2 text-center text-xs transition-colors ${current.fontClass} ${activeTab === 'public'
                         ? 'border-b-2 border-[#4ea632] bg-white/5 text-[#4ea632]'
-                        : 'text-white/40 hover:text-white/60'
+                        : 'text-white/60 hover:text-white'
                         }`}
                 >
                     <Icon icon="pixelarticons:earth" className="text-[11px]" />
@@ -86,10 +87,11 @@ export function CollectionUploadPicker({
                 </button>
                 <button
                     type="button"
+                    aria-current={activeTab === 'private'}
                     onClick={() => onTabChange('private')}
-                    className={`flex flex-1 cursor-pointer items-center justify-center gap-1 p-2 text-center text-[10px] transition-colors ${current.fontClass} ${activeTab === 'private'
+                    className={`flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-1 p-2 text-center text-xs transition-colors ${current.fontClass} ${activeTab === 'private'
                         ? 'border-b-2 border-[#4ea632] bg-white/5 text-[#4ea632]'
-                        : 'text-white/40 hover:text-white/60'
+                        : 'text-white/60 hover:text-white'
                         }`}
                 >
                     <Icon icon="pixelarticons:lock" className="text-[11px]" />
@@ -129,7 +131,7 @@ export function CollectionUploadPicker({
                                 key={collection.id}
                                 onClick={() => onSelectCollection(collection)}
                                 aria-pressed={isSelected}
-                                className="group flex w-full cursor-pointer items-center gap-2 p-2 text-left transition-colors hover:bg-white/5"
+                                className="group flex min-h-11 w-full cursor-pointer items-center gap-2 p-2 text-left transition-colors hover:bg-white/5"
                             >
                                 <div className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center border text-[8px] ${isSelected
                                     ? 'border-[#4ea632] bg-[#4ea632] text-white'
@@ -154,29 +156,31 @@ export function CollectionUploadPicker({
                 </div>
             )}
 
-            <div className="flex items-center justify-center gap-3 border-t border-white/5 px-2 py-1.5">
-                <button
-                    type="button"
-                    disabled={isLoading || page <= 1}
-                    onClick={() => onPageChange(Math.max(1, page - 1))}
-                    aria-label={current.collection.previousPage}
-                    className="cursor-pointer p-1 text-white/40 transition-colors hover:bg-white/5 hover:text-white disabled:cursor-not-allowed disabled:opacity-20"
-                >
-                    <Icon icon="pixelarticons:chevron-left" className="text-xs" />
-                </button>
-                <span className={`min-w-10 text-center text-[9px] text-white/35 ${current.fontClass}`}>
-                    {page}/{Math.max(1, totalPages)}
-                </span>
-                <button
-                    type="button"
-                    disabled={isLoading || page >= Math.max(1, totalPages)}
-                    onClick={() => onPageChange(Math.min(Math.max(1, totalPages), page + 1))}
-                    aria-label={current.collection.nextPage}
-                    className="cursor-pointer p-1 text-white/40 transition-colors hover:bg-white/5 hover:text-white disabled:cursor-not-allowed disabled:opacity-20"
-                >
-                    <Icon icon="pixelarticons:chevron-right" className="text-xs" />
-                </button>
-            </div>
+            {totalPages > 1 && (
+                <div className="flex items-center justify-center gap-3 border-t border-white/5 px-2 py-1.5">
+                    <button
+                        type="button"
+                        disabled={isLoading || page <= 1}
+                        onClick={() => onPageChange(Math.max(1, page - 1))}
+                        aria-label={current.collection.previousPage}
+                        className="grid size-11 place-items-center cursor-pointer text-white/70 transition-colors hover:bg-white/5 hover:text-white disabled:cursor-not-allowed disabled:opacity-20"
+                    >
+                        <Icon icon="pixelarticons:chevron-left" className="text-xs" />
+                    </button>
+                    <span className={`min-w-10 text-center text-[9px] text-white/35 ${current.fontClass}`}>
+                        {page}/{Math.max(1, totalPages)}
+                    </span>
+                    <button
+                        type="button"
+                        disabled={isLoading || page >= Math.max(1, totalPages)}
+                        onClick={() => onPageChange(Math.min(Math.max(1, totalPages), page + 1))}
+                        aria-label={current.collection.nextPage}
+                        className="grid size-11 place-items-center cursor-pointer text-white/70 transition-colors hover:bg-white/5 hover:text-white disabled:cursor-not-allowed disabled:opacity-20"
+                    >
+                        <Icon icon="pixelarticons:chevron-right" className="text-xs" />
+                    </button>
+                </div>
+            )}
 
             {isPrivateUploadDisabled && activeTab === 'private' && (
                 <div className={`flex items-center gap-1.5 border-t border-yellow-400/10 bg-yellow-400/5 px-3 py-2 text-[9px] text-yellow-400/80 ${current.fontClass}`}>
@@ -194,7 +198,7 @@ export function CollectionUploadPicker({
                     aria-describedby="collection-picker-skin-hint"
                     onClick={onChooseImage}
                     disabled={isPrivateUploadDisabled && activeTab === 'private'}
-                    className={`flex w-full items-center justify-center gap-2 bg-[#4ea632] py-2 text-[11px] text-white transition-colors hover:bg-[#3c8527] disabled:cursor-not-allowed disabled:bg-white/5 disabled:text-white/20 ${current.fontClass}`}
+                    className={`flex min-h-11 w-full items-center justify-center gap-2 bg-[#326f21] py-2 text-xs text-white transition-colors hover:bg-[#3c8527] disabled:cursor-not-allowed disabled:bg-white/5 disabled:text-white/20 ${current.fontClass}`}
                 >
                     <Icon icon="pixelarticons:image-plus" className="text-sm" />
                     {current.collection.chooseImage}

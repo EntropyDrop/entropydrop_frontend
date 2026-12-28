@@ -5,10 +5,9 @@ const path = require('node:path');
 const { build } = require('esbuild');
 const { JSDOM } = require('jsdom');
 const React = require('react');
-const { createRoot } = require('react-dom/client');
 const { MemoryRouter, Routes, Route, useNavigate, useLocation } = require('react-router-dom');
 const projectRoot = path.resolve(__dirname, '..');
-const visualNames = new Set(['MCModal', 'DiscoveryBackground', 'DiscoverySearch', 'Skin2DImg', 'SEO', 'UserMenu', 'ErrorModal', 'LoadingPlaceholder', 'CreatePostForm', 'PostDetailView', 'AddVideoForm']);
+const visualNames = new Set(['MCModal', 'DiscoveryBackground', 'Skin2DImg', 'SEO', 'UserMenu', 'ErrorModal', 'LoadingPlaceholder', 'CreatePostForm', 'PostDetailView', 'AddVideoForm']);
 const compiled = build({
     stdin: { contents: `
         export { apiFetch, apiJson, apiResponseJson } from './src/utils/api';
@@ -58,12 +57,13 @@ async function setup(fetch = async () => json({}), token = 'user') {
         const component = name.split(':')[1]; loads.push(component);
         if (component === 'Icon') return { Icon: ({ icon }) => React.createElement('svg', { 'data-icon': icon }) };
         if (component === 'DiscoveryBackground') return { DiscoveryBackground: ({ onSelect }) => React.createElement('button', { 'data-pick': true, onClick: () => onSelect(skin('picked')) }, 'pick skin') };
-        if (component === 'MCModal') return { MCModal: function MockModal({ item, closeModal, onItemSelect }) {
+        if (component === 'MCModal') return { MCModal: function MockModal({ item, closeModal, onItemSelect, onEdit }) {
             const [sidebarOpen, setSidebarOpen] = React.useState(false);
             return React.createElement('div', { 'data-modal': item.id, 'data-sidebar': String(sidebarOpen) },
                 item.result,
                 React.createElement('button', { onClick: () => setSidebarOpen(true) }, 'open sidebar'),
                 React.createElement('button', { onClick: closeModal }, 'close skin'),
+                React.createElement('button', { onClick: () => onEdit(item.result, item.id) }, 'edit skin'),
                 React.createElement('button', { onClick: () => onItemSelect('next') }, 'next skin'));
         } };
         if (component === 'CreatePostForm') return { CreatePostForm: () => React.createElement('div', null, 'editor loaded') };
@@ -77,6 +77,8 @@ async function setup(fetch = async () => json({}), token = 'user') {
     });
     const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
     global.window = window; global.document = window.document; global.IS_REACT_ACT_ENVIRONMENT = true;
+    // Let React detect native input events after the first DOM is available.
+    const { createRoot } = require('react-dom/client');
     const root = createRoot(window.document.getElementById('root'));
     return { ...module.exports, window, root, node: window.document.getElementById('root'), events, errors, loads, originalFetch,
         render: element => React.act(() => root.render(element)),
@@ -295,6 +297,98 @@ test('Discovery list keeps paging in reach and returns focus to the opened skin'
         assert.equal(next.getAttribute('aria-disabled'), 'true');
         assert.equal(prev.getAttribute('aria-disabled'), 'false');
         assert.deepEqual(pages, ['1', '2']);
+    } finally { await env.close(); }
+});
+
+async function submitDiscoverySearch(env, query) {
+    const input = env.node.querySelector('input[type=search]');
+    const setter = Object.getOwnPropertyDescriptor(env.window.HTMLInputElement.prototype, 'value').set;
+    await React.act(() => {
+        setter.call(input, query);
+        input.dispatchEvent(new env.window.Event('input', { bubbles: true }));
+    });
+    await React.act(() => input.form.querySelector('button[type=submit]').click());
+}
+
+test('guests can search the default 3D view and return to their search results', async () => {
+    const queries = [];
+    const env = await setup(async url => {
+        if (!String(url).includes('/search')) return json(skin('one'));
+        queries.push(new URL(url).searchParams.get('q'));
+        return json({ items: [skin('one')], total: 1 });
+    }, null);
+    try {
+        await env.render(React.createElement(MemoryRouter, { initialEntries: ['/skin/'] },
+            React.createElement(env.DiscoveryPage, { current: env.current })));
+        assert.deepEqual(queries, []);
+        await submitDiscoverySearch(env, 'knight');
+        assert.deepEqual(queries, ['knight']);
+        const card = env.window.document.querySelector('[data-skin-id="one"]');
+        await React.act(() => card.click());
+        assert.equal(env.node.querySelector('[data-modal]').dataset.modal, 'one');
+        await click(env, 'close skin');
+        assert.equal(env.window.document.activeElement, card);
+        await React.act(() => card.dispatchEvent(new env.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+        assert.equal(env.window.document.querySelector('[role=dialog]'), null);
+        assert.equal(env.node.querySelector('input').value, 'knight');
+    } finally { await env.close(); }
+});
+
+test('Discovery restores the searched page, scroll and focus after editing and closes the preview stack once', async () => {
+    const env = await setup(async url => String(url).includes('/search')
+        ? json({ items: [skin('two')], total: 25 }) : json(skin('next')));
+    let navigate, location;
+    function Probe() { navigate = useNavigate(); location = useLocation(); return null; }
+    try {
+        await env.render(React.createElement(MemoryRouter, { initialEntries: ['/previous', '/skin/?view=list&keep=yes'] },
+            React.createElement(Probe), React.createElement(Routes, null,
+                React.createElement(Route, { path: '/skin/', element: React.createElement(env.DiscoveryPage, { current: env.current }) }),
+                React.createElement(Route, { path: '*', element: 'other page' }))));
+        await submitDiscoverySearch(env, 'knight');
+        const model = env.node.querySelector('select');
+        await React.act(() => {
+            model.value = 'SKING_DDJ';
+            model.dispatchEvent(new env.window.Event('change', { bubbles: true }));
+        });
+        const sort = () => env.node.querySelector(`button[aria-label="${env.current.discovery.sortByLikes}"]`);
+        await React.act(() => sort().click());
+        await React.act(() => env.node.querySelector('nav button[aria-label="Next"]').click());
+        const scroller = () => env.node.querySelector('.discovery-list');
+        scroller().scrollTop = 160;
+        await React.act(() => env.node.querySelector('[data-skin-id="two"]').click());
+        await click(env, 'next skin');
+        await click(env, 'edit skin');
+        assert.equal(location.pathname, '/skin/edit');
+        await React.act(() => navigate(-1));
+        assert.equal(env.node.querySelector('[data-modal]').dataset.modal, 'next');
+        await click(env, 'close skin');
+        assert.equal(location.search, '?view=list&keep=yes');
+        assert.equal(env.node.querySelector('input').value, 'knight');
+        assert.equal(env.node.querySelector('select').value, 'SKING_DDJ');
+        assert.equal(sort().getAttribute('aria-pressed'), 'true');
+        assert.equal(env.node.querySelector('nav [aria-live]').textContent, '2/2');
+        assert.equal(scroller().scrollTop, 160);
+        assert.equal(env.window.document.activeElement.dataset.skinId, 'two');
+        await React.act(() => navigate(-1));
+        assert.equal(location.pathname, '/previous');
+    } finally { await env.close(); }
+});
+
+test('closing a shared skin link keeps other parameters without adding a duplicate history entry', async () => {
+    const env = await setup(async () => json(skin('seed')));
+    let navigate, location;
+    function Probe() { navigate = useNavigate(); location = useLocation(); return null; }
+    try {
+        await env.render(React.createElement(MemoryRouter, { initialEntries: ['/previous', '/skin/?id=seed&keep=yes'] },
+            React.createElement(Probe), React.createElement(env.DiscoveryPage, { current: env.current })));
+        await click(env, 'close skin');
+        assert.equal(location.search, '?keep=yes');
+        await React.act(() => navigate('/skin/?id=seed&keep=yes', { replace: true }));
+        await click(env, 'next skin');
+        await click(env, 'close skin');
+        assert.equal(location.search, '?keep=yes');
+        await React.act(() => navigate(-1));
+        assert.equal(location.pathname, '/previous');
     } finally { await env.close(); }
 });
 

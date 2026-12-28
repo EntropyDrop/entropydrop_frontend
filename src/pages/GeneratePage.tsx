@@ -1267,6 +1267,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                             </div>
                             <div className="flex flex-col gap-3 mt-auto shrink-0">
                                 <GenerationVisibility current={current} isPro={isPro} isPrivate={isPrivate}
+                                    helpId="skin-visibility-help" helpText={current.generate.visibilityHelp}
                                     disabled={!!sourceId || !currentUser || isGenerating} onChange={setPrivateChoice} />
                                 {sourceId && (
                                     <div className="text-yellow-500/80 text-[10px] flex items-center gap-1 -mt-1 animate-in fade-in duration-200">
@@ -1522,7 +1523,7 @@ function GuestGenerateGate({ current }: { current: LangData }) {
                         <Icon icon="pixelarticons:chevron-right" className="text-xs opacity-70" />
                     </Link>
                     <Link
-                        to="/credits"
+                        to="/credits?tab=topup"
                         className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/15 hover:border-[#3c8527]/70 text-white/85 hover:text-white text-xs transition-all flex items-center gap-2 no-underline"
                     >
                         <Icon icon="pixelarticons:zap" className="text-sm text-[#a6df7a]" />

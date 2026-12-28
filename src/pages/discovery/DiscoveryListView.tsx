@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
+import type { KeyboardEvent } from 'react'
 import { Icon } from '@iconify/react'
 import { Footer } from '../../components/Footer'
 import { Skin2DImg } from '../../components/Skin2DImg'
 import type { LangData } from '../../constants/lang'
 import type { ModelSeries } from '../../types/discovery'
-import type { GenerationLogItemBrief } from '../../types/log'
 import type { DiscoverySearchController } from './useDiscoverySearch'
+import { useResultsPosition, type DiscoveryResultsProps } from './useResultsPosition'
 
 const sortButton = 'flex items-center justify-center gap-1.5 min-w-9 px-2 sm:px-3 cursor-pointer text-white/70 hover:text-white hover:bg-white/10 aria-pressed:bg-[#3c8527] aria-pressed:text-white'
 const pageButton = 'grid place-items-center min-w-9 text-base cursor-pointer hover:bg-white/10 aria-disabled:opacity-30 aria-disabled:cursor-default aria-disabled:hover:bg-transparent'
@@ -110,33 +110,13 @@ function DiscoveryToolbar({ current, search, onView3D }: {
     </div>
 }
 
-export function DiscoveryListView({ current, search, selectedItem, onSelect, onView3D }: {
-    current: LangData; search: DiscoverySearchController; selectedItem: GenerationLogItemBrief | null
-    onSelect: (item: GenerationLogItemBrief) => void; onView3D: () => void
-}) {
-    const { submittedQuery, items, sortBy, modelSeries, page, isLoading, handleLike } = search
-    const workspaceRef = useRef<HTMLDivElement>(null)
-    const openerRef = useRef<HTMLButtonElement>(null)
+export function DiscoveryListView(props: DiscoveryResultsProps & { current: LangData, onView3D: () => void }) {
+    const { current, search, selectedItem, onView3D } = props
+    const { items, isLoading, handleLike } = search
+    const { panelRef, openResult } = useResultsPosition(props)
 
-    useLayoutEffect(() => {
-        const workspace = workspaceRef.current
-        // Wait for the new grid. A short loading placeholder can temporarily
-        // clamp the scroll position, then restore it when the cards arrive.
-        if (!workspace || isLoading) return
-        // Reset the phone scroller, or align a scrolled desktop list under its toolbar.
-        if (workspace.parentElement) workspace.parentElement.scrollTop = 0
-        if (workspace.getBoundingClientRect().top < 0) workspace.scrollIntoView({ block: 'start' })
-    }, [page, sortBy, modelSeries, submittedQuery, isLoading])
-
-    useEffect(() => {
-        if (!selectedItem && openerRef.current) {
-            openerRef.current.focus({ preventScroll: true })
-            openerRef.current = null
-        }
-    }, [selectedItem])
-
-    return <div className={`discovery-list custom-scrollbar relative z-10 px-2 sm:px-3 ${current.fontClass}`}>
-        <div ref={workspaceRef} inert={!!selectedItem}
+    return <div ref={panelRef} className={`discovery-list custom-scrollbar relative z-10 px-2 sm:px-3 ${current.fontClass}`}>
+        <div inert={!!selectedItem}
             className="@container mx-auto flex min-h-dvh max-w-7xl flex-col bg-[#101010] px-3 text-white sm:px-5 xl:px-6">
             <DiscoveryToolbar current={current} search={search} onView3D={onView3D} />
 
@@ -158,10 +138,8 @@ export function DiscoveryListView({ current, search, selectedItem, onSelect, onV
                                 className="absolute inset-0 z-10 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b7f29d]"
                                 aria-label={`${current.discovery.openSkin} ${item.name || item.id}`}
                                 title={item.name}
-                                onClick={event => {
-                                    openerRef.current = event.currentTarget
-                                    onSelect(item)
-                                }}
+                                data-skin-id={item.id}
+                                onClick={event => openResult(item, event.currentTarget)}
                             />
                             <div className={`discovery-preview flex items-center justify-center bg-[#1a1a1a] py-3 transition-colors group-hover:bg-[#222820] ${selectedItem?.id === item.id ? 'outline-1 outline-[#84c96b]' : ''}`}>
                                 <Skin2DImg

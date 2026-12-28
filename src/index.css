@@ -49,6 +49,31 @@
   }
 }
 
+.generation-visibility-help {
+  margin: auto;
+  overflow-wrap: anywhere;
+  inline-size: min(21rem, 100% - 2rem);
+  padding: .75rem 1rem;
+  border: 1px solid #52674b;
+  background: #151b15;
+  color: #e3e8e1;
+  box-shadow: 0 .5rem 1.5rem #0006;
+  font-size: .8125rem;
+  line-height: 1.6;
+}
+@supports (position-area: top span-right) {
+  .generation-visibility-help:popover-open {
+    position-area: top span-right;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    inset: auto;
+    margin: .375rem 0;
+  }
+}
+/* Without native popovers, leave the explanation inline. */
+@supports not selector(:popover-open) {
+  .generation-visibility [popovertarget] { display: none; }
+}
+
 @keyframes retro-stripe {
   0% { background-position: 0 0; }
   100% { background-position: 20px 0; }

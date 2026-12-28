@@ -9,7 +9,7 @@ import { Footer } from '../components/Footer';
 import { Icon } from '@iconify/react'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useEffectEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams, useParams } from 'react-router-dom'
 import { type LangData } from '../constants/lang'
 import { SEO } from '../components/SEO'
 import { Skin2DImg } from '../components/Skin2DImg'
@@ -17,7 +17,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { lazyPreview } from '../components/lazyPreview'
 import { showError } from '../utils/alert'
 import { LoadingPlaceholder } from '../components/LoadingPlaceholder'
-import { apiFetch, apiResponseJson } from '../utils/api'
+import { apiFetch, apiJson, apiResponseJson } from '../utils/api'
 import { extractApiErrorMessage } from '../utils/apiError'
 import { drawNormalizedSkinToCanvas } from '../utils/skin64'
 import { CollectionUploadPicker } from '../components/CollectionUploadPicker'
@@ -192,6 +192,26 @@ interface CollectionItem {
     }
 }
 
+interface CollectionResult<T> {
+    items: T[]
+    original_items?: Collection[]
+    page: number
+    total_pages: number
+    total: number
+}
+
+// Removing the last entry can leave either a folder or its contents past the last page.
+async function loadCollectionPage<T>(buildUrl: (page: number) => string, page: number, signal: AbortSignal) {
+    const read = async (value: number) => {
+        const result = await apiJson<CollectionResult<T>>(buildUrl(value), { signal, skipGlobalError: true })
+        if (!Array.isArray(result.items)) throw new Error('Invalid collection response')
+        return result
+    }
+    const result = await read(page)
+    if (result.items.length || page <= 1) return result
+    return read(Math.max(1, Math.min(page - 1, result.total_pages || 1)))
+}
+
 interface UploadedCollectionItem {
     id?: number | string
     log_id?: number | string
@@ -248,6 +268,8 @@ export function CollectionPage({ current }: CollectionPageProps) {
     const [selectedItem, setSelectedItem] = useState<CollectionItem | null>(null)
     const [loadingCount, setLoadingCount] = useState(0)
     const isLoading = loadingCount > 0
+    const [loadStatus, setLoadStatus] = useState<Partial<Record<'public' | 'private' | 'items', 'loaded' | 'failed'>>>({})
+    const [retryCount, setRetryCount] = useState(0)
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
     const [confirmModal, setConfirmModal] = useState<{
         isOpen: boolean;
@@ -321,6 +343,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
     const [prevRouteViewKey, setPrevRouteViewKey] = useState(routeViewKey)
     if (prevRouteViewKey !== routeViewKey) {
         setPrevRouteViewKey(routeViewKey)
+        setLoadStatus({})
         setSelectedItem(null)
         setFilterName('')
         setFilterMode('')
@@ -355,6 +378,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
 
     const fetchCollections = useCallback(async (page: number = 1, targetUserId?: string, isPublic?: boolean) => {
         const isMe = !targetUserId || targetUserId === myUserId;
+        const scopeKey = isPublic === false ? 'private' : 'public'
         const scope = isPublic === false ? privateColRequests : publicColRequests;
         const ticket = scope.begin();
 
@@ -368,21 +392,9 @@ export function CollectionPage({ current }: CollectionPageProps) {
 
         setLoadingCount(count => count + 1)
         try {
-            let response = await apiFetch(buildUrl(page), { signal: ticket.signal });
-            if (!response.ok || !ticket.isCurrent()) return;
-            let data = await apiResponseJson(response);
-            if (!ticket.isCurrent()) return;
-
-            if (Array.isArray(data.items) && data.items.length === 0 && page > 1) {
-                const clampedPage = Math.max(1, Math.min(page - 1, data.total_pages || 1));
-                if (clampedPage !== page) {
-                    response = await apiFetch(buildUrl(clampedPage), { signal: ticket.signal });
-                    if (!response.ok || !ticket.isCurrent()) return;
-                    data = await apiResponseJson(response);
-                    if (!ticket.isCurrent()) return;
-                }
-            }
-
+            const data = await loadCollectionPage<Collection>(buildUrl, page, ticket.signal)
+            if (!ticket.isCurrent()) return
+            setLoadStatus(previous => ({ ...previous, [scopeKey]: 'loaded' }))
             if (isPublic === true) {
                 setPublicCollections(data.items)
                 setPublicColTotalPages(data.total_pages)
@@ -397,11 +409,13 @@ export function CollectionPage({ current }: CollectionPageProps) {
             }
 
             // Later custom pages omit the default collections.
-            if (data.page === 1 && data.original_items) {
+            if (data.page === 1 && Array.isArray(data.original_items)) {
                 setOriginalCollections(data.original_items)
             }
         } catch (e) {
-            if (!ticket.signal.aborted) console.error('Failed to fetch collections', e)
+            if (!ticket.isCurrent()) return
+            setLoadStatus(previous => ({ ...previous, [scopeKey]: 'failed' }))
+            console.error('Failed to fetch collections', e)
         } finally {
             setLoadingCount(count => Math.max(0, count - 1))
         }
@@ -425,27 +439,17 @@ export function CollectionPage({ current }: CollectionPageProps) {
         }
 
         try {
-            let response = await apiFetch(buildUrl(page), { signal: ticket.signal })
-            if (!response.ok || !ticket.isCurrent()) return
-            let data = await apiResponseJson(response)
+            const data = await loadCollectionPage<CollectionItem>(buildUrl, page, ticket.signal)
             if (!ticket.isCurrent()) return
-
-            if (Array.isArray(data.items) && data.items.length === 0 && page > 1) {
-                const clampedPage = Math.max(1, Math.min(page - 1, data.total_pages || 1))
-                if (clampedPage !== page) {
-                    response = await apiFetch(buildUrl(clampedPage), { signal: ticket.signal })
-                    if (!response.ok || !ticket.isCurrent()) return
-                    data = await apiResponseJson(response)
-                    if (!ticket.isCurrent()) return
-                }
-            }
-
+            setLoadStatus(previous => ({ ...previous, items: 'loaded' }))
             setItems(data.items)
             setItemTotalPages(data.total_pages)
             setItemPage(data.page)
             setTotalItems(data.total)
         } catch (e) {
-            if (!ticket.signal.aborted) console.error('Failed to fetch items', e)
+            if (!ticket.isCurrent()) return
+            setLoadStatus(previous => ({ ...previous, items: 'failed' }))
+            console.error('Failed to fetch items', e)
         } finally {
             setLoadingCount(count => Math.max(0, count - 1))
         }
@@ -594,19 +598,19 @@ export function CollectionPage({ current }: CollectionPageProps) {
             publicColRequests.cancel()
             privateColRequests.cancel()
         }
-    }, [authSession, userId, pathCollectionId, sharedId, myUserId, publicColPage, privateColPage, itemPage, fetchItems, fetchCollections, itemsRequests, publicColRequests, privateColRequests, navigate, current.collection.myLikes, publicCreationsName, current.collection.creationsPrivate]);
+    }, [retryCount, authSession, userId, pathCollectionId, sharedId, myUserId, publicColPage, privateColPage, itemPage, fetchItems, fetchCollections, itemsRequests, publicColRequests, privateColRequests, navigate, current.collection.myLikes, publicCreationsName, current.collection.creationsPrivate]);
 
     useEffect(() => {
         if (!sharedId || !authSession) return
         setCurrentCollection({ id: sharedId, name: current.collection.publicCollection, is_public: true, item_count: 0, original_creation: false });
         void fetchItems(sharedId, itemPage, undefined);
         return () => itemsRequests.cancel()
-    }, [authSession, sharedId, itemPage, current.collection.publicCollection, fetchItems, itemsRequests]);
+    }, [retryCount, authSession, sharedId, itemPage, current.collection.publicCollection, fetchItems, itemsRequests]);
 
     const renderPreviewStack = (previews?: Pick<CollectionItem, 'id' | 'data'>[]) => {
         if (!previews || previews.length === 0) return null;
         return (
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
                 {previews.slice(0, 3).map((item, idx) => (
                     <Skin2DImg
                         key={idx}
@@ -619,7 +623,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
                         }}
                     />
                 ))}
-            </div>
+            </span>
         );
     };
 
@@ -1121,14 +1125,18 @@ export function CollectionPage({ current }: CollectionPageProps) {
         })
     }
 
+    const clearFilters = () => {
+        setFilterName('')
+        setFilterMode('')
+        setSearchInput('')
+        setModeInput('')
+        setItemPage(1)
+    }
+
     const enterCollection = (col: Collection) => {
         const uid = userId || myUserId;
         if (uid) {
-            setFilterName('');
-            setFilterMode('');
-            setSearchInput('');
-            setModeInput('');
-            setItemPage(1);
+            clearFilters()
             navigate(`/skin/collection/${uid}/${col.id}`);
         }
     }
@@ -1227,6 +1235,16 @@ export function CollectionPage({ current }: CollectionPageProps) {
         )
     }
 
+    const showingFolder = Boolean(pathCollectionId || sharedId)
+    const loadFailed = showingFolder
+        ? loadStatus.items === 'failed' || (loadStatus.items === 'loaded' && !currentCollection)
+        : loadStatus.public === 'failed' || (isOwnCollectionPage && loadStatus.private === 'failed')
+    const emptyLibrary = !showingFolder && loadStatus.public === 'loaded' &&
+        (!isOwnCollectionPage || loadStatus.private === 'loaded') &&
+        !publicCollections.length && !privateCollections.length && originalCollections.every(col => col.item_count === 0)
+    const emptyFolder = currentCollection && loadStatus.items === 'loaded' && items.length === 0
+    const noMatches = emptyFolder && Boolean(filterName || filterMode)
+    const showStartHint = emptyLibrary && isOwnCollectionPage
     const collectionName = currentCollection?.id === 'creations_public' ? publicCreationsName : currentCollection?.name
     const collectionTitle = currentCollection
         ? `${collectionName} | ${pageTitle}`
@@ -1249,41 +1267,38 @@ export function CollectionPage({ current }: CollectionPageProps) {
                                 framed={false}
                             />
                         )}
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2 mb-1 w-full">
                                 {currentCollection && (
                                     <button
                                         onClick={() => {
                                             const uid = (userId || myUserId)!;
-                                            setFilterName('');
-                                            setFilterMode('');
-                                            setSearchInput('');
-                                            setModeInput('');
-                                            setItemPage(1);
+                                            clearFilters()
                                             navigate(`/skin/collection/${uid}`);
                                         }}
-                                        className="p-1 hover:bg-white/10 text-white/40 hover:text-white transition-colors cursor-pointer shrink-0"
+                                        aria-label={pageTitle}
+                                        className="grid size-11 place-items-center hover:bg-white/10 text-white/70 hover:text-white transition-colors cursor-pointer shrink-0"
                                     >
                                         <Icon icon="pixelarticons:arrow-left" className="text-xl" />
                                     </button>
                                 )}
-                                <h2 className={`text-white text-2xl sm:text-3xl m-0 truncate min-w-0 ${current.fontClass}`}>
+                                <h2 className={`text-white text-xl sm:text-3xl m-0 min-w-0 line-clamp-2 [overflow-wrap:anywhere] ${current.fontClass}`}>
                                     {currentCollection ? collectionName : pageTitle}
                                 </h2>
-                                {currentCollection?.is_public && (
+                                {(!showingFolder || currentCollection?.is_public) && (
                                     <button
                                         type="button"
-                                        onClick={handleShareCurrentCollection}
-                                        className={`flex cursor-pointer items-center justify-center gap-1.5 border border-white/10 bg-white/5 hover:bg-white/10 px-2.5 py-1 text-xs text-white transition-all active:translate-y-0.5 shrink-0 ${current.fontClass}`}
+                                        onClick={showingFolder ? handleShareCurrentCollection : handleShareHome}
+                                        className={`ml-auto md:ml-0 flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 border border-white/10 bg-white/5 hover:bg-white/10 px-2.5 py-1 text-xs text-white transition-all active:translate-y-0.5 shrink-0 ${current.fontClass}`}
                                         title={current.collection.share}
                                         aria-label={current.collection.share}
                                     >
                                         <Icon icon="pixelarticons:forward" className="text-sm" />
-                                        <span>{current.collection.share}</span>
+                                        <span className="sr-only sm:not-sr-only">{current.collection.share}</span>
                                     </button>
                                 )}
                             </div>
-                            <p className={`text-white/40 text-sm ${current.fontClass}`}>
+                            <p className={`text-white/60 text-sm ${current.fontClass}`}>
                                 {currentCollection
                                     ? `${totalItems}`
                                     : pageSubtitle
@@ -1299,118 +1314,111 @@ export function CollectionPage({ current }: CollectionPageProps) {
                     </div>
 
                     <div className="flex flex-col items-stretch md:items-end gap-3 w-full md:w-auto">
-                        {!currentCollection && !pathCollectionId && (
-                            <div className="flex w-full items-center gap-2 md:w-auto">
-                                {isOwnCollectionPage && (
-                                    <>
-                                        <button
-                                            onClick={() => setIsCreateModalOpen(true)}
-                                            className={`flex flex-1 cursor-pointer items-center justify-center gap-2 border-2 border-black bg-[#3c8527] px-4 py-2 text-xs text-white transition-all hover:bg-[#4ea632] active:translate-y-0.5 md:flex-none ${current.fontClass}`}
-                                        >
-                                            <Icon icon="pixelarticons:plus" />
-                                            {current.collection.btnNew}
-                                        </button>
+                        {!showingFolder && isOwnCollectionPage && (
+                            <div className="flex w-full items-stretch gap-2 md:w-auto">
+                                <button
+                                    onClick={() => setIsCreateModalOpen(true)}
+                                    className={`flex flex-1 min-w-0 min-h-11 cursor-pointer items-center justify-center gap-1.5 border-2 border-black bg-[#3c8527] px-2 sm:px-4 py-2 text-xs [overflow-wrap:anywhere] text-white transition-all hover:bg-[#4ea632] active:translate-y-0.5 md:flex-none ${current.fontClass}`}
+                                >
+                                    <Icon icon="pixelarticons:plus" />
+                                    {current.collection.btnNew}
+                                </button>
 
-                                        <div className={`relative flex-1 md:flex-none ${isUploadPickerOpen ? 'z-[60]' : ''}`}>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    if (isUploadPickerOpen) {
-                                                        setIsUploadPickerOpen(false)
-                                                        return
-                                                    }
-                                                    setUploadPickerTab('public')
+                                <div className={`relative flex-1 min-w-0 md:flex-none ${isUploadPickerOpen ? 'z-[60]' : ''}`}>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            if (isUploadPickerOpen) {
+                                                setIsUploadPickerOpen(false)
+                                                return
+                                            }
+                                            setUploadPickerTab('public')
+                                            setUploadPickerPage(1)
+                                            setSelectedUploadCollection(null)
+                                            setIsUploadPickerOpen(true)
+                                        }}
+                                        aria-expanded={isUploadPickerOpen}
+                                        className={`flex w-full h-full min-h-11 cursor-pointer items-center justify-center gap-1.5 border-2 border-black bg-[#3c8527] px-2 sm:px-4 py-2 text-xs [overflow-wrap:anywhere] text-white transition-all hover:bg-[#4ea632] active:translate-y-0.5 ${current.fontClass}`}
+                                    >
+                                        <Icon icon="pixelarticons:upload" />
+                                        {current.collection.upload}
+                                    </button>
+
+                                    <input
+                                        ref={homeUploadInputRef}
+                                        type="file"
+                                        accept="image/png,.png"
+                                        className="hidden"
+                                        onChange={handleHomeUploadItem}
+                                    />
+
+                                    {isUploadPickerOpen && (
+                                        <button
+                                            type="button"
+                                            aria-label={current.modal.cancel}
+                                            onClick={() => setIsUploadPickerOpen(false)}
+                                            className="fixed inset-0 z-40 cursor-default"
+                                        />
+                                    )}
+
+                                    <AnimatePresence>
+                                        {isUploadPickerOpen && (
+                                            <CollectionUploadPicker
+                                                current={current}
+                                                collections={uploadPickerCollections}
+                                                activeTab={uploadPickerTab}
+                                                selectedCollectionId={selectedUploadCollection?.id ?? null}
+                                                page={uploadPickerPage}
+                                                totalPages={uploadPickerTotalPages}
+                                                isLoading={isLoadingUploadPicker}
+                                                isPrivateUploadDisabled={!isPro}
+                                                onTabChange={(tab) => {
+                                                    setUploadPickerTab(tab)
                                                     setUploadPickerPage(1)
                                                     setSelectedUploadCollection(null)
-                                                    setIsUploadPickerOpen(true)
                                                 }}
-                                                aria-expanded={isUploadPickerOpen}
-                                                className={`flex w-full cursor-pointer items-center justify-center gap-2 border-2 border-black bg-[#3c8527] px-4 py-2 text-xs text-white transition-all hover:bg-[#4ea632] active:translate-y-0.5 ${current.fontClass}`}
-                                            >
-                                                <Icon icon="pixelarticons:upload" />
-                                                {current.collection.upload}
-                                            </button>
-
-                                            <input
-                                                ref={homeUploadInputRef}
-                                                type="file"
-                                                accept="image/png,.png"
-                                                className="hidden"
-                                                onChange={handleHomeUploadItem}
-                                            />
-
-                                            {isUploadPickerOpen && (
-                                                <button
-                                                    type="button"
-                                                    aria-label={current.modal.cancel}
-                                                    onClick={() => setIsUploadPickerOpen(false)}
-                                                    className="fixed inset-0 z-40 cursor-default"
-                                                />
-                                            )}
-
-                                            <AnimatePresence>
-                                                {isUploadPickerOpen && (
-                                                    <CollectionUploadPicker
-                                                        current={current}
-                                                        collections={uploadPickerCollections}
-                                                        activeTab={uploadPickerTab}
-                                                        selectedCollectionId={selectedUploadCollection?.id ?? null}
-                                                        page={uploadPickerPage}
-                                                        totalPages={uploadPickerTotalPages}
-                                                        isLoading={isLoadingUploadPicker}
-                                                        isPrivateUploadDisabled={!isPro}
-                                                        onTabChange={(tab) => {
-                                                            setUploadPickerTab(tab)
-                                                            setUploadPickerPage(1)
-                                                            setSelectedUploadCollection(null)
-                                                        }}
-                                                        onSelectCollection={(collection) => setSelectedUploadCollection(selected =>
-                                                            String(selected?.id) === String(collection.id) ? null : collection
-                                                        )}
-                                                        onPageChange={(page) => {
-                                                            setUploadPickerPage(page)
-                                                            setSelectedUploadCollection(null)
-                                                        }}
-                                                        onChooseImage={() => homeUploadInputRef.current?.click()}
-                                                        onClose={() => setIsUploadPickerOpen(false)}
-                                                    />
+                                                onSelectCollection={(collection) => setSelectedUploadCollection(selected =>
+                                                    String(selected?.id) === String(collection.id) ? null : collection
                                                 )}
-                                            </AnimatePresence>
-                                        </div>
-                                    </>
-                                )}
-
-                                <button
-                                    onClick={handleShareHome}
-                                    className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 sm:gap-2 border-2 border-black bg-[#1a1a1a] hover:bg-white/10 px-3 sm:px-4 py-2 text-xs text-white transition-all active:translate-y-0.5 md:flex-none ${current.fontClass}`}
-                                    title={current.collection.share}
-                                    aria-label={current.collection.share}
-                                >
-                                    <Icon icon="pixelarticons:forward" />
-                                    {current.collection.share}
-                                </button>
+                                                onPageChange={(page) => {
+                                                    setUploadPickerPage(page)
+                                                    setSelectedUploadCollection(null)
+                                                }}
+                                                onChooseImage={() => homeUploadInputRef.current?.click()}
+                                                onClose={() => setIsUploadPickerOpen(false)}
+                                            />
+                                        )}
+                                    </AnimatePresence>
+                                </div>
                             </div>
                         )}
 
                         {currentCollection && (
                             <div className="flex flex-col items-stretch md:items-end gap-3 w-full md:w-auto">
                                 {/* Header Filter Bar */}
-                                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
-                                    <div className="relative w-full sm:w-72">
+                                <form role="search" className="grid grid-cols-[minmax(0,1fr)_auto] sm:flex items-stretch gap-2 w-full sm:w-auto"
+                                    onSubmit={event => {
+                                        event.preventDefault()
+                                        setFilterName(searchInput.trim())
+                                        setFilterMode(modeInput)
+                                        setItemPage(1)
+                                    }}>
+                                    <div className="relative col-span-2 w-full sm:w-64">
                                         <Icon icon="pixelarticons:search" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-white/40 text-xs" />
                                         <input
                                             type="text"
                                             value={searchInput}
                                             onChange={(e) => setSearchInput(e.target.value)}
-                                            onKeyDown={(e) => e.key === 'Enter' && (setFilterName(searchInput), setFilterMode(modeInput), setItemPage(1))}
+                                            aria-label={current.collection.filterName}
                                             placeholder={current.collection.filterName}
-                                            className="w-full bg-black/40 border border-white/10 pl-8 pr-4 py-2 text-white text-xs outline-none focus:border-[#3c8527] transition-colors font-pixel-hans"
+                                            className="w-full min-h-11 bg-black/40 border border-white/10 pl-8 pr-4 py-2 text-white text-base sm:text-xs outline-none focus:border-[#3c8527] transition-colors font-pixel-hans"
                                         />
                                     </div>
                                     <select
+                                        aria-label={current.collection.filterType}
                                         value={modeInput}
                                         onChange={(e) => setModeInput(e.target.value)}
-                                        className="bg-black/40 border border-white/10 px-3 py-2 text-white text-xs outline-none focus:border-[#3c8527] transition-colors cursor-pointer font-pixel-hans w-full sm:w-auto min-w-0 sm:min-w-[120px]"
+                                        className="min-h-11 bg-black/40 border border-white/10 px-3 py-2 text-white text-base sm:text-xs outline-none focus:border-[#3c8527] transition-colors cursor-pointer font-pixel-hans w-full sm:w-auto min-w-0 sm:min-w-[120px]"
                                     >
                                         <option value="">{current.collection.allTypes}</option>
                                         <option value="aigc_text_to_skin">{current.collection.modeTextToSkin}</option>
@@ -1420,16 +1428,12 @@ export function CollectionPage({ current }: CollectionPageProps) {
                                         <option value="human_upload">{current.collection.modeHumanUpload}</option>
                                     </select>
                                     <button
-                                        onClick={() => {
-                                            setFilterName(searchInput);
-                                            setFilterMode(modeInput);
-                                            setItemPage(1);
-                                        }}
+                                        type="submit"
                                         className={`px-4 py-2 bg-[#3c8527] hover:bg-[#4ea632] text-white text-xs border border-black cursor-pointer transition-all active:translate-y-0.5 w-full sm:w-auto ${current.fontClass}`}
                                     >
                                         {current.collection.search}
                                     </button>
-                                </div>
+                                </form>
                             </div>
                         )}
                     </div>
@@ -1437,19 +1441,57 @@ export function CollectionPage({ current }: CollectionPageProps) {
 
                 {/* Content Grid */}
                 <div className="flex-1 flex flex-col gap-8">
+                    {!isLoading && !isLoadingCollection && (loadFailed || emptyLibrary || emptyFolder) && (
+                        <div className={`flex flex-col gap-3 border border-white/15 bg-black/30 p-4 sm:p-5 ${current.fontClass}`}>
+                            <div className="flex items-center gap-3">
+                                {showStartHint ? (
+                                    <img src="/images/skin_example_cosmic.webp" alt="" width="64" height="64"
+                                        className="size-16 shrink-0 object-cover object-right" />
+                                ) : (
+                                    <Icon aria-hidden="true" className="shrink-0 text-2xl text-white/60"
+                                        icon={loadFailed ? 'pixelarticons:alert' : noMatches ? 'pixelarticons:search' : 'pixelarticons:folder'} />
+                                )}
+                                <p role="status" className="m-0 text-sm leading-relaxed text-white/85">
+                                    {loadFailed ? current.common.requestFailed : noMatches ? current.discovery.noResults
+                                        : showStartHint ? current.collection.startHint : current.collection.empty}
+                                </p>
+                            </div>
+                            {loadFailed || noMatches ? (
+                                <button type="button" onClick={loadFailed ? () => setRetryCount(count => count + 1) : clearFilters}
+                                    className="min-h-11 self-start cursor-pointer border border-white/20 bg-white/5 px-4 text-xs text-white hover:bg-white/10">
+                                    {loadFailed ? current.collection.retry : current.collection.clearFilters}
+                                </button>
+                            ) : (
+                                <div className="flex flex-wrap gap-2">
+                                    <Link to="/skin/?view=list"
+                                        className="flex min-h-11 flex-1 items-center justify-center gap-2 bg-[#326f21] px-2 text-center text-xs text-white hover:bg-[#3c8527] sm:flex-none sm:px-4">
+                                        <Icon icon="pixelarticons:search" aria-hidden="true" />
+                                        {current.edit.discoverSkins}
+                                    </Link>
+                                    {showStartHint && (
+                                        <Link to="/skin/generate"
+                                            className="flex min-h-11 flex-1 items-center justify-center gap-2 border border-white/20 bg-white/5 px-2 text-center text-xs text-white hover:bg-white/10 sm:flex-none sm:px-4">
+                                            <Icon icon="pixelarticons:zap" aria-hidden="true" />
+                                            {current.collection.btnGenerate}
+                                        </Link>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
                     {/* Collection List View */}
-                    {!currentCollection && (
+                    {!showingFolder && (
                         <>
                             {/* Default Collections Section */}
                             {originalCollections.length > 0 && (
                                 <div className="flex flex-col gap-4">
                                     <div className="flex items-center gap-4">
-                                        <span className={`text-white/20 text-[10px] uppercase tracking-widest font-bold ${current.fontClass}`}>
+                                        <span className={`text-white/60 text-[10px] uppercase tracking-widest font-bold ${current.fontClass}`}>
                                             {current.collection.labelDefault}
                                         </span>
                                         <div className="h-px flex-1 bg-white/5" />
                                     </div>
-                                    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
+                                    <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 sm:gap-6">
                                         {originalCollections.filter(col => isOwnCollectionPage || col.is_public).map((col) => {
                                             const isLiked = col.id === 'liked';
                                             const isPubCreations = col.id === 'creations_public';
@@ -1491,21 +1533,22 @@ export function CollectionPage({ current }: CollectionPageProps) {
                                             }
 
                                             return (
-                                                <div
+                                                <button
+                                                    type="button"
                                                     key={col.id}
                                                     onClick={() => enterCollection({ ...col, name: localizedName })}
-                                                    className="group flex flex-col gap-3 cursor-pointer animate-in fade-in zoom-in duration-300"
+                                                    className="group flex min-w-0 flex-col gap-3 cursor-pointer text-left animate-in fade-in zoom-in duration-300"
                                                 >
-                                                    <div className={`aspect-square bg-white/5 border border-white/10 group-hover:bg-white/10 ${hoverBorder} transition-all flex items-center justify-center relative overflow-hidden`}>
-                                                        <div className="flex flex-col items-center justify-center w-full h-full">
-                                                            <div className="relative w-full h-full flex items-center justify-center">
+                                                    <span className={`w-full aspect-square bg-white/5 border border-white/10 group-hover:bg-white/10 ${hoverBorder} transition-all flex items-center justify-center relative overflow-hidden`}>
+                                                        <span className="flex flex-col items-center justify-center w-full h-full">
+                                                            <span className="relative w-full h-full flex items-center justify-center">
                                                                 {/* Background Icon */}
-                                                                <Icon icon={icon} className={`text-6xl lg:text-7xl text-white/5 ${iconHoverColor} transition-colors z-0 absolute`} />
+                                                                <Icon icon={icon} className={`text-4xl sm:text-6xl lg:text-7xl ${col.item_count ? 'text-white/5' : 'text-white/35'} ${iconHoverColor} transition-colors z-0 absolute`} />
 
                                                                 {/* Preview Stack */}
                                                                 {renderPreviewStack(col.previews)}
-                                                            </div>
-                                                        </div>
+                                                            </span>
+                                                        </span>
 
                                                         {/* Item Count - Top Right of Card */}
                                                         <span className="absolute top-2 right-2 px-1.5 py-0.5 bg-black/60 text-[10px] text-white/90 border border-white/10 rounded-sm flex items-center gap-1 z-20 backdrop-blur-sm">
@@ -1513,15 +1556,15 @@ export function CollectionPage({ current }: CollectionPageProps) {
                                                             {col.item_count}
                                                         </span>
 
-                                                        <div className={`absolute inset-0 ${hoverBg} transition-colors pointer-events-none`} />
-                                                    </div>
-                                                    <div className="flex flex-col gap-0.5 px-1 pb-2">
-                                                        <span className={`text-white/80 text-[11px] sm:text-xs truncate ${current.fontClass}`}>{localizedName}</span>
-                                                        <span className={`text-white/20 text-[9px] uppercase ${current.fontClass}`}>
+                                                        <span className={`absolute inset-0 ${hoverBg} transition-colors pointer-events-none`} />
+                                                    </span>
+                                                    <span className="flex flex-col gap-0.5 sm:px-1 pb-2">
+                                                        <span className={`text-white/85 text-balance text-[11px] sm:text-xs [overflow-wrap:anywhere] ${current.fontClass}`}>{localizedName}</span>
+                                                        <span className={`hidden sm:inline text-white/50 text-[9px] uppercase ${current.fontClass}`}>
                                                             {current.collection.typeCollection}
                                                         </span>
-                                                    </div>
-                                                </div>
+                                                    </span>
+                                                </button>
                                             );
                                         })}
                                     </div>
@@ -1715,7 +1758,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
                     )}
 
                     {/* Items inside Collection View */}
-                    {currentCollection && (
+                    {currentCollection && items.length > 0 && (
                         <div className="flex flex-col gap-6">
                             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-6">
                                 {items.map((item) => (
@@ -1778,16 +1821,6 @@ export function CollectionPage({ current }: CollectionPageProps) {
                             </div>
                         </div>
                     )}
-
-                    {/* Loading State */}
-
-                    {/* Empty State */}
-                    {currentCollection && !isLoading && items.length === 0 && (
-                        <div className="col-span-full py-20 flex flex-col items-center justify-center gap-4 text-white/10">
-                            <Icon icon="pixelarticons:folder-x" className="text-6xl" />
-                            <span className={current.fontClass}>{current.collection.empty}</span>
-                        </div>
-                    )}
                 </div>
 
                 {/* Footer (Pagination & Actions) */}
@@ -1798,9 +1831,10 @@ export function CollectionPage({ current }: CollectionPageProps) {
                             {currentCollection && itemTotalPages > 1 && (
                                 <>
                                     <button
+                                        aria-label={current.collection.previousPage}
                                         disabled={isLoading || itemPage === 1}
                                         onClick={() => setItemPage(p => Math.max(1, p - 1))}
-                                        className="p-1 sm:p-2 bg-white/5 hover:bg-white/10 disabled:opacity-20 text-white border border-white/10 cursor-pointer transition-colors"
+                                        className="grid size-11 place-items-center bg-white/5 hover:bg-white/10 disabled:opacity-20 text-white border border-white/10 cursor-pointer transition-colors"
                                     >
                                         <Icon icon={isLoading ? "pixelarticons:reload" : "pixelarticons:chevron-left"} className={`text-xs sm:text-base ${isLoading ? "animate-spin" : ""}`} />
                                     </button>
@@ -1810,9 +1844,10 @@ export function CollectionPage({ current }: CollectionPageProps) {
                                     </div>
 
                                     <button
+                                        aria-label={current.collection.nextPage}
                                         disabled={isLoading || itemPage === itemTotalPages}
                                         onClick={() => setItemPage(p => Math.min(itemTotalPages, p + 1))}
-                                        className="p-1 sm:p-2 bg-white/5 hover:bg-white/10 disabled:opacity-20 text-white border border-white/10 cursor-pointer transition-colors"
+                                        className="grid size-11 place-items-center bg-white/5 hover:bg-white/10 disabled:opacity-20 text-white border border-white/10 cursor-pointer transition-colors"
                                     >
                                         <Icon icon={isLoading ? "pixelarticons:reload" : "pixelarticons:chevron-right"} className={`text-xs sm:text-base ${isLoading ? "animate-spin" : ""}`} />
                                     </button>
@@ -1821,12 +1856,12 @@ export function CollectionPage({ current }: CollectionPageProps) {
                         </div>
 
                         {/* Right: Actions (Upload & Generate) */}
-                        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0 ml-auto">
+                        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3 max-w-full ml-auto">
                             {currentCollection?.is_public && (
                                 <button
                                     type="button"
                                     onClick={handleShareCurrentCollection}
-                                    className={`px-2 py-1.5 sm:px-4 sm:py-2 bg-[#1a1a1a] hover:bg-white/10 text-white border border-white/10 sm:border-2 cursor-pointer text-[10px] sm:text-xs flex items-center justify-center gap-1 sm:gap-2 transition-all active:translate-y-0.5 whitespace-nowrap ${current.fontClass}`}
+                                    className={`px-2 py-1.5 sm:px-4 sm:py-2 bg-[#1a1a1a] hover:bg-white/10 text-white border border-white/10 sm:border-2 cursor-pointer min-h-11 text-xs hidden sm:flex items-center justify-center gap-1 sm:gap-2 transition-all active:translate-y-0.5 text-center ${current.fontClass}`}
                                     title={current.collection.share}
                                     aria-label={current.collection.share}
                                 >
@@ -1835,18 +1870,18 @@ export function CollectionPage({ current }: CollectionPageProps) {
                                 </button>
                             )}
 
-                            {currentCollection && (
-                                <button
-                                    onClick={() => navigate('/skin/generate')}
-                                    className={`px-2 py-1.5 sm:px-4 sm:py-2 bg-[#1a1a1a] hover:bg-white/10 text-white border border-white/10 sm:border-2 cursor-pointer text-[10px] sm:text-xs flex items-center justify-center gap-1 sm:gap-2 transition-all active:translate-y-0.5 whitespace-nowrap ${current.fontClass}`}
+                            {canManageCurrentCollection && (
+                                <Link
+                                    to="/skin/generate"
+                                    className={`px-2 py-1.5 sm:px-4 sm:py-2 bg-[#1a1a1a] hover:bg-white/10 text-white border border-white/10 sm:border-2 cursor-pointer min-h-11 text-xs flex items-center justify-center gap-1 sm:gap-2 transition-all active:translate-y-0.5 text-center ${current.fontClass}`}
                                 >
                                     <Icon icon="pixelarticons:zap" className="text-xs sm:text-sm" />
                                     <span>{current.collection.btnGenerate}</span>
-                                </button>
+                                </Link>
                             )}
 
                             {canUploadToCurrentCollection && (
-                                <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+                                <div className="flex flex-wrap items-center gap-2 sm:gap-3 max-w-full">
                                     <input
                                         id="upload-item-input"
                                         type="file"
@@ -1856,19 +1891,19 @@ export function CollectionPage({ current }: CollectionPageProps) {
                                         onChange={handleUploadItem}
                                     />
                                     {(!isPro && !currentCollection.is_public) ? (
-                                        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-                                            <div
-                                                onClick={() => navigate('/pro')}
-                                                className="flex items-center justify-center gap-1 px-1.5 py-1 sm:px-2 sm:py-1 bg-yellow-400/10 border border-yellow-400/20 text-yellow-400 cursor-pointer hover:bg-yellow-400/20 transition-all animate-in fade-in slide-in-from-left-2 duration-300"
+                                        <div className="flex flex-wrap items-center gap-2 sm:gap-3 max-w-full">
+                                            <Link
+                                                to="/pro"
+                                                className="flex min-h-11 items-center justify-center gap-1 px-1.5 py-1 sm:px-2 sm:py-1 bg-yellow-400/10 border border-yellow-400/20 text-yellow-400 cursor-pointer hover:bg-yellow-400/20 transition-all animate-in fade-in slide-in-from-left-2 duration-300"
                                             >
                                                 <Icon icon="pixelarticons:crown" className="text-[10px] sm:text-xs" />
-                                                <span className={`text-[8px] sm:text-[10px] font-bold ${current.fontClass}`}>
+                                                <span className={`text-[11px] font-bold ${current.fontClass}`}>
                                                     {current.generate.privateTip}
                                                 </span>
-                                            </div>
+                                            </Link>
                                             <button
                                                 disabled
-                                                className={`px-2 py-1.5 sm:px-4 sm:py-2 bg-gray-700 text-white/40 border border-black sm:border-2 cursor-not-allowed text-[10px] sm:text-xs flex items-center justify-center gap-1 sm:gap-2 transition-all whitespace-nowrap ${current.fontClass}`}
+                                                className={`px-2 py-1.5 sm:px-4 sm:py-2 bg-gray-700 text-white/40 border border-black sm:border-2 cursor-not-allowed min-h-11 text-xs flex items-center justify-center gap-1 sm:gap-2 transition-all text-center ${current.fontClass}`}
                                             >
                                                 <Icon icon="pixelarticons:upload" className="text-xs sm:text-sm" />
                                                 <span>{current.collection.upload}</span>
@@ -1880,7 +1915,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
                                             onClick={() => {
                                                 document.getElementById('upload-item-input')?.click();
                                             }}
-                                            className={`px-2 py-1.5 sm:px-4 sm:py-2 bg-[#3c8527] hover:bg-[#4ea632] text-white border border-black sm:border-2 cursor-pointer text-[10px] sm:text-xs flex items-center justify-center gap-1 sm:gap-2 transition-all active:translate-y-0.5 whitespace-nowrap ${current.fontClass}`}
+                                            className={`px-2 py-1.5 sm:px-4 sm:py-2 bg-[#3c8527] hover:bg-[#4ea632] text-white border border-black sm:border-2 cursor-pointer min-h-11 text-xs flex items-center justify-center gap-1 sm:gap-2 transition-all active:translate-y-0.5 text-center ${current.fontClass}`}
                                         >
                                             <Icon icon="pixelarticons:upload" className="text-xs sm:text-sm" />
                                             <span>{current.collection.upload}</span>

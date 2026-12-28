@@ -1,0 +1,205 @@
+// Local fixtures only. PET_TEST_SCREENSHOTS can point to a directory for visual checks.
+import assert from 'node:assert/strict'
+import { mkdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { presetCat } from '@entropydrop/voxel-pet/cat'
+import { presetDog } from '@entropydrop/voxel-pet/dog'
+import { chromium } from 'playwright'
+import { createServer } from 'vite'
+
+process.env.VITE_API_BASE_URL = '/'
+const output = process.env.PET_TEST_SCREENSHOTS
+if (output) await mkdir(output, { recursive: true })
+const server = await createServer({
+    server: { host: '127.0.0.1', port: 0, open: false, hmr: false, watch: null },
+    cacheDir: 'node_modules/.vite-pet-paper', logLevel: 'error',
+})
+let browser
+const errors = []
+try {
+    await server.listen()
+    const origin = 'http://127.0.0.1:' + server.httpServer.address().port
+    browser = await chromium.launch({ channel: process.env.CHROME_CHANNEL || 'chrome',
+        args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] })
+    for (const mobile of [false, true]) {
+        const pet = {
+            id: 'PetDemo012345678', name: mobile ? '布丁' : 'Maple', creator: 'Winter', creator_id: 'Creator',
+            revision: 7, schema_version: 1, is_public: true, is_mine: false, likes: 7, liked: false,
+            source_type: 'human-edited', updated_at: '2026-12-28T00:00:00Z',
+            license: { code: 'original-work', public_license: 'cc-by-nc-4.0' },
+            ...mobile ? { species: 'cat', config: presetCat('ragdoll') } : { species: 'dog', config: presetDog('corgi') },
+        }
+        const viewport = mobile ? { width: 375, height: 812 } : { width: 1360, height: 900 }
+        const page = await browser.newPage({ viewport, hasTouch: mobile, reducedMotion: 'reduce', serviceWorkers: 'block' })
+        page.setDefaultTimeout(45000)
+        const snap = async name => {
+            if (output) await page.screenshot({ path: join(output, pet.species + '-' + name + '.png') })
+        }
+        page.on('pageerror', e => { errors.push(e.message); console.error(e.message) })
+        await page.addInitScript(mobile => {
+            localStorage.setItem('lang', mobile ? 'zh-hans' : 'en')
+            localStorage.setItem('token', 'TestPaper')
+            localStorage.setItem('isAuto', 'false')
+            // Inspect the exact pages sent to print without opening a system dialog.
+            const append = Node.prototype.appendChild
+            Node.prototype.appendChild = function (child) {
+                const result = append.call(this, child)
+                if (child instanceof HTMLIFrameElement) child.contentWindow.print = function () {
+                    window.printSizes = [...this.document.querySelectorAll('canvas')].map(c => [c.width, c.height])
+                    this.dispatchEvent(new Event('afterprint'))
+                }
+                return result
+            }
+        }, mobile)
+        await page.route('**/*', route => {
+            const url = new URL(route.request().url())
+            if (url.origin !== origin) return route.abort()
+            const path = url.pathname
+            if (!path.startsWith('/api/')) return route.continue()
+            if (path === '/api/auth/refresh') return route.fulfill({ json: { access_token: 'TestPaper' } })
+            if (path === '/api/users/me') return route.fulfill({ json: {
+                id: 'TestPaper', username: 'TestPaper', is_pro: false, terms_agreed: true, profile_setup_completed: true,
+            } })
+            if (path === '/api/pets') return route.fulfill({ json: {
+                items: [pet], total: 1, page: 1, page_size: 12, usage: null,
+            } })
+            if (path === '/api/pets/' + pet.id) return route.fulfill({ json: pet })
+            if (path === '/api/pets/photo-jobs') return route.fulfill({ json: { items: [{
+                id: 'ReceiptTest001', created_at: pet.updated_at, is_public: false, saved_pet_id: null,
+                result: { species: pet.species, config: pet.config }, license: pet.license,
+            }] } })
+            return route.fulfill({ json: {} })
+        })
+        try {
+            await page.goto(origin + '/pet/discover?view=' + pet.id)
+            const freeze = page.locator('.vp-paper')
+            const install = page.locator('.vp-install-codex')
+            await freeze.waitFor()
+            await page.evaluate(() => document.fonts.ready)
+            await snap('detail')
+            if (!mobile) {
+                const paper = await freeze.boundingBox(), codex = await install.boundingBox()
+                assert.ok(paper.y + paper.height <= codex.y && Math.abs(paper.x - codex.x) < 1)
+            } else {
+                for (const width of [320, 375]) {
+                    await page.setViewportSize({ width, height: viewport.height })
+                    assert.ok(await freeze.evaluate(el => {
+                        const rect = el.getBoundingClientRect()
+                        return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
+                    }))
+                }
+            }
+            await page.locator('.vp-motion select').selectOption('happy')
+            const confirmation = page.locator('.vp-paper-confirm')
+            const canvas = page.locator('.vp-stage canvas')
+            const stageBounds = await canvas.boundingBox()
+            await freeze.click()
+            await confirmation.waitFor()
+            assert.equal(await page.locator('.vp-pose').count(), 0)
+            assert.equal(await confirmation.locator('button').count(), 2)
+            assert.deepEqual(await canvas.boundingBox(), stageBounds)
+            const paused = await canvas.screenshot()
+            assert.ok(paused.equals(await canvas.screenshot()), 'opening the popover must freeze the visible frame')
+            await confirmation.locator('button').first().click()
+            await confirmation.waitFor({ state: 'hidden' })
+            assert.ok(await freeze.evaluate(button => button.matches(':focus')))
+            const playing = await canvas.screenshot()
+            assert.ok(!playing.equals(await canvas.screenshot()), 'cancelling the popover must resume playback')
+            await freeze.click()
+            await page.keyboard.press('Escape')
+            await confirmation.waitFor({ state: 'hidden' })
+            assert.ok(await freeze.isVisible(), 'Escape dismisses only the popover')
+            await freeze.click()
+            await page.locator('.vp-detail-info .vp-title h1').click()
+            await confirmation.waitFor({ state: 'hidden' })
+            assert.equal(await page.locator('.vp-motion select').inputValue(), 'happy')
+            await freeze.click()
+            await confirmation.waitFor()
+            assert.ok(await confirmation.evaluate(el => {
+                const r = el.getBoundingClientRect()
+                return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
+            }))
+            await snap('frozen')
+            await page.locator('.vp-confirm-pose').click()
+            await page.waitForURL('**/figure/origami/pet')
+            await page.locator('.pp-sheet canvas').waitFor()
+            await page.locator('.pp-stage canvas').waitFor()
+            const captured = await page.evaluate(() => history.state.usr.paper.pose)
+            assert.equal(captured.motion, 'happy')
+            assert.ok(await page.locator('.pet-paper').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+            await snap('paper')
+            assert.ok(Number((await page.locator('.pp-pager span').textContent()).split('/')[1]) > 1)
+            await page.locator('.pp-pager button').last().click()
+            await page.locator('.pp-a4 button').first().click()
+            assert.equal(await page.locator('.pp-a4 button[aria-pressed=true]').count(), 1)
+            await page.locator('.pp-animation button').last().click()
+            assert.equal(await page.locator('.pp-animation input').inputValue(), '0.75')
+            await snap('selection')
+            await page.locator('.pp-animation button').first().click()
+            await page.waitForFunction(() => Number(document.querySelector('.pp-animation input').value) > .75)
+            await page.locator('.pp-edit').click()
+            const time = page.locator('.pp-editor .vp-pose input')
+            await time.waitFor()
+            assert.ok(Math.abs(Number(await time.inputValue()) - captured.time) < .002)
+            await time.evaluate(el => {
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '0.5')
+                el.dispatchEvent(new Event('input', { bubbles: true }))
+            })
+            await page.locator('.vp-pose-time button').last().click()
+            assert.ok(Math.abs(Number(await time.inputValue()) - .533) < .002)
+            await page.locator('.vp-pose-time button').first().click()
+            await page.locator('.vp-confirm-pose').click()
+            await page.locator('.pp-editor').waitFor({ state: 'detached' })
+            await page.reload()
+            await page.locator('.pp-sheet canvas').waitFor()
+            assert.equal(await page.locator('.pp-tools [type=checkbox]').count(), 0)
+            const pages = Number((await page.locator('.pp-pager span').textContent()).split('/')[1])
+            assert.ok(!JSON.stringify(await page.evaluate(() => history.state)).includes(pet.config.coat))
+            if (!mobile) {
+                const download = page.waitForEvent('download')
+                await page.locator('.pp-outputs button').first().click()
+                await page.locator('#print-download-dont-show-again').check()
+                await page.getByRole('button', { name: 'Continue to download' }).click()
+                const file = await readFile(await (await download).path())
+                assert.deepEqual([file.readUInt32BE(16), file.readUInt32BE(20)], [2480, 3508])
+                await page.locator('.pp-outputs button').last().click()
+                await page.waitForFunction(() => window.printSizes)
+                const sizes = await page.evaluate(() => window.printSizes)
+                assert.equal(sizes.length, pages)
+                assert.ok(sizes.every(([w, h]) => w === 2480 && h === 3508))
+            }
+            await page.locator('.pp-header nav a').click()
+            await page.locator('nav [href="/figure/origami/pet"]').click()
+            await page.locator('.pp-sheet canvas').waitFor()
+            pet.revision++
+            await page.reload()
+            await page.locator('.pp-empty [role=alert]').waitFor()
+            await page.goto(origin + '/figure/origami')
+            await page.locator('nav [href="/figure/origami/pet"]').click()
+            await page.locator('.pp-empty a[href="/pet/discover"]').waitFor()
+            assert.equal(await page.locator('.pp-empty [role=alert]').count(), 0)
+            await snap('empty')
+            if (!mobile) {
+                pet.license.public_license = null
+                await page.goto(origin + '/pet/discover?view=' + pet.id)
+                await page.locator('.vp-detail-info').waitFor()
+                assert.equal(await freeze.count(), 0)
+                await page.goto(origin + '/pet/generate')
+                await page.locator('.pet-recent-list button').first().click()
+                await freeze.click()
+                await page.locator('.vp-confirm-pose').click()
+                await page.locator('.pp-sheet canvas').waitFor()
+                assert.equal(await page.evaluate(() => history.state.usr.paper.source.kind), 'photo')
+            }
+            console.log(pet.species, 'passed', pages, 'pages')
+        } catch (error) {
+            await snap('error')
+            console.error((await page.locator('body').innerText()).slice(0, 500))
+            throw error
+        } finally { await page.close() }
+    }
+    assert.deepEqual(errors, [])
+} finally {
+    await browser?.close()
+    await server.close()
+}

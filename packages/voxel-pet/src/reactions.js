@@ -111,6 +111,9 @@ export function createReactions(kind, random = Math.random) {
       hover = null;
       quietTime = 0;
     },
+    seek(delta) {
+      if (remaining) remaining = Math.max(Number.EPSILON, remaining - delta);
+    },
     update(dt, player, face, allowStart) {
       if (remaining) {
         remaining -= dt;
