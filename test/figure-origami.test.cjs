@@ -1366,6 +1366,10 @@ test('empty origami page offers browser PNG import alongside collections, Discov
         const heroFileInput = env.node.querySelector('input[type="file"]');
         assert.ok(heroFileInput, 'empty origami hero dock exposes local skin PNG import');
         assert.equal(heroFileInput.accept, 'image/png,.png');
+        const panel = heroFileInput.closest('[role="group"]');
+        const title = panel.querySelector('h1');
+        assert.equal(title.textContent, env.current.figureOrigami.title);
+        assert.equal(panel.getAttribute('aria-labelledby'), title.id);
         assert.equal(env.node.querySelector(`label[for="${heroFileInput.id}"]`).textContent, env.current.figurePrint.importSkinPng);
         assert.ok(env.node.textContent.includes(env.current.figurePrint.importSkinHint));
         assert.equal(env.node.querySelector('a[href="/skin/collection"]').textContent, env.current.figurePrint.chooseCollection);
@@ -1472,7 +1476,7 @@ test('origami local PNG import rejects invalid formats/dimensions/sizes, support
         assert.equal(env.generatedCalls.length, 0);
 
         // Drag-and-drop valid 64x64 PNG onto hero dock
-        const heroCard = env.node.querySelector('input[type="file"]').closest('div.backdrop-blur-md');
+        const heroCard = env.node.querySelector('input[type="file"]').closest('[role="group"]');
         await env.dropFile(heroCard, makeOrigamiPngFile(64, 64, { name: 'dropped-origami.png' }));
         await env.finish();
         assert.equal(env.node.querySelector('[role="alert"]'), null);

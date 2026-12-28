@@ -288,6 +288,10 @@ test('an empty page offers browser PNG import alongside collections, Discover an
         const heroFileInput = env.node.querySelector('input[type="file"]');
         assert.ok(heroFileInput, 'empty hero dock exposes local skin PNG import');
         assert.equal(heroFileInput.accept, 'image/png,.png');
+        const panel = heroFileInput.closest('[role="group"]');
+        const title = panel.querySelector('h1');
+        assert.equal(title.textContent, env.current.figurePrint.title);
+        assert.equal(panel.getAttribute('aria-labelledby'), title.id);
         assert.equal(env.node.querySelector(`label[for="${heroFileInput.id}"]`).textContent, env.current.figurePrint.importSkinPng);
         assert.ok(env.node.textContent.includes(env.current.figurePrint.importSkinHint));
         assert.equal(env.node.querySelector('a[href="/skin/collection"]').textContent, env.current.figurePrint.chooseCollection);
@@ -413,7 +417,7 @@ test('3D print local PNG import validates format, dimensions, 512KB limit, corru
         assert.equal(env.generatedInfo.length, 0);
 
         // 6. Drag-and-drop valid 64x64 PNG onto hero dock clears error and opens preview
-        const heroCard = env.node.querySelector('input[type="file"]').closest('div.backdrop-blur-md');
+        const heroCard = env.node.querySelector('input[type="file"]').closest('[role="group"]');
         await env.dropFile(heroCard, makePngFile(64, 64, { name: 'dropped-hero.png' }));
         await env.finish();
         assert.equal(env.node.querySelector('[role="alert"]'), null);

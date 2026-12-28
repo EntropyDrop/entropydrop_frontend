@@ -552,6 +552,51 @@
   opacity: 0.92;
 }
 
+/* Keep the full set of figures above the actions, even on portrait screens. */
+.figure-showcase {
+  position: relative;
+  flex: 1;
+  min-height: clamp(7rem, 36dvh, 10rem);
+  overflow: hidden;
+  background: linear-gradient(#131416, #929397 32%, #c6c5c8 65%, #101112);
+}
+
+.figure-showcase img {
+  position: absolute;
+  inset: 54% auto auto 50%;
+  translate: -50% -50%;
+  height: 115%;
+  max-height: 86vw;
+  width: auto;
+  max-width: none;
+  mask-image: linear-gradient(90deg, transparent, black 19% 81%, transparent),
+              linear-gradient(transparent, black 18% 83%, transparent);
+  mask-composite: intersect;
+}
+
+.figure-showcase::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#08090ae6, transparent min(12rem, 40%), transparent 78%, #101112);
+}
+
+/* The tablet header has a wide wordmark on the left and a menu on the right. */
+@media (40rem <= width < 64rem) and (height < 38rem) {
+  .figure-showcase img {
+    left: calc(50% + 7rem);
+    max-height: calc(100vw - 26rem);
+  }
+  .figure-showcase::after {
+    background: linear-gradient(90deg, #101112df, transparent 55%),
+                linear-gradient(#08090abc, transparent 28% 78%, #101112);
+  }
+}
+@media (width >= 64rem) and (height < 46rem) {
+  .figure-showcase { min-height: 21rem; }
+  .figure-showcase img { top: 60%; height: 100%; }
+}
+
 .figure-header-select {
   display: inline-flex;
   align-items: center;

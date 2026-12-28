@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { PageContainer } from '../components/PageContainer'
@@ -22,6 +22,7 @@ import { FigureCommissionComingSoon } from './figure/FigureCommissionComingSoon'
 import { analyzeHeadSymmetryFromSource, type HeadSymmetryReport } from './figure/headSymmetry'
 import { HeadSymmetryWarning } from './figure/HeadSymmetryWarning'
 import { LocalSkinImportError, readLocalSkinPng, type LocalSkinImportFailure } from './figure/localSkinImport'
+import { FigureSkinStart } from './figure/FigureSkinStart'
 import { SkinPngImportControl } from './figure/SkinPngImportControl'
 
 const FigureCommissionDialog = lazy(() => import('./figure/print/FigureCommissionDialog').then(m => ({ default: m.FigureCommissionDialog })))
@@ -114,11 +115,8 @@ export function FigurePrintPage({ current }: { current: LangData }) {
     const [ignoredSymmetryUrl, setIgnoredSymmetryUrl] = useState<string | null>(null)
     const [symmetryModalUrl, setSymmetryModalUrl] = useState<string | null>(null)
     const [importFailureState, setImportFailureState] = useState<{ search: string; state: unknown; code: LocalSkinImportFailure } | null>(null)
-    const [isHeroDragOver, setIsHeroDragOver] = useState(false)
     const downloadAbortRef = useRef<AbortController | null>(null)
     const importAbortRef = useRef<AbortController | null>(null)
-    const heroImportHintId = useId()
-    const heroImportErrorId = useId()
     const workspaceImportErrorId = useId()
     const downloadLicenseNoticeId = useId()
     const importFailure = !production.active && importFailureState && importFailureState.search === currentSearch && importFailureState.state === location.state
@@ -164,24 +162,6 @@ export function FigurePrintPage({ current }: { current: LangData }) {
         })()
     }, [production.active, currentSearch, location.state, navigate])
 
-    const handleHeroDragOver = useCallback((event: DragEvent<HTMLDivElement>) => {
-        if (production.active || !Array.from(event.dataTransfer?.types || []).includes('Files')) return
-        event.preventDefault()
-        setIsHeroDragOver(true)
-    }, [production.active])
-
-    const handleHeroDragLeave = useCallback((event: DragEvent<HTMLDivElement>) => {
-        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
-        setIsHeroDragOver(false)
-    }, [])
-
-    const handleHeroDrop = useCallback((event: DragEvent<HTMLDivElement>) => {
-        if (production.active || !Array.from(event.dataTransfer?.types || []).includes('Files')) return
-        event.preventDefault()
-        setIsHeroDragOver(false)
-        const file = event.dataTransfer?.files?.[0]
-        if (file) handleLocalSkinFile(file)
-    }, [production.active, handleLocalSkinFile])
     const hasVerifiedSource = production.active || Boolean(source)
     const canDownload = !!output && !busy && hasVerifiedSource
     const closeDownload = useCallback(() => setPendingDownload(null), [])
@@ -339,94 +319,8 @@ export function FigurePrintPage({ current }: { current: LangData }) {
     </PageContainer>
 
     if (!textureUrl) return (
-        <div className={`absolute inset-0 z-10 flex max-h-dvh flex-col overflow-x-hidden overflow-y-auto custom-scrollbar ${current.fontClass}`}>
-            <SEO title={t.title} description={t.description} />
-            {/* Background Physical Figure Showcase spanning entire screen from behind nav down */}
-            <div className="fixed inset-0 pointer-events-none select-none overflow-hidden" aria-hidden="true">
-                <img
-                    src="/images/figure_physical_showcase.webp"
-                    alt="Physical 3D printed voxel figures"
-                    className="w-full h-full object-cover object-center filter brightness-[0.98] contrast-[1.02]"
-                    loading="eager"
-                    fetchPriority="high"
-                    decoding="async"
-                />
-                {/* Subtle gradient: soft darkening at top behind nav for contrast, gentle darkening at bottom behind dock */}
-                <div className="absolute inset-0 bg-gradient-to-b from-black/65 via-transparent to-black/55" />
-                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_65%,rgba(0,0,0,0.25)_100%)]" />
-            </div>
-
-            {/* Full-viewport Hero Showcase */}
-            <div className="relative z-10 min-h-full shrink-0 flex flex-col justify-end pt-24 sm:pt-32">
-                {/* Bottom Floating Glassmorphism Hero Dock */}
-                <div className="pb-6 sm:pb-8 lg:pb-10 px-4 w-full">
-                    <div
-                        onDragOver={handleHeroDragOver}
-                        onDragLeave={handleHeroDragLeave}
-                        onDrop={handleHeroDrop}
-                        className={`flex flex-col items-center text-center gap-3.5 max-w-2xl mx-auto w-full p-4 sm:p-5 backdrop-blur-md border shadow-2xl transition-colors ${isHeroDragOver ? 'bg-black/50 border-[#84c96b]' : 'bg-black/30 border-white/20'}`}
-                    >
-                        <div className="flex flex-wrap items-center justify-center gap-2">
-                            <h1 className="m-0 px-2.5 py-0.5 text-xs sm:text-sm uppercase tracking-wider border border-amber-500/40 bg-black/40 text-amber-200">
-                                {t.title}
-                            </h1>
-                            <span className="px-2.5 py-0.5 text-[10px] sm:text-xs border border-white/20 bg-black/40 text-white/90">
-                                {t.commissionOrder.collectibleBadge}
-                            </span>
-                        </div>
-                        <p className="text-xs sm:text-sm text-white/85 m-0 leading-relaxed max-w-md">
-                            {t.empty}
-                        </p>
-                        {importFailure && (
-                            <p id={heroImportErrorId} role="alert" className="m-0 w-full max-w-lg border border-red-400/35 bg-red-950/70 px-3 py-2 text-xs leading-relaxed text-red-200">
-                                {importFailure === 'fileTooLarge' ? current.collection.fileTooLarge : t.invalidSkin}
-                            </p>
-                        )}
-                        <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-2.5 w-full sm:w-auto">
-                            <SkinPngImportControl
-                                label={t.importSkinPng}
-                                wrapperClassName="relative inline-flex w-full sm:w-auto"
-                                className="w-full sm:w-auto min-h-11 px-5 py-2.5 bg-[#3c8527] hover:bg-[#4ea632] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-all shadow-lg shadow-emerald-950/60 border border-black active:translate-y-px"
-                                describedBy={importFailure ? `${heroImportErrorId} ${heroImportHintId}` : heroImportHintId}
-                                invalid={!!importFailure}
-                                onFileSelected={handleLocalSkinFile}
-                            />
-                            <Link
-                                to="/skin/collection"
-                                className="w-full sm:w-auto min-h-11 px-5 py-2.5 bg-white/10 hover:bg-white/15 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-all backdrop-blur-md border border-white/20 hover:border-white/35 active:translate-y-px no-underline"
-                            >
-                                <Icon icon="pixelarticons:folder" className="text-base" />
-                                <span>{t.chooseCollection}</span>
-                            </Link>
-                            <Link
-                                to="/skin/"
-                                className="w-full sm:w-auto min-h-11 px-5 py-2.5 bg-white/10 hover:bg-white/15 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-all backdrop-blur-md border border-white/20 hover:border-white/35 active:translate-y-px no-underline"
-                            >
-                                <Icon icon="pixelarticons:search" className="text-base" />
-                                <span>{t.discoverSkins}</span>
-                            </Link>
-                            <Link
-                                to="/figure/showcase"
-                                className="w-full sm:w-auto min-h-11 px-5 py-2.5 bg-white/10 hover:bg-white/15 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-all backdrop-blur-md border border-white/20 hover:border-white/35 active:translate-y-px no-underline"
-                            >
-                                <Icon icon="pixelarticons:image" className="text-base" />
-                                <span>{current.nav.showcase}</span>
-                            </Link>
-                        </div>
-                        <p id={heroImportHintId} className="m-0 text-[11px] leading-relaxed text-white/65 max-w-lg">
-                            {t.importSkinHint}
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            {/* Footer */}
-            <div className="relative z-10 w-full shrink-0 bg-black/75 backdrop-blur-md border-t border-white/15">
-                <div className="max-w-7xl mx-auto px-4 sm:px-8 [&>footer]:border-t-0">
-                    <Footer current={current} />
-                </div>
-            </div>
-        </div>
+        <FigureSkinStart current={current} mode="print"
+            importFailure={importFailure} onFileSelected={handleLocalSkinFile} />
     )
 
     const partLabel = (id: string) => t.parts[id as PrintPartId] || id
