@@ -315,7 +315,11 @@ test('Apps and paused Pro checkout share one Discord invite without replacing pa
     const env = await runEnv(options);
     const invite = 'a[href="https://discord.gg/zxd8RjUyYt"]';
     try {
-        await env.render(React.createElement(env.PetAppsPage, { current: env.en }));
+        await env.render(React.createElement(
+            MemoryRouter, { initialEntries: ['/pet/apps'] }, React.createElement(env.PetAppsPage, { current: env.en }),
+        ));
+        const choosePet = env.node.querySelector('.pet-apps-grid a[href="/pet/discover"]');
+        assert.ok(choosePet.textContent.includes(env.en.petApps.codexChoose));
         const link = env.node.querySelector('.pet-apps-heading ' + invite);
         assert.equal(link.textContent, env.en.common.joinDiscord);
         assert.equal(link.target, '_blank');
