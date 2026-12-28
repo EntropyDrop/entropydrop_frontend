@@ -52,6 +52,7 @@ export default {
         login: "登入後即可用照片生成寵物。",
         invalidImage: "無法讀取照片，請選擇有效的 JPG、PNG 或 WebP 圖片。",
         generate: "生成 1 隻寵物 · 5 積分",
+        generatePublic: "生成並公開 · 5 積分",
         waiting: "正在排隊…",
         ahead: "前面還有 {count} 個任務",
         working: "正在比對毛色、臉型和耳朵…",

@@ -52,6 +52,7 @@ export default {
         login: "Sign in to create a pet from a photo.",
         invalidImage: "Choose a valid JPG, PNG or WebP image.",
         generate: "Generate 1 pet · 5 credits",
+        generatePublic: "Generate & publish · 5 credits",
         waiting: "Waiting for a worker…",
         ahead: "{count} jobs ahead",
         working: "Matching coat, face and ears…",

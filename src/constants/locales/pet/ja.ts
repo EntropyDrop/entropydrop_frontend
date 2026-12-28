@@ -52,6 +52,7 @@ export default {
         login: "写真からペットを作るにはログインしてください。",
         invalidImage: "有効な JPG、PNG、WebP 画像を選択してください。",
         generate: "1匹を作成 · 5クレジット",
+        generatePublic: "生成して公開 · 5クレジット",
         waiting: "順番待ち…",
         ahead: "前に{count}件待機中",
         working: "毛色や顔、耳の形を合わせています…",

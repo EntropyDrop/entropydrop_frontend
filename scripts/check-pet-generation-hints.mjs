@@ -21,7 +21,7 @@ try {
     for (const pro of [false, true]) {
         const id = pro ? 'TestPro' : 'TestFree'
         const viewport = pro ? { width: 1360, height: 930 } : { width: 390, height: 844 }
-        const page = await browser.newPage({ viewport, reducedMotion: 'reduce', serviceWorkers: 'block' })
+        const page = await browser.newPage({ viewport, hasTouch: !pro, reducedMotion: 'reduce', serviceWorkers: 'block' })
         page.setDefaultTimeout(15000)
         page.on('pageerror', error => errors.push(error.message))
         await page.addInitScript(token => {
@@ -111,9 +111,21 @@ try {
         const button = name => generator.getByRole('button', { name, exact: true })
         async function checkPhotoDisclosure() {
             const scope = generator.locator('#pet-photo-scope')
-            assert.equal(await scope.count(), 1)
-            assert.match(await scope.innerText(), /Anyone can view.*reference image.*public pet.*Only you can view.*private pet.*visibility/)
+            const help = button('Visibility · View details')
+            assert.doesNotMatch(await generator.innerText(), /Your pet is saved automatically/)
+            assert.equal(await generator.getByRole('checkbox').count(), 0)
+            assert.ok(await scope.isHidden())
+            assert.equal(await help.getAttribute('aria-describedby'), 'pet-photo-scope')
             assert.equal(await generator.locator('#pg-file').getAttribute('aria-describedby'), 'pet-photo-scope')
+            if (pro) await help.press('Enter')
+            else await help.tap()
+            assert.ok(await scope.isVisible())
+            assert.match(await scope.innerText(), /Anyone can view.*reference image.*public pet.*Only you can view.*private pet.*can’t change visibility/)
+            if (pro) await page.keyboard.press('Escape')
+            else await help.tap()
+            assert.ok(await scope.isHidden())
+            assert.equal(await generator.locator('input[name=privacy]:checked').inputValue(), pro ? 'private' : 'public')
+            assert.equal(submissions, 0)
         }
         for (count of [0, null, 1, 6]) {
             const [queue] = await Promise.all([
@@ -122,7 +134,7 @@ try {
             await queue.finished()
             await text(pro ? 'Creator Digital Commercial License' : 'CC BY-NC 4.0').waitFor()
             await checkPhotoDisclosure()
-            assert.equal(await generator.locator('input[name=public_license_consent]').count(), 0)
+            assert.ok(await generator.locator('.pg-submit').isDisabled())
             assert.doesNotMatch(await generator.innerText(), /Use a photo you have permission|Crop out people/)
             assert.equal(await generator.locator('a[href="/skin/tos#pets"], a[href="/skin/privacy#pets"]').count(), 0)
             if (!count) assert.doesNotMatch(await generator.innerText(), /waiting in queue|priority queue access|~9 min/i)
@@ -150,39 +162,38 @@ try {
         })
         await generator.locator('a[href="/skin/tos#pets"]').waitFor()
         await checkPhotoDisclosure()
-        const consent = generator.getByRole('checkbox', { name: /publish this pet and its reference image.*CC BY-NC 4.0/ })
+        const publish = button('Generate & publish · 5 credits')
         const generate = button('Generate 1 pet · 5 credits')
+        const notice = generator.locator('#pet-photo-policy')
+        const publicNotice = /pet and its reference image in Discover.*CC BY-NC 4.0 covers only the pet design/
+        assert.equal(await generator.locator('.pg-submit').getAttribute('aria-describedby'), 'pet-photo-policy')
+        // A submit without the generation button must not grant publishing permission.
+        await generator.locator('form').evaluate(form => form.requestSubmit())
         if (!pro) {
-            assert.equal(await consent.isChecked(), false)
-            assert.ok(await generate.isDisabled())
-            await generator.locator('form').evaluate(form => form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })))
-            await consent.check()
-            assert.ok(await generate.isEnabled())
+            assert.match(await notice.innerText(), publicNotice)
+            assert.ok(await publish.isEnabled())
             await generator.locator('input[type=file]').setInputFiles({
                 name: 'fixture.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64'),
             })
-            await consent.waitFor()
-            assert.equal(await consent.isChecked(), false)
-            assert.ok(await generate.isDisabled())
+            await notice.waitFor()
+            assert.ok(await publish.isEnabled())
             assert.equal(submissions, 0)
-            await consent.check()
-            await generate.click()
+            await publish.tap()
             await generator.getByRole('alert').filter({ hasText: /library is full/ }).waitFor()
-            assert.equal(await consent.isChecked(), false)
-            assert.ok(await generate.isDisabled())
+            assert.equal(await generator.getByRole('checkbox').count(), 0)
+            assert.ok(await publish.isEnabled())
             await text('Upgrade').click()
             await page.waitForURL(origin + '/pro')
         } else {
-            assert.equal(await consent.count(), 0)
+            assert.ok(await generate.isEnabled())
             await text('Public').click()
-            assert.ok(await generate.isDisabled())
-            await consent.check()
+            assert.ok(await publish.isEnabled())
+            assert.equal(await generator.getByRole('checkbox').count(), 0)
+            assert.match(await notice.innerText(), publicNotice)
             await text('Private').click()
-            await text('Public').click()
-            assert.equal(await consent.isChecked(), false)
-            await text('Private').click()
-            assert.equal(await consent.count(), 0)
-            await generate.click()
+            assert.doesNotMatch(await notice.innerText(), publicNotice)
+            assert.equal(submissions, 0)
+            await generate.press('Enter')
             const preview = generator.locator('.pg-preview')
             await preview.getByText('3 jobs ahead').waitFor()
             await preview.getByText('Q: #3', { exact: true }).waitFor()
@@ -220,6 +231,7 @@ try {
             async function checkCurrentResult() {
                 await preview.locator('a[href="/pet/TestPro?view=' + saved.saved_pet_id + '"]').waitFor()
                 await preview.locator('.pg-saved').waitFor()
+                assert.equal(await preview.locator('.vp-id code').innerText(), saved.saved_pet_id)
                 assert.equal(await edit.getAttribute('href'), '/pet/cat?edit=' + saved.saved_pet_id)
                 assert.equal(await button('Save to my pets').count(), 0)
             }
@@ -235,9 +247,11 @@ try {
                 assert.equal(await details.locator('.vp-reference').count(), 0)
                 if (index === 0) {
                     await details.getByRole('heading', { name: 'Snow', exact: true }).waitFor()
+                    assert.equal(await details.locator('.vp-id code').innerText(), saved.saved_pet_id)
                     const editPet = details.getByRole('link', { name: 'Edit', exact: true })
                     assert.equal(await editPet.getAttribute('href'), '/pet/cat?edit=' + saved.saved_pet_id)
                 } else {
+                    assert.equal(await details.locator('.vp-id').count(), 0, 'A receipt ID is not a pet ID')
                     assert.equal(await draft.getAttribute('href'), '/pet/' + species)
                     assert.equal(await details.locator('a[href*="?edit="], a[href*="?view="]').count(), 0)
                 }

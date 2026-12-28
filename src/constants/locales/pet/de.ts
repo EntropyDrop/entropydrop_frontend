@@ -52,6 +52,7 @@ export default {
         login: "Melde dich an, um ein Tier aus einem Foto zu erstellen.",
         invalidImage: "Wähle eine gültige JPG-, PNG- oder WebP-Datei.",
         generate: "1 Tier erstellen · 5 Credits",
+        generatePublic: "Erstellen und veröffentlichen · 5 Credits",
         waiting: "In der Warteschlange…",
         ahead: "Noch {count} Aufträge vor dir",
         working: "Fell, Gesicht und Ohren werden angepasst…",

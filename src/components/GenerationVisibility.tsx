@@ -16,12 +16,13 @@ export function PublicationConsent({ checked, onChange, label, describedBy }: {
     </label>
 }
 
-export function GenerationVisibility({ current, isPrivate, isPro, disabled, onChange }: {
+export function GenerationVisibility({ current, isPrivate, isPro, disabled, onChange, helpId }: {
     current: LangData
     isPrivate: boolean
     isPro: boolean
     disabled?: boolean
     onChange: (value: boolean) => void
+    helpId?: string
 }) {
     const t = current.generate
     const navigate = useNavigate()
@@ -42,7 +43,14 @@ export function GenerationVisibility({ current, isPrivate, isPro, disabled, onCh
 
     return <div role="radiogroup" aria-label={t.visibility}
         className={`generation-visibility flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-white/70 lg:text-xs ${current.fontClass}`}>
-        <span>{t.visibility}:</span>
+        <span className="inline-flex items-center">
+            {t.visibility}
+            {helpId ? <button type="button" popoverTarget={helpId} aria-describedby={helpId}
+                aria-label={`${t.visibility} · ${t.licenseViewDetails}`}
+                className="grid size-7 cursor-pointer place-items-center hover:text-[#a6df7a] focus-visible:outline-2 focus-visible:outline-[#a6df7a]">
+                <span aria-hidden="true" className="grid size-4 place-items-center rounded-full border font-sans text-xs font-bold leading-none">?</span>
+            </button> : ':'}
+        </span>
         {option(false)}
         <div className="flex flex-wrap items-center gap-2">
             {option(true)}

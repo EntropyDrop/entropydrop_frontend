@@ -387,6 +387,23 @@ async function check(page, origin) {
     assert.ok(await canvas.evaluate(el => Boolean(el.getContext('webgl2'))))
     assert.equal(await selectedHead(), edited.head)
 
+    // An icon with a clipped label still has an accessible name. Hit the text itself.
+    const randomLabel = page.locator('.pet-random span')
+    for (const width of [320, 375]) {
+        await page.setViewportSize({ width, height: 744 })
+        assert.ok(await randomLabel.evaluate(label => {
+            const rect = label.getBoundingClientRect()
+            const save = document.querySelector('.pet-header .pet-cloud').getBoundingClientRect()
+            const y = rect.y + rect.height / 2
+            return rect.width > 1 && y > save.top && y < save.bottom
+                && document.elementFromPoint(rect.x + rect.width / 2, y) === label
+        }), `Randomize text is visible beside Save at ${width}px`)
+    }
+    await randomLabel.click()
+    assert.notDeepEqual(await storage(), edited)
+    await page.locator('.pet-stage .pet-history button').first().click()
+    assert.deepEqual(await storage(), edited)
+
     // Each row scrolls independently, and browsing alone must not change playback.
     await page.getByRole('button', { name: 'More motions' }).click()
     assert.ok(await motion.evaluate(el => el.scrollLeft > 0))

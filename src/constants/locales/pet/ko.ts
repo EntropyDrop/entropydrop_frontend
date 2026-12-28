@@ -52,6 +52,7 @@ export default {
         login: "사진으로 반려동물을 만들려면 로그인하세요.",
         invalidImage: "올바른 JPG, PNG 또는 WebP 이미지를 선택하세요.",
         generate: "한 마리 생성 · 5 크레딧",
+        generatePublic: "생성 및 공개 · 5 크레딧",
         waiting: "대기 중…",
         ahead: "앞에 {count}개 작업 대기 중",
         working: "털 색상과 얼굴, 귀를 맞추는 중…",

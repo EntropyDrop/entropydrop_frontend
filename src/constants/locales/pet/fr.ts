@@ -52,6 +52,7 @@ export default {
         login: "Connectez-vous pour créer un animal à partir d’une photo.",
         invalidImage: "Choisissez un fichier JPG, PNG ou WebP valide.",
         generate: "Créer 1 animal · 5 crédits",
+        generatePublic: "Créer et publier · 5 crédits",
         waiting: "En attente…",
         ahead: "{count} tâches avant la vôtre",
         working: "Ajustement du pelage, du visage et des oreilles…",

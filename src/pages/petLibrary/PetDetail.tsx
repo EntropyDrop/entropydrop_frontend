@@ -34,6 +34,15 @@ export function PetDetail({ current, id, ownerId, close, session, unavailable }:
     return <Details current={current} initial={data} close={close} session={session} />
 }
 
+export function PetId({ id }: { id: string }) {
+    return <div className="vp-id col-span-full flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 tracking-widest">
+            <Icon icon="pixelarticons:sliders" aria-hidden="true" />ID
+        </span>
+        <code dir="ltr" title={id} className="font-mono text-right select-all">{id}</code>
+    </div>
+}
+
 function ReferenceImage({ id, current }: Pick<Props, 'id' | 'current'>) {
     const [url, setUrl] = useState('')
     const [expanded, setExpanded] = useState(false)
@@ -205,6 +214,7 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
                     <div className="vp-origin">
                         <span><Icon icon={photo ? 'pixelarticons:camera' : 'pixelarticons:edit'} aria-hidden="true" />{photo ? t.photo : t.manual}</span>
                         {pet.parent_id && <Link to={'/pet/discover?view=' + pet.parent_id}>{t.source} →</Link>}
+                        <PetId id={pet.id} />
                         <span><Icon icon="pixelarticons:clock" aria-hidden="true" />{current.skinDiff.saved}</span>
                         <time dateTime={pet.updated_at}>{formatDate(pet.updated_at, current.lang)}</time>
                     </div>

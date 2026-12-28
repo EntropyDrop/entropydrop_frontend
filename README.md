@@ -183,13 +183,13 @@ When enabled, open [Photo to Pet](http://localhost:5173/pet/generate) from **Pet
 or select **From Photo** next to **Randomize** when creating a pet in the workshop.
 The examples play in the workshop viewport. Drag the background to orbit, or tap and stroke the pet to see how it reacts. With the preview focused, press Escape to pause or resume. Reduced motion and devices without WebGL use a static front view.
 
-Upload a photo of one cat or dog and choose **Visibility**. For a public pet,
-confirm that you have permission to publish both the pet and the processed
-reference image. Anyone can view the image in the pet’s details without signing
-in. The CC BY-NC 4.0 license covers only the pet design. Pro members default
-to private visibility, which keeps the image visible only to its owner.
-Press **Generate 1 pet** to save the finished design to **My pets**. Public pets
-also appear in **Discover**.
+Upload a photo of one cat or dog and choose **Visibility**. Select the question
+mark beside it to see who can view the processed reference image.
+Selecting **Generate & publish** confirms you have permission to publish the
+pet and its reference image in **Discover**. Anyone can view the image without
+signing in. CC BY-NC 4.0 covers only the pet design. Pro members default to
+private visibility. In private mode, select **Generate 1 pet** to keep the pet
+and photo visible only to you. Both actions save the finished design to **My pets**.
 The account service finishes saving even if you close the page. Use **My pets**
 to rename the pet or **Open in workshop** to edit it in place.
 

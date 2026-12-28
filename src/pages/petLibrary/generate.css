@@ -67,6 +67,29 @@
 .pg-drop img { object-fit: contain; display: block; inline-size: 100%; block-size: min(11rem, 18dvh); }
 .pg-drop small { color: #b9bfb6; font-size: .78rem; }
 .pg-choose { color: var(--pg-accent); text-decoration: underline; text-underline-offset: .25rem; }
+.pg-visibility-help {
+  margin: auto;
+  inline-size: min(21rem, 100% - 2rem);
+  padding: .75rem 1rem;
+  border: 1px solid #52674b;
+  background: #151b15;
+  color: #e3e8e1;
+  box-shadow: 0 .5rem 1.5rem #0006;
+  font-size: .8125rem;
+  line-height: 1.6;
+}
+@supports (position-area: top span-right) {
+  .pg-visibility-help:popover-open {
+    position-area: top span-right;
+    position-try-fallbacks: flip-block;
+    inset: auto;
+    margin: .375rem 0;
+  }
+}
+/* Without native popovers, leave the explanation inline. */
+@supports not selector(:popover-open) {
+  .pg-upload [popovertarget] { display: none; }
+}
 .pg-drop > svg, .pg-guest > svg { font-size: 2.6rem; color: var(--pg-accent); }
 .pg-saved { display: inline-flex; align-items: center; gap: .4rem; color: var(--pg-accent); font-size: .875rem; }
 .pg-submit { font-size: 1rem; }

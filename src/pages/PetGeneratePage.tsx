@@ -4,7 +4,7 @@ import { Icon } from '@iconify/react'
 import type { LangData } from '../constants/lang'
 import { GeneratedLicenseCard } from '../components/GeneratedLicenseCard'
 import { GenerationQueueNotice } from '../components/GenerationQueueNotice'
-import { GenerationVisibility, PublicationConsent } from '../components/GenerationVisibility'
+import { GenerationVisibility } from '../components/GenerationVisibility'
 import { PageContainer } from '../components/PageContainer'
 import { SEO } from '../components/SEO'
 import { useAuthSession } from '../hooks/useAuthSession'
@@ -13,7 +13,7 @@ import { petLibraryPath, speciesPath } from '../utils/petRoute'
 import { GenerationSignIn } from './GenerationSignIn'
 import { petRequest, usePetResource } from './petLibrary/api'
 import { Dialog } from './petLibrary/Dialog'
-import { PetDetail } from './petLibrary/PetDetail'
+import { PetDetail, PetId } from './petLibrary/PetDetail'
 import { PetPolicyNotice } from './petLibrary/PetPolicyNotice'
 import type { PhotoRecord } from './petLibrary/photoReceipt'
 import { PhotoExamples } from './petLibrary/PhotoExamples'
@@ -118,6 +118,7 @@ function Generator({ current, session }: { current: LangData, session: string | 
     })
     const busy = !!job.requestId || !!job.phase
     const { isPro, isPrivate } = job.visibility
+    const publish = !!job.userId && !isPrivate
 
     function select(file?: File) {
         if (!session || busy || !file) return
@@ -136,12 +137,10 @@ function Generator({ current, session }: { current: LangData, session: string | 
                 <form className="pg-upload" aria-labelledby="pg-upload-title" action="/api/pets/photo-jobs"
                     method="post" encType="multipart/form-data" onSubmit={event => {
                         event.preventDefault()
-                        if (!result) void job.generate()
+                        const submitter = event.nativeEvent.submitter
+                        if (!result && submitter instanceof HTMLButtonElement) void job.generate(submitter.value)
                     }}>
                     <h2 id="pg-upload-title">{current.generate.uploadTitle}</h2>
-                    {session && !result && !job.requestId && <div id="pet-photo-scope" className="text-xs leading-relaxed text-white/85">
-                        {current.petLibrary.photoStorage} {current.petLibrary.visibilityLocked}
-                    </div>}
                     {session ? <label className="pg-drop" htmlFor="pg-file" data-dragging={dragging}
                         onDragOver={event => {
                             event.preventDefault()
@@ -171,16 +170,16 @@ function Generator({ current, session }: { current: LangData, session: string | 
                     </div>}
                     {job.error && <p role="alert">{job.error}</p>}
                     {!result && !job.requestId && <>
-                        <GenerationVisibility current={current} {...job.visibility} />
+                        <GenerationVisibility current={current} {...job.visibility} helpId="pet-photo-scope" />
+                        <div id="pet-photo-scope" popover="auto" className="pg-visibility-help">
+                            {current.petLibrary.photoVisibility} {current.petLibrary.visibilityLocked}
+                        </div>
                         {job.userId && <>
                             <GeneratedLicenseCard current={current} isPublic={!isPrivate} isPro={isPro} hasParent={false}
                                 code={isPro ? 'entropydrop-commercial-1.0' : 'cc-by-nc-4.0'} onUpgrade={() => navigate('/pro')} />
                             <PetQueuePreview key={String(isPro)} current={current} isPro={isPro} />
-                            {job.photo && <>
-                                <PetPolicyNotice current={current} message={isPrivate ? current.skinLicense.referenceConsent : undefined} />
-                                {!isPrivate && <PublicationConsent {...job.consent} describedBy="pet-photo-scope"
-                                    label={current.petLibrary.publicPhotoConsent} />}
-                            </>}
+                            {job.photo && <PetPolicyNotice current={current} messageId="pet-photo-policy"
+                                message={publish ? current.petLibrary.publicPhotoConsent : current.skinLicense.referenceConsent} />}
                         </>}
                     </>}
                     {!result && !job.requestId && job.retryProfile && <button type="button" className="vp-btn" onClick={job.retryProfile}>
@@ -189,9 +188,11 @@ function Generator({ current, session }: { current: LangData, session: string | 
                     {job.requestId && job.error
                         ? <button className="vp-btn" type="button" onClick={job.retry}>{current.collection.retry}</button>
                         : !result && <button className="vp-btn vp-main pg-submit" type="submit"
+                            name="action" value={publish ? 'publish' : 'generate'}
+                            aria-describedby={job.photo && job.userId && !job.requestId ? 'pet-photo-policy' : undefined}
                             disabled={!job.canGenerate}>
                             <Icon icon={busy ? 'pixelarticons:clock' : 'pixelarticons:zap'} aria-hidden="true" />
-                            {busy ? current.generate.btnGenerating : t.generate}
+                            {busy ? current.generate.btnGenerating : publish ? t.generatePublic : t.generate}
                         </button>}
                 </form>
                 <section className="pg-preview" aria-labelledby="pg-preview-title">
@@ -200,9 +201,12 @@ function Generator({ current, session }: { current: LangData, session: string | 
                             <h2 id="pg-preview-title" tabIndex={-1} ref={resultHeading}>
                                 {result ? t.result : current.nav.generate}
                             </h2>
-                            {savedPetId && <span className="pg-saved" role="status">
-                                <Icon icon="pixelarticons:check" aria-hidden="true" />{current.petLibrary.total}
-                            </span>}
+                            {savedPetId && <div className="ml-auto flex flex-col items-end gap-1 text-xs text-white/70">
+                                <span className="pg-saved" role="status">
+                                    <Icon icon="pixelarticons:check" aria-hidden="true" />{current.petLibrary.total}
+                                </span>
+                                <PetId id={savedPetId} />
+                            </div>}
                         </div>
                         {result ? <LivePet key={result.id} current={current}
                             design={{ ...result, name: current.pet.species[result.species] }} />
