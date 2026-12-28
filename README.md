@@ -189,8 +189,9 @@ The account service finishes saving even if you close the page. Use **My pets**
 to rename the pet or **Open in workshop** to edit it in place.
 
 The last 12 successful generations remain in your private history and can be
-reopened without another charge. For older previews or deleted library entries,
-**Save to my pets** lets you explicitly save the original design again.
+reopened without another charge. **Open in workshop** edits the linked pet.
+If an older preview has no linked pet or you deleted the pet, the workshop opens
+the original design as a local draft. You can save that draft from the workshop.
 **Pets → Edit** opens the manual workshop, where you can switch species.
 Photo to Pet uses the skin generator’s image processing.
 The browser fits the whole photo on a white 768 × 768 canvas and encodes a JPEG
@@ -198,6 +199,9 @@ of at most 480 KiB without camera metadata. Only this copy is uploaded when
 you confirm generation. Each request costs 5 credits for one editable
 design. Reopening a pending result resumes the same request. A failed job
 refunds the charge. Publishing a design never publishes its source photo.
+For new generations the owner can open the reference image in the pet details
+and click to enlarge it. This is the cleaned 768 × 768 generation input. Deleting
+the pet removes the stored reference. Older designs have no retained image.
 This tool appears when creating a pet. Choose a photo you have permission to
 use. The license for a photo design depends on your plan when you submit the
 job. New manual designs default to original works. Edits preserve the existing

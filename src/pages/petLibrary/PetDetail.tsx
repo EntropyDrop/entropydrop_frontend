@@ -5,6 +5,7 @@ import { PreviewLicenseCard } from '../../components/PreviewLicenseCard'
 import { LicenseRights } from '../../components/SkinLicenseNotice'
 import type { LangData } from '../../constants/lang'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
+import { apiFetch } from '../../utils/api'
 import { formatDate } from '../../utils/date'
 import { petLibraryPath, speciesPath } from '../../utils/petRoute'
 import { Dialog } from './Dialog'
@@ -29,6 +30,49 @@ export function PetDetail({ current, id, ownerId, close, session }: Props) {
         {error && <button type="button" className="vp-btn" onClick={reload}>{current.collection.retry}</button>}
     </Dialog>
     return <Details current={current} initial={data} close={close} session={session} />
+}
+
+function ReferenceImage({ id, current }: Pick<Props, 'id' | 'current'>) {
+    const [url, setUrl] = useState('')
+    const [expanded, setExpanded] = useState(false)
+    const [failed, setFailed] = useState(false)
+    const [attempt, setAttempt] = useState(0)
+    const title = current.petLibrary.referenceImage
+    useEffect(() => {
+        const controller = new AbortController()
+        let objectUrl: string | undefined
+        // The image must go through the signed-in API. Never put tokens in an image URL.
+        async function load() {
+            const response = await apiFetch('/api/pets/' + id + '/reference', {
+                auth: 'required', cache: 'no-store', signal: controller.signal, skipGlobalError: true,
+            })
+            if (!response.ok || response.headers.get('content-type') !== 'image/jpeg') throw Error()
+            const image = await response.blob()
+            if (controller.signal.aborted) return
+            objectUrl = URL.createObjectURL(image)
+            setUrl(objectUrl)
+        }
+        load().catch(() => { if (!controller.signal.aborted) setFailed(true) })
+        return () => {
+            controller.abort()
+            if (objectUrl) URL.revokeObjectURL(objectUrl)
+        }
+    }, [id, attempt])
+    if (failed) return <button type="button" className="vp-btn" onClick={() => {
+        setUrl('')
+        setFailed(false)
+        setAttempt(n => n + 1)
+    }}>{title} · {current.collection.retry}</button>
+    return <>
+        <button type="button" className="vp-reference" disabled={!url} aria-haspopup="dialog" onClick={() => setExpanded(true)}>
+            {url && <img src={url} alt="" onError={() => setFailed(true)} />}
+            <span>{title}</span>
+            <Icon icon="pixelarticons:search" aria-hidden="true" />
+        </button>
+        {expanded && <Dialog current={current} title={title} className="vp-reference-viewer" close={() => setExpanded(false)}>
+            <img src={url} alt={title} />
+        </Dialog>}
+    </>
 }
 
 type Action = 'rename' | 'delete'
@@ -162,6 +206,8 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
                         <span><Icon icon="pixelarticons:clock" aria-hidden="true" />{current.skinDiff.saved}</span>
                         <time dateTime={pet.updated_at}>{formatDate(pet.updated_at, current.lang)}</time>
                     </div>
+                    {photo && pet.is_mine && pet.has_reference && session &&
+                        <ReferenceImage key={pet.id} id={pet.id} current={current} />}
                     <PetLicense current={current} pet={pet} />
                     {pet.is_mine && !pet.is_public && user && !pro && <p className="vp-private-note">{t.privateExpired}</p>}
                     {pet.is_mine && pet.is_public && <div className="vp-space-option">

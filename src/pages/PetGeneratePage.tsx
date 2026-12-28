@@ -11,13 +11,11 @@ import { useAuthSession } from '../hooks/useAuthSession'
 import { formatDate } from '../utils/date'
 import { petLibraryPath, speciesPath } from '../utils/petRoute'
 import { GenerationSignIn } from './GenerationSignIn'
-import { withPhotoJob } from './pet/petHistory'
 import { petRequest, usePetResource } from './petLibrary/api'
 import { PetPolicyNotice } from './petLibrary/PetPolicyNotice'
 import type { PhotoRecord } from './petLibrary/photoReceipt'
 import { PhotoExamples } from './petLibrary/PhotoExamples'
 import { FirstPets, LivePet, Thumbnail } from './petLibrary/Preview'
-import { SavePet } from './petLibrary/SavePet'
 import { readGeneratedPet, usePetPhoto, type GeneratedPet } from './petLibrary/usePetPhoto'
 import { useThumbnails } from './petLibrary/useThumbnails'
 import './petLibrary/library.css'
@@ -63,6 +61,10 @@ function Generator({ current, session }: { current: LangData, session: string | 
         return pet ? [{ ...pet, date: item.created_at }] : []
     }) ?? [], [history.data])
     const thumbs = useThumbnails(recent)
+    // A resumed receipt can predate the link returned by the refreshed history.
+    // An explicit null in the newer record means the pet has been removed.
+    const currentRecord = recent.find(item => item.id === result?.id)
+    const savedPetId = currentRecord?.savedPetId === undefined ? result?.savedPetId : currentRecord.savedPetId
 
     function showResult(next: GeneratedPet) {
         setResult(next)
@@ -157,7 +159,7 @@ function Generator({ current, session }: { current: LangData, session: string | 
                             <h2 id="pg-preview-title" tabIndex={-1} ref={resultHeading}>
                                 {result ? t.result : current.nav.generate}
                             </h2>
-                            {result?.savedPetId && <span className="pg-saved" role="status">
+                            {savedPetId && <span className="pg-saved" role="status">
                                 <Icon icon="pixelarticons:check" aria-hidden="true" />{current.petLibrary.total}
                             </span>}
                         </div>
@@ -174,18 +176,15 @@ function Generator({ current, session }: { current: LangData, session: string | 
                             </div>}
                     </> : <PhotoExamples current={current} />}
                     {result && <div className="pg-actions">
-                        <Link className="vp-btn" to={speciesPath(result.species) + (result.savedPetId ? '?edit=' + result.savedPetId : '')}
-                            state={result.savedPetId ? null : { petPhoto: {
+                        <Link className="vp-btn" to={speciesPath(result.species) + (savedPetId ? '?edit=' + savedPetId : '')}
+                            state={savedPetId ? null : { petPhoto: {
                                 id: result.id, config: result.config, code: result.code, isPublic: result.isPublic,
                             } }}>
                             <Icon icon="pixelarticons:edit" aria-hidden="true" />{t.edit}
                         </Link>
-                        {result.savedPetId
-                            ? <Link className="vp-btn vp-main" to={petLibraryPath(job.userId) + '?view=' + result.savedPetId}>
-                                <Icon icon="pixelarticons:folder" aria-hidden="true" />{current.nav.myPets}
-                            </Link>
-                            : <SavePet className="vp-btn vp-main" key={result.id} current={current} species={result.species}
-                                config={withPhotoJob(result.config, result.id, result.code, result.isPublic)} />}
+                        {savedPetId && <Link className="vp-btn vp-main" to={petLibraryPath(job.userId) + '?view=' + savedPetId}>
+                            <Icon icon="pixelarticons:folder" aria-hidden="true" />{current.nav.myPets}
+                        </Link>}
                     </div>}
                 </section>
             </div>

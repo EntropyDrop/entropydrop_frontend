@@ -48,8 +48,9 @@ export default {
         remix: "Remezclar",
         source: "Mascota original",
         photo: "A partir de una foto",
+        referenceImage: "Imagen de referencia",
         manual: "Diseño manual",
-        remove: "¿Eliminar la mascota y sus Me gusta? No se puede deshacer.",
+        remove: "¿Eliminar la mascota, sus «Me gusta» y la imagen de referencia si está guardada? No se puede deshacer.",
         empty: "Aún no hay mascotas públicas",
         start: "Crea tu primera mascota en el taller y guárdala aquí.",
         noMatches: "Sin resultados",
@@ -1530,7 +1531,7 @@ Los mensajes directos, chats limitados a participantes específicos y datos de a
             {
                 anchor: 'pets',
                 title: '7.1 Diseños de mascotas, fotos y remezclas',
-                content: `Envíe únicamente fotos y diseños que tenga permiso para utilizar con el fin previsto. Donde esté disponible, la función «De foto a mascota» consume la cantidad de AI Credits indicada antes del envío. La Sección 5 regula los reembolsos, incluida la devolución de créditos por tareas fallidas. Si la generación se completa correctamente, se consumen los créditos aunque nunca guarde el resultado. En el modo de vista previa anterior, la generación por sí sola no publicaba nada. En la página actual «De foto a mascota», al pulsar «Crear» solicita tanto la creación como el guardado. La mascota se guarda automáticamente en «Mis mascotas» al finalizar. Si elige la visibilidad pública, también se publica en «Descubrir». Su foto y su historial de generaciones siguen siendo privados aunque publique el diseño.
+                content: `Envíe únicamente fotos y diseños que tenga permiso para utilizar con el fin previsto. Donde esté disponible, la función «De foto a mascota» consume la cantidad de AI Credits indicada antes del envío. La Sección 5 regula los reembolsos, incluida la devolución de créditos por tareas fallidas. Si la generación se completa correctamente, se consumen los créditos aunque nunca guarde el resultado. En el modo de vista previa anterior, la generación por sí sola no publicaba nada. En la página actual «De foto a mascota», al pulsar «Crear» solicita tanto la creación como el guardado. La mascota se guarda automáticamente en «Mis mascotas» al finalizar. Si elige la visibilidad pública, también se publica en «Descubrir». Guardamos la foto procesada junto con la mascota como imagen de referencia. Aunque publique la mascota, la imagen y su historial de generaciones seguirán siendo privados.
 
 Las cuentas del plan Gratuito pueden guardar mascotas en su biblioteca en modo público. Para guardar o actualizar una mascota privada se requiere una Membresía Pro activa. Cuando finaliza Pro, las mascotas privadas existentes siguen siendo privadas y usted puede seguir viéndolas o eliminarlas. En el taller web, la visibilidad queda fijada la primera vez que guarda una mascota. Los gatos, los perros, las copias y las remezclas cuentan para el mismo límite de la cuenta. Cada copia ocupa una plaza adicional. Solo puede elegir como mascota principal una de sus propias mascotas públicas.
 
@@ -1700,7 +1701,9 @@ El destinatario de un mensaje directo puede guardar, capturar, reenviar o denunc
             {
                 anchor: 'pets',
                 title: '5.1 Fotos de mascotas, diseños guardados y Space',
-                content: `Cuando solicita generar una mascota a partir de una foto, su navegador cambia el tamaño de la imagen y la vuelve a codificar antes de subirla para su procesamiento mediante IA. Recórtela primero para excluir rostros, direcciones y otros datos personales. Eliminamos los metadatos de la imagen y la colocamos temporalmente en una cola. El proceso encargado de tratarla elimina la copia de la cola al recogerla. Las copias que no se recogen caducan a los 15 minutos. La foto sigue siendo privada, no se utiliza para entrenar modelos y nunca forma parte de la mascota publicada.
+                content: `Cuando solicita generar una mascota a partir de una foto, su navegador cambia el tamaño de la imagen y la vuelve a codificar antes de subirla para su procesamiento mediante IA. Recórtela primero para excluir rostros, direcciones y otros datos personales. Eliminamos los metadatos de la imagen y la colocamos temporalmente en una cola. El proceso encargado de tratarla elimina la copia de la cola al recogerla. Las copias que no se recogen caducan a los 15 minutos. Su foto sigue siendo privada aunque publique la mascota. No la utilizamos para entrenar modelos.
+
+Para las nuevas solicitudes de «De foto a mascota», mantenemos temporalmente en memoria una copia adicional de la imagen procesada. Cuando se guarda la mascota, almacenamos la imagen sin metadatos como referencia en su ficha. Solo usted puede verla en los detalles de la mascota. Si falla la generación o el guardado, no conservamos la imagen. Al eliminar la mascota o su cuenta, borramos la imagen de referencia de la base de datos activa. Las copias de seguridad se rigen por la Sección 9.
 
 Conservamos el identificador y el estado de la tarea, los ajustes del diseño generado, su preferencia de guardado, la licencia y los registros de créditos para mantener su historial privado, recuperar resultados y gestionar la facturación. Al eliminar una mascota guardada, la retiramos de su biblioteca junto con sus «Me gusta». Esto no borra el registro independiente de generación, los borradores locales ni las copias de otras personas. Consulte las Secciones 9 y 11 para obtener información sobre la conservación de datos y las solicitudes de eliminación.
 

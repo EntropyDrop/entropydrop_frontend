@@ -48,8 +48,9 @@ export default {
         remix: "Remixer",
         source: "Animal d’origine",
         photo: "À partir d’une photo",
+        referenceImage: "Image de référence",
         manual: "Création manuelle",
-        remove: "Supprimer cet animal et ses mentions J’aime ? Cette action est définitive.",
+        remove: "Supprimer cet animal, ses mentions J’aime et son éventuelle image de référence ? Cette action est définitive.",
         empty: "Aucun animal public pour le moment",
         start: "Créez votre premier animal dans l’atelier et enregistrez-le ici.",
         noMatches: "Aucun résultat",
@@ -1530,7 +1531,7 @@ Les messages directs, les discussions limitées à des participants déterminés
             {
                 anchor: 'pets',
                 title: '7.1 Modèles d’animaux, photos et remix',
-                content: `N’envoyez que des photos et des modèles que vous avez le droit d’utiliser aux fins prévues. Lorsqu’elle est disponible, la fonctionnalité « Un animal à partir d’une photo » consomme le nombre d’AI Credits indiqué avant l’envoi. La section 5 régit les remboursements, y compris la restitution des crédits en cas d’échec d’une tâche. Une génération réussie consomme des crédits même si vous n’enregistrez jamais le résultat. Dans l’ancien mode aperçu, la génération seule ne publiait rien. Sur la page actuelle « Un animal à partir d’une photo », cliquer sur « Créer » demande à la fois la création et l’enregistrement. L’animal est automatiquement enregistré dans « Mes animaux » dès sa création. Si vous choisissez la visibilité publique, il est aussi publié dans « Découvrir ». Votre photo et votre historique de génération restent privés même si vous publiez le modèle.
+                content: `N’envoyez que des photos et des modèles que vous avez le droit d’utiliser aux fins prévues. Lorsqu’elle est disponible, la fonctionnalité « Un animal à partir d’une photo » consomme le nombre d’AI Credits indiqué avant l’envoi. La section 5 régit les remboursements, y compris la restitution des crédits en cas d’échec d’une tâche. Une génération réussie consomme des crédits même si vous n’enregistrez jamais le résultat. Dans l’ancien mode aperçu, la génération seule ne publiait rien. Sur la page actuelle « Un animal à partir d’une photo », cliquer sur « Créer » demande à la fois la création et l’enregistrement. L’animal est automatiquement enregistré dans « Mes animaux » dès sa création. Si vous choisissez la visibilité publique, il est aussi publié dans « Découvrir ». Nous enregistrons la photo traitée avec votre animal comme image de référence. Même si vous publiez votre animal, cette image et votre historique de génération restent privés.
 
 Avec la formule gratuite, vous pouvez enregistrer des animaux dans votre bibliothèque en mode public. Une Adhésion Pro active est nécessaire pour enregistrer ou mettre à jour un animal privé. À l’expiration de votre formule Pro, vos animaux privés restent privés et vous pouvez toujours les consulter ou les supprimer. L’atelier web verrouille la visibilité dès le premier enregistrement d’un animal. Les chats, les chiens, les copies et les remix sont tous comptabilisés dans la même limite par compte. Chaque copie occupe une place supplémentaire. Vous ne pouvez choisir comme animal principal que l’un de vos propres animaux publics.
 
@@ -1700,7 +1701,9 @@ Le destinataire d’un message direct peut enregistrer, capturer, transférer ou
             {
                 anchor: 'pets',
                 title: '5.1 Photos d’animaux, modèles enregistrés et Space',
-                content: `Lorsque vous demandez la création d’un animal à partir d’une photo, votre navigateur redimensionne et réencode l’image avant de la téléverser pour traitement par IA. Recadrez-la au préalable pour exclure les visages, les adresses et toute autre information personnelle. Nous supprimons les métadonnées de l’image et plaçons temporairement celle-ci dans une file d’attente. Le processus de traitement retire la copie de la file dès qu’il la prend en charge. Les copies qui n’ont pas été récupérées expirent au bout de 15 minutes. La photo reste privée, ne sert pas à entraîner les modèles et ne fait jamais partie de l’animal publié.
+                content: `Lorsque vous demandez la création d’un animal à partir d’une photo, votre navigateur redimensionne et réencode l’image avant de la téléverser pour traitement par IA. Recadrez-la au préalable pour exclure les visages, les adresses et toute autre information personnelle. Nous supprimons les métadonnées de l’image et plaçons temporairement celle-ci dans une file d’attente. Le processus de traitement retire la copie de la file dès qu’il la prend en charge. Les copies qui n’ont pas été récupérées expirent au bout de 15 minutes. Votre photo reste privée même si vous publiez votre animal. Nous ne l’utilisons pas pour entraîner les modèles.
+
+Pour les nouvelles demandes de création d’un animal à partir d’une photo, nous gardons temporairement en mémoire une copie distincte de l’image traitée. Une fois l’animal enregistré, nous conservons cette image sans métadonnées comme image de référence dans sa fiche. Vous seul pouvez la voir dans les détails de l’animal. Nous ne la conservons pas si la création ou l’enregistrement échoue. La suppression de l’animal ou de votre compte entraîne celle de l’image de référence dans la base de données active. La section 9 précise la durée de conservation des sauvegardes.
 
 Nous conservons l’identifiant et l’état de la tâche, les réglages du modèle généré, votre préférence d’enregistrement, la licence et les opérations sur les crédits pour gérer votre historique privé, la récupération des résultats et la facturation. La suppression d’un animal enregistré le retire de votre bibliothèque avec ses mentions « J’aime ». Elle n’efface ni la trace distincte de la génération, ni les brouillons locaux, ni les copies d’autres personnes. Pour la conservation des données et les demandes de suppression, consultez les sections 9 et 11.
 

@@ -320,6 +320,26 @@
 .vp-origin span { grid-column: 1; }
 .vp-origin :is(a, time) { text-align: end; }
 .vp-origin a { color: #b4e99c; }
+.vp-reference {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  inline-size: 100%;
+  min-block-size: 5.25rem;
+  padding: .4rem .85rem .4rem .4rem;
+  margin-block-end: .85rem;
+  border: 1px solid #ffffff25;
+  background: #ffffff06;
+  font-size: .88rem;
+  text-align: start;
+  cursor: zoom-in;
+}
+.vp-reference:disabled { cursor: wait; }
+.vp-reference:is(:hover, :focus-visible) { border-color: #b4e99c; }
+.vp-reference img { inline-size: 4.5rem; aspect-ratio: 1; object-fit: contain; }
+.vp-reference svg { color: #b4e99c; margin-inline-start: auto; font-size: 1.2rem; }
+.pet-dialog.vp-reference-viewer { inline-size: min(94vw, 82dvh, 51rem); }
+.vp-reference-viewer > img { inline-size: 100%; max-block-size: 70dvh; object-fit: contain; }
 .vp-detail .vp-space-option { border-block-end: 1px solid #ffffff19; padding-block: .2rem; }
 .vp-detail .vp-private-note { font-size: .8rem; margin-bottom: 0; }
 .vp-detail-info :is(.vp-feedback, [role=alert], .vp-share) {

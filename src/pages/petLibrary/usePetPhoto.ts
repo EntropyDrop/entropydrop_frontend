@@ -86,6 +86,7 @@ export function usePetPhoto({ current, session, apply }: {
         const form = new FormData()
         form.append('request_id', id)
         form.append('auto_save', 'true')
+        form.append('retain_reference', 'true')
         form.append('is_public', String(!isPrivate))
         form.append('file', photo)
         const controller = new AbortController()

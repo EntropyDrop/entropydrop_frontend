@@ -16,6 +16,7 @@ export interface CloudPet {
     is_public: boolean
     is_primary: boolean
     source_type: 'image-to-pet' | 'human-edited'
+    has_reference?: boolean
     parent_id: string | null
     license: SkinLicense
     creator: string | null

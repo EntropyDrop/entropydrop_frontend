@@ -35,6 +35,11 @@ try {
             result: { species: 'cat', config: presetCat('ragdoll') },
         }
         const saved = { ...record, id: 'recentReceipt123', saved_pet_id: 'savedPet12345678' }
+        const deleted = { ...record, id: 'deletedReceipt12', saved_pet_id: null }
+        let completedReceipt = saved
+        const libraryPet = { ...saved.result, id: saved.saved_pet_id, is_public: false, source_type: 'image-to-pet',
+            name: 'Snow', creator_id: id, is_mine: true, license: saved.license, updated_at: saved.created_at }
+        let referenceRequests = 0
         await page.route('**/*', async route => {
             const req = route.request()
             const url = new URL(req.url())
@@ -46,24 +51,26 @@ try {
                 id, username: id, is_pro: pro, terms_agreed: true, profile_setup_completed: true, credits: 10,
             } })
             if (path === '/api/pets' && url.searchParams.get('scope') === 'mine') {
-                const items = completed ? [{ ...saved.result, id: saved.saved_pet_id, is_public: false,
-                    name: 'Snow', creator_id: id, is_mine: true, license: saved.license }] : []
+                const items = completed ? [libraryPet] : []
                 return route.fulfill({ json: { items, total: items.length, page: 1, page_size: 12,
                     usage: { total: items.length, limit: 30 } } })
             }
+            if (path === '/api/pets/' + libraryPet.id) return route.fulfill({ json: libraryPet })
+            if (path.endsWith('/reference')) referenceRequests++
             if (path === jobs + '/queue-status' && req.method() === 'GET') return route.fulfill(
                 count === null ? { status: 503, json: {} } : { json: { queued_count: count, estimated_minutes: count === 6 ? 9 : null } })
-            if (path === jobs && req.method() === 'GET') return route.fulfill({ json: { items: completed ? [saved, record] : [] } })
+            if (path === jobs && req.method() === 'GET') return route.fulfill({ json: { items: completed ? [saved, record, deleted] : [] } })
             if (path === jobs && req.method() === 'POST') {
                 const form = await new Response(req.postDataBuffer(), { headers: req.headers() }).formData()
                 requestId = form.get('request_id')
                 assert.equal(form.get('auto_save'), 'true')
+                assert.equal(form.get('retain_reference'), 'true')
                 assert.equal(form.get('is_public'), String(!pro))
                 if (!pro) return route.fulfill({ status: 409, json: { detail: 'pet_limit' } })
                 return route.fulfill({ status: 202, json: { status: 'pending', request_id: requestId } })
             }
             if (requestId && path === jobs + '/' + requestId && req.method() === 'GET') {
-                if (completed) return route.fulfill({ json: { ...saved, status: 'completed' } })
+                if (completed) return route.fulfill({ json: { ...completedReceipt, status: 'completed' } })
                 return route.fulfill({ json: processing ? { status: 'processing', queue_position: 0 }
                     : { status: 'pending', queue_position: 3 } })
             }
@@ -126,22 +133,45 @@ try {
             await page.locator('.vp-grid').getByRole('button', { name: 'Snow', exact: true }).waitFor()
             assert.equal(await page.locator('.vp-quota strong').innerText(), '1 / 30')
             assert.equal(await page.evaluate(() => localStorage.getItem('pet.photo.pending.TestPro')), null)
+            // Older generated pets have no retained photo. Never request it or show a broken viewer.
+            await page.locator('.vp-grid').getByRole('button', { name: 'Snow', exact: true }).click()
+            const details = page.locator('dialog.vp-detail[open]')
+            await details.locator('.vp-origin').waitFor()
+            assert.equal(await details.locator('.vp-reference').count(), 0)
+            await details.getByRole('button', { name: 'Close', exact: true }).click()
+            assert.equal(referenceRequests, 0)
+            // A tab can resume an old receipt after the history has acquired its saved pet ID.
+            completedReceipt = { ...record, id: saved.id }
+            await page.evaluate(value => localStorage.setItem('pet.photo.pending.TestPro', value), requestId)
             await page.goto(origin + '/pet/generate')
-            await generator.locator('.pet-recent-list button').first().click()
-            await preview.locator('a[href="/pet/TestPro?view=' + saved.saved_pet_id + '"]').waitFor()
             const edit = preview.getByRole('link', { name: 'Open in workshop' })
-            assert.equal(await edit.getAttribute('href'), '/pet/cat?edit=' + saved.saved_pet_id)
-            assert.equal(await button('Save to my pets').count(), 0)
-            // Legacy receipts still require an explicit save and can be edited as local drafts.
-            await generator.locator('.pet-recent-list button').nth(1).click()
-            await button('Save to my pets').click()
-            const dialog = page.getByRole('dialog')
-            assert.equal(await dialog.getByLabel('Visibility').inputValue(), 'private')
-            await dialog.getByRole('button', { name: 'Close' }).click()
+            const history = generator.locator('.pet-recent-list button')
+            async function checkLinked() {
+                await preview.locator('a[href="/pet/TestPro?view=' + saved.saved_pet_id + '"]').waitFor()
+                await preview.locator('.pg-saved').waitFor()
+                assert.equal(await edit.getAttribute('href'), '/pet/cat?edit=' + saved.saved_pet_id)
+                assert.equal(await button('Save to my pets').count(), 0)
+            }
+            await checkLinked()
+            // Never offer a second save or reuse another receipt's link for deleted or legacy previews.
+            for (const index of [2, 1]) {
+                await history.nth(index).click()
+                await history.nth(index).and(page.locator('[aria-pressed=true]')).waitFor()
+                assert.equal(await edit.getAttribute('href'), '/pet/cat')
+                assert.equal(await preview.locator('.pg-saved, a[href*="?view="]').count(), 0)
+                assert.equal(await button('Save to my pets').count(), 0)
+                await history.first().click()
+                await checkLinked()
+            }
+            await history.nth(1).click()
             await edit.click()
             await page.waitForURL(origin + '/pet/cat')
             await page.waitForFunction(jobId =>
                 JSON.parse(localStorage.getItem('voxelPet.cat.v1'))?._photoJob?.id === jobId, record.id)
+            await page.getByRole('button', { name: 'Save to my pets', exact: true }).click()
+            const dialog = page.getByRole('dialog')
+            assert.equal(await dialog.getByLabel('Visibility').inputValue(), 'private')
+            await dialog.getByRole('button', { name: 'Close' }).click()
         }
         await page.close()
         console.log('PASS', id, viewport.width)

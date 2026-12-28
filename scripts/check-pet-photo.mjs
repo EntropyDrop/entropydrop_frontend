@@ -26,7 +26,7 @@ try {
     page.on('request', req => { if (isSubmission(req)) submissions++ })
     page.on('pageerror', error => { console.error(error.message); errors.push(error.message) })
     page.on('response', async res => {
-        if (!res.url().includes('/photo-jobs')) return
+        if (!res.url().includes('/photo-jobs') || res.request().method() !== 'GET') return
         if (res.ok() && res.request().method() === 'GET' && new URL(res.url()).pathname === '/api/pets/photo-jobs') {
             historyLoaded = true
         }
@@ -38,7 +38,14 @@ try {
         if (url.origin === origin) return route.continue()
         if (url.origin === api) {
             const headers = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' }
-            if (url.pathname.startsWith('/api/pets')) return route.fulfill({ response: await route.fetch(), headers })
+            if (url.pathname.startsWith('/api/pets')) {
+                const response = await route.fetch({ maxRedirects: 0 })
+                // Preserve the real image type and privacy policy across the test CORS shim.
+                if (url.pathname.endsWith('/reference')) {
+                    for (const key of ['content-type', 'cache-control']) headers[key] = response.headers()[key]
+                }
+                return route.fulfill({ response, headers })
+            }
             if (url.pathname === '/api/users/me') {
                 const pro = route.request().headers().authorization === 'Bearer ' + proToken
                 const id = pro ? 'PhotoPro' : 'Photo'
@@ -146,6 +153,7 @@ try {
         const job = await submitted.json()
         assert.ok(job.id)
         assert.equal(form.get('auto_save'), 'true')
+        assert.equal(form.get('retain_reference'), 'true')
         assert.equal(form.get('is_public'), String(!dog))
         assert.equal(job.is_public, !dog)
         if (species === 'invalid') {
@@ -171,9 +179,50 @@ try {
 
         // The generated pet must exist in the real lists before any workshop save.
         const ownerPath = '/pet/' + (dog ? 'PhotoPro' : 'Photo')
-        await actions.getByRole('link', { name: 'My pets', exact: true }).click()
+        const [reference] = await Promise.all([
+            page.waitForResponse(res => res.request().method() === 'GET' && res.url() === api + '/api/pets/' + petId + '/reference'),
+            actions.getByRole('link', { name: 'My pets', exact: true }).click(),
+        ])
         await page.waitForURL(origin + ownerPath + '?view=' + petId)
-        await dialog.locator('.vp-origin').waitFor()
+        assert.equal(reference.status(), 200)
+        assert.equal(reference.headers()['content-type'], 'image/jpeg')
+        assert.match(reference.headers()['cache-control'], /private, no-store/)
+        const detail = page.locator('dialog.vp-detail[open]')
+        const thumbnail = detail.locator('.vp-reference')
+        await thumbnail.locator('img').waitFor()
+        assert.ok(await thumbnail.locator('img').evaluate(async image => {
+            await image.decode()
+            return image.naturalWidth > 0 && image.naturalHeight > 0
+        }))
+        await snap(species + '-detail')
+        await thumbnail.click()
+        const viewer = page.locator('dialog.vp-reference-viewer[open]')
+        await viewer.locator('img').waitFor()
+        await viewer.locator('.vp-close svg').waitFor()
+        assert.deepEqual(await viewer.locator('img').evaluate(async image => {
+            await image.decode()
+            return [image.naturalWidth, image.naturalHeight]
+        }), [768, 768])
+        assert.ok(await viewer.evaluate(node => {
+            const close = node.querySelector('.vp-close')
+            const image = node.querySelector('img')
+            const visible = element => {
+                const box = element.getBoundingClientRect()
+                return box.width > 0 && box.height > 0 && box.top >= 0 && box.left >= 0
+                    && box.bottom <= innerHeight && box.right <= innerWidth
+                    && element.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))
+            }
+            return visible(close) && visible(image) && close.getBoundingClientRect().bottom <= image.getBoundingClientRect().top
+        }), 'The close button and reference image must fit without overlap')
+        await snap(species + '-reference')
+        await page.keyboard.press('Escape')
+        await viewer.waitFor({ state: 'hidden' })
+        await detail.locator('.vp-origin').waitFor()
+        await thumbnail.click()
+        await click('Close', viewer)
+        await viewer.waitFor({ state: 'hidden' })
+        await detail.locator('.vp-origin').waitFor()
+        assert.equal(page.url(), origin + ownerPath + '?view=' + petId)
         await click('Close', dialog)
         const grid = page.locator('.vp-grid')
         await grid.locator('.vp-visibility').filter({ hasText: dog ? 'Private' : 'Public' }).waitFor()
@@ -200,6 +249,7 @@ try {
         assert.ok(historyLoaded)
         await recent.first().click()
         assert.equal(await open.getAttribute('href'), editPath)
+        assert.equal(await generator.getByRole('button', { name: 'Save to my pets' }).count(), 0)
         assert.equal(submissions, cat ? 1 : 2)
         await open.click()
         await page.waitForURL(origin + editPath)

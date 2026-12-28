@@ -48,8 +48,9 @@ export default {
         remix: "Neu gestalten",
         source: "Original ansehen",
         photo: "Aus einem Foto",
+        referenceImage: "Referenzbild",
         manual: "Von Hand gestaltet",
-        remove: "Tier und Likes unwiderruflich löschen?",
+        remove: "Tier, Likes und eventuell gespeichertes Referenzbild unwiderruflich löschen?",
         empty: "Noch keine öffentlichen Tiere",
         start: "Erstelle dein erstes Tier in der Werkstatt und speichere es hier.",
         noMatches: "Keine Treffer",
@@ -1530,7 +1531,7 @@ Direktnachrichten, auf bestimmte Teilnehmer beschränkte Chats sowie nicht-öffe
             {
                 anchor: 'pets',
                 title: '7.1 Tierentwürfe, Fotos und Bearbeitungen',
-                content: `Reichen Sie nur Fotos und Entwürfe ein, die Sie für den vorgesehenen Zweck verwenden dürfen. Für die Funktion „Vom Foto zum Haustier“ werden, soweit sie verfügbar ist, die vor dem Absenden angezeigten AI Credits abgebucht. Für Erstattungen, einschließlich der Rückerstattung von Credits bei fehlgeschlagenen Aufträgen, gilt Abschnitt 5. Eine erfolgreiche Generierung verbraucht auch dann Credits, wenn Sie das Ergebnis nicht speichern. Im früheren Vorschaumodus wurde beim Erstellen allein nichts veröffentlicht. Auf der aktuellen Seite „Vom Foto zum Haustier“ beauftragen Sie mit einem Klick auf „Erstellen“ sowohl das Erstellen als auch das Speichern. Das fertige Tier wird automatisch unter „Meine Tiere“ gespeichert. Bei öffentlicher Sichtbarkeit wird es auch unter „Entdecken“ veröffentlicht. Ihr Foto und Ihr Generierungsverlauf bleiben auch dann privat, wenn Sie den Entwurf veröffentlichen.
+                content: `Reichen Sie nur Fotos und Entwürfe ein, die Sie für den vorgesehenen Zweck verwenden dürfen. Für die Funktion „Vom Foto zum Haustier“ werden, soweit sie verfügbar ist, die vor dem Absenden angezeigten AI Credits abgebucht. Für Erstattungen, einschließlich der Rückerstattung von Credits bei fehlgeschlagenen Aufträgen, gilt Abschnitt 5. Eine erfolgreiche Generierung verbraucht auch dann Credits, wenn Sie das Ergebnis nicht speichern. Im früheren Vorschaumodus wurde beim Erstellen allein nichts veröffentlicht. Auf der aktuellen Seite „Vom Foto zum Haustier“ beauftragen Sie mit einem Klick auf „Erstellen“ sowohl das Erstellen als auch das Speichern. Das fertige Tier wird automatisch unter „Meine Tiere“ gespeichert. Bei öffentlicher Sichtbarkeit wird es auch unter „Entdecken“ veröffentlicht. Wir speichern das verarbeitete Foto als Referenzbild beim Tier. Auch wenn Sie das Tier veröffentlichen, bleiben das Referenzbild und Ihr Generierungsverlauf privat.
 
 Mit einem kostenlosen Konto können Sie Tiere in Ihrer Sammlung nur öffentlich speichern. Zum privaten Speichern oder Aktualisieren eines privaten Tiers benötigen Sie eine aktive Pro-Mitgliedschaft. Nach Ablauf von Pro bleiben Ihre privaten Tiere privat. Sie können sie weiterhin ansehen oder löschen. In der Web-Werkstatt wird die Sichtbarkeit beim ersten Speichern eines Tiers festgelegt und kann danach nicht mehr geändert werden. Für Katzen, Hunde, Kopien und Bearbeitungen anderer Entwürfe gilt ein gemeinsames Limit pro Konto. Jede Kopie belegt einen eigenen Platz. Als Haupttier können Sie nur eines Ihrer eigenen öffentlichen Tiere auswählen.
 
@@ -1700,7 +1701,9 @@ Ein Empfänger einer Direktnachricht kann empfangene Inhalte speichern, aufnehme
             {
                 anchor: 'pets',
                 title: '5.1 Tierfotos, gespeicherte Entwürfe und Space',
-                content: `Wenn Sie ein Tier aus einem Foto erstellen lassen, passt Ihr Browser die Bildgröße an und kodiert das Bild neu, bevor er es zur KI-Verarbeitung hochlädt. Schneiden Sie zuvor Gesichter, Adressen und andere persönliche Angaben aus dem Bild. Wir entfernen die Bildmetadaten und speichern das Bild vorübergehend in einer Warteschlange. Sobald der Verarbeitungsdienst das Bild abruft, entfernt er die Kopie aus der Warteschlange. Nicht abgerufene Kopien verfallen nach 15 Minuten. Das Foto bleibt privat. Wir verwenden es weder zum Training von Modellen noch als Teil eines veröffentlichten Tiers.
+                content: `Wenn Sie ein Tier aus einem Foto erstellen lassen, passt Ihr Browser die Bildgröße an und kodiert das Bild neu, bevor er es zur KI-Verarbeitung hochlädt. Schneiden Sie zuvor Gesichter, Adressen und andere persönliche Angaben aus dem Bild. Wir entfernen die Bildmetadaten und speichern das Bild vorübergehend in einer Warteschlange. Sobald der Verarbeitungsdienst das Bild abruft, entfernt er die Kopie aus der Warteschlange. Nicht abgerufene Kopien verfallen nach 15 Minuten. Ihr Foto bleibt auch dann privat, wenn Sie das Tier veröffentlichen. Wir verwenden es nicht zum Training von Modellen.
+
+Bei neuen Aufträgen über „Vom Foto zum Haustier“ halten wir eine separate Kopie des verarbeiteten Bildes vorübergehend im Arbeitsspeicher. Sobald das Tier gespeichert ist, speichern wir das Bild ohne Metadaten als Referenzbild beim Tier. Nur Sie können es in den Details des Tiers sehen. Schlägt das Erstellen oder Speichern fehl, behalten wir das Bild nicht. Wenn Sie das Tier oder Ihr Konto löschen, entfernen wir das Referenzbild aus der aktiven Datenbank. Für Sicherungskopien gilt Abschnitt 9.
 
 Für Ihren privaten Verlauf, die Wiederherstellung und die Abrechnung speichern wir Auftrags-ID, Status, Einstellungen des generierten Entwurfs, die Voreinstellung für das Speichern, Lizenz und Credit-Buchungen. Wenn Sie ein gespeichertes Tier löschen, entfernen wir es einschließlich seiner Likes aus Ihrer Sammlung. Der gesonderte Eintrag im Generierungsverlauf, lokale Entwürfe und Kopien anderer Nutzer bleiben erhalten. Informationen zur Aufbewahrung und zu Löschanträgen finden Sie in den Abschnitten 9 und 11.
 

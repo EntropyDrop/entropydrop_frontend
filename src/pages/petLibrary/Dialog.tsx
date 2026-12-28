@@ -4,8 +4,8 @@ import { Icon } from '@iconify/react'
 import type { LangData } from '../../constants/lang'
 import './dialog.css'
 
-export function Dialog({ current, title, close, busy, children, preview }: {
-    current: LangData, title: string, close: () => void, busy?: boolean, children: ReactNode, preview?: ReactNode
+export function Dialog({ current, title, close, busy, children, preview, className = '' }: {
+    current: LangData, title: string, close: () => void, busy?: boolean, children: ReactNode, preview?: ReactNode, className?: string
 }) {
     const label = useId()
     const dialog = useRef<HTMLDialogElement>(null)
@@ -20,9 +20,14 @@ export function Dialog({ current, title, close, busy, children, preview }: {
         <Icon icon="pixelarticons:close" aria-hidden="true" />
     </button>
     return createPortal(<dialog ref={dialog} aria-labelledby={preview ? undefined : label} aria-label={preview ? title : undefined}
-        className={'pet-dialog ' + (preview ? 'vp-detail ' : '') + current.fontClass}
+        className={'pet-dialog ' + (preview ? 'vp-detail ' : '') + current.fontClass + ' ' + className}
         closedby={busy ? 'none' : preview ? 'any' : 'closerequest'}
-        onCancel={e => { e.preventDefault(); if (!busy) close() }}
+        onCancel={e => {
+            // Portals still bubble through React. Escape closes the top dialog only.
+            e.stopPropagation()
+            e.preventDefault()
+            if (!busy) close()
+        }}
         onPointerDown={e => {
             // Older browsers lack light dismiss. A canvas drag ending outside must never close the preview.
             pressedOutside.current = !!preview && !('closedBy' in HTMLDialogElement.prototype) && outside(e)

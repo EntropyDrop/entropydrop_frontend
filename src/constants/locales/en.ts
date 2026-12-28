@@ -48,8 +48,9 @@ export default {
         remix: "Remix",
         source: "Original pet",
         photo: "From a photo",
+        referenceImage: "Reference image",
         manual: "Workshop design",
-        remove: "Permanently delete this pet and its likes? This cannot be undone.",
+        remove: "Delete this pet, its likes and any saved reference image? This cannot be undone.",
         empty: "No public pets yet",
         start: "Create your first pet in the workshop, then save it here.",
         noMatches: "No matching pets",
@@ -1530,7 +1531,7 @@ Direct messages, chats limited to specified participants, and non-public friend 
             {
                 anchor: 'pets',
                 title: '7.1 Pet designs, photos, and remixes',
-                content: `Only submit photos and designs you have permission to use for the intended purpose. Where available, Photo to Pet charges the AI Credits shown before submission. Section 5 governs refunds, including credits returned for failed jobs. A successful generation uses credits even if you never save it. Generation alone publishes nothing in the earlier preview-only workflow. On the current Photo to Pet page, selecting Generate requests both generation and saving. The finished pet is automatically saved to My pets. If you select Public, it is also published in Discover. Your photo and generation history remain private even if you publish the design.
+                content: `Only submit photos and designs you have permission to use for the intended purpose. Where available, Photo to Pet charges the AI Credits shown before submission. Section 5 governs refunds, including credits returned for failed jobs. A successful generation uses credits even if you never save it. Generation alone publishes nothing in the earlier preview-only workflow. On the current Photo to Pet page, selecting Generate requests both generation and saving. The finished pet is automatically saved to My pets. If you select Public, it is also published in Discover. We save the processed photo with the pet as a private reference image. Publishing the pet does not make the image or your generation history public.
 
 Free accounts can save pets to their library publicly. Saving or updating a private pet requires active Pro. When Pro ends, existing private pets stay private and you can still view or delete them. The web workshop locks visibility when you first save a pet. Cats, dogs, copies, and remixes share the account limit. Each copy uses a separate slot. Only your own public pet can be your primary pet.
 
@@ -1700,7 +1701,9 @@ A direct-message recipient may save, capture, forward, or report content they re
             {
                 anchor: 'pets',
                 title: '5.1 Pet photos, saved designs, and Space',
-                content: `When you request a pet from a photo, your browser resizes and re-encodes the image before uploading it for AI processing. Crop out faces, addresses, and other personal details first. We remove image metadata and temporarily queue the image. A worker removes the queued copy when it picks it up. Unclaimed copies expire after 15 minutes. The photo stays private, is excluded from model training, and is never part of a published pet.
+                content: `When you request a pet from a photo, your browser resizes and re-encodes the image before uploading it for AI processing. Crop out faces, addresses, and other personal details first. We remove image metadata and temporarily queue the image. A worker removes the queued copy when it picks it up. Unclaimed copies expire after 15 minutes. Your photo stays private even when you publish a pet. We do not use it for model training.
+
+For new Photo to Pet requests, we temporarily keep a separate copy of the processed image in memory. Once the pet is saved, we store that image without metadata as its reference image. Only you can view it in the pet’s details. We do not retain it if generation or saving fails. Deleting the pet or your account removes the reference image from the active database. Section 9 covers backups.
 
 We keep the job ID, status, generated design settings, save preference, license, and credit records for your private history, recovery, and billing. Deleting a saved pet removes it from your library along with its likes. It does not erase the separate generation record, local drafts, or other people’s copies. See Sections 9 and 11 for retention and deletion requests.
 
