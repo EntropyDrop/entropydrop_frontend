@@ -1,13 +1,13 @@
+import { PET_BRAND } from '../../petBrand'
+
 export default {
     seo: {
-        dogTitle: 'Atelier Chien Voxel · Éditeur 3D gratuit',
+        dogTitle: 'Éditeur 3D gratuit pour chiens',
         dogDescription: 'Personnalisez la silhouette et le pelage de votre chien en voxels, puis prévisualisez ses mouvements et ses expressions en 3D dans votre navigateur.',
-        catTitle: 'Atelier Chat Voxel · Éditeur 3D gratuit',
+        catTitle: 'Éditeur 3D gratuit pour chats',
         catDescription: 'Personnalisez la silhouette et le pelage de votre chat en voxels, puis prévisualisez ses mouvements et ses expressions en 3D dans votre navigateur.',
     },
-    title: 'Atelier Animaux Voxel',
-    dogTitle: 'Atelier Chien Voxel',
-    catTitle: 'Atelier Chat Voxel',
+    title: PET_BRAND,
     species: {
         switcherLabel: "Espèce de l'animal",
         dog: 'Chien',
@@ -29,7 +29,7 @@ export default {
         open: "Ouvrir JSON",
         save: "Enregistrer JSON",
         opened: "Modèle chargé. Vous pouvez annuler cette modification.",
-        invalidFile: "Choisissez un fichier JSON valide de l’atelier pour chiens ou chats de 64 Ko maximum.",
+        invalidFile: `Choisissez un fichier JSON valide de ${PET_BRAND} de 64 Ko maximum.`,
         invalid: "Ce modèle d’animal n’est pas valide.",
         storageFailed: "Impossible d’enregistrer vos modifications sur cet appareil. Vous risquez de les perdre en quittant l’atelier.",
         saveFailed: "Échec du téléchargement. Réessayez.",

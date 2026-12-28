@@ -4,7 +4,7 @@ import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintT
 
 export default {
     petApps: {
-        title: "ペットアプリ",
+        title: pet.title,
         intro: "各アプリのリリースを Discord でお知らせし、ここにダウンロードリンクを掲載します。",
         soon: "近日公開",
         install: "インストール",
@@ -15,6 +15,7 @@ export default {
         codex: "Codex にペットを連れてきて、一緒にコードを書こう。",
     },
     petLibrary: {
+        description: `${pet.title} で作成した 3D の犬や猫を見て、動きや表情をプレビューできます。`,
         publishNotice: "公開して保存すると、CC BY-NC 4.0 に基づき、作者を表示した上での非営利の利用や改変を他の人に許可する権限があることを確認したものとします。削除しても付与済みのライセンスは取り消されません。",
         companion: "メインペット",
         follow: "メインペットに設定",
@@ -2492,7 +2493,7 @@ Space API キーは現在のページセッション内にのみ保持され、l
         carousels: {
             hero: {
                 pet: {
-                    badge: "ペット工房",
+                    badge: pet.title,
                     title: "Photo to Pet",
                     desc: "愛犬や愛猫の写真が、動く3Dピクセルペットに。",
                     imageAlt: "黒柴とラグドールの元写真と、それぞれのピクセルペット",

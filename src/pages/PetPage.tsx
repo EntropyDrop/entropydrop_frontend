@@ -45,11 +45,12 @@ function SiteWorkshop({ current, editing, remix, species, session }: {
     return <PetWorkshop
         current={current}
         initialProject={initial ?? undefined}
+        compactSpecies={!PET_PHOTO_ENABLED}
         photoTool={PET_PHOTO_ENABLED && !editing ? apply => <FromPhoto key={session} current={current} session={session} apply={apply} /> : undefined}
         accountTools={(kind, config) => <SavePet key={JSON.stringify([session, kind])}
             current={current} species={kind} config={config} source={source} updating={!!source && !remix} />}
         seo={<>
-            <SEO title={cat ? copy.catTitle : copy.dogTitle} description={cat ? copy.catDescription : copy.dogDescription} />
+            <SEO siteName={current.pet.title} title={cat ? copy.catTitle : copy.dogTitle} description={cat ? copy.catDescription : copy.dogDescription} />
             {source && <div className="vp-editing">
                 <Link to={remix ? '/pet/discover?view=' + source.id : petLibraryPath(source.creator_id)}>
                     ← {remix ? current.petLibrary.source : current.nav.myPets}

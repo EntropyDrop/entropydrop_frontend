@@ -1,5 +1,6 @@
 import { presetDog, readDogJSON } from '@entropydrop/voxel-pet/dog'
 import { presetCat, readCatJSON } from '@entropydrop/voxel-pet/cat'
+import { PET_BRAND } from '../../src/constants/petBrand'
 import type { PetHost } from '../../src/pages/pet/petHost'
 
 type Request = Record<string, string | number>
@@ -45,7 +46,7 @@ export async function connect(render: (host: PetHost | undefined, epoch: number)
     function receive(snapshot: Snapshot) {
         const { epoch, species } = snapshot
         if (snapshot.version !== 1 || !Number.isSafeInteger(epoch) || !['dog', 'cat'].includes(species)) {
-            throw new Error('Incompatible Voxel Pet host')
+            throw new Error(`Incompatible ${PET_BRAND} host`)
         }
         if (epoch <= latest) return
         const dog = snapshot.dog ? readDogJSON(snapshot.dog) : presetDog('corgi')

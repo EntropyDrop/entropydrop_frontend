@@ -1,13 +1,13 @@
+import { PET_BRAND } from '../../petBrand'
+
 export default {
     seo: {
-        dogTitle: 'Voxel Dog Workshop · Free 3D Pet Creator',
+        dogTitle: 'Free 3D Dog Creator',
         dogDescription: 'Customize your voxel dog’s build and coat patterns, then preview movements and expressions in 3D right in your browser.',
-        catTitle: 'Voxel Cat Workshop · Free 3D Pet Creator',
+        catTitle: 'Free 3D Cat Creator',
         catDescription: 'Customize your voxel cat’s build and fur patterns, then preview movements and expressions in 3D right in your browser.',
     },
-    title: 'Voxel Pet Workshop',
-    dogTitle: 'Voxel Dog Workshop',
-    catTitle: 'Voxel Cat Workshop',
+    title: PET_BRAND,
     species: {
         switcherLabel: 'Pet species',
         dog: 'Dog',
@@ -29,7 +29,7 @@ export default {
         open: "Open JSON",
         save: "Save JSON",
         opened: "Design loaded. You can undo this change.",
-        invalidFile: "Choose a valid dog or cat workshop JSON file up to 64 KB.",
+        invalidFile: `Choose a valid ${PET_BRAND} JSON file up to 64 KB.`,
         invalid: "This pet design is invalid.",
         storageFailed: "Couldn’t save your changes on this device. You may lose them if you leave.",
         saveFailed: "Could not download the design. Please try again.",

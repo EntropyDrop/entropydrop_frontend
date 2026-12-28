@@ -525,12 +525,12 @@ export function UserMenu({ current }: UserMenuProps) {
                         </Link>
                         {([
                             [current.nav.skin, SKIN_NAV_ITEMS],
-                            [current.nav.pet, PET_NAV_ITEMS],
+                            [current.pet.title, PET_NAV_ITEMS],
                             [current.nav.space, SPACE_NAV_ITEMS],
                             [current.nav.figure, FIGURE_NAV_ITEMS],
                         ] as const).map(([label, items]) => (
                             <div key={label} className="border-t border-white/10">
-                                <span className="text-white/70 text-[10px] uppercase px-4 py-1 block">{label}</span>
+                                <span className={`text-white/70 text-[10px] px-4 py-1 block ${items === PET_NAV_ITEMS ? '' : 'uppercase'}`}>{label}</span>
                                 {items.map(item => {
                                     const target = petNavTarget(item.path, location, user?.id)
                                     const active = items === PET_NAV_ITEMS && isPetNavCurrent(target, location.pathname)

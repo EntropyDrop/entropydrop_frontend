@@ -4,7 +4,7 @@ import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintT
 
 export default {
     petApps: {
-        title: "宠物应用",
+        title: pet.title,
         intro: "各平台上线时，我们会在 Discord 发布公告，并在这里提供安装链接。",
         soon: "即将推出",
         install: "安装",
@@ -15,6 +15,7 @@ export default {
         codex: "把宠物带进 Codex，让它陪你写代码。",
     },
     petLibrary: {
+        description: `浏览用 ${pet.title} 创作的 3D 猫狗，预览它们的动作和表情。`,
         publishNotice: "公开保存即确认你有权允许他人在署名后非商业使用和改编该造型（CC BY-NC 4.0）。删除宠物不会撤销已授予的许可。",
         companion: "主宠物",
         follow: "设为主宠物",
@@ -2492,7 +2493,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
         carousels: {
             hero: {
                 pet: {
-                    badge: "宠物工坊",
+                    badge: pet.title,
                     title: "Photo to Pet",
                     desc: "把猫咪或狗狗的照片变成会动的 3D 像素宠物。",
                     imageAlt: "黑柴犬和布偶猫的原照与各自的 3D 像素形象对比",

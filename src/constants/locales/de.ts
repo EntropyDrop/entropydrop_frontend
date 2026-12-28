@@ -4,7 +4,7 @@ import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintT
 
 export default {
     petApps: {
-        title: "Haustier-Apps",
+        title: pet.title,
         intro: "Wir kündigen jede Version auf Discord an und stellen hier den Downloadlink bereit.",
         soon: "Demnächst",
         install: "Installieren",
@@ -15,6 +15,7 @@ export default {
         codex: "Dein Tier leistet dir beim Programmieren in Codex Gesellschaft.",
     },
     petLibrary: {
+        description: `Entdecke mit ${pet.title} erstellte 3D-Hunde und -Katzen und sieh dir ihre Animationen an.`,
         publishNotice: "Mit dem öffentlichen Speichern bestätigst du, dass du anderen die nichtkommerzielle Nutzung und Bearbeitung unter Namensnennung gemäß CC BY-NC 4.0 erlauben darfst. Erteilte Lizenzen gelten auch nach dem Löschen.",
         companion: "Haupttier",
         follow: "Als Haupttier festlegen",
@@ -2492,7 +2493,7 @@ E-Mail: support@entropydrop.com`
         carousels: {
             hero: {
                 pet: {
-                    badge: "Tierwerkstatt",
+                    badge: pet.title,
                     title: "Photo to Pet",
                     desc: "Aus einem Foto von Hund oder Katze wird ein animiertes 3D-Pixeltier.",
                     imageAlt: "Originalfotos eines schwarzen Shibas und einer Ragdoll-Katze neben ihren Pixelfiguren",

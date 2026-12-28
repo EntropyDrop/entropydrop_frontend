@@ -4,7 +4,7 @@ import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintT
 
 export default {
     petApps: {
-        title: "Applis pour animaux",
+        title: pet.title,
         intro: "Nous annoncerons chaque sortie sur Discord et publierons ici le lien de téléchargement.",
         soon: "Bientôt disponible",
         install: "Installer",
@@ -15,6 +15,7 @@ export default {
         codex: "Emmène ton animal dans Codex pour qu’il te tienne compagnie pendant que tu codes.",
     },
     petLibrary: {
+        description: `Découvrez les chiens et les chats en 3D créés avec ${pet.title} et prévisualisez leurs animations.`,
         publishNotice: "En publiant ce modèle, vous confirmez pouvoir en autoriser l’utilisation et l’adaptation non commerciales avec attribution sous CC BY-NC 4.0. Le supprimer ne révoque pas les licences accordées.",
         companion: "Animal principal",
         follow: "Définir comme animal principal",
@@ -2492,7 +2493,7 @@ E-mail : support@entropydrop.com`
         carousels: {
             hero: {
                 pet: {
-                    badge: "Atelier des animaux",
+                    badge: pet.title,
                     title: "Photo to Pet",
                     desc: "Une photo, et votre chat ou votre chien s’anime en pixels 3D.",
                     imageAlt: "Photos originales d’un shiba noir et d’un chat ragdoll à côté de leurs doubles en pixels",

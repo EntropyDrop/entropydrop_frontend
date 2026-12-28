@@ -23,7 +23,7 @@ export default function PetAppsPage({ current }: { current: LangData }) {
         { id: 'codex', name: t.codexName, pet: '/images/pet-examples/ragdoll-front.webp' },
     ]
     return <PageContainer className={'pet-apps ' + current.fontClass} bg="bg-[#101110]">
-        <SEO title={t.title} description={t.intro} />
+        <SEO siteName={t.title} description={t.intro} />
         <div className="pet-apps-heading flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 flex-[1_1_28rem]">
                 <h1><Icon icon="pixelarticons:device-laptop" aria-hidden="true" />{t.title}</h1>

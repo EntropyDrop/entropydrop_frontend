@@ -1,13 +1,13 @@
+import { PET_BRAND } from '../../petBrand'
+
 export default {
     seo: {
-        dogTitle: 'Voxel-Hunde-Werkstatt · Kostenloser 3D-Editor',
+        dogTitle: 'Kostenloser 3D-Editor für Hunde',
         dogDescription: 'Gestalte Körperbau und Fell deines Voxel-Hundes und sieh dir seine Bewegungen und Gesichtsausdrücke in der 3D-Vorschau an.',
-        catTitle: 'Voxel-Katzen-Werkstatt · Kostenloser 3D-Editor',
+        catTitle: 'Kostenloser 3D-Editor für Katzen',
         catDescription: 'Gestalte Körperbau und Fell deiner Voxel-Katze und sieh dir ihre Bewegungen und Gesichtsausdrücke in der 3D-Vorschau an.',
     },
-    title: 'Voxel-Tier-Werkstatt',
-    dogTitle: 'Voxel-Hunde-Werkstatt',
-    catTitle: 'Voxel-Katzen-Werkstatt',
+    title: PET_BRAND,
     species: {
         switcherLabel: 'Tierart',
         dog: 'Hund',
@@ -29,7 +29,7 @@ export default {
         open: "JSON öffnen",
         save: "JSON speichern",
         opened: "Entwurf geladen. Du kannst die Änderung rückgängig machen.",
-        invalidFile: "Wähle eine gültige JSON-Datei aus der Hunde- oder Katzenwerkstatt mit maximal 64 KB.",
+        invalidFile: `Wähle eine gültige JSON-Datei aus ${PET_BRAND} mit maximal 64 KB.`,
         invalid: "Dieser Tierentwurf ist ungültig.",
         storageFailed: "Die Änderungen konnten auf diesem Gerät nicht gespeichert werden. Beim Verlassen der Werkstatt können sie verloren gehen.",
         saveFailed: "Download fehlgeschlagen. Versuche es erneut.",

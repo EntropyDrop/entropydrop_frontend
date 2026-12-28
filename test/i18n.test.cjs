@@ -199,6 +199,11 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
         assert.equal(loaded.home.footer.contact.emailAddress, 'support@entropydrop.com');
         assert.equal(loaded.public_page.introduction.supportEmail, 'support@entropydrop.com');
         assert.equal(loaded.space_page.title, 'EntropyDrop Space');
+        assert.equal(loaded.pet.title, 'EntropyDrop Pets', lang);
+        assert.equal(loaded.petApps.title, loaded.pet.title, lang);
+        assert.equal(loaded.home.carousels.hero.pet.badge, loaded.pet.title, lang);
+        assert.ok(loaded.pet.files.invalidFile.includes(loaded.pet.title), lang);
+        assert.notEqual(loaded.pet.seo.dogTitle, loaded.pet.seo.catTitle, lang);
         assert.equal(loaded.pro.perks.free.price, '0');
         assert.equal(loaded.pro.perks.pro_plus.price, '8');
         assert.equal(loaded.pro.perks.pro_max.price, '20');

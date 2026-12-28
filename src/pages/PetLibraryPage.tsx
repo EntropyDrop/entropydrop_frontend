@@ -137,7 +137,7 @@ function Library({ current, mine, session, ownerId, viewer }: Props & {
     }
 
     return <PageContainer className={'pet-library ' + current.fontClass} bg="bg-[#101110]" gap="gap-4" innerPadding="p-3 sm:p-6">
-        <SEO title={title} description={current.pet.title} canonicalUrl={pageUrl} />
+        <SEO siteName={current.pet.title} title={title} description={t.description} canonicalUrl={pageUrl} />
         <div className="vp-heading">
             <div className="vp-page-title">
                 <h1><Icon icon={discover ? 'pixelarticons:image-new' : 'pixelarticons:folder'} aria-hidden="true" />{title}</h1>

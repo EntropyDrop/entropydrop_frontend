@@ -128,6 +128,7 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
                                             <Link
                                                 key={item.key}
                                                 to={item.path}
+                                                title={item.key === 'pet' ? current.pet.title : undefined}
                                                 aria-current={isCurrentSection ? 'page' : undefined}
                                                 className={`px-2 xl:px-2.5 py-1.5 text-xs xl:text-[13px] min-[1400px]:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors flex items-center gap-1 xl:gap-1.5 no-underline border-none ${isCurrentSection
                                                     ? 'bg-[#3c8527] text-white shadow-sm'

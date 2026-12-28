@@ -4,7 +4,7 @@ import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintT
 
 export default {
     petApps: {
-        title: "펫 앱",
+        title: pet.title,
         intro: "각 앱이 출시되면 Discord에 소식을 알리고 여기에 설치 링크를 올릴게요.",
         soon: "출시 예정",
         install: "설치",
@@ -15,6 +15,7 @@ export default {
         codex: "Codex에서 코드를 작성할 때 펫이 곁을 지켜 줘요.",
     },
     petLibrary: {
+        description: `${pet.title}로 만든 3D 강아지와 고양이를 둘러보고 움직임과 표정을 미리 보세요.`,
         publishNotice: "공개로 저장하면 CC BY-NC 4.0에 따라 다른 사람이 출처를 밝히고 비영리 목적으로 디자인을 이용하고 수정하도록 허락할 권한이 있음을 확인하는 것입니다. 삭제해도 이미 부여한 라이선스는 취소되지 않습니다.",
         companion: "대표 반려동물",
         follow: "대표 반려동물로 설정",
@@ -2492,7 +2493,7 @@ Space API 키는 현재 페이지 세션에만 유지되며 localStorage에 영�
         carousels: {
             hero: {
                 pet: {
-                    badge: "반려동물 공방",
+                    badge: pet.title,
                     title: "Photo to Pet",
                     desc: "사진 속 강아지나 고양이가 움직이는 3D 픽셀 펫으로 변해요.",
                     imageAlt: "검은 시바견과 랙돌 고양이의 원본 사진과 각 사진으로 만든 픽셀 펫",

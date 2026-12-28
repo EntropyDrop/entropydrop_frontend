@@ -4,7 +4,7 @@ import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintT
 
 export default {
     petApps: {
-        title: "Apps de mascotas",
+        title: pet.title,
         intro: "Anunciaremos cada lanzamiento en Discord y publicaremos aquí el enlace de descarga.",
         soon: "Próximamente",
         install: "Instalar",
@@ -15,6 +15,7 @@ export default {
         codex: "Lleva a tu mascota a Codex para que te acompañe mientras programas.",
     },
     petLibrary: {
+        description: `Explora perros y gatos en 3D creados con ${pet.title} y mira sus animaciones.`,
         publishNotice: "Al guardar en público, confirmas que puedes permitir a otros usar y adaptar el diseño con atribución y sin fines comerciales bajo CC BY-NC 4.0. Eliminarlo no revoca las licencias concedidas.",
         companion: "Mascota principal",
         follow: "Establecer como mascota principal",
@@ -2492,7 +2493,7 @@ Correo electrónico: support@entropydrop.com`
         carousels: {
             hero: {
                 pet: {
-                    badge: "Taller de mascotas",
+                    badge: pet.title,
                     title: "Photo to Pet",
                     desc: "Con una foto, tu perro o gato cobra vida en píxeles 3D.",
                     imageAlt: "Fotos originales de un shiba inu negro y un gato ragdoll junto a sus versiones de píxeles",

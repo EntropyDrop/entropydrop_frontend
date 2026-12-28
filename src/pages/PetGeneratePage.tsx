@@ -126,7 +126,7 @@ function Generator({ current, session }: { current: LangData, session: string | 
     }
 
     return <PageContainer alignItems="items-start" outerClassName="max-h-dvh" className={'pet-generator ' + current.fontClass}>
-        <SEO title={t.heading} description={t.intro} />
+        <SEO siteName={current.pet.title} title={t.heading} description={t.intro} />
         <div className="pg-layout">
             <div className="pg-create">
                 <div className="pg-heading">

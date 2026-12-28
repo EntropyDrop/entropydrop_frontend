@@ -1,4 +1,4 @@
-name: Voxel Pet offline bundle
+name: EntropyDrop Pets offline bundle
 on:
   push:
     paths: &pet_files
@@ -7,6 +7,7 @@ on:
       - 'src/pages/PetWorkshop.tsx'
       - 'src/pages/pet/**'
       - 'src/constants/locales/pet/**'
+      - 'src/constants/petBrand.ts'
       - 'src/components/PageContainer.tsx'
       - 'src/utils/petRoute.ts'
       - 'src/utils/browserStorage.ts'

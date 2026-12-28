@@ -72,6 +72,12 @@ async function check(page, origin) {
         assert.equal(await page.locator('.pet-photo-open, .pet-photo, .pet-inspector input[type=file]').count(), 0)
         assert.doesNotMatch(await page.locator('.pet-workshop').innerText(), /JSON|GLB/i)
         assert.doesNotMatch(await page.title(), /GLB/i)
+        assert.equal(await page.locator('.pet-header h1').textContent(), 'EntropyDrop Pets')
+        assert.match(await page.title(), / \| EntropyDrop Pets$/)
+        assert.equal(await page.locator('meta[property="og:site_name"]').getAttribute('content'), 'EntropyDrop Pets')
+        for (const selector of ['meta[property="og:title"]', 'meta[name="twitter:title"]']) {
+            assert.equal(await page.locator(selector).getAttribute('content'), await page.title())
+        }
         assert.ok(await page.locator('.pet-header .pet-cloud').isVisible())
         assert.equal(await page.locator('[data-preset], .pet-face-btn, .pet-presets-section, .pet-inspector a[href="/space/intro"]').count(), 0)
         assert.doesNotMatch(await page.locator('.pet-workbench').innerText(), /Still|Face Close-Up|Drag to orbit|Ready for EntropyDrop Space|Expressions are preview only/)
@@ -456,6 +462,8 @@ async function check(page, origin) {
     await appsLink.click()
     const apps = page.locator('.pet-apps-grid')
     await apps.waitFor()
+    assert.equal(await page.title(), 'EntropyDrop Pets')
+    assert.equal(await page.locator('.pet-apps-heading h1').textContent(), 'EntropyDrop Pets')
     assert.equal(await appsLink.getAttribute('aria-current'), 'page')
     assert.deepEqual(await apps.locator('h2').allTextContents(), ['macOS', 'Android', 'Windows', 'Codex Pets'])
     assert.equal(await apps.getByText('Coming soon', { exact: true }).count(), 4)

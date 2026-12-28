@@ -1,13 +1,13 @@
+import { PET_BRAND } from '../../petBrand'
+
 export default {
     seo: {
-        dogTitle: 'Taller de Perros Vóxel · Editor 3D gratuito',
+        dogTitle: 'Editor 3D gratuito de perros',
         dogDescription: 'Personaliza el cuerpo y el pelaje de tu perro vóxel y previsualiza sus movimientos y expresiones en 3D desde el navegador.',
-        catTitle: 'Taller de Gatos Vóxel · Editor 3D gratuito',
+        catTitle: 'Editor 3D gratuito de gatos',
         catDescription: 'Personaliza el cuerpo y el pelaje de tu gato vóxel y previsualiza sus movimientos y expresiones en 3D desde el navegador.',
     },
-    title: 'Taller de Mascotas Vóxel',
-    dogTitle: 'Taller de Perros Vóxel',
-    catTitle: 'Taller de Gatos Vóxel',
+    title: PET_BRAND,
     species: {
         switcherLabel: 'Especie de mascota',
         dog: 'Perro',
@@ -29,7 +29,7 @@ export default {
         open: "Abrir JSON",
         save: "Guardar JSON",
         opened: "Diseño cargado. Puedes deshacer el cambio.",
-        invalidFile: "Elige un archivo JSON válido del taller de perros o gatos de hasta 64 KB.",
+        invalidFile: `Elige un archivo JSON válido de ${PET_BRAND} de hasta 64 KB.`,
         invalid: "El diseño de la mascota no es válido.",
         storageFailed: "No se pudieron guardar los cambios en este dispositivo. Podrías perderlos al salir.",
         saveFailed: "No se pudo guardar el diseño. Inténtalo de nuevo.",

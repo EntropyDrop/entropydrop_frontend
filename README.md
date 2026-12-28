@@ -95,7 +95,7 @@ The repository includes specialized preprocessing and structural analysis python
 Use **Node.js 24.22.1** or a newer version supported by Space, with **npm 10+**.
 For the full site, keep the Space checkout in `../entropydrop_space` and
 run `npm ci` in that checkout first. The pet engine lives in this repository.
-The [standalone client build](#offline-voxel-pet-clients) needs only Node and npm.
+The [standalone client build](#offline-entropydrop-pets-clients) needs only Node and npm.
 
 ### 1. Clone & Install
 ```bash
@@ -116,7 +116,7 @@ VITE_UMAMI_WEBSITE_ID=your_umami_website_id
 VITE_UMAMI_SCRIPT_URL=https://cloud.umami.is/script.js
 ```
 
-### Voxel Pet Workshop
+### EntropyDrop Pets
 
 [Pets → Apps](http://localhost:5173/pet/apps) lists macOS, Android, Windows and Codex Pets. Each platform shows **Coming soon** until you add its public `installUrl` in `src/pages/PetAppsPage.tsx`. The page works without a sign-in or WebGL.
 
@@ -229,7 +229,7 @@ Use **Undo** to return to the previous design. In the dog workshop, choose
 Browser checks use local Chrome by default.
 Set `CHROME_CHANNEL=chromium` to use a Playwright Chromium installation.
 
-### Offline Voxel Pet clients
+### Offline EntropyDrop Pets clients
 
 Run these commands from a clean checkout. No Space checkout, website
 environment, authentication or backend is required.
@@ -246,7 +246,8 @@ The offline entry points in `apps/pet-native/dist` share the website's React
 workshop, nine translations and engine. Embed `editor.html` on all platforms
 and `pet.html` inside transparent desktop windows. Keep the asset tree intact.
 `manifest.json` contains the bridge version, breed and motion lists and SHA-256
-of every resource. The client build records the exact frontend revision.
+of every resource. The [native clients](https://github.com/EntropyDrop/entropydrop_pets)
+pin the exact frontend revision in `frontend.lock`.
 
 The version 1 host API is in [bridge.ts](apps/pet-native/bridge.ts).
 A `ready` request returns `{version, epoch, species, dog, cat}`. The last two

@@ -1,13 +1,13 @@
+import { PET_BRAND } from '../../petBrand'
+
 export default {
     seo: {
-        dogTitle: '方块狗狗工坊 · 免费 3D 体素宠物编辑器',
+        dogTitle: '免费 3D 狗狗编辑器',
         dogDescription: '自定义方块狗狗的体型、毛色和花纹，在浏览器里实时预览 3D 动作和表情。',
-        catTitle: '方块猫咪工坊 · 免费 3D 体素宠物编辑器',
+        catTitle: '免费 3D 猫咪编辑器',
         catDescription: '自定义方块猫咪的体型、毛色和花纹，在浏览器里实时预览 3D 动作和表情。',
     },
-    title: '方块宠物工坊',
-    dogTitle: '方块狗狗工坊',
-    catTitle: '方块猫咪工坊',
+    title: PET_BRAND,
     species: {
         switcherLabel: '宠物类型',
         dog: '狗狗',
@@ -29,7 +29,7 @@ export default {
         open: "打开 JSON",
         save: "保存 JSON",
         opened: "已载入造型，可撤销",
-        invalidFile: "无法打开。请选择有效的犬猫工坊 JSON 存档（最大 64 KB）。",
+        invalidFile: `请选择有效的 ${PET_BRAND} JSON 存档（最大 64 KB）。`,
         invalid: "宠物设计无效。",
         storageFailed: "未能在此设备上保存更改。离开工坊后，更改可能会丢失。",
         saveFailed: "存档下载失败，请重试。",

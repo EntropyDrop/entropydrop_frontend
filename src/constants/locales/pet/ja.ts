@@ -1,13 +1,13 @@
+import { PET_BRAND } from '../../petBrand'
+
 export default {
     seo: {
-        dogTitle: 'ボクセル犬工房 · 無料の 3D ペットエディター',
+        dogTitle: '無料の 3D 犬エディター',
         dogDescription: 'ボクセル犬の体型や毛色を自由に変えて、動きや表情をブラウザで 3D プレビューできます。',
-        catTitle: 'ボクセル猫工房 · 無料の 3D ペットエディター',
+        catTitle: '無料の 3D 猫エディター',
         catDescription: 'ボクセル猫の体型や毛柄を自由に変えて、動きや表情をブラウザで 3D プレビューできます。',
     },
-    title: 'ボクセルペット工房',
-    dogTitle: 'ボクセル犬工房',
-    catTitle: 'ボクセル猫工房',
+    title: PET_BRAND,
     species: {
         switcherLabel: 'ペットの種類',
         dog: '犬',
@@ -29,7 +29,7 @@ export default {
         open: "JSON を開く",
         save: "JSON を保存",
         opened: "デザインを読み込みました。元に戻せます。",
-        invalidFile: "犬または猫の工房の有効な JSON ファイル（64 KB 以下）を選択してください。",
+        invalidFile: `${PET_BRAND} の有効な JSON ファイル（64 KB 以下）を選択してください。`,
         invalid: "ペットのデザインが無効です。",
         storageFailed: "この端末に変更を保存できませんでした。工房を離れると変更が失われる可能性があります。",
         saveFailed: "保存に失敗しました。もう一度お試しください。",

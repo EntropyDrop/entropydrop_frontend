@@ -386,7 +386,7 @@ export function HomeHeroCarousel({ data, fontClass, petPhotoAction }: HomeHeroCa
                             >
                                 <div className="flex min-w-0 flex-col gap-1 md:gap-1.5 max-w-xl text-left w-full md:w-auto">
                                     <div className="flex flex-wrap items-center gap-x-2">
-                                        <span className={`inline-block px-1.5 md:px-2 py-0.5 text-[10px] md:text-xs font-mono uppercase tracking-wider border backdrop-blur-md ${slideAccent.badge}`}>
+                                        <span className={`inline-block px-1.5 md:px-2 py-0.5 text-[10px] md:text-xs font-mono tracking-wider border backdrop-blur-md ${slide.id === 'pet' ? '' : 'uppercase'} ${slideAccent.badge}`}>
                                             {slide.badge}
                                         </span>
                                         {/* Slide Indicators */}

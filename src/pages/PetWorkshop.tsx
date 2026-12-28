@@ -90,10 +90,11 @@ const DOG_FACE_PANEL_GROUPS = pickDogGroups([
     'head', 'muzzle', 'eyeMode', 'eyes', 'leftEye', 'nose', 'accessory', 'accessoryColor',
 ])
 
-export function PetWorkshop({ current, host, seo, footer, initialProject, accountTools, photoTool }: {
+export function PetWorkshop({ current, host, seo, footer, initialProject, accountTools, photoTool, compactSpecies }: {
     current: { pet: PetLocale, fontClass: string }
     host?: PetHost
     initialProject?: PetProject
+    compactSpecies?: boolean
     photoTool?: (apply: ApplyPhoto) => ReactNode
     accountTools?: (species: PetSpecies, pet: PetConfigUnion) => ReactNode
     seo?: ReactNode
@@ -541,11 +542,11 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
                     <div className="pet-header-title">
                         <PetSvgIcon markup={dogIcon('paw')} />
                         <h1 className="m-0 text-lg sm:text-2xl font-bold text-white">
-                            {species === 'cat' ? petT.catTitle : petT.dogTitle}
+                            {petT.title}
                         </h1>
                     </div>
                     {!initialProject && <nav aria-label={petT.species.switcherLabel}
-                        className={photoTool ? 'pet-species' : 'pet-species pet-compact-only'}>
+                        className={compactSpecies ? 'pet-species pet-compact-only' : 'pet-species'}>
                         {(['dog', 'cat'] as const).map(kind => (
                             <Link
                                 key={kind}

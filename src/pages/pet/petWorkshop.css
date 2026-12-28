@@ -1,6 +1,6 @@
 @import './petHands.css';
 
-/* Scoped styles for the EntropyDrop Voxel Pet Workshop.
+/* Scoped styles for the EntropyDrop Pets workshop.
  * All selectors are strictly scoped under .pet-workshop to avoid any CSS bleed
  * into the rest of entropydrop_frontend. Never import voxel_pet's standalone CSS.
  */

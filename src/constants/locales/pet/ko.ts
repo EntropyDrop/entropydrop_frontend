@@ -1,13 +1,13 @@
+import { PET_BRAND } from '../../petBrand'
+
 export default {
     seo: {
-        dogTitle: '복셀 강아지 공방 · 무료 3D 펫 편집기',
+        dogTitle: '무료 3D 강아지 편집기',
         dogDescription: '복셀 강아지의 체형과 털 색을 꾸미고 브라우저에서 동작과 표정을 3D로 미리 보세요.',
-        catTitle: '복셀 고양이 공방 · 무료 3D 펫 편집기',
+        catTitle: '무료 3D 고양이 편집기',
         catDescription: '복셀 고양이의 체형과 털 무늬를 꾸미고 브라우저에서 동작과 표정을 3D로 미리 보세요.',
     },
-    title: '복셀 펫 공방',
-    dogTitle: '복셀 강아지 공방',
-    catTitle: '복셀 고양이 공방',
+    title: PET_BRAND,
     species: {
         switcherLabel: '반려동물 종류',
         dog: '강아지',
@@ -29,7 +29,7 @@ export default {
         open: "JSON 열기",
         save: "JSON 저장",
         opened: "디자인을 불러왔습니다. 실행 취소할 수 있습니다.",
-        invalidFile: "강아지 또는 고양이 공방의 올바른 JSON 파일(최대 64 KB)을 선택하세요.",
+        invalidFile: `유효한 ${PET_BRAND} JSON 파일(최대 64 KB)을 선택하세요.`,
         invalid: "유효하지 않은 펫 디자인입니다.",
         storageFailed: "이 기기에 변경 사항을 저장하지 못했습니다. 공방을 나가면 변경 사항이 사라질 수 있습니다.",
         saveFailed: "저장에 실패했습니다. 다시 시도하세요.",

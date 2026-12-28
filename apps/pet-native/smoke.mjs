@@ -137,8 +137,11 @@ try {
     })
     await page.goto('https://app.local/editor.html')
     await page.waitForSelector('.pet-workshop canvas')
+    assert.equal(await page.title(), 'EntropyDrop Pets')
+    assert.equal(await page.locator('.pet-header h1').textContent(), 'EntropyDrop Pets')
     await page.click('.pet-species a:last-child')
     await page.waitForFunction(() => window.events.some(x => x.type === 'save' && x.species === 'cat'))
+    assert.equal(await page.locator('.pet-header h1').textContent(), 'EntropyDrop Pets')
     await page.locator('input[name$="-head"][value="wide"] + label').click()
     await page.locator('input[name$="-cheeks"][value="full"] + label').click()
     await page.waitForFunction(() => {
@@ -151,6 +154,7 @@ try {
     await checkGroom((await exportGlb(page, 'voxelcat-orange-tabby.glb', 'cat')).bytes)
     for (const [width, height] of [[320, 620], [844, 390], [1280, 800], [390, 844]]) {
         await page.setViewportSize({ width, height })
+        assert.ok(await page.locator('.pet-species a[aria-current=page][href="/pet/cat"]').isVisible(), 'cat tab at ' + width)
         assert.ok(await page.evaluate(() => {
             const workshop = document.querySelector('.pet-workshop')
             return workshop.scrollWidth <= workshop.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth
@@ -168,6 +172,8 @@ try {
     assert.ok(legacy.every((scale, i) => Math.abs(scale / normal[i] - 3) < 1e-5))
     await checkPhotoCoat(page)
     await page.goto('https://app.local/pet.html')
+    assert.equal(await page.title(), 'EntropyDrop Pets')
+    assert.match(await page.locator('#pet-canvas').getAttribute('aria-label'), /^EntropyDrop Pets /)
     await page.waitForFunction(() => window.projection?.contacts?.length === 3)
     await page.evaluate(() => {
         window.projection = null
