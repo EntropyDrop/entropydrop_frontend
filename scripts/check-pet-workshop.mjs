@@ -483,8 +483,9 @@ async function check(page, origin) {
     assert.equal(await page.locator('.pet-apps-heading h1').textContent(), 'EntropyDrop Pets')
     assert.equal(await appsLink.getAttribute('aria-current'), 'page')
     assert.deepEqual(await apps.locator('h2').allTextContents(), ['macOS', 'Android', 'Windows', 'Codex Pets'])
-    assert.equal(await apps.getByText('Coming soon', { exact: true }).count(), 4)
-    assert.equal(await apps.locator('a, button').count(), 0)
+    assert.equal(await apps.getByText('Coming soon', { exact: true }).count(), 3)
+    assert.equal(await apps.locator('a, button').count(), 1)
+    assert.equal(await apps.getByRole('link', { name: 'Choose a pet' }).getAttribute('href'), '/pet/discover')
     assert.deepEqual(errors, [])
     console.log('Passed routes, toolbar, customization scrolling, pixel gloves, petting and orbit, motion and expression controls, random transitions, reduced motion, editing, undo, mobile, storage and WebGL fallback checks.')
 }

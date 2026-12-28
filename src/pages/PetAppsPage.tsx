@@ -1,4 +1,5 @@
 import { Icon } from '@iconify/react'
+import { Link } from 'react-router-dom'
 import { DiscordUpdatesLink } from '../components/DiscordUpdatesLink'
 import { Footer } from '../components/Footer'
 import { PageContainer } from '../components/PageContainer'
@@ -37,7 +38,9 @@ export default function PetAppsPage({ current }: { current: LangData }) {
                 <h2>{name}</h2>
                 <p>{t[id]}</p>
                 <footer>
-                    {installUrl ? <a href={installUrl}>
+                    {id === 'codex' ? <Link to="/pet/discover">
+                        {t.codexChoose}<Icon icon="pixelarticons:arrow-right" aria-hidden="true" />
+                    </Link> : installUrl ? <a href={installUrl}>
                         <Icon icon="pixelarticons:download" aria-hidden="true" />
                         {t.install}<span className="sr-only"> {name}</span>
                     </a> : <span>

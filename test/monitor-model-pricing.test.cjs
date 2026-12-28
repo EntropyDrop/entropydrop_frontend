@@ -130,6 +130,11 @@ test('Monitor combines generation totals, filters before paging and keeps pet re
         assert.match(rows[1].textContent, /5 credits refunded.*not_a_single_pet.*1m 2s/);
         const click = label => React.act(() => [...panel.querySelectorAll('button')]
             .find(b => b.textContent.startsWith(label)).click());
+        await click('not_a_single_pet');
+        const details = node.ownerDocument;
+        assert.ok(details.body.textContent.includes(current.pet.fromPhoto.notPet));
+        assert.equal(details.querySelector('pre').textContent, 'not_a_single_pet');
+        await React.act(() => details.querySelector('button[title="Close"]').click());
         await click('Next');
         await click('Pets');
         assert.equal(panel.querySelector('button[aria-pressed="true"]').textContent, 'Pets1');

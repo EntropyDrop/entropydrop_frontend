@@ -71,3 +71,21 @@
 .pet-dialog .vp-license p { margin-block-end: 0; }
 .pet-dialog .vp-pro-note { color: #f5cc7b; font-size: .78rem; }
 .pet-dialog .vp-license > div p { margin: 0; }
+
+.vp-codex-profile {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-inline: .8rem;
+  min-block-size: 104px;
+  border: 1px solid #3a4835;
+  background: #1d291c;
+  overflow-wrap: anywhere;
+}
+.vp-codex-profile > svg { inline-size: 96px; block-size: 2.7rem; flex: none; color: #b4e99c; }
+.vp-codex-profile bdi { font-size: 1.1rem; font-weight: bold; }
+.vp-codex-profile small { display: block; margin-block-start: .25rem; color: #bfc6bf; }
+.vp-codex-sprite { flex: none; inline-size: 96px; block-size: 104px; background-size: 768px 1144px; }
+.vp-codex-dialog .vp-actions > * { flex: 1 1 auto; }
+.vp-codex-progress { font-size: .9rem; color: #b4e99c; }
+.vp-codex-progress progress { display: block; inline-size: 100%; accent-color: #93da6c; }

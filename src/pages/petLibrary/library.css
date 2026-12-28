@@ -185,8 +185,30 @@
   overflow-wrap: anywhere;
 }
 .vp-stage .vp-edit:hover { background-color: #000a; color: white; }
-.vp-motion { inset: auto auto var(--edge) var(--edge); padding: .25rem; }
-.vp-stage button, .vp-stage .vp-motion select {
+.vp-stage-controls {
+  position: absolute;
+  inset: auto var(--edge) var(--edge);
+  display: flex;
+  justify-content: space-between;
+  gap: .75rem;
+  pointer-events: none;
+}
+.vp-stage-controls > * { pointer-events: auto; }
+.vp-stage .vp-motion {
+  position: static;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: .25rem;
+}
+.vp-stage .vp-install-codex { display: none; }
+@container pet-stage (width >= 32rem) {
+  .vp-stage .vp-install-codex {
+    display: inline-flex;
+    min-block-size: 2.75rem;
+    padding-inline: 1rem;
+  }
+}
+.vp-stage :is(.vp-view-tools, .vp-motion) button, .vp-stage .vp-motion select {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -206,7 +228,7 @@
 .vp-stage :is(button, .vp-edit) svg { font-size: 1rem; flex: none; }
 .vp-stage .vp-motion select { flex: 1 1 8rem; width: 8rem; min-inline-size: 4.75rem; padding-inline: .45rem; color-scheme: dark; text-overflow: ellipsis; }
 .vp-motion option { background-color: #171917; color: white; }
-.vp-stage :is(button, select):hover { background-color: #ffffff1a; color: white; }
+.vp-stage :where(.vp-motion, .vp-view-tools) :is(button, select):hover { background-color: #ffffff1a; color: white; }
 .vp-stage .vp-motion :is(button, select) { text-transform: uppercase; }
 .vp-stage .vp-motion :is(button[aria-pressed=true], select[data-active=true]) {
   color: #97db6d; background: #ffffff1a;

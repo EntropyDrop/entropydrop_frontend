@@ -36,7 +36,7 @@ export default {
     },
     fromPhoto: {
         heading: "Photo to Pet",
-        intro: "Turn a photo of your cat or dog into an editable 3D pixel pet.",
+        intro: "Turn a clear photo of just one real cat or dog into an editable 3D pixel pet.",
         example: "Examples",
         original: "Photo",
         pixelPet: "Pixel pet",
@@ -59,8 +59,11 @@ export default {
         insufficient: "You need 5 credits to generate a pet.",
         unavailable: "The photo service is offline. No credits were charged.",
         busy: "Your queue is full. Wait for a job to finish.",
-        notPet: "We couldn’t identify a single cat or dog. Your 5 credits were refunded.",
-        refunded: "Generation failed. Your 5 credits were refunded.",
+        noClearPet: "We couldn’t make out a real cat or dog. Try a clear photo of your cat or dog. Other animals, drawings, toys and photos of screens aren’t supported.",
+        multiplePets: "We detected multiple pets. Please crop the photo to show only the cat or dog you want to create.",
+        notPet: "We couldn’t confirm that the photo shows just one cat or dog. Try a clear photo of a real pet, or crop a group photo to show only one.",
+        generationFailed: "Generation failed. Please try again later.",
+        refunded: "Your 5 credits were refunded.",
         applied: "Your pet is ready to edit. Undo to restore your previous design.",
     },
     photo: {

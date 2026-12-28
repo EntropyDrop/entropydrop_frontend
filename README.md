@@ -118,7 +118,11 @@ VITE_UMAMI_SCRIPT_URL=https://cloud.umami.is/script.js
 
 ### EntropyDrop Pets
 
-[Pets → Apps](http://localhost:5173/pet/apps) lists macOS, Android, Windows and Codex Pets. Each platform shows **Coming soon** until you add its public `installUrl` in `src/pages/PetAppsPage.tsx`. The page works without a sign-in or WebGL.
+[Pets → Apps](http://localhost:5173/pet/apps) lists macOS, Android, Windows and Codex Pets. Native clients show **Coming soon** until you add a public `installUrl` in `src/pages/PetAppsPage.tsx`. The Codex card opens the pet library.
+
+On desktop, open a pet from a shared link, **Discover** or **My Pets** and choose **Install in Codex** in the bottom-right corner of the preview. The button is hidden in the mobile layout. Owners can export their own pets. Visitors can export public designs with a CC BY-NC 4.0 grant. **Download V2 sprite sheet** renders a transparent PNG locally in WebGL. **Prepare installation** uploads only that image to the Pets API. Anyone with the temporary image URL can retrieve it for up to ten minutes. Select **Open Codex** and confirm in the desktop app. Share the ordinary pet page to let someone else generate their own link.
+
+The desktop [install protocol](https://learn.chatgpt.com/docs/app/commands#pets) needs a direct HTTPS image response. Set `VITE_API_BASE_URL` to the HTTPS Pets API with the Codex transfer routes enabled. Local HTTP development supports the PNG download. To test without a live API, run `node scripts/check-pet-codex.mjs` with Chrome. Run `node scripts/check-codex-atlas.mjs --all` to check all presets against the 1536 × 2288 V2 layout with 57 animation frames and 17 gaze poses.
 
 Open [Discover pets](http://localhost:5173/pet/discover) to browse public designs, including your own. Filter by species or sort by publication date or likes. Open a pet to inspect its license and source. Drag the background to orbit. Scroll or pinch to zoom and use the reset button to restore the default view. The preview remembers your camera angle and zoom across pets. Choose **Auto** to tap or stroke your pet, or pick a motion from the floating controls. A white pixel glove appears when you move the pointer over the pet. **Remix** opens a licensed design in the workshop. Saving a remix creates a new pet linked to the original and retains its usage restrictions.
 

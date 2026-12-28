@@ -6,7 +6,7 @@ import { readLocal, savePreference } from '../../utils/browserStorage'
 import { encodeGenerationImage } from '../../utils/generationImage'
 import { parsePetProject } from '../pet/petProject'
 import type { Design } from './useThumbnails'
-import { clearPendingPhoto, pendingPhotoKey, photoEndpoint, watchPhotoReceipt, type PhotoRecord } from './photoReceipt'
+import { clearPendingPhoto, pendingPhotoKey, petPhotoError, photoEndpoint, watchPhotoReceipt, type PhotoRecord } from './photoReceipt'
 
 export type GeneratedPet = Design & { code: string, isPublic?: boolean | null, savedPetId?: string | null }
 
@@ -127,10 +127,8 @@ export function usePetPhoto({ current, session, apply }: {
         return watchPhotoReceipt(requestId, job => {
             if (job.status === 'failed') {
                 finish()
-                setError(job.error === 'not_a_single_pet' ? t.notPet
-                    : job.error === 'pet_limit' ? current.petLibrary.quota + ' ' + t.refunded
-                    : job.error === 'pet_private_pro_required' ? current.edit.privateProRequired + ' ' + t.refunded
-                    : t.refunded)
+                const reason = petPhotoError(current, job.error)
+                setError(job.credits_refunded ? reason + ' ' + t.refunded : reason)
             } else if (job.status === 'completed') {
                 const pet = readGeneratedPet(job)
                 if (!pet) throw Error()

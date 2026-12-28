@@ -36,7 +36,7 @@ export default {
     },
     fromPhoto: {
         heading: "Vom Foto zum Haustier",
-        intro: "Verwandle ein Foto deiner Katze oder deines Hundes in ein 3D-Pixeltier, das du bearbeiten kannst.",
+        intro: "Erstelle ein bearbeitbares 3D-Pixeltier aus einem scharfen Foto einer einzelnen echten Katze oder eines einzelnen echten Hundes.",
         example: "Beispiele",
         original: "Foto",
         pixelPet: "Pixeltier",
@@ -59,8 +59,11 @@ export default {
         insufficient: "Du brauchst 5 Credits.",
         unavailable: "Dienst nicht verfügbar. Keine Credits abgezogen.",
         busy: "Warteschlange voll. Warte auf den Abschluss eines Auftrags.",
-        notPet: "Keine einzelne Katze oder kein einzelner Hund erkannt. 5 Credits zurückerstattet.",
-        refunded: "Erstellung fehlgeschlagen. 5 Credits zurückerstattet.",
+        noClearPet: "Wir konnten keine echte Katze und keinen echten Hund erkennen. Versuche es mit einem scharfen Foto deiner Katze oder deines Hundes. Andere Tiere, Zeichnungen, Spielzeug und abfotografierte Bildschirme werden nicht unterstützt.",
+        multiplePets: "Wir haben mehrere Tiere erkannt. Schneide das Foto so zu, dass nur die gewünschte Katze oder der gewünschte Hund zu sehen ist.",
+        notPet: "Wir konnten nicht feststellen, ob das Foto genau eine Katze oder einen Hund zeigt. Verwende ein scharfes, echtes Foto und schneide Gruppenbilder auf ein Tier zu.",
+        generationFailed: "Erstellung fehlgeschlagen. Bitte versuche es später erneut.",
+        refunded: "Du hast 5 Credits zurückerhalten.",
         applied: "Dein Tier ist fertig. Du kannst es bearbeiten oder die Aktion rückgängig machen.",
     },
     photo: {

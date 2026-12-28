@@ -36,7 +36,7 @@ export default {
     },
     fromPhoto: {
         heading: "Un animal à partir d’une photo",
-        intro: "Transformez une photo de votre chat ou de votre chien en animal pixélisé en 3D que vous pouvez modifier.",
+        intro: "Créez un animal pixélisé en 3D modifiable à partir d’une photo nette d’un seul chat ou chien réel.",
         example: "Exemples",
         original: "Photo",
         pixelPet: "Animal pixel",
@@ -59,8 +59,11 @@ export default {
         insufficient: "Il faut 5 crédits.",
         unavailable: "Service indisponible. Aucun crédit débité.",
         busy: "File pleine. Attendez la fin d’une tâche.",
-        notPet: "Impossible d’identifier un seul chat ou chien. 5 crédits remboursés.",
-        refunded: "Échec de la création. 5 crédits remboursés.",
+        noClearPet: "Nous n’avons pas pu distinguer de vrai chat ou chien. Essayez une photo nette de votre chat ou de votre chien. Les autres animaux, les dessins, les jouets et les photos d’écrans ne sont pas pris en charge.",
+        multiplePets: "Nous avons détecté plusieurs animaux. Recadrez la photo pour ne garder que le chat ou le chien que vous souhaitez créer.",
+        notPet: "Nous n’avons pas pu confirmer que la photo montre un seul chat ou chien. Utilisez une vraie photo bien nette. Si plusieurs animaux y figurent, recadrez-la pour n’en garder qu’un.",
+        generationFailed: "La création a échoué. Veuillez réessayer plus tard.",
+        refunded: "Vos 5 crédits ont été remboursés.",
         applied: "Votre animal est prêt. Vous pouvez le modifier ou annuler.",
     },
     photo: {

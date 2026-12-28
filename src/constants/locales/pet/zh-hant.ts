@@ -36,7 +36,7 @@ export default {
     },
     fromPhoto: {
         heading: "照片生成寵物",
-        intro: "用貓咪或狗狗的照片，生成一隻可以編輯的 3D 像素寵物。",
+        intro: "用一隻貓或狗的清晰實拍照，生成可編輯的 3D 像素寵物。",
         example: "生成範例",
         original: "原圖",
         pixelPet: "像素寵物",
@@ -59,8 +59,11 @@ export default {
         insufficient: "積分不足，生成一次需要 5 積分。",
         unavailable: "照片辨識服務暫時無法使用，未扣積分。",
         busy: "佇列已滿，請等目前任務完成。",
-        notPet: "無法辨識出單隻貓或狗，已退回 5 積分。",
-        refunded: "生成失敗，已退回 5 積分。",
+        noClearPet: "無法辨識出真實的貓或狗。請換一張單隻貓或狗的清晰實拍照。暫不支援其他動物、插畫、玩偶或螢幕翻拍。",
+        multiplePets: "辨識到多隻寵物。請裁切照片，只保留你想生成的那隻貓或狗。",
+        notPet: "無法確認照片中只有一隻貓或狗。請用清晰的實拍照，若是合照，請先裁切到只剩一隻。",
+        generationFailed: "生成失敗，請稍後再試。",
+        refunded: "已退回 5 積分。",
         applied: "寵物已生成，可以繼續編輯或復原。",
     },
     photo: {

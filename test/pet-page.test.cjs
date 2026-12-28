@@ -46,6 +46,7 @@ function compileBundle(mockViewport = false) {
                     export * from './src/pages/pet/petStorage';
                     export * from './src/pages/pet/petProject';
                     export { canRemix, viewerRights, publicCompanion, offlineAppearance } from './src/pages/petLibrary/api';
+                    export { codexEndpoint, codexLink } from './src/pages/petLibrary/codexInstall';
                     export * from './src/pages/pet/dogCoat';
                     export { default as en } from './src/constants/locales/en';
                     export { presetDog } from '@entropydrop/voxel-pet/dog';
@@ -96,6 +97,27 @@ async function loadHelpers() {
     });
     return { ...module.exports, dom };
 }
+
+test('Codex V2 links use the configured HTTPS endpoint, limit the image key and keep private attribution local', async () => {
+    const { codexEndpoint, codexLink, dom } = await loadHelpers();
+    try {
+        const id = 'PetDemo012345678';
+        for (const base of ['http://api.example.test', 'https://localhost:8000', 'https://127.0.0.1', 'https://user:pass@api.example.test']) {
+            assert.equal(codexEndpoint(id, base), null);
+        }
+        assert.equal(codexEndpoint('../invalid', 'https://api.example.test'), null);
+        const endpoint = codexEndpoint(id, 'https://api.example.test/prefix');
+        assert.equal(endpoint, 'https://api.example.test/prefix/api/pets/' + id + '/codex');
+        const pet = { id, is_public: false, name: '糖 + ?&spriteVersionNumber=3', creator: 'PrivateCreator', license: { public_license: 'cc-by-nc-4.0' } };
+        assert.throws(() => codexLink(pet, endpoint, '../other'), /invalid_codex_link/);
+        const key = '5a'.repeat(16);
+        const url = new URL(codexLink(pet, endpoint, key));
+        assert.equal(url.searchParams.get('name'), pet.name);
+        assert.deepEqual(url.searchParams.getAll('spriteVersionNumber'), ['2']);
+        assert.equal(url.searchParams.get('description'), 'EntropyDrop Pets');
+        assert.equal(url.searchParams.get('imageUrl'), endpoint + '/' + key + '.webp');
+    } finally { dom.window.close(); }
+});
 
 test('Pets Edit retains an active cat, dog or remix without copying unrelated route state', async () => {
     const { petNavTarget, isPetNavCurrent, dom } = await loadHelpers();

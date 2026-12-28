@@ -36,7 +36,7 @@ export default {
     },
     fromPhoto: {
         heading: "De foto a mascota",
-        intro: "Convierte una foto de tu gato o perro en una mascota de píxeles en 3D que puedes editar.",
+        intro: "Convierte una foto nítida de un solo gato o perro real en una mascota de píxeles en 3D que puedes editar.",
         example: "Ejemplos",
         original: "Foto",
         pixelPet: "Mascota píxel",
@@ -59,8 +59,11 @@ export default {
         insufficient: "Necesitas 5 créditos.",
         unavailable: "Servicio no disponible. No se han cobrado créditos.",
         busy: "Cola llena. Espera a que termine una tarea.",
-        notPet: "No se pudo identificar un solo gato o perro. Se han devuelto 5 créditos.",
-        refunded: "Error al crear. Se han devuelto 5 créditos.",
+        noClearPet: "No hemos podido distinguir un gato o perro real. Prueba con una foto nítida de tu gato o perro. No se admiten otros animales, dibujos, juguetes ni fotos de pantallas.",
+        multiplePets: "Hemos detectado varias mascotas. Recorta la foto para que solo se vea el gato o perro que quieres crear.",
+        notPet: "No hemos podido confirmar que haya un solo gato o perro en la foto. Usa una foto real y nítida. Si hay varias mascotas, recórtala para que solo se vea una.",
+        generationFailed: "No se pudo crear la mascota. Vuelve a intentarlo más tarde.",
+        refunded: "Se han devuelto 5 créditos.",
         applied: "Tu mascota está lista. Puedes editarla o deshacer el cambio.",
     },
     photo: {

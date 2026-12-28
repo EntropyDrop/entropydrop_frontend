@@ -41,10 +41,11 @@ function restoreView(handle: WorkshopHandle<PetConfigUnion>) {
     } catch { removeLocal(viewKey) }
 }
 
-export function LivePet({ design, current, children }: {
+export function LivePet({ design, current, children, action }: {
     design: Pick<CloudPet, 'name' | 'species' | 'config'>
     current: LangData
     children?: ReactNode
+    action?: ReactNode
 }) {
     const { species, config } = design
     const help = useId()
@@ -108,17 +109,20 @@ export function LivePet({ design, current, children }: {
                     <Icon icon="pixelarticons:reload" aria-hidden="true" />
                 </button>
             </div>
-            <div className="vp-motion" role="group" aria-label={current.pet.actions.groupLabel}>
-                {shortcuts.map(id => <button key={id} type="button" value={id} aria-pressed={motion === id}
-                    aria-label={labels[id]} title={id === 'auto' ? current.pet.viewport.tapPet : labels[id]} onClick={() => play(id)}>
-                    {id === 'none' ? <Icon icon="pixelarticons:pause" aria-hidden="true" /> : labels[id]}
-                </button>)}
-                <select aria-label={current.petLibrary.motion} value={more ? motion : ''} data-active={more}
-                    onChange={e => play(e.target.value)}>
-                    <option value="" disabled>{current.petLibrary.motion}</option>
-                    {engine.ANIMATION_OPTIONS.filter(([id]) => id !== 'grab' && !shortcuts.includes(id)).map(([id]) =>
-                        <option key={id} value={id}>{labels[id] || id}</option>)}
-                </select>
+            <div className="vp-stage-controls">
+                <div className="vp-motion" role="group" aria-label={current.pet.actions.groupLabel}>
+                    {shortcuts.map(id => <button key={id} type="button" value={id} aria-pressed={motion === id}
+                        aria-label={labels[id]} title={id === 'auto' ? current.pet.viewport.tapPet : labels[id]} onClick={() => play(id)}>
+                        {id === 'none' ? <Icon icon="pixelarticons:pause" aria-hidden="true" /> : labels[id]}
+                    </button>)}
+                    <select aria-label={current.petLibrary.motion} value={more ? motion : ''} data-active={more}
+                        onChange={e => play(e.target.value)}>
+                        <option value="" disabled>{current.petLibrary.motion}</option>
+                        {engine.ANIMATION_OPTIONS.filter(([id]) => id !== 'grab' && !shortcuts.includes(id)).map(([id]) =>
+                            <option key={id} value={id}>{labels[id] || id}</option>)}
+                    </select>
+                </div>
+                {action}
             </div>
         </>}
     </div>

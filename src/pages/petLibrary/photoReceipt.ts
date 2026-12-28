@@ -1,3 +1,4 @@
+import type { LangData } from '../../constants/lang'
 import { apiFetch, apiResponseJson } from '../../utils/api'
 import { readLocal, removeLocal } from '../../utils/browserStorage'
 
@@ -15,7 +16,21 @@ export interface PhotoRecord {
 interface Receipt extends PhotoRecord {
     status: 'pending' | 'processing' | 'completed' | 'failed'
     queue_position: number | null
-    error?: string
+    error: string | null
+    credits_refunded: boolean
+}
+
+export function petPhotoError(current: LangData, code: string | null) {
+    const t = current.pet.fromPhoto
+    switch (code) {
+        case 'no_clear_cat_or_dog': return t.noClearPet
+        case 'multiple_pets': return t.multiplePets
+        case 'not_a_single_pet': return t.notPet
+        case 'invalid_image': return t.invalidImage
+        case 'pet_limit': return current.petLibrary.quota
+        case 'pet_private_pro_required': return current.edit.privateProRequired
+        default: return t.generationFailed
+    }
 }
 
 // A second tab can start a newer job while the first one is still running.

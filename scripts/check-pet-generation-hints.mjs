@@ -30,6 +30,7 @@ try {
             localStorage.setItem('isAuto', 'false')
         }, id)
         let count, requestId, processing = false, completed = false
+        let failedReceipt
         const record = {
             id: 'originalReceipt1', license: { code: 'entropydrop-commercial-1.0' },
             created_at: '2026-11-01T10:00:00Z', is_public: false,
@@ -100,6 +101,7 @@ try {
                 return route.fulfill({ status: 202, json: { status: 'pending', request_id: requestId } })
             }
             if (requestId && path === jobs + '/' + requestId && req.method() === 'GET') {
+                if (failedReceipt) return route.fulfill({ json: failedReceipt })
                 if (completed) return route.fulfill({ json: { ...completedReceipt, status: 'completed' } })
                 return route.fulfill({ json: processing ? { status: 'processing', queue_position: 0 }
                     : { status: 'pending', queue_position: 3 } })
@@ -182,6 +184,26 @@ try {
             await generator.getByRole('alert').filter({ hasText: /library is full/ }).waitFor()
             assert.equal(await generator.getByRole('checkbox').count(), 0)
             assert.ok(await publish.isEnabled())
+            // Resuming a failed receipt should explain how to retry without another POST.
+            for (const [error, explanation] of [
+                ['multiple_pets', /multiple pets.*crop.*cat or dog/i],
+                ['no_clear_cat_or_dog', /real cat or dog.*clear photo.*drawings/i],
+                ['not_a_single_pet', /just one cat or dog.*crop/i],
+                ['invalid_image', /valid JPG, PNG or WebP/],
+                ['unexpected_worker_text', /Generation failed.*try again later/i],
+            ]) {
+                const refunded = error !== 'unexpected_worker_text'
+                failedReceipt = { status: 'failed', error, credits_refunded: refunded }
+                await page.evaluate(value => localStorage.setItem('pet.photo.pending.TestFree', value), requestId)
+                await page.reload()
+                const alert = generator.getByRole('alert').filter({ hasText: explanation })
+                await alert.waitFor()
+                const message = await alert.innerText()
+                assert.ok(!message.includes(error))
+                assert.equal(message.includes('5 credits were refunded'), refunded)
+                assert.ok(await generator.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+                assert.equal(await page.evaluate(() => localStorage.getItem('pet.photo.pending.TestFree')), null)
+            }
             await text('Upgrade').click()
             await page.waitForURL(origin + '/pro')
         } else {

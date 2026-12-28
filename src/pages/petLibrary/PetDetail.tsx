@@ -9,6 +9,7 @@ import { apiFetch } from '../../utils/api'
 import { formatDate } from '../../utils/date'
 import { petLibraryPath, speciesPath } from '../../utils/petRoute'
 import { Dialog } from './Dialog'
+import { CodexExport } from './CodexExport'
 import { PetPolicyNotice } from './PetPolicyNotice'
 import { LivePet } from './Preview'
 import { sharePetLink } from './share'
@@ -86,7 +87,7 @@ function ReferenceImage({ id, current }: Pick<Props, 'id' | 'current'>) {
     </>
 }
 
-type Action = 'rename' | 'delete'
+type Action = 'rename' | 'delete' | 'codex'
 function Details({ current, initial, session, close }: Omit<Props, 'id'> & { initial: CloudPet }) {
     const t = current.petLibrary
     const c = current.collection
@@ -121,7 +122,7 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
         setLink('')
         setName(pet.name)
     }
-    async function act(action: Action | 'like' | 'primary') {
+    async function act(action: 'rename' | 'delete' | 'like' | 'primary') {
         if (busy || (action === 'rename' && !canRename)) return
         setBusy(true)
         setError('')
@@ -163,7 +164,12 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
 
     return <>
         <Dialog current={current} title={pet.name} close={done} busy={busy} preview={
-            <LivePet design={pet} current={current}>
+            <LivePet design={pet} current={current} action={canRemix(pet) &&
+                <button type="button" className="vp-btn vp-main vp-install-codex"
+                    aria-haspopup="dialog" disabled={busy || task === 'rename'} onClick={() => choose('codex')}>
+                    <Icon icon="pixelarticons:code" aria-hidden="true" />{current.petApps.codexPrepare}
+                </button>
+            }>
                 {(canEdit || remix) && <Link className="vp-edit"
                     to={speciesPath(pet.species) + (remix ? '?remix=' : '?edit=') + pet.id}>
                     <Icon icon={remix ? 'pixelarticons:git-branch' : 'pixelarticons:edit'} aria-hidden="true" />
@@ -247,6 +253,7 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
                 </div>}
             </div>
         </Dialog>
+        {task === 'codex' && <CodexExport current={current} pet={pet} close={() => choose()} />}
         {task === 'delete' && <Dialog current={current} title={pet.name} close={() => choose()} busy={busy}>
             <p>{t.remove}</p>
             {error && <p role="alert">{error}</p>}

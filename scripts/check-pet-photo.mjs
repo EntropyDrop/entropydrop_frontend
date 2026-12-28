@@ -227,7 +227,10 @@ try {
         assert.equal(form.get('public_license_consent'), String(!dog))
         assert.equal(job.is_public, !dog)
         if (species === 'invalid') {
-            await generator.getByRole('alert').filter({ hasText: /refunded/ }).waitFor({ timeout: 75000 })
+            const failure = generator.getByRole('alert').filter({ hasText: /refunded/ })
+            await failure.waitFor({ timeout: 75000 })
+            assert.match(await failure.innerText(), /real cat or dog.*clear photo.*5 credits were refunded/i)
+            assert.ok(await generate.isEnabled())
             await snap('invalid-refund')
             break
         }
