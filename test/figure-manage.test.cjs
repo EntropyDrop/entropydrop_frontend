@@ -172,6 +172,31 @@ test('a credit redemption in the unpaid queue shows credits and shipping without
     assert.ok(document.querySelector('article').textContent.includes('600 Credits + $10.00 USD'));
 }));
 
+test('international shipping omits unused address fields and requires an explicit carrier and tracking number', async () => fixture({
+    order: { goods_status: 'printing', figure_review_status: 'approved', address: {
+        recipient_name: 'Sample Recipient', country: 'IE', state: '', city: 'Dublin', zip_code: '',
+        detail_address: 'Example Street\nUnit 23', phone: '+353 1 000 0000',
+    } },
+}, async e => {
+    const phone = document.querySelector('article [dir="ltr"]');
+    assert.ok(phone);
+    assert.deepEqual([...phone.parentElement.children].map(el => el.textContent), [
+        'Sample Recipient', 'Ireland (IE)', 'Dublin', 'Example Street\nUnit 23', '+353 1 000 0000',
+    ]);
+    await e.click(e.button(e.t.ship));
+    assert.equal(e.field('shipping_carrier').value, '');
+    assert.equal(e.button(e.t.confirm).disabled, true);
+    await e.edit('tracking_number', ' TRACK-123 ');
+    await e.edit('shipping_carrier', '  ');
+    assert.equal(e.button(e.t.confirm).disabled, true);
+    await e.edit('shipping_carrier', ' Test Carrier ');
+    assert.equal(e.button(e.t.confirm).disabled, false);
+    await e.click(e.button(e.t.confirm));
+    const post = e.requests.find(r => r.method === 'POST');
+    assert.ok(post.url.endsWith('/fulfillment'));
+    assert.deepEqual(JSON.parse(post.body), { stage: 'shipping', shipping_carrier: 'Test Carrier', tracking_number: 'TRACK-123' });
+}));
+
 test('address holds prevent approval and production but allow a refund', async () => fixture({
     order: { goods_status: 'awaiting_address', address: null },
 }, async e => {

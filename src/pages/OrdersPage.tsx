@@ -17,7 +17,7 @@ import { useCallback, useState, useEffect } from 'react'
 import { FigureOrderStatus } from '../components/FigureOrderStatus'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { type LangData } from '../constants/lang'
-import { getCountryName } from '../constants/countries'
+import { OrderShippingDetails, type ShippingSnapshot } from '../components/OrderShippingDetails'
 import { Skin2DImg } from '../components/Skin2DImg'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { apiFetch, apiResponseJson } from '../utils/api'
@@ -71,15 +71,7 @@ interface Order {
     shipping_carrier?: string
     tracking_number?: string
     items?: OrderItem[]
-    address?: {
-        recipient_name?: string
-        country: string
-        state: string
-        city: string
-        detail_address: string
-        phone: string
-        zip_code?: string
-    } | null
+    address?: ShippingSnapshot | null
 }
 
 const paidStatuses = new Set([
@@ -644,7 +636,7 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                             )}
                                             {isPhysical && (
                                                 <span className="text-white/40 text-[9px]">
-                                                    ({current.orders.shippingFee}: ${Number(order.shipping_fee).toFixed(2)} USD · US DDP)
+                                                    ({current.orders.shippingFee}: ${Number(order.shipping_fee).toFixed(2)} USD · DDP)
                                                 </span>
                                             )}
                                         </div>
@@ -808,19 +800,8 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                                     <Icon icon="pixelarticons:book-open" className="text-xs" />
                                                     {current.orders.shippingAddress}
                                                 </span>
-                                                <div className="text-[10px] text-white/40 flex flex-col gap-0.5 pl-4 break-words">
-                                                    {address.recipient_name && (
-                                                        <div className="break-words text-white/80">
-                                                            {address.recipient_name}
-                                                        </div>
-                                                    )}
-                                                    <div>{getCountryName(address.country, current.lang)}</div>
-                                                    <div>
-                                                        {address.state} {address.city}
-                                                    </div>
-                                                    <div className="whitespace-pre-line text-white/60">{address.detail_address}</div>
-                                                    {address.zip_code && <div>{address.zip_code}</div>}
-                                                    <div className="text-white/30">{address.phone}</div>
+                                                <div className="pl-4 text-xs leading-relaxed text-white/60">
+                                                    <OrderShippingDetails address={address} lang={current.lang} />
                                                 </div>
                                             </div>
                                         )}

@@ -104,12 +104,12 @@ async function fixture(check, options = {}) {
     }
 }
 
-test('orders show combined quantity, unit price, USD labels, US DDP shipping note, and no creator controls', async () => fixture(async e => {
+test('orders show combined quantity, unit price, USD labels, DDP shipping note, and no creator controls', async () => fixture(async e => {
     assert.ok(document.body.textContent.includes('Items (4)'));
     assert.ok(document.body.textContent.includes('Quantity: 3 × $40.00 USD'));
     assert.ok(document.body.textContent.includes('Subtotal: $120.00 USD'));
     assert.ok(document.body.textContent.includes('Quantity: 1 × $60.00 USD'));
-    assert.ok(document.body.textContent.includes('US DDP'));
+    assert.ok(document.body.textContent.includes('$10.00 USD · DDP'));
     assert.equal(document.body.textContent.includes('Creator Code'), false);
     assert.equal(document.body.textContent.includes('PayPal'), false);
     assert.equal(document.querySelectorAll('img').length, 2);
@@ -122,6 +122,17 @@ test('paid orders show the complete shipping snapshot including country and post
         assert.ok(document.body.textContent.includes(text), `missing address field: ${text}`);
     }
 }, { order: { status: 'paid' }, address: { recipient_name: 'Alex Example', country: 'US', state: 'CA', city: 'San Jose', detail_address: 'Example street', zip_code: '95131', phone: '+1 4085550123' } }));
+
+test('international snapshots omit empty regions and postal codes and preserve delivery lines', async () => fixture(async () => {
+    const node = document.querySelector('[dir="ltr"]');
+    assert.ok(node);
+    assert.deepEqual([...node.parentElement.children].map(el => el.textContent), [
+        'Sample Recipient', 'United Arab Emirates', 'Dubai', 'Example Street\nUnit 12', '+971 50 000 0000',
+    ]);
+}, { order: { status: 'paid' }, address: {
+    recipient_name: 'Sample Recipient', country: 'AE', state: '', city: 'Dubai', zip_code: '',
+    detail_address: 'Example Street\nUnit 12', phone: '+971 50 000 0000',
+} }));
 
 test('paid orders awaiting address verification show support instructions and cannot pay again', async () => fixture(async e => {
     assert.ok(document.body.textContent.includes(e.en.figureManagement.statuses.awaiting_address));
@@ -466,9 +477,9 @@ test('useOrderPayment distinguishes 409 payment_pending from insufficient_stock 
 
     await fixture(async e => {
         await e.click(e.button(e.en.orders.payNow));
-        assert.ok(document.body.textContent.includes('US shipping address required'));
+        assert.ok(document.body.textContent.includes('Shipping address required'));
         assert.equal(document.body.textContent.includes(e.en.checkout.pending), false);
-    }, { createResponse: { ok: false, status: 409, json: async () => ({ detail: { code: 'invalid_shipping_address', message: 'US shipping address required' } }) } });
+    }, { createResponse: { ok: false, status: 409, json: async () => ({ detail: { code: 'invalid_shipping_address', message: 'Shipping address required' } }) } });
 
     await fixture(async e => {
         await e.click(e.button(e.en.orders.payNow));

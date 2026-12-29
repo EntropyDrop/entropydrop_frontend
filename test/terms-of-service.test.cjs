@@ -90,7 +90,7 @@ test('the old standalone terms URL stays routed and redirects to the Terms of Se
 });
 
 for (const [lang, pick] of [['en', m => m.en], ['zh', m => m.zh]]) {
-    test(`${lang}: the shipping, returns and refunds policy covers Stripe US DDP requirements without PayPal`, async () => {
+    test(`${lang}: the shipping, returns and refunds policy covers Stripe and DDP delivery without PayPal`, async () => {
         const m = await compiled; const current = pick(m);
         const html = m.renderToStaticMarkup(m.createElement(m.MemoryRouter, { initialEntries: ['/skin/refund-policy'] },
             m.createElement(m.ShippingRefundPolicyPage, { current })));
@@ -102,9 +102,8 @@ for (const [lang, pick] of [['en', m => m.en], ['zh', m => m.zh]]) {
             assert.ok(text.includes(required), required);
         }
         assert.equal(text.includes('PayPal'), false);
-        for (const phrase of lang === 'en' ? ['United States', 'Shanghai, China'] : ['美国', '中国上海']) {
-            assert.ok(text.includes(phrase), phrase);
-        }
+        assert.match(text, lang === 'en' ? /Shanghai, China/ : /中国上海/);
+        assert.doesNotMatch(text, /only to the United States|US shipping address|仅配送至美国|美国收货地址|DAP|DDU/);
         assert.match(policy.sections.at(-1).content, /Wyoming|怀俄明/);
     });
 
@@ -135,11 +134,11 @@ test('the policy page is routed, linked from the footer and the checkout dialog,
     }
 });
 
-test('figure delivery is US only and checkout collects shipping details for each order', async () => {
+test('supported delivery destinations and shipping details are handled by Stripe Checkout', async () => {
     const m = await compiled;
-    assert.match(m.en.figurePrint.commissionOrder.shippingAtCheckout, /US shipping address.*phone number.*Stripe/);
-    assert.match(m.zh.figurePrint.commissionOrder.shippingAtCheckout, /Stripe.*美国收货地址.*联系电话/);
-    assert.ok(m.en.shippingRefundPolicy.sections.some(section => /only to the United States.*Stripe Checkout/.test(section.content)));
+    assert.match(m.en.figurePrint.commissionOrder.shippingAtCheckout, /supported destination.*Stripe.*shipping address.*phone number/);
+    assert.match(m.zh.figurePrint.commissionOrder.shippingAtCheckout, /Stripe.*目的地.*收货地址.*联系电话/);
+    assert.ok(m.en.shippingRefundPolicy.sections.some(section => /Stripe Checkout/i.test(section.content)));
     assert.ok(m.en.privacyPolicy.sections.some(section => /shipping address.*Stripe Checkout.*with the order/.test(section.content)));
 });
 

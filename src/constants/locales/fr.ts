@@ -100,8 +100,8 @@ export default {
     },
     figureShipping: {
         title: 'Paramètres de livraison',
-        fee: 'Frais de livraison par commande (USD, US DDP)',
-        hint: 'Un tarif forfaitaire US DDP (droits d’importation inclus) par commande de kit CUTE, quelle que soit la quantité. Indiquez 0 pour la livraison gratuite. Les remises ne s’appliquent pas à la livraison ; les commandes existantes conservent leurs frais enregistrés.',
+        fee: 'Frais de livraison par commande (USD, DDP)',
+        hint: 'Un forfait de livraison DDP s’applique à chaque commande de kits CUTE, quelle que soit la quantité ou la destination desservie. Il inclut les droits d’importation et le dédouanement. Indiquez 0 pour la livraison gratuite. Les remises ne s’appliquent pas à la livraison. Les commandes existantes conservent leurs frais initiaux.',
         loading: 'Chargement des paramètres de livraison…',
         loadFailed: 'Impossible de charger les paramètres de livraison. Veuillez réessayer.',
         saveFailed: 'La mise à jour n’a pas pu être confirmée. Actualisez avant de réessayer.',
@@ -284,10 +284,10 @@ export default {
             source: 'Skin',
         },
         emptyPricingTitle: 'Kit DIY articulé CUTE-10cm',
-        emptyPricingSpecs: 'Pièces blanches imprimées en 3D + 2 planches d’autocollants prédécoupés (résistants aux légères éclaboussures) + outils d’assemblage · ~2 j de production, ~10 jours ouvrés de transit vers les États-Unis',
+        emptyPricingSpecs: 'Pièces blanches imprimées en 3D + 2 planches d’autocollants prédécoupés (résistants aux légères éclaboussures) + outils de montage · Environ 2 jours de fabrication. Le délai de livraison varie selon la destination.',
         commissionOrder: {
-            shippingAtCheckout: 'Saisissez le nom du destinataire, l’adresse de livraison aux États-Unis et un numéro de téléphone dans Stripe Checkout.',
-            usDdpBadge: 'Expédié depuis Shanghai, Chine · US DDP (droits d’importation inclus)',
+            shippingAtCheckout: 'Choisissez une destination desservie dans Stripe Checkout, puis indiquez le nom du destinataire, l’adresse de livraison et un numéro de téléphone.',
+            ddpBadge: 'Expédition depuis Shanghai, Chine · DDP (droits d’importation inclus)',
             collectibleBadge: 'Objet de collection 14+',
             createFailed: 'Impossible de créer la commande',
             title: 'Commander un kit de figurine',
@@ -296,12 +296,12 @@ export default {
             customSkinId: 'ID du skin personnalisé',
             dimensions: 'Dimensions approx.',
             contentsTitle: 'Contenu du kit',
-            shipping: 'Livraison (US DDP)',
+            shipping: 'Livraison (DDP)',
             shippingPerOrder: '${amount} USD par commande (DDP)',
             production: 'Production estimée',
             productionTime: '2 jours',
             delivery: 'Transit estimé',
-            deliveryTime: '10 jours ouvrés',
+            deliveryTime: 'Selon la destination',
             loading: 'Vérification de la disponibilité…',
             unavailable: 'Rupture de stock. Les commandes sont temporairement indisponibles.',
             failed: 'Impossible de charger les détails de la commande. Veuillez réessayer.',
@@ -1070,7 +1070,7 @@ export default {
             stripeSession: 'Référence Stripe',
             stripePaymentIntent: 'ID de paiement Stripe',
             fulfillment: 'Exécution',
-            ddpNote: 'Expédié depuis Shanghai, Chine · US Delivered Duty Paid (droits d’importation inclus)',
+            ddpNote: 'Expédition depuis Shanghai, Chine · Rendu droits acquittés (DDP, droits d’importation inclus)',
             description: 'Description',
             unitPrice: 'Prix unitaire',
             amount: 'Montant',
@@ -1384,7 +1384,7 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
                 title: '2. Paiements, devise, taxes et droits d’importation',
                 content: `Les paiements sont traités par nos prestataires de services de paiement tiers pris en charge (tels que Stripe), comme indiqué lors du paiement. Nous ne recevons ni ne stockons le numéro complet de votre carte bancaire.
 
-Le total dû comprend le prix de l’article, les frais de livraison applicables ainsi que toutes les taxes ou droits affichés lors du paiement. Pour les expéditions internationales, le fait qu’une commande soit expédiée en rendu droits acquittés (DDP — droits d’importation, tarifs douaniers et dédouanement inclus lors du paiement) ou en rendu au lieu de destination (DAP/DDU — taxes d’importation, droits ou frais de douane à destination à la charge du destinataire lors de la livraison) dépend de la destination et du mode d’expédition, et est précisé lors du paiement.`
+Le total comprend le prix du produit, les frais de livraison et les taxes applicables affichées avant le paiement. Pour toutes les destinations desservies, nous expédions en rendu droits acquittés (DDP). Les droits et taxes à l’importation ainsi que les frais de dédouanement sont inclus dans le total.`
             },
             {
                 title: '3. Achats numériques',
@@ -1402,11 +1402,11 @@ Vous pouvez annuler une commande impayée depuis votre page Commandes. Après pa
             },
             {
                 title: '5. Expédition et provenance',
-                content: `Les produits physiques personnalisés sont fabriqués et expédiés depuis nos installations de production et d’exécution désignées (notamment Shanghai, Chine, ou tout autre lieu d’expédition indiqué sur la page produit ou de commande) vers les destinations prises en charge affichées lors du paiement. Les modes d’expédition disponibles, les frais de livraison et les conditions fiscales et douanières (telles que DDP ou DAP/DDU) sont affichés lors du paiement avant règlement.
+                content: `Nous fabriquons et expédions les produits personnalisés depuis Shanghai, en Chine, ou depuis un autre site indiqué sur la page du produit ou de la commande. Un seul forfait de livraison DDP s’applique par commande, quelle que soit la quantité ou la destination desservie. Vous pouvez consulter son montant avant de payer.
 
 Les délais estimés de production et d’acheminement varient selon le produit, le mode d’expédition et la destination, et sont indiqués sur la page produit ou lors du paiement. Tous les délais sont des estimations et non des garanties ; ils peuvent être affectés par le volume de production, les contrôles douaniers, les transporteurs et des événements indépendants de notre volonté. Lorsqu’un envoi suivi s’applique, le transporteur et le numéro de suivi apparaissent sur votre commande dès la remise du colis au transporteur.
 
-Nous livrons actuellement les kits de figurines uniquement aux États-Unis. Dans Stripe Checkout, indiquez le nom du destinataire, un numéro de téléphone et une adresse de livraison complète, exacte et accessible au transporteur (les boîtes postales ou certaines zones isolées peuvent ne pas être desservies, sauf mention contraire lors du paiement). Nous ne pouvons pas garantir la modification d’adresse après expédition, et les frais de réexpédition d’un colis retourné, retardé ou perdu en raison d’une adresse inexacte, incomplète ou non livrable restent à la charge de l’acheteur.
+Avant de payer, sélectionnez une destination dans la liste de Stripe Checkout. Indiquez le nom du destinataire, un numéro de téléphone et une adresse de livraison complète, exacte et accessible au transporteur (les boîtes postales ou certaines zones isolées peuvent ne pas être desservies, sauf mention contraire lors du paiement). Nous ne pouvons pas garantir la modification d’adresse après expédition, et les frais de réexpédition d’un colis retourné, retardé ou perdu en raison d’une adresse inexacte, incomplète ou non livrable restent à la charge de l’acheteur.
 
 Les destinations de livraison prises en charge peuvent évoluer ponctuellement. Nous n’expédions jamais vers une destination ni à une personne soumise à des sanctions ou restrictions à l’exportation applicables.`
             },

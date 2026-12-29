@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import type { LangData } from '../constants/lang'
 import { PageContainer } from '../components/PageContainer'
 import { FigureOrderStatus, type FigureOrderProgress } from '../components/FigureOrderStatus'
+import { OrderShippingDetails, type ShippingSnapshot } from '../components/OrderShippingDetails'
 import { Skin2DImg } from '../components/Skin2DImg'
 import { lazyPreview } from '../components/lazyPreview'
 import { useCurrentUser } from '../hooks/useCurrentUser'
@@ -60,15 +61,7 @@ interface FigureOrder extends FigureOrderProgress {
     refund_error?: string
     stripe_refund_id?: string
     shipping_carrier?: string
-    address?: {
-        recipient_name?: string
-        country: string
-        state: string
-        city: string
-        detail_address: string
-        phone: string
-        zip_code: string
-    } | null
+    address?: ShippingSnapshot | null
 }
 type Queue = keyof LangData['figureManagement']['filters']
 type Action = 'approve' | 'reject' | 'printing' | 'shipping' | 'completed' | 'sync' | 'prices'
@@ -403,19 +396,7 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                                 <div className="text-xs leading-relaxed text-white/55">
                                     <p className="m-0 mb-1 text-white/80">{t.address}</p>
                                     {order.address ? (
-                                        <p className="m-0 whitespace-pre-line break-words">
-                                            {order.address.recipient_name && (
-                                                <>
-                                                    {order.address.recipient_name}
-                                                    <br />
-                                                </>
-                                            )}
-                                            {order.address.country} · {order.address.state} {order.address.city}
-                                            <br />
-                                            {order.address.detail_address}
-                                            <br />
-                                            {order.address.zip_code} · {order.address.phone}
-                                        </p>
+                                        <OrderShippingDetails address={order.address} lang={current.lang} showCountryCode />
                                     ) : (
                                         t.noAddress
                                     )}
@@ -567,7 +548,7 @@ function OrderActionDialog({
     const abort = useRef<AbortController | null>(null)
     const [saving, setSaving] = useState(false)
     const [checked, setChecked] = useState(false)
-    const [carrier, setCarrier] = useState('Cainiao US DDP / USPS')
+    const [carrier, setCarrier] = useState('')
     const [text, setText] = useState('')
     const [prices, setPrices] = useState<Record<string, string>>(() =>
         action === 'prices' ? Object.fromEntries(order.items.map(item => [item.id, item.price.toFixed(2)])) : {},
@@ -746,6 +727,7 @@ function OrderActionDialog({
                         <label className="block text-sm">
                             {t.carrier}
                             <input
+                                name="shipping_carrier"
                                 type="text"
                                 required
                                 value={carrier}
@@ -758,6 +740,7 @@ function OrderActionDialog({
                         <label className="block text-sm">
                             {t.tracking}
                             <input
+                                name="tracking_number"
                                 type="text"
                                 required
                                 value={text}

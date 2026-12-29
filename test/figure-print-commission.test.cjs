@@ -89,17 +89,17 @@ async function withDialog(options, check) {
     }
 }
 
-test('commissioning explains US delivery via Stripe, shows DDP & 14+ badges, and creates a cart without an address', async () => {
+test('commissioning explains delivery via Stripe, shows DDP & 14+ badges, and creates a cart without an address', async () => {
     await withDialog({}, async env => {
         const t = env.en.figurePrint.commissionOrder;
         assert.ok(document.body.textContent.includes('$30.00 USD'));
-        assert.ok(document.body.textContent.includes(t.usDdpBadge));
+        assert.ok(document.body.textContent.includes(t.ddpBadge));
         assert.ok(document.body.textContent.includes(t.collectibleBadge));
         assert.ok(document.body.textContent.includes(t.shippingAtCheckout));
         assert.equal(document.querySelector('input, textarea'), null);
         assert.equal(document.body.textContent.includes('PayPal'), false);
         assert.equal(document.body.textContent.includes('Creator'), false);
-        for (const label of ['$10.00 USD per order (DDP)', '2 days', '10 business days', 'CUTE-10cm DIY kit', kitSpecifications.assembly_note]) {
+        for (const label of ['$10.00 USD per order (DDP)', '2 days', 'Varies by destination', 'CUTE-10cm DIY kit', kitSpecifications.assembly_note]) {
             assert.ok(document.body.textContent.includes(label), `missing label: ${label}`);
         }
         const details = Object.fromEntries(Array.from(document.querySelectorAll('dt')).map(term => [term.textContent, term.nextElementSibling.textContent]));
@@ -401,7 +401,8 @@ test('checkout shows global discount savings and submits the global_discount_ver
     assert.equal(body.total_price, undefined);
 }));
 
-test('guests see the global discount and US DDP shipping', async () => withDialog({ guest: true, server: { stock: discountedStock } }, async e => {
+test('guests see the global discount and DDP shipping', async () => withDialog({ guest: true, server: { stock: discountedStock } }, async e => {
+    assert.ok(document.body.textContent.includes(e.en.figurePrint.commissionOrder.ddpBadge));
     const rows = Array.from(document.querySelectorAll('dt'));
     assert.equal(rows.find(row => row.textContent === e.en.figurePrint.commissionOrder.total).nextElementSibling.textContent, '$25.00 USD');
     assert.equal(e.requests.some(r => r.url === '/api/creators/quote'), false);

@@ -196,7 +196,14 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
         assert.deepEqual(errors, [], `Schema/placeholder errors in ${lang}:\n${errors.slice(0, 20).join('\n')}`);
 
         assert.equal(loaded.address, undefined, lang);
-        assert.match(loaded.figurePrint.commissionOrder.shippingAtCheckout, /Stripe/, lang);
+        const commission = loaded.figurePrint.commissionOrder;
+        assert.match(commission.shippingAtCheckout, /Stripe/, lang);
+        assert.match(commission.ddpBadge, /DDP/, lang);
+        assert.match(loaded.orders.receipt.ddpNote, /DDP|Delivered Duty Paid/, lang);
+        for (const line of [commission.ddpBadge, commission.shipping, commission.shippingAtCheckout,
+            commission.deliveryTime, loaded.figureShipping.hint, loaded.figureShipping.fee, loaded.orders.receipt.ddpNote]) {
+            assert.doesNotMatch(line, /\bUS\b|美国|美國|米国|アメリカ|미국|Estados Unidos|США|États-Unis|USA/, lang);
+        }
         assert.match(loaded.orders.awaitingAddress, /support@entropydrop\.com/, lang);
         assert.match(loaded.figureManagement.awaitingAddress, /Stripe/, lang);
 

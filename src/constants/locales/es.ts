@@ -100,8 +100,8 @@ export default {
     },
     figureShipping: {
         title: 'Configuración de envío',
-        fee: 'Envío por pedido (USD, EE. UU. DDP)',
-        hint: 'Una tarifa fija de envío DDP a EE. UU. (aranceles de importación incluidos) por cada pedido de kits CUTE, sin importar la cantidad. Establece 0 para envío gratis. Los descuentos no aplican al envío; los pedidos existentes conservan su tarifa guardada.',
+        fee: 'Envío por pedido (USD, DDP)',
+        hint: 'Se cobra una tarifa fija de envío DDP por pedido de kits CUTE, independientemente de la cantidad o del destino admitido. Incluye aranceles de importación y despacho aduanero. Establece 0 para envío gratis. Los descuentos no se aplican al envío. Los pedidos existentes conservan su tarifa original.',
         loading: 'Cargando configuración de envío…',
         loadFailed: 'No se pudo cargar la configuración de envío. Inténtalo de nuevo.',
         saveFailed: 'No se pudo confirmar la actualización. Recarga la página antes de volver a intentarlo.',
@@ -284,10 +284,10 @@ export default {
             source: 'Skin',
         },
         emptyPricingTitle: 'Kit DIY articulado CUTE-10cm',
-        emptyPricingSpecs: 'Piezas blancas impresas en 3D + 2 hojas de pegatinas precortadas (resistentes a salpicaduras ligeras) + herramientas de ensamblaje · ~2 días de producción, ~10 días hábiles de tránsito a EE. UU.',
+        emptyPricingSpecs: 'Piezas blancas impresas en 3D + 2 hojas de pegatinas precortadas (resistentes a salpicaduras ligeras) + herramientas de ensamblaje · Unos 2 días de producción. El plazo de envío depende del destino.',
         commissionOrder: {
-            shippingAtCheckout: 'Introduce el nombre del destinatario, la dirección de envío en EE. UU. y un teléfono de contacto en Stripe Checkout.',
-            usDdpBadge: 'Envío desde Shanghái, China · EE. UU. DDP (aranceles de importación incluidos)',
+            shippingAtCheckout: 'Elige un destino disponible en Stripe Checkout e introduce el nombre del destinatario, la dirección de envío y un teléfono de contacto.',
+            ddpBadge: 'Envío desde Shanghái, China · DDP (aranceles de importación incluidos)',
             collectibleBadge: 'Coleccionable 14+',
             createFailed: 'No se pudo crear el pedido',
             title: 'Pedir un kit de figura',
@@ -296,12 +296,12 @@ export default {
             customSkinId: 'ID de skin personalizada',
             dimensions: 'Dimensiones aprox.',
             contentsTitle: 'Contenido del kit',
-            shipping: 'Envío (EE. UU. DDP)',
+            shipping: 'Envío (DDP)',
             shippingPerOrder: '${amount} USD por pedido (DDP)',
             production: 'Producción estimada',
             productionTime: '2 días',
             delivery: 'Tránsito estimado',
-            deliveryTime: '10 días hábiles',
+            deliveryTime: 'Varía según el destino',
             loading: 'Comprobando disponibilidad…',
             unavailable: 'Agotado. Los pedidos no están disponibles temporalmente.',
             failed: 'No se pudieron cargar los detalles del pedido. Inténtalo de nuevo.',
@@ -1070,7 +1070,7 @@ export default {
             stripeSession: 'Referencia de Stripe',
             stripePaymentIntent: 'ID de pago de Stripe',
             fulfillment: 'Procesamiento y envío',
-            ddpNote: 'Envío desde Shanghái, China · EE. UU. DDP (aranceles de importación incluidos)',
+            ddpNote: 'Envío desde Shanghái, China · DDP (aranceles de importación incluidos)',
             description: 'Descripción',
             unitPrice: 'Precio unitario',
             amount: 'Importe',
@@ -1384,7 +1384,7 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
                 title: '2. Pagos, divisas, impuestos y aranceles de importación',
                 content: `Los pagos se procesan a través de nuestros procesadores de pago externos compatibles (como Stripe) tal como se indica en el momento del pago. No recibimos ni almacenamos el número completo de su tarjeta de crédito o débito.
 
-El total a pagar comprende el precio del artículo, el costo de envío aplicable y cualesquiera impuestos o aranceles mostrados en el proceso de pago. En los envíos internacionales, si un pedido se despacha bajo la modalidad Delivered Duty Paid (DDP) —aranceles de importación, tarifas y despacho aduanero incluidos en el pago— o bajo la modalidad Delivered at Place (DAP/DDU) —el destinatario asume los impuestos de importación, aranceles o tasas aduaneras en destino al momento de la entrega— depende del destino y del método de envío, y se informa en la pantalla de pago.`
+El total incluye el precio del producto, el envío y los impuestos aplicables indicados antes del pago. Enviamos a todos los destinos admitidos con entrega con derechos pagados (DDP). El total incluye los aranceles e impuestos de importación y los gastos de despacho aduanero.`
             },
             {
                 title: '3. Compras digitales',
@@ -1402,11 +1402,11 @@ Puede cancelar un pedido impago en su página de Pedidos. Después del pago, esc
             },
             {
                 title: '5. Envíos y origen',
-                content: `Los productos físicos personalizados se fabrican y despachan desde nuestras instalaciones designadas de producción y logística (incluida Shanghái, China, u otras ubicaciones de despacho indicadas en la página del producto o del pedido) hacia los destinos admitidos mostrados en el proceso de pago. Los métodos de envío disponibles, los costos de envío y las condiciones de impuestos o aranceles (como DDP o DAP/DDU) se muestran en caja antes de efectuar el pago.
+                content: `Fabricamos y enviamos los productos personalizados desde Shanghái, China, o desde otras instalaciones indicadas en la página del producto o del pedido. Cobramos una sola tarifa fija de envío DDP por pedido, independientemente de la cantidad o del destino admitido. Puede consultar la tarifa antes de pagar.
 
 Los plazos estimados de producción y tránsito varían según el producto, el método de envío y el destino, y se muestran en la página del producto o al finalizar la compra. Todos los plazos son estimaciones, no garantías, y pueden verse afectados por el volumen de producción, inspecciones aduaneras, transportistas y hechos fuera de nuestro control. Cuando corresponda envío con seguimiento, el transportista y el número de seguimiento aparecerán en su pedido una vez entregado el paquete al transportista.
 
-Por ahora, solo enviamos kits de figuras a Estados Unidos. En Stripe Checkout, indique el nombre del destinatario, un teléfono de contacto y una dirección de envío completa, exacta y apta para la entrega (es posible que no se admitan apartados postales ni ciertas zonas remotas salvo indicación expresa al finalizar la compra). No podemos garantizar cambios de dirección tras el envío, y el costo de reenviar un paquete devuelto, retrasado o extraviado debido a una dirección incorrecta, incompleta o imposible de entregar corre por cuenta del comprador.
+Antes de pagar, elija un destino de la lista de Stripe Checkout e indique el nombre del destinatario, un teléfono de contacto y una dirección de envío completa, exacta y apta para la entrega (es posible que no se admitan apartados postales ni ciertas zonas remotas salvo indicación expresa al finalizar la compra). No podemos garantizar cambios de dirección tras el envío, y el costo de reenviar un paquete devuelto, retrasado o extraviado debido a una dirección incorrecta, incompleta o imposible de entregar corre por cuenta del comprador.
 
 Los destinos de envío admitidos pueden cambiar ocasionalmente. Nunca realizamos envíos a ningún destino ni a ninguna persona sujetos a sanciones o controles de exportación aplicables.`
             },

@@ -100,8 +100,8 @@ export default {
     },
     figureShipping: {
         title: 'Versandeinstellungen',
-        fee: 'Versandkosten pro Bestellung (USD, US-DDP)',
-        hint: 'Eine pauschale US-DDP-Gebühr (inkl. Einfuhrabgaben) pro CUTE-Bausatz-Bestellung, unabhängig von der Menge. Auf 0 setzen für kostenlosen Versand. Rabatte gelten nicht für Versandkosten; bestehende Bestellungen behalten ihre gespeicherte Versandgebühr.',
+        fee: 'Versandkosten pro Bestellung (USD, DDP)',
+        hint: 'Für CUTE-Bausätze gilt eine einheitliche DDP-Versandpauschale pro Bestellung, unabhängig von Menge und Lieferziel im Versandgebiet. Einfuhrabgaben und Zollabfertigung sind enthalten. Für kostenlosen Versand 0 eingeben. Rabatte gelten nicht für Versandkosten. Für bestehende Bestellungen bleibt die ursprüngliche Gebühr erhalten.',
         loading: 'Versandeinstellungen werden geladen…',
         loadFailed: 'Versandeinstellungen konnten nicht geladen werden. Bitte versuchen Sie es erneut.',
         saveFailed: 'Die Aktualisierung konnte nicht bestätigt werden. Bitte laden Sie die Seite neu und versuchen Sie es erneut.',
@@ -284,10 +284,10 @@ export default {
             source: 'Skin',
         },
         emptyPricingTitle: 'CUTE-10cm Beweglicher DIY-Bausatz',
-        emptyPricingSpecs: 'Weiße 3D-gedruckte Teile + 2 vorgestanzte Stickerbögen (leicht spritzwassergeschützt) + Montagewerkzeug · ~2 Tage Produktion, ~10 Werktage US-Versand',
+        emptyPricingSpecs: 'Weiße 3D-gedruckte Teile + 2 vorgestanzte Stickerbögen (leicht spritzwassergeschützt) + Montagewerkzeug · Herstellung ca. 2 Tage. Die Versanddauer hängt vom Lieferziel ab.',
         commissionOrder: {
-            shippingAtCheckout: 'Geben Sie in Stripe Checkout den Namen des Empfängers, eine US-Lieferadresse und eine Telefonnummer an.',
-            usDdpBadge: 'Versand aus Shanghai, China · US-DDP (Einfuhrabgaben inbegriffen)',
+            shippingAtCheckout: 'Wählen Sie in Stripe Checkout ein verfügbares Lieferziel aus und geben Sie den Empfängernamen, die Lieferadresse und eine Telefonnummer an.',
+            ddpBadge: 'Versand aus Shanghai, China · DDP (Einfuhrabgaben inbegriffen)',
             collectibleBadge: 'Sammlerstück 14+',
             createFailed: 'Bestellung konnte nicht erstellt werden',
             title: 'Figuren-Bausatz bestellen',
@@ -296,12 +296,12 @@ export default {
             customSkinId: 'Benutzerdefinierte Skin-ID',
             dimensions: 'Ungefähre Maße',
             contentsTitle: 'Lieferumfang',
-            shipping: 'Versand (US-DDP)',
+            shipping: 'Versand (DDP)',
             shippingPerOrder: '${amount} USD pro Bestellung (DDP)',
             production: 'Geschätzte Produktionszeit',
             productionTime: '2 Tage',
             delivery: 'Geschätzte Lieferzeit',
-            deliveryTime: '10 Werktage',
+            deliveryTime: 'Je nach Lieferziel',
             loading: 'Verfügbarkeit wird geprüft…',
             unavailable: 'Ausverkauft. Bestellungen sind vorübergehend nicht möglich.',
             failed: 'Bestelldetails konnten nicht geladen werden. Bitte versuchen Sie es erneut.',
@@ -1070,7 +1070,7 @@ export default {
             stripeSession: 'Stripe-Referenz',
             stripePaymentIntent: 'Stripe-Zahlungs-ID',
             fulfillment: 'Abwicklung',
-            ddpNote: 'Versand aus Shanghai, China · US Delivered Duty Paid (Einfuhrabgaben inbegriffen)',
+            ddpNote: 'Versand aus Shanghai, China · Delivered Duty Paid (DDP, Einfuhrabgaben inbegriffen)',
             description: 'Beschreibung',
             unitPrice: 'Stückpreis',
             amount: 'Betrag',
@@ -1384,7 +1384,7 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
                 title: '2. Zahlungen, Währung, Steuern und Einfuhrabgaben',
                 content: `Zahlungen werden über unsere unterstützten Drittanbieter-Zahlungsdienstleister (wie Stripe) gemäß Anzeige beim Checkout abgewickelt. Wir erhalten und speichern Ihre vollständige Kredit- oder Debitkartennummer nicht.
 
-Der fällige Gesamtbetrag setzt sich aus dem Artikelpreis, den anfallenden Versandkosten sowie etwaigen beim Checkout ausgewiesenen Steuern oder Abgaben zusammen. Bei internationalen Sendungen hängt es vom Zielland und der Versandart ab und wird beim Checkout angegeben, ob eine Bestellung auf Basis von Delivered Duty Paid (DDP – Einfuhrabgaben, Zölle und Zollabfertigung im Checkout inbegriffen) oder Delivered at Place (DAP/DDU – Empfänger trägt Einfuhrsteuern, Zölle oder Zollgebühren bei Zustellung) versendet wird.`
+Der Gesamtbetrag umfasst den Artikelpreis, die Versandkosten und die vor der Zahlung ausgewiesenen Steuern. Für alle verfügbaren Lieferziele gilt die Lieferbedingung Delivered Duty Paid (DDP). Einfuhrzölle, Einfuhrsteuern und Kosten für die Zollabfertigung sind im Gesamtbetrag enthalten.`
             },
             {
                 title: '3. Digitale Käufe',
@@ -1402,11 +1402,11 @@ Eine unbezahlte Bestellung können Sie auf Ihrer Seite „Meine Bestellungen“ 
             },
             {
                 title: '5. Versand und Versandort',
-                content: `Maßgefertigte physische Produkte werden an unseren vorgesehenen Produktions- und Versandstandorten (einschließlich Shanghai, China, oder anderer auf der Produkt- oder Bestellseite angegebener Versandstandorte) hergestellt und an die beim Checkout angezeigten unterstützten Zielregionen versendet. Verfügbare Versandarten, Versandkosten sowie Zoll- und Steuerbedingungen (wie DDP oder DAP/DDU) werden vor der Zahlung beim Checkout angezeigt.
+                content: `Wir fertigen und versenden maßgeschneiderte Produkte in Shanghai, China, oder an einem anderen auf der Produkt- oder Bestellseite angegebenen Standort. Für alle verfügbaren Lieferziele berechnen wir unabhängig von der Menge eine einheitliche DDP-Versandpauschale pro Bestellung. Sie sehen die Versandkosten vor der Zahlung.
 
 Geschätzte Produktions- und Versandzeiten variieren je nach Produkt, Versandart und Zielort und werden auf der Produktseite oder beim Checkout angezeigt. Sämtliche Zeitangaben sind Schätzungen und keine Garantien; sie können durch Produktionsauslastung, Zollkontrollen, Versanddienstleister sowie Ereignisse außerhalb unseres Einflussbereichs beeinflusst werden. Bei Sendungen mit Sendungsverfolgung erscheinen Versanddienstleister und Sendungsnummer in Ihrer Bestellung, sobald das Paket an den Versanddienstleister übergeben wurde.
 
-Wir liefern Figurenbausätze derzeit nur in die USA. Geben Sie in Stripe Checkout den Namen des Empfängers, eine Telefonnummer sowie eine vollständige, korrekte und zustellbare Lieferadresse an (Postfächer oder bestimmte abgelegene Gebiete werden möglicherweise nicht unterstützt, sofern beim Checkout nicht anders angegeben). Adressänderungen nach dem Versand können wir nicht garantieren; die Kosten für den erneuten Versand eines Pakets, das aufgrund einer fehlerhaften, unvollständigen oder unzustellbaren Adresse zurückgesendet, verzögert oder verloren geht, trägt die Käuferin bzw. der Käufer.
+Wählen Sie vor der Zahlung ein Lieferziel aus der Liste in Stripe Checkout. Geben Sie den Empfängernamen, eine Telefonnummer und eine vollständige, korrekte und zustellbare Lieferadresse an (Postfächer oder bestimmte abgelegene Gebiete werden möglicherweise nicht unterstützt, sofern beim Checkout nicht anders angegeben). Adressänderungen nach dem Versand können wir nicht garantieren; die Kosten für den erneuten Versand eines Pakets, das aufgrund einer fehlerhaften, unvollständigen oder unzustellbaren Adresse zurückgesendet, verzögert oder verloren geht, trägt die Käuferin bzw. der Käufer.
 
 Die unterstützten Versandziele können sich von Zeit zu Zeit ändern. Wir versenden niemals an Zielorte oder Personen, die geltenden Sanktionen oder Exportkontrollen unterliegen.`
             },

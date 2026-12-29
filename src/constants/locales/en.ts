@@ -100,8 +100,8 @@ export default {
     },
     figureShipping: {
         title: 'Shipping settings',
-        fee: 'Shipping per order (USD, US DDP)',
-        hint: 'One flat US DDP fee (import duties included) per CUTE kit order, regardless of quantity. Set 0 for free shipping. Discounts exclude shipping; existing orders keep their saved shipping fee.',
+        fee: 'Shipping per order (USD, DDP)',
+        hint: 'One flat DDP shipping fee applies to each CUTE kit order, regardless of quantity or supported destination. Import duties and customs clearance are included. Set 0 for free shipping. Discounts exclude shipping. Existing orders keep their original fee.',
         loading: 'Loading shipping settings…',
         loadFailed: 'Could not load shipping settings. Please retry.',
         saveFailed: 'The update could not be confirmed. Refresh before trying again.',
@@ -284,10 +284,10 @@ export default {
             source: 'Skin',
         },
         emptyPricingTitle: 'CUTE-10cm Articulated DIY Kit',
-        emptyPricingSpecs: 'White 3D-printed parts + 2 pre-cut decal sheets (light splash-resistant) + assembly tools · ~2d production, ~10 business days US transit',
+        emptyPricingSpecs: 'White 3D-printed parts + 2 pre-cut decal sheets (light splash-resistant) + assembly tools · About 2 days to make. Transit time varies by destination.',
         commissionOrder: {
-            shippingAtCheckout: 'Enter the recipient’s name, US shipping address and contact phone number in Stripe Checkout.',
-            usDdpBadge: 'Ships from Shanghai, China · US DDP (Import Duties Included)',
+            shippingAtCheckout: 'Choose a supported destination in Stripe Checkout, then enter the recipient’s name, shipping address and phone number.',
+            ddpBadge: 'Ships from Shanghai, China · DDP (import duties included)',
             collectibleBadge: '14+ Collectible',
             createFailed: 'Failed to create order',
             title: 'Order a Figure Kit',
@@ -296,12 +296,12 @@ export default {
             customSkinId: 'Custom skin ID',
             dimensions: 'Approx. dimensions',
             contentsTitle: 'Kit contents',
-            shipping: 'Shipping (US DDP)',
+            shipping: 'Shipping (DDP)',
             shippingPerOrder: '${amount} USD per order (DDP)',
             production: 'Estimated production',
             productionTime: '2 days',
             delivery: 'Estimated transit',
-            deliveryTime: '10 business days',
+            deliveryTime: 'Varies by destination',
             loading: 'Checking availability…',
             unavailable: 'Out of stock. Ordering is temporarily unavailable.',
             failed: 'Could not load order details. Please retry.',
@@ -1070,7 +1070,7 @@ export default {
             stripeSession: 'Stripe reference',
             stripePaymentIntent: 'Stripe payment ID',
             fulfillment: 'Fulfillment',
-            ddpNote: 'Ships from Shanghai, China · US Delivered Duty Paid (import duties included)',
+            ddpNote: 'Ships from Shanghai, China · Delivered Duty Paid (DDP, import duties included)',
             description: 'Description',
             unitPrice: 'Unit price',
             amount: 'Amount',
@@ -1384,7 +1384,7 @@ This section governs your use of this website’s service. It does not replace s
                 title: '2. Payments, Currency, Taxes, and Import Duties',
                 content: `Payments are processed through our supported third-party payment processors (such as Stripe) as displayed at checkout. We do not receive or store your full credit or debit card number.
 
-The total due is the item price, applicable shipping fee, and any taxes or duties displayed at checkout. For international shipments, whether an order ships on a Delivered Duty Paid (DDP) basis (import duties, tariffs, and customs clearance included at checkout) or a Delivered at Place (DAP/DDU) basis (recipient responsible for destination import taxes, duties, or customs fees upon delivery) depends on the destination and shipping method and is disclosed at checkout.`
+The checkout total includes the item price, shipping and any applicable taxes shown before payment. We ship to all supported destinations on a Delivered Duty Paid (DDP) basis. The total includes import duties, import taxes and customs clearance fees.`
             },
             {
                 title: '3. Digital Purchases',
@@ -1402,11 +1402,11 @@ You can cancel an unpaid order on your Orders page. After payment, contact suppo
             },
             {
                 title: '5. Shipping and Origin',
-                content: `Custom physical products are manufactured and shipped from our designated production and fulfillment facilities (including Shanghai, China, or other fulfillment locations indicated on the product or order page) to supported destinations displayed at checkout. Available shipping methods, shipping fees, and duty/tax terms (such as DDP or DAP/DDU) are displayed at checkout before payment.
+                content: `We make and ship custom products from Shanghai, China, or another facility listed on the product or order page. We charge one flat DDP shipping fee per order, regardless of quantity or supported destination. You can review the fee before payment.
 
 Estimated production and transit timeframes vary by product, shipping method, and destination and are displayed on the product page or at checkout. All timeframes are estimates, not guarantees, and may be affected by production volume, customs inspection, carriers, and events beyond our control. Where tracked shipping applies, the shipping carrier and tracking number appear on your order once the package is handed to the carrier.
 
-We currently ship figure kits only to the United States. In Stripe Checkout, enter the recipient’s name, a contact phone number and a complete, accurate address where the carrier can deliver the package (P.O. boxes or certain remote locations may not be supported unless stated at checkout). We cannot guarantee address changes after shipment, and the cost of re-sending a package that is returned, delayed, or lost because of an incorrect, incomplete, or undeliverable address is the buyer’s responsibility.
+Before paying, select a destination from the list in Stripe Checkout. Enter the recipient’s name, a contact phone number and a complete, accurate address where the carrier can deliver the package (P.O. boxes or certain remote locations may not be supported unless stated at checkout). We cannot guarantee address changes after shipment, and the cost of re-sending a package that is returned, delayed, or lost because of an incorrect, incomplete, or undeliverable address is the buyer’s responsibility.
 
 Supported shipping destinations may change from time to time. We never ship to any destination or person restricted by applicable sanctions or export controls.`
             },
