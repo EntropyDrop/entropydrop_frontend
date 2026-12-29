@@ -229,8 +229,8 @@ test('Monitor only offers compensation for a confirmed shortfall', async () => {
     const audits = [
         { ...base, order_id: 'renewal', grant_status: 'success', grant_snapshot: { kind: 'extension' } },
         { ...base, order_id: 'legacy', grant_status: 'manual_review', expected_credits: null },
-        { ...base, order_id: 'excess', grant_status: 'mismatch', granted_credits: 90 },
-        { ...base, order_id: 'short', grant_status: 'mismatch', expected_credits: 280, granted_credits: 90, can_compensate: true },
+        { ...base, order_id: 'excess', grant_status: 'mismatch', granted_credits: 100 },
+        { ...base, order_id: 'short', grant_status: 'mismatch', expected_credits: 300, granted_credits: 100, can_compensate: true },
     ];
     await withMonitor(audits, async ({ node }) => {
         assert.match(node.textContent, /Scheduled/);

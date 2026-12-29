@@ -738,8 +738,8 @@ export default {
         publicWarning: 'Las skins generadas desde contenido público deben ser públicas',
         ok: 'Aceptar',
         dailyQuota: 'Cuota diaria',
-        remainingQuota: 'AI Credits: ',
-        quotaExceeded: 'AI Credits insuficientes',
+        remainingQuota: 'Créditos: ',
+        quotaExceeded: 'Créditos insuficientes',
         proTag: 'Pro',
         loadingModels: 'Cargando...',
         btnLoadingModel: 'Cargando modelo...',
@@ -949,7 +949,7 @@ export default {
         profile: 'Perfil',
         settings: 'Ajustes',
         orders: 'Mis pedidos',
-        credits: 'AI Credits',
+        credits: 'Créditos',
         logout: 'Cerrar sesión',
         regular: 'Estándar',
         proExpires: 'Vence:',
@@ -970,8 +970,8 @@ export default {
             comment: 'comentó en tu publicación',
             reply: 'respondió a tu comentario',
             dailyLoginReward: '¡Recompensa diaria de inicio de sesión recibida!',
-            monthlyLoginReward: '¡Recompensa mensual de inicio de sesión recibida!',
-            proReward: '¡Créditos del ciclo de Membresía Pro recibidos!',
+            monthlyLoginReward: '¡Bono de inicio de sesión recibido!',
+            proReward: '¡Créditos Pro recibidos!',
             systemGift: 'Regalo del sistema: {reason}',
             viewDetails: 'Ver detalles',
             opensInNewTab: 'Se abre en una pestaña nueva',
@@ -1058,8 +1058,8 @@ export default {
         removeOne: 'Quitar uno',
         confirmRemoveOne: '¿Quitar un kit de este pedido?',
         subscription: 'Membresía Pro',
-        creditPurchase: 'Paquete de Generación IA',
-        purchasedCredits: '{credits} AI Credits',
+        creditPurchase: 'Paquete de créditos',
+        purchasedCredits: '{credits} créditos',
         partiallyRefunded: 'Reembolsado parcialmente',
         receipt: {
             download: 'Descargar recibo PDF',
@@ -1086,9 +1086,9 @@ export default {
         cancelOrder: 'Cancelar pedido',
         payNow: 'Pagar ahora',
         payShipping: 'Pagar envío',
-        creditsRedeemedBadge: 'AI CREDITS PRO',
-        creditsRedeemedAmount: '{credits} AI Credits',
-        creditsRedeemedRefundNote: 'Al cancelar se devuelven {credits} AI Credits a tu cuenta.',
+        creditsRedeemedBadge: 'CRÉDITOS PRO',
+        creditsRedeemedAmount: '{credits} créditos',
+        creditsRedeemedRefundNote: 'Al cancelar se devuelven {credits} créditos a tu cuenta.',
         paymentUnderMaintenance: 'Las compras están en pausa. Puedes consultar los productos y precios.',
         openingPayment: 'Abriendo Stripe Checkout…',
         popupBlocked: 'Permite las ventanas emergentes para este sitio web e inténtalo de nuevo.',
@@ -1180,7 +1180,7 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
         pendingAmount: 'Reembolso pendiente',
         disputeLost: 'Cargo revertido por disputa',
         readOnly: 'Esta página muestra precios y políticas. No se puede pagar aquí.',
-        intro: 'Crea y edita aspectos para personajes de vóxeles en el navegador. Compara paquetes de generación IA de pago único y membresías Pro de duración fija.',
+        intro: 'Crea y edita aspectos para personajes de vóxeles en el navegador. Compara paquetes de créditos de pago único y membresías Pro de duración fija.',
         paused: 'Las compras están en pausa. Puedes consultar los productos y precios.',
         checking: 'Comprobando si se puede pagar…',
         unavailable: 'No se pudo comprobar la disponibilidad de los pagos. Inténtalo de nuevo.',
@@ -1191,13 +1191,13 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
         pending: 'Seguimos confirmando tu pago. No vuelvas a pagar. Consulta las novedades en tus pedidos.',
         unconfirmed: 'No pudimos verificar el pago. Revisa tu cuenta y tus pedidos antes de volver a pagar.',
         recheck: 'Volver a comprobar',
-        packConfirmed: 'Pago confirmado por {credits} AI Credits. Ya se habían abonado en tu cuenta.',
+        packConfirmed: 'Pago confirmado por {credits} créditos. Ya se habían abonado en tu cuenta.',
         figuresPaused: 'Solo se pueden previsualizar los kits de figuras. Los pedidos físicos están en pausa.',
         termDays: '{days} días',
         multiCycleSavings: 'Ahorras {saving} frente a {cycles} compras de 31 días por separado ({regular} USD en total).',
         quoteUnavailable: 'Consultando el precio de la mejora…',
         quoteFailed: 'No se pudo verificar el precio de la mejora.',
-        usageExample: 'Con {model}, generar un aspecto a partir de una imagen cuesta {cost} AI Credits. Con {credits} créditos puedes hacerlo {count} veces.',
+        usageExample: 'Con {model}, generar un aspecto a partir de una imagen cuesta {cost}. Con {credits} créditos puedes hacerlo {count} veces.',
         packDelivery: 'Los créditos se abonan en esta cuenta al confirmarse el pago. Los que no uses se conservan y actualmente no caducan. Verás el coste de cada modelo antes de generar. Si se confirma un fallo técnico, se restituyen los créditos consumidos.',
         proDelivery: 'Al contratar Pro por primera vez, recibes los créditos iniciales al confirmarse el pago. Si amplías el mismo plan, se conserva el calendario de abonos.',
         licenseLimits: 'El uso comercial digital se limita a las obras aptas creadas con tu cuenta Pro activa y está sujeto a las licencias de origen y los derechos de terceros. Se excluyen los productos físicos y los archivos de impresión. Comprar créditos por sí solo no otorga derechos comerciales.',
@@ -1213,19 +1213,19 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
         supportText: 'Soporte y reembolsos: ',
         successMessage: 'Membresía Pro confirmada.',
         upgrade: 'Mejorar {days} días restantes',
-        upgradeConfirm: '¿Mejorar tus {days} días restantes de Pro-Plus a Pro-Max por {price} USD (pago único mediante Stripe)? Tu fecha de vencimiento no cambia, recibes de inmediato +{credits} AI Credits y los ciclos futuros otorgan +280 AI Credits cada uno.',
+        upgradeConfirm: '¿Quieres pasar los {days} días restantes de Pro-Plus a Pro-Max con un pago único de {price} USD mediante Stripe? La fecha de vencimiento no cambia. Recibirás {credits} créditos ahora y 300 créditos en cada ciclo posterior.',
         upgradeFreeFallbackNote: 'La diferencia es inferior al mínimo de 2 USD. Al comprar Pro-Max, se mejoran gratis los días restantes y se añade el periodo seleccionado.',
-        upgradeSummaryNote: 'Diferencia prorrateada por {days} días restantes (vencimiento sin cambios) · +{credits} AI Credits al instante · Los ciclos futuros otorgan +280 AI Credits/ciclo.',
+        upgradeSummaryNote: 'Diferencia prorrateada por los {days} días restantes · Mismo vencimiento · +{credits} créditos ahora · 300 créditos en cada ciclo posterior',
         billingFootnote: 'Pago único por 31, 93 o 372 días. Renovación manual, sin cobros automáticos. Los créditos Pro se abonan cada 31 días.',
         activeUntil: 'Activa hasta {date} · Renovación manual (sin cobro automático)',
-        nextProGrantInfo: 'Próxima bonificación de ciclo: {date} ({remaining} ciclos restantes)',
+        nextProGrantInfo: 'Próximo abono Pro el {date} (quedan {remaining} ciclos)',
         duration1m: '1 mes',
         duration3m: '3 meses',
         duration1y: '1 año',
         cannotDowngradeNote: 'Las membresías Pro-Max activas no pueden bajarse a Pro-Plus hasta que venzan.',
         paymentUnderMaintenance: 'Las compras de Pro están en pausa. Avisaremos en Discord cuando puedas comprar Pro.',
-        buyCreditsTip: 'Añade más generaciones sin cambiar de plan.',
-        buyCreditsBtn: 'Ver paquetes de generación IA',
+        buyCreditsTip: 'Compra más créditos sin cambiar de plan.',
+        buyCreditsBtn: 'Ver paquetes de créditos',
         plansData: {
             free: 'Gratis',
             pro_plus: 'Membresía Pro-Plus',
@@ -1236,10 +1236,8 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
             free: {
                 title: 'Gratis',
                 price: '0',
-                totalCreditsLabel: 'Bono por iniciar sesión',
-                totalCreditsValue: '10 AI Credits',
-                creditFormula: '10 AI Credits por inicio de sesión cada 31 días',
-                quota: 'Reclama 10 AI Credits cada 31 días al iniciar sesión',
+                totalCreditsLabel: 'Al iniciar sesión cada 31 días',
+                totalCreditsValue: '10 créditos',
                 figureRedeem: '',
                 collections: 'Solo colecciones públicas',
                 private: 'Sin espacio privado',
@@ -1250,10 +1248,8 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
             pro_plus: {
                 title: 'Pro-Plus',
                 price: '8',
-                totalCreditsLabel: 'Bono Pro cada 31 días',
-                totalCreditsValue: '90 AI Credits',
-                creditFormula: 'Inicia sesión cada 31 días para obtener 10 AI Credits adicionales.',
-                quota: 'Recibe 90 AI Credits adicionales por ciclo de 31 días',
+                totalCreditsLabel: 'Abono automático cada 31 días',
+                totalCreditsValue: '100 créditos',
                 figureRedeem: '',
                 collections: 'Admite colecciones privadas',
                 private: 'Límite de 1,000 skins privadas',
@@ -1264,10 +1260,8 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
             pro_max: {
                 title: 'Pro-Max',
                 price: '20',
-                totalCreditsLabel: 'Bono Pro cada 31 días',
-                totalCreditsValue: '280 AI Credits',
-                creditFormula: 'Inicia sesión cada 31 días para obtener 10 AI Credits adicionales.',
-                quota: 'Recibe 280 AI Credits adicionales por ciclo de 31 días',
+                totalCreditsLabel: 'Abono automático cada 31 días',
+                totalCreditsValue: '300 créditos',
                 figureRedeem: '',
                 collections: 'Admite colecciones privadas',
                 private: 'Límite de 5,000 skins privadas',
@@ -1278,77 +1272,78 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
         }
     },
     credits: {
-        pageTitle: 'AI Credits y uso',
-        pageDesc: 'Consulta tus AI Credits disponibles, tu historial de uso y los paquetes únicos de generación con IA.',
-        balanceLabel: 'AI Credits disponibles',
-        topUpTitle: 'Paquetes de Generación IA',
+        pageTitle: 'Créditos y uso',
+        pageDesc: 'Consulta tus créditos disponibles, tu historial de uso y los paquetes de créditos de pago único.',
+        balanceLabel: 'Créditos disponibles',
+        topUpTitle: 'Paquetes de créditos',
         supportText: 'Soporte y reembolsos: ',
-        creditsFor: '{credits} AI Credits',
+        creditsFor: '{credits} créditos',
         stripeButton: 'Comprar paquete',
         waitingPayment: 'Esperando el pago...',
-        purchaseSuccess: '¡AI Credits añadidos!',
-        purchaseSuccessMsg: 'Se han añadido {credits} AI Credits a tu cuenta.',
+        purchaseSuccess: '¡créditos añadidos!',
+        purchaseSuccessMsg: 'Se han añadido {credits} créditos a tu cuenta.',
         paymentUnderMaintenance: 'Las compras están en pausa. Puedes consultar los productos y precios.',
         tableTime: 'Fecha y hora',
         tableType: 'Tipo',
         tableSource: 'Origen / Descripción',
-        tableAmount: 'AI Credits',
+        tableAmount: 'Créditos',
         loading: 'Cargando historial de uso...',
         empty: 'No se encontró historial de uso',
         prevPage: 'ANT',
         nextPage: 'SIG',
         pageInfo: 'PÁGINA {page} DE {total}',
         actionDailyLogin: 'Inicio de sesión diario',
-        actionMonthlyLogin: 'Inicio de sesión mensual',
+        actionMonthlyLogin: 'Bono de inicio de sesión',
         actionGeneration: 'Generación IA',
+        actionSpaceHosting: 'Alojamiento de entidades de Space',
         actionRefund: 'Reembolso',
-        actionSubscriptionGrant: 'Bonificación de Membresía Pro',
-        actionPurchase: 'Compra de paquete IA',
+        actionSubscriptionGrant: 'Créditos del plan Pro',
+        actionPurchase: 'Compra de créditos',
         actionSystemGift: 'Regalo del sistema',
         actionDisputeHold: 'Retención por disputa',
         actionDisputeWon: 'Disputa resuelta a favor',
         actionFigureRedemption: 'Canje de figura anterior',
         actionFigureRedemptionRefund: 'Reembolso de canje anterior',
-        nextMonthlyRewardLabel: 'Próxima bonificación mensual por inicio de sesión (+10 AI Credits)',
+        nextMonthlyRewardLabel: 'Próximo bono de inicio de sesión (+10 créditos)',
         nextMonthlyRewardDays: 'En {days} días',
         nextMonthlyRewardDate: 'Se desbloquea el {date}',
         nextMonthlyRewardReady: 'Disponible ahora al iniciar sesión',
-        nextProGrantNotice: 'Próxima bonificación de ciclo Pro: {date} (quedan {remaining})',
-        purchasePolicyNotice: 'Los AI Credits son asignaciones digitales de uso exclusivas para las funciones propias de generación con IA de EntropyDrop; no tienen valor en efectivo, no pueden transferirse, retirarse ni canjearse por dinero o productos físicos, y no son reembolsables salvo por errores de facturación, cargos duplicados o fallos confirmados del servicio.',
-        privateGenerationNotice: "Comprar AI Credits no habilita la generación privada. Las cuentas gratuitas solo generan en modo público. Cualquiera puede ver las imágenes de referencia de las skins, las instrucciones y las fotos de mascotas. Los diseños públicos de mascotas y las imágenes de referencia públicas de skins y mascotas pueden usarse para entrenar modelos. La generación privada requiere una membresía Pro activa.",
-        exchangeRateHint: 'Paquetes únicos de Generación IA · $5, $10, $20 o $50 USD',
+        nextProGrantNotice: 'Próximo abono Pro el {date} (quedan {remaining} ciclos)',
+        purchasePolicyNotice: 'Los créditos de EntropyDrop solo sirven para las funciones digitales propias de EntropyDrop cuyo coste se indica en créditos, como la generación con IA. No tienen valor en efectivo ni se pueden transferir, retirar o canjear por dinero o productos físicos. Las compras no son reembolsables salvo por errores de facturación, cargos duplicados o fallos confirmados del servicio.',
+        privateGenerationNotice: "Comprar créditos no habilita la generación privada. Las cuentas gratuitas solo generan en modo público. Cualquiera puede ver las imágenes de referencia de las skins, las instrucciones y las fotos de mascotas. Los diseños públicos de mascotas y las imágenes de referencia públicas de skins y mascotas pueden usarse para entrenar modelos. La generación privada requiere una membresía Pro activa.",
+        exchangeRateHint: 'Paquetes de créditos de pago único · $5, $10, $20 o $50 USD',
         customAmountLabel: 'Paquete',
-        customAmountLegend: 'Elige un Paquete de Generación IA',
-        customAmountRangeError: 'Selecciona uno de los Paquetes de Generación IA disponibles.',
+        customAmountLegend: 'Elige un paquete de créditos',
+        customAmountRangeError: 'Selecciona uno de los paquetes de créditos disponibles.',
         proUpsell: {
             textFree: 'Compara planes Pro con créditos cada 31 días y derechos comerciales digitales para obras aptas.',
             textActive: 'Consulta los precios de la renovación manual de Pro y el calendario de abonos.',
             ctaFree: 'Ver Membresía Pro',
             ctaActive: 'Extender / Mejorar Pro',
         },
-        paySummaryText: 'Paga ${amount} USD por {credits} AI Credits',
+        paySummaryText: 'Paga ${amount} USD por {credits} créditos',
         bestValueBadge: 'MEJOR VALOR',
-        tabTopUp: 'Paquetes IA',
+        tabTopUp: 'Paquetes de créditos',
         tabEarn: 'Cómo ganar',
         tabHistory: 'Historial de uso',
         quickTopUpBtn: 'Comprar paquete',
-        minAmountNotice: 'Los paquetes comienzan en $5.00 USD (50 AI Credits)',
-        earnSubtitle: 'Explora formas de obtener AI Credits para la generación digital de skins con IA.',
-        earnMonthlyTitle: 'Bonificación mensual por inicio de sesión',
-        earnMonthlyReward: '+10 AI Credits / 31 días',
-        earnMonthlyDesc: 'Recibe 10 AI Credits automáticamente al iniciar sesión cada 31 días desde tu último reclamo, disponible para todos los usuarios.',
+        minAmountNotice: 'Los paquetes comienzan en $5.00 USD (50 créditos)',
+        earnSubtitle: 'Descubre cómo obtener créditos para usar las funciones de EntropyDrop.',
+        earnMonthlyTitle: 'Bono de inicio de sesión del plan gratuito',
+        earnMonthlyReward: '+10 créditos / 31 días',
+        earnMonthlyDesc: 'Solo las cuentas gratuitas reciben 10 créditos al iniciar sesión. Puedes volver a recibirlos cuando hayan pasado 31 días desde el último bono.',
         earnMonthlyBtn: 'Empezar a generar',
-        earnProTitle: 'Bonificaciones por ciclo de Membresía Pro',
-        earnProReward: '+90 ~ 280 AI Credits / 31 días',
-        earnProDesc: 'Cada 31 días, Pro-Plus otorga 90 AI Credits y Pro-Max, 280. Ambos incluyen generación prioritaria y derechos comerciales digitales para obras aptas.',
+        earnProTitle: 'Créditos del plan Pro',
+        earnProReward: '100 o 300 créditos / 31 días',
+        earnProDesc: 'Cada 31 días recibes automáticamente 100 créditos con Pro-Plus o 300 con Pro-Max. Ambos incluyen generación prioritaria y derechos comerciales digitales para obras aptas.',
         earnProBtn: 'Explorar Membresía Pro',
         earnBugTitle: 'Reporte de errores',
-        earnBugReward: '+100 ~ 600 AI Credits',
-        earnBugDesc: '¿Encontraste un error del sistema, fallo visual o vulnerabilidad? Contáctanos por correo con los pasos para reproducirlo. Los reportes verificados recibirán de 100 a 600 AI Credits.',
+        earnBugReward: '+100 ~ 600 créditos',
+        earnBugDesc: '¿Encontraste un error del sistema, fallo visual o vulnerabilidad? Contáctanos por correo con los pasos para reproducirlo. Los reportes verificados recibirán de 100 a 600 créditos.',
         earnBugBtn: 'Contactar por correo',
         earnFeedbackTitle: 'Comentarios y sugerencias',
-        earnFeedbackReward: '+100 ~ 600 AI Credits / Adoptado',
-        earnFeedbackDesc: 'Comparte comentarios constructivos o sugerencias de funciones por correo o en nuestra comunidad de Discord. Si el equipo los evalúa y adopta, recibirás entre 100 y 600 AI Credits.',
+        earnFeedbackReward: '+100 ~ 600 créditos / Adoptado',
+        earnFeedbackDesc: 'Comparte comentarios constructivos o sugerencias de funciones por correo o en nuestra comunidad de Discord. Si el equipo los evalúa y adopta, recibirás entre 100 y 600 créditos.',
         earnFeedbackBtn: 'Enviar comentarios por correo',
         earnFeedbackDiscordBtn: 'Comunidad de Discord',
         filterAll: 'Todos',
@@ -1422,7 +1417,7 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
         sections: [
             {
                 title: '1. Alcance',
-                content: `La presente política se aplica a las compras realizadas a EntropyDrop LLC («EntropyDrop», «nosotros») a través de entropydrop.com y nuestras aplicaciones relacionadas: servicios digitales (Paquetes de Generación IA / AI Credits, Membresías Pro, pases o suscripciones y otras funciones digitales) y productos físicos personalizados (como figuras coleccionables impresas en 3D, kits y artículos promocionales). Forma parte de los Términos de Servicio. Los precios se cotizan y cobran en dólares estadounidenses (USD) o en otra divisa admitida que se muestre al finalizar la compra.`
+                content: `La presente política se aplica a las compras realizadas a EntropyDrop LLC («EntropyDrop», «nosotros») a través de entropydrop.com y nuestras aplicaciones relacionadas: servicios digitales (Paquetes de créditos / créditos, Membresías Pro, pases o suscripciones y otras funciones digitales) y productos físicos personalizados (como figuras coleccionables impresas en 3D, kits y artículos promocionales). Forma parte de los Términos de Servicio. Los precios se cotizan y cobran en dólares estadounidenses (USD) o en otra divisa admitida que se muestre al finalizar la compra.`
             },
             {
                 title: '2. Pagos, divisas, impuestos y aranceles de importación',
@@ -1432,9 +1427,9 @@ El total a pagar comprende el precio del artículo, el costo de envío aplicable
             },
             {
                 title: '3. Compras digitales',
-                content: `AI Credits (Paquetes de Generación IA): Una vez comprados, los AI Credits no son reembolsables, salvo por un error de facturación, un cargo duplicado o un fallo de la Plataforma confirmado por nosotros. Los AI Credits devueltos por una generación fallida se gestionan conforme a la Sección 5 de los Términos de Servicio. Los AI Credits son únicamente para las funciones propias de generación digital con IA de EntropyDrop y no pueden canjearse por efectivo ni por productos físicos.
+                content: `Créditos (Paquetes de créditos): Una vez comprados, los créditos no son reembolsables, salvo por un error de facturación, un cargo duplicado o un fallo de la Plataforma confirmado por nosotros. Los créditos devueltos por una generación fallida se gestionan conforme a la Sección 5 de los Términos de Servicio. Los créditos de EntropyDrop solo sirven para las funciones digitales propias de EntropyDrop cuyo coste se indica en créditos, como la generación con IA. Los créditos no pueden canjearse por efectivo ni por productos físicos.
 
-Membresías Pro y suscripciones: Los planes de pago (como Membresías Pro, pases o suscripciones) se ofrecen con el nivel, la duración, el modelo de facturación (membresía de pago único con renovación manual o, si se ofrece, suscripción recurrente), las reglas de mejora o cambio de nivel y el calendario de AI Credits adicionales mostrados en la página de compra y al finalizar el pago. Las membresías de pago único con renovación manual nunca se renuevan automáticamente. Si se ofrece y selecciona una suscripción recurrente, su frecuencia de renovación y el método de cancelación se informan antes de la compra. Una vez activado un período de plan de pago o una mejora, por lo general no se reembolsa ni se prorratea por el tiempo no utilizado, salvo por error de facturación, cargo duplicado o cuando la ley aplicable exija lo contrario.
+Membresías Pro y suscripciones: Los planes de pago (como Membresías Pro, pases o suscripciones) se ofrecen con el nivel, la duración, el modelo de facturación (membresía de pago único con renovación manual o, si se ofrece, suscripción recurrente), las reglas de mejora o cambio de nivel y el calendario de créditos adicionales mostrados en la página de compra y al finalizar el pago. Las membresías de pago único con renovación manual nunca se renuevan automáticamente. Si se ofrece y selecciona una suscripción recurrente, su frecuencia de renovación y el método de cancelación se informan antes de la compra. Una vez activado un período de plan de pago o una mejora, por lo general no se reembolsa ni se prorratea por el tiempo no utilizado, salvo por error de facturación, cargo duplicado o cuando la ley aplicable exija lo contrario.
 
 Para solicitar un reembolso bajo alguna de estas excepciones, utilice la opción de reembolso o soporte en su página de Pedidos o escriba a support@entropydrop.com dentro de los 14 días posteriores al cargo.`
             },
@@ -1474,7 +1469,7 @@ El reembolso cubre el importe que efectivamente pagó por el artículo afectado,
                 title: '8. Disputas de pago',
                 content: `Si no reconoce un cargo o tiene un problema con un pedido, escriba primero a support@entropydrop.com. Respondemos en un plazo de 2 días hábiles.
 
-Si presenta una disputa o contracargo ante su banco, emisor de tarjeta o procesador de pagos (como Stripe), podremos aportar registros del pedido, entrega y comunicaciones en respuesta, y suspender el pedido relacionado, los AI Credits, los beneficios del plan de pago o la cuenta mientras se revisa el caso. Los beneficios obtenidos mediante un cargo revertido podrán ser revocados. Nos reservamos el derecho de rechazar futuros pedidos de cuentas que presenten reiteradamente disputas infundadas.`
+Si presenta una disputa o contracargo ante su banco, emisor de tarjeta o procesador de pagos (como Stripe), podremos aportar registros del pedido, entrega y comunicaciones en respuesta, y suspender el pedido relacionado, los créditos, los beneficios del plan de pago o la cuenta mientras se revisa el caso. Los beneficios obtenidos mediante un cargo revertido podrán ser revocados. Nos reservamos el derecho de rechazar futuros pedidos de cuentas que presenten reiteradamente disputas infundadas.`
             },
             {
                 title: '9. Promociones',
@@ -1509,7 +1504,7 @@ EntropyDrop LLC es el vendedor y fabricante de los productos personalizados come
 
 Al hacer clic en «Aceptar y continuar», registrar una cuenta, adquirir un Servicio o continuar utilizando EntropyDrop, usted reconoce haber leído, comprendido y aceptado estos Términos y la Política de Privacidad. Si no está de acuerdo, deje de utilizar los Servicios.
 
-Los «Servicios» incluyen el sitio web entropydrop.com, sus subdominios y las aplicaciones de escritorio, móviles o cliente relacionadas, junto con sus herramientas de generación, edición y conversión de imágenes con IA, skins de personajes de videojuegos y modelos 3D; almacenamiento, exhibición, búsqueda, colecciones, «Me gusta» y compartición de contenido; foros y funciones comunitarias; conexiones de amistad, chat de Space, mensajes directos y demás funciones sociales; el mundo multijugador EntropyDrop Space, la edición de mundos y las entidades programables; agentes de IA, APIs para desarrolladores, AI Credits (Paquetes de Generación IA), Membresías Pro y suscripciones, productos físicos personalizados (incluida la impresión 3D) y otras funciones relacionadas que podamos incorporar. Algunas funciones pueden ser experimentales o estar sujetas a normas adicionales mostradas en la interfaz correspondiente, la documentación de la API o la consola para desarrolladores.
+Los «Servicios» incluyen el sitio web entropydrop.com, sus subdominios y las aplicaciones de escritorio, móviles o cliente relacionadas, junto con sus herramientas de generación, edición y conversión de imágenes con IA, skins de personajes de videojuegos y modelos 3D; almacenamiento, exhibición, búsqueda, colecciones, «Me gusta» y compartición de contenido; foros y funciones comunitarias; conexiones de amistad, chat de Space, mensajes directos y demás funciones sociales; el mundo multijugador EntropyDrop Space, la edición de mundos y las entidades programables; agentes de IA, APIs para desarrolladores, créditos (Paquetes de créditos), Membresías Pro y suscripciones, productos físicos personalizados (incluida la impresión 3D) y otras funciones relacionadas que podamos incorporar. Algunas funciones pueden ser experimentales o estar sujetas a normas adicionales mostradas en la interfaz correspondiente, la documentación de la API o la consola para desarrolladores.
 
 Los Servicios también incluyen el taller de mascotas, la generación de mascotas a partir de fotos donde esté disponible, las bibliotecas de mascotas y las mascotas que lo acompañan en Space (Sección 7.1).
 
@@ -1542,16 +1537,16 @@ Si proporcionamos APIs para desarrolladores, deberá cumplir la documentación d
 Antes de publicar, vender, usar comercialmente o basarse en contenido generado, resultados de agentes o salidas de la API, debe revisar su contenido, idoneidad técnica y situación jurídica de derechos. No los utilice como base única para decisiones médicas, jurídicas, financieras, de seguridad personal o de otro alto impacto. Usted es responsable de obtener toda autorización necesaria para contenido que involucre la imagen, marca, personaje, edificación, obra artística u otro material de terceros.`
             },
             {
-                title: '5. AI Credits y planes de pago',
-                content: `Los AI Credits son asignaciones digitales de uso utilizables únicamente en las propias herramientas de generación con IA y funciones digitales de software designadas de EntropyDrop según se muestre en los Servicios. Los AI Credits no constituyen moneda, valor almacenado ni tarjetas de regalo, no tienen valor en efectivo y no pueden transferirse, venderse, cambiarse por dinero, canjearse por productos físicos ni negociarse fuera de la Plataforma.
+                title: '5. Créditos y planes de pago',
+                content: `Los créditos de EntropyDrop solo sirven para las funciones digitales propias de EntropyDrop cuyo coste se indica en créditos, como la generación con IA. Los créditos no constituyen moneda, valor almacenado ni tarjetas de regalo, no tienen valor en efectivo y no pueden transferirse, venderse, cambiarse por dinero, canjearse por productos físicos ni negociarse fuera de la Plataforma.
 
-Si una generación con IA falla debido a un fallo técnico confirmado por nosotros, devolvemos los AI Credits correspondientes a su cuenta. Los AI Credits empleados en una generación procesada correctamente no son reembolsables, salvo que la página de compra disponga lo contrario, haya ocurrido un error sistémico de la Plataforma o la ley aplicable exija otra cosa.
+Si una generación con IA falla debido a un fallo técnico confirmado por nosotros, devolvemos los créditos correspondientes a su cuenta. Los créditos empleados en una generación procesada correctamente no son reembolsables, salvo que la página de compra disponga lo contrario, haya ocurrido un error sistémico de la Plataforma o la ley aplicable exija otra cosa.
 
-Los planes de pago (como Membresías Pro, pases o suscripciones) se procesan a través de nuestros procesadores de pago compatibles (como Stripe) con el nivel, duración, modalidad de facturación (membresía de pago único con renovación manual o, si se ofrece, suscripción recurrente), normas de mejora o cambio de nivel y calendario de AI Credits adicionales mostrados en la página de compra y en el proceso de pago. Las membresías de pago único con renovación manual nunca se renuevan automáticamente; si se ofrece y elige una suscripción recurrente, sus condiciones de renovación y cancelación se informan antes de la compra. Salvo que la página de compra, las reglas del proveedor de pagos o normas imperativas dispongan otra cosa, un período de plan de pago o una mejora ya iniciados no se prorratean ni reembolsan por el tiempo no utilizado.
+Los planes de pago (como Membresías Pro, pases o suscripciones) se procesan a través de nuestros procesadores de pago compatibles (como Stripe) con el nivel, duración, modalidad de facturación (membresía de pago único con renovación manual o, si se ofrece, suscripción recurrente), normas de mejora o cambio de nivel y calendario de créditos adicionales mostrados en la página de compra y en el proceso de pago. Las membresías de pago único con renovación manual nunca se renuevan automáticamente; si se ofrece y elige una suscripción recurrente, sus condiciones de renovación y cancelación se informan antes de la compra. Salvo que la página de compra, las reglas del proveedor de pagos o normas imperativas dispongan otra cosa, un período de plan de pago o una mejora ya iniciados no se prorratean ni reembolsan por el tiempo no utilizado.
 
 Los Servicios de agentes de IA o API podrán facturarse según el número de solicitudes, el volumen de entrada y salida, el tiempo de cómputo, las invocaciones de herramientas, el almacenamiento, el ancho de banda u otra métrica mostrada en la página de compra o en la consola para desarrolladores. Las tarifas cobradas por herramientas o servicios de terceros podrán ser facturadas por separado por dichos proveedores. Salvo por errores de facturación, cargos duplicados, un fallo confirmado del Servicio u otra excepción aplicable, el consumo de agentes o API efectivamente procesado no es reembolsable por regla general.
 
-Podemos modificar precios, asignaciones o características de los planes. Notificaremos con una antelación razonable los cambios sustanciales en los precios de renovación o en los beneficios principales. Podemos revocar AI Credits o beneficios de planes de pago obtenidos mediante fraude, contracargos, explotación de vulnerabilidades u otros medios indebidos.
+Podemos modificar precios, asignaciones o características de los planes. Notificaremos con una antelación razonable los cambios sustanciales en los precios de renovación o en los beneficios principales. Podemos revocar créditos o beneficios de planes de pago obtenidos mediante fraude, contracargos, explotación de vulnerabilidades u otros medios indebidos.
 
 Los reembolsos, cancelaciones, envíos y disputas de pago se detallan además en nuestra Política de Envíos, Devoluciones y Reembolsos (publicada en nuestro sitio web, actualmente en entropydrop.com/skin/refund-policy).`
             },
@@ -1592,7 +1587,7 @@ Los mensajes directos, chats limitados a participantes específicos y datos de a
             {
                 anchor: 'pets',
                 title: '7.1 Diseños de mascotas, fotos y remezclas',
-                content: `Envíe únicamente fotos y diseños que tenga permiso para utilizar. «De foto a mascota» consume la cantidad de AI Credits indicada antes del envío. Si la tarea falla, le devolvemos los créditos conforme a la Sección 5. Cuando se completa la generación, la mascota se guarda automáticamente en «Mis mascotas». Al elegir «Crear y publicar», confirma que tiene permiso para publicar la mascota y su imagen de referencia procesada y acepta que ambas se hagan públicas. La mascota aparece en «Descubrir» y cualquiera puede ver la imagen en su ficha sin iniciar sesión. Al generar o guardar una mascota en modo público, autoriza a EntropyDrop a utilizar el diseño público de la mascota y la imagen de referencia publicada con ella, si la hay, para entrenar modelos. El permiso para utilizar la foto se limita a su exhibición pública y al entrenamiento de modelos. Las demás licencias de las Secciones 6 y 7, incluida CC BY-NC 4.0, no se aplican a la foto. Si elige la opción privada, solo usted podrá ver la mascota y su imagen de referencia. Su historial de generaciones siempre será privado.
+                content: `Envíe únicamente fotos y diseños que tenga permiso para utilizar. «De foto a mascota» consume la cantidad de créditos indicada antes del envío. Si la tarea falla, le devolvemos los créditos conforme a la Sección 5. Cuando se completa la generación, la mascota se guarda automáticamente en «Mis mascotas». Al elegir «Crear y publicar», confirma que tiene permiso para publicar la mascota y su imagen de referencia procesada y acepta que ambas se hagan públicas. La mascota aparece en «Descubrir» y cualquiera puede ver la imagen en su ficha sin iniciar sesión. Al generar o guardar una mascota en modo público, autoriza a EntropyDrop a utilizar el diseño público de la mascota y la imagen de referencia publicada con ella, si la hay, para entrenar modelos. El permiso para utilizar la foto se limita a su exhibición pública y al entrenamiento de modelos. Las demás licencias de las Secciones 6 y 7, incluida CC BY-NC 4.0, no se aplican a la foto. Si elige la opción privada, solo usted podrá ver la mascota y su imagen de referencia. Su historial de generaciones siempre será privado.
 
 Las cuentas del plan Gratuito pueden guardar mascotas en su biblioteca en modo público. Para guardar o actualizar una mascota privada se requiere una Membresía Pro activa. Cuando finaliza Pro, las mascotas privadas existentes siguen siendo privadas y usted puede seguir viéndolas o eliminarlas. En el taller web, la visibilidad queda fijada la primera vez que guarda una mascota. Los gatos, los perros, las copias y las remezclas cuentan para el mismo límite de la cuenta. Cada copia ocupa una plaza adicional. Solo puede elegir como mascota principal una de sus propias mascotas públicas.
 
@@ -1683,7 +1678,7 @@ Estos Términos no excluyen ni restringen ningún derecho que usted tenga a pres
                 title: '16. Terminación de cuenta y gestión de datos',
                 content: `Puede dejar de utilizar los Servicios y solicitar la eliminación de su cuenta escribiendo a support@entropydrop.com.
 
-Tras la eliminación, ya no podrá acceder a sus obras, AI Credits, beneficios de planes de pago, estado de Space ni otros datos de la cuenta. Los registros de pedidos, pagos, impuestos, seguridad y disputas que deban conservarse podrán continuar almacenados durante el período necesario.
+Tras la eliminación, ya no podrá acceder a sus obras, créditos, beneficios de planes de pago, estado de Space ni otros datos de la cuenta. Los registros de pedidos, pagos, impuestos, seguridad y disputas que deban conservarse podrán continuar almacenados durante el período necesario.
 
 La terminación no afecta a las obligaciones de pago devengadas previamente, a las licencias válidas o derechos de uso ya obtenidos lícitamente por terceros, a la conservación necesaria de pruebas ni a las disposiciones que por su naturaleza deban subsistir.`
             },
@@ -1713,7 +1708,7 @@ Correo electrónico: support@entropydrop.com`
                 title: '1. Alcance y responsable del tratamiento',
                 content: `EntropyDrop LLC es el responsable del tratamiento de la información personal procesada en relación con EntropyDrop. Tratamos la información personal de manera lícita, leal, transparente y únicamente en la medida razonablemente necesaria.
 
-Esta Política se aplica al sitio web de EntropyDrop, sus subdominios y aplicaciones relacionadas, los servicios de generación con IA, los agentes de IA y APIs para desarrolladores que podamos ofrecer en el futuro, las funciones de amistad, chat, mensajes directos y demás funciones sociales, la comunidad, Space, las Membresías Pro y suscripciones, los AI Credits (Paquetes de Generación IA) y los servicios de productos personalizados.`
+Esta Política se aplica al sitio web de EntropyDrop, sus subdominios y aplicaciones relacionadas, los servicios de generación con IA, los agentes de IA y APIs para desarrolladores que podamos ofrecer en el futuro, las funciones de amistad, chat, mensajes directos y demás funciones sociales, la comunidad, Space, las Membresías Pro y suscripciones, los créditos (Paquetes de créditos) y los servicios de productos personalizados.`
             },
             {
                 title: '2. Información que recopilamos',
@@ -1727,7 +1722,7 @@ Esta Política se aplica al sitio web de EntropyDrop, sus subdominios y aplicaci
 • Datos comunitarios: publicaciones, comentarios, imágenes, enlaces de video, colecciones, «Me gusta», denuncias y notificaciones, utilizados para brindar interacción comunitaria, mostrar contenido y atender infracciones;
 • Datos de amistad y comunicaciones: solicitudes de amistad, listas de amigos, bloqueos, identificadores de remitente y destinatario, contenido y adjuntos de chats y mensajes directos, el Space o canal correspondiente, estado de envío, entrega y lectura, marcas de tiempo, denuncias y registros de moderación, utilizados para establecer conexiones de amistad, entregar y sincronizar mensajes, ofrecer bloqueo y denuncia, resguardar la seguridad y prevenir abusos;
 • Datos de Space: identificadores de usuario y jugador, identificadores de mundo, posición y estado del personaje, ediciones del mundo, recursos públicos y scripts, utilizados para sincronización multijugador, recuperación tras reconexión, persistencia de mundos y prevención de abusos;
-• Datos de planes de pago, pagos y AI Credits: planes, asignaciones e historial de uso de AI Credits, identificadores de sesión, pago y plan del procesador de pagos (como Stripe), estado del plan, importes pagados y marcas de tiempo, utilizados para cobros, entrega de beneficios, renovaciones, reembolsos, conciliación y prevención de fraude (no recibimos ni almacenamos números completos de tarjetas, los cuales son gestionados por nuestros procesadores de pago);
+• Datos de planes de pago, pagos y créditos: planes, asignaciones e historial de uso de créditos, identificadores de sesión, pago y plan del procesador de pagos (como Stripe), estado del plan, importes pagados y marcas de tiempo, utilizados para cobros, entrega de beneficios, renovaciones, reembolsos, conciliación y prevención de fraude (no recibimos ni almacenamos números completos de tarjetas, los cuales son gestionados por nuestros procesadores de pago);
 • Datos de productos personalizados: nombre del destinatario, país o región, número de teléfono, código postal, estado o provincia, ciudad, dirección postal, modelo personalizado, pedido y estado de envío, utilizados para producción, entrega, soporte y conservación documental necesaria;
 • Datos de analítica: visitas a páginas, eventos de interacción, fuentes de referencia, tipo de dispositivo y navegador y región aproximada (utilizamos analítica respetuosa con la privacidad y sin cookies que no almacena cookies de rastreo ni recopila información de identificación personal), utilizados para comprender el uso y mejorar el producto; y
 • Datos de soporte: dirección de correo electrónico, contenido de mensajes, adjuntos y marcas de tiempo de comunicación, utilizados para responder consultas, gestionar reclamaciones y brindar soporte posventa.

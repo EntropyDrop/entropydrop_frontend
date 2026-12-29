@@ -363,6 +363,13 @@ test('mobile Pro comparison keeps terms per plan and only starts checkout on exp
             for (const text of [perks.title, '$' + perks.price, perks.totalCreditsLabel, perks.totalCreditsValue, perks.private]) {
                 assert.ok(summary.includes(text), text);
             }
+            const details = env.node.querySelector('#' + input.getAttribute('aria-controls')).textContent;
+            assert.ok(details.includes(perks.totalCreditsValue));
+            assert.ok(details.includes(perks.totalCreditsLabel));
+            if (input.value !== 'free') {
+                assert.match(details, /Automatically granted every 31 days/);
+                assert.doesNotMatch(details, /\b10 Credits\b|sign in every 31 days/i);
+            }
         }
         const selected = () => env.node.querySelector('input[name="pro-plan"]:checked');
         const panel = () => env.node.querySelector('#' + selected().getAttribute('aria-controls'));
@@ -425,7 +432,7 @@ test('CONTRACT-2: ProPage sends expected_amount_cents & expected_credits on upgr
                     remaining_days: 31,
                     amount_cents: quoteReads === 1 ? 1200 : 1250,
                     amount_usd: quoteReads === 1 ? 12 : 12.5,
-                    immediate_bonus_credits: 190,
+                    immediate_bonus_credits: 200,
                 }), { status: 200 });
             }
             if (url === '/api/orders/subscription/create' && init.method === 'POST') {
@@ -444,6 +451,9 @@ test('CONTRACT-2: ProPage sends expected_amount_cents & expected_credits on upgr
         ));
         assert.equal(quoteReads, 1);
         await React.act(async () => env.node.querySelector('input[value="pro_max"]').click());
+        const upgrade = env.node.querySelector('#plan-details-pro_max').textContent;
+        assert.ok(upgrade.includes(env.en.pro.upgradeSummaryNote.replace('{days}', '31').replace('{credits}', '200')));
+        assert.ok(!upgrade.includes(env.en.pro.perks.pro_max.totalCreditsLabel));
         const upgradeBtn = [...env.node.querySelectorAll('button')].find(b => b.textContent.includes('Upgrade Remaining 31 Days'));
         assert.ok(upgradeBtn);
         await React.act(async () => upgradeBtn.click());
@@ -452,7 +462,7 @@ test('CONTRACT-2: ProPage sends expected_amount_cents & expected_credits on upgr
         assert.ok(createReq);
         const sent = JSON.parse(createReq.body);
         assert.equal(sent.expected_amount_cents, 1200);
-        assert.equal(sent.expected_credits, 190);
+        assert.equal(sent.expected_credits, 200);
         assert.equal(env.redirects.length, 0, '409 quote_changed must not redirect');
         assert.equal(quoteReads, 2, '409 quote_changed refreshes upgrade quote');
         assert.match(env.node.textContent, /Upgrade quote changed/);

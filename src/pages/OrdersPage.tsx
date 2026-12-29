@@ -1,3 +1,4 @@
+import { formatCreditAmount } from '../utils/creditAmount'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { useLatestRequest } from '../hooks/useLatestRequest'
 import { useOrderPayment } from '../hooks/useOrderPayment'
@@ -230,7 +231,7 @@ export function OrdersPage({ current }: OrdersPageProps) {
                   : (order.items?.map((i) => getFigureModelName(i.model_type)).join(', ') || current.orders.orderItems)
         const amountStr =
             order.payment_method === 'credits' && (order.credits_charged ?? 0) > 0
-                ? `${order.credits_charged} AI Credits${order.total_price ? ` + $${Number(order.total_price).toFixed(2)} USD` : ''}`
+                ? `${formatCreditAmount(current, order.credits_charged ?? 0)}${order.total_price ? ` + $${Number(order.total_price).toFixed(2)} USD` : ''}`
                 : order.total_price != null
                   ? `$${Number(order.total_price).toFixed(2)} USD`
                   : 'N/A'
@@ -725,10 +726,10 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                                                             {isCreditRedemption ? (
                                                                                 <>
                                                                                     <div>
-                                                                                        {current.orders.quantity}: {quantity} × 300 Credits
+                                                                                        {current.orders.quantity}: {quantity} × {formatCreditAmount(current, 300)}
                                                                                     </div>
                                                                                     <div>
-                                                                                        {current.orders.subtotal}: {quantity * 300} Credits
+                                                                                        {current.orders.subtotal}: {formatCreditAmount(current, quantity * 300)}
                                                                                     </div>
                                                                                 </>
                                                                             ) : (

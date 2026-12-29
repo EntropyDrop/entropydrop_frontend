@@ -313,16 +313,16 @@ export default {
             total: '合计',
             paymentMethodLabel: '支付方式',
             payWithUsd: '${price} USD',
-            payWithCredits: '{credits} Credits',
+            payWithCredits: '{credits} 积分',
             proOnlyBadge: 'PRO 专属',
-            proRequiredHint: '300 Credits 兑换手办仅限有效 Pro 会员使用。',
+            proRequiredHint: '300 积分兑换手办仅限有效 Pro 会员使用。',
             upgradeToProLink: '查看 Pro 会员',
-            insufficientCreditsHint: 'Credits 余额不足：需要 {needed} Credits（当前余额 {balance}）。',
-            creditsBalanceHint: '当前余额：{balance} Credits · 运费通过 Stripe 支付',
-            creditsExclusiveError: '使用 Credits 兑换手办仅限有效 Pro 会员。',
-            insufficientCreditsError: 'Credits 余额不足，无法兑换该手办订单。',
-            redeemBuyNow: '兑换 {credits} Credits + ${shipping} USD 运费',
-            redeemFreeShipping: '使用 {credits} Credits 兑换',
+            insufficientCreditsHint: '积分不足：需要 {needed} 积分（当前余额 {balance}）。',
+            creditsBalanceHint: '当前余额：{balance} 积分 · 运费通过 Stripe 支付',
+            creditsExclusiveError: '使用积分兑换手办仅限有效 Pro 会员。',
+            insufficientCreditsError: '积分不足，无法兑换该手办订单。',
+            redeemBuyNow: '兑换 {credits} 积分 + ${shipping} USD 运费',
+            redeemFreeShipping: '使用 {credits} 积分兑换',
             limitReached: '每个待付款订单最多 10 套，请减少数量或调整已有待付款订单。',
             checkout: '加入购物车',
             submitting: '正在加入购物车…',
@@ -738,8 +738,8 @@ export default {
         publicWarning: '公开皮肤生成的皮肤也必须公开',
         ok: '确定',
         dailyQuota: '每日额度',
-        remainingQuota: 'AI Credits 额度: ',
-        quotaExceeded: 'AI Credits 额度不足',
+        remainingQuota: '积分：',
+        quotaExceeded: '积分不足',
         proTag: '加速',
         loadingModels: '加载中...',
         btnLoadingModel: '正在加载模型...',
@@ -949,7 +949,7 @@ export default {
         profile: '个人资料',
         settings: '设置',
         orders: '我的订单',
-        credits: 'AI Credits',
+        credits: '积分',
         logout: '退出登录',
         regular: '普通用户',
         proExpires: '到期:',
@@ -970,8 +970,8 @@ export default {
             comment: '评论了你的帖子',
             reply: '回复了你的评论',
             dailyLoginReward: '每日登录奖励已到账！',
-            monthlyLoginReward: '每月登录奖励已到账！',
-            proReward: 'Pro 会员周期奖励已到账！',
+            monthlyLoginReward: '登录奖励已到账！',
+            proReward: 'Pro 会员积分已到账！',
             systemGift: '系统赠送：{reason}',
             viewDetails: '查看详情',
             opensInNewTab: '在新标签页打开',
@@ -1058,8 +1058,8 @@ export default {
         removeOne: '减少一套',
         confirmRemoveOne: '从该订单中减少一套？',
         subscription: 'Pro 会员',
-        creditPurchase: 'AI 生成算力包',
-        purchasedCredits: '{credits} AI Credits',
+        creditPurchase: '积分包',
+        purchasedCredits: '{credits} 积分',
         partiallyRefunded: '已部分退款',
         receipt: {
             download: '下载 PDF 收据',
@@ -1086,9 +1086,9 @@ export default {
         cancelOrder: '取消订单',
         payNow: '立即支付',
         payShipping: '支付运费',
-        creditsRedeemedBadge: 'PRO AI CREDITS',
-        creditsRedeemedAmount: '{credits} AI Credits',
-        creditsRedeemedRefundNote: '取消订单将自动退还 {credits} AI Credits 至您的账户。',
+        creditsRedeemedBadge: 'PRO 积分',
+        creditsRedeemedAmount: '{credits} 积分',
+        creditsRedeemedRefundNote: '取消订单将自动退还 {credits} 积分至您的账户。',
         paymentUnderMaintenance: '购买暂未开放，可查看产品和价格。',
         openingPayment: '正在打开 Stripe 安全收银台…',
         popupBlocked: '请允许此网站打开弹窗，然后重试。',
@@ -1180,7 +1180,7 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         pendingAmount: '待退款金额',
         disputeLost: '争议已结案，款项被撤回',
         readOnly: '此页仅展示价格和政策，无法在本页付款。',
-        intro: '在浏览器里创作和编辑体素角色皮肤。可按需选择一次性 AI 生成算力包或固定期限的 Pro 会员。',
+        intro: '在浏览器里创作和编辑体素角色皮肤。可按需选择一次性积分包或固定期限的 Pro 会员。',
         paused: '购买暂未开放，可查看产品和价格。',
         checking: '正在查询支付状态…',
         unavailable: '暂时无法获取支付状态，请重试。',
@@ -1191,16 +1191,16 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         pending: '付款仍在确认中，请勿重复支付。可在订单中查看最新状态。',
         unconfirmed: '暂时无法核实这笔付款。请先核对下单账户和订单，避免重复支付。',
         recheck: '重新查询',
-        packConfirmed: '已确认这笔 {credits} AI Credits 的订单，额度此前已入账。',
+        packConfirmed: '已确认这笔 {credits} 积分的订单，额度此前已入账。',
         figuresPaused: '实体手办套件仅供预览，暂不接单。',
         termDays: '{days} 天',
         multiCycleSavings: '与单独购买 {cycles} 次 31 天方案（合计 {regular} USD）相比，节省 {saving}。',
         quoteUnavailable: '正在获取升级报价…',
         quoteFailed: '暂时无法确认升级价格。',
-        usageExample: '以图片转皮肤模型 {model} 为例，每次消耗 {cost} AI Credits，{credits} 点可生成 {count} 次。',
+        usageExample: '以图片转皮肤模型 {model} 为例，每次消耗 {cost}，{credits} 积分可生成 {count} 次。',
         packDelivery: '确认付款后，额度计入当前账户，未用完的额度自动保留，目前不设到期日。不同模型用量不同，生成前会显示实际消耗。经确认因技术故障导致生成失败，将退回本次消耗的额度。',
         proDelivery: '首次开通 Pro 时，确认付款后发放首期额度。同档续期沿用原发放日期。',
-        licenseLimits: '数字商用许可仅适用于本账户在 Pro 有效期内生成的合资格作品，受素材许可和第三方权利限制，不涵盖实物商品和打印文件。单买算力包不获得商用许可。',
+        licenseLimits: '数字商用许可仅适用于本账户在 Pro 有效期内生成的合资格作品，受素材许可和第三方权利限制，不涵盖实物商品和打印文件。单买积分包不获得商用许可。',
     },
     pro: {
         title: 'Pro 会员',
@@ -1213,19 +1213,19 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         supportText: '支持与退款：',
         successMessage: '已确认 Pro 会员权益。',
         upgrade: '补差价升级剩余 {days} 天',
-        upgradeConfirm: '确认通过 Stripe 一次性补差价 {price} USD，将剩余 {days} 天 Pro-Plus 升级为 Pro-Max？升级后原到期日不变，立即补发 +{credits} AI Credits，后续待发周期将自动按每期 +280 AI Credits 发放。',
+        upgradeConfirm: '确认通过 Stripe 一次性支付差价 {price} USD，将剩余 {days} 天 Pro-Plus 升级为 Pro-Max？到期日不变，立即补发 {credits} 积分，从下期起每期自动发放 300 积分。',
         upgradeFreeFallbackNote: '升级差价低于最低支付金额 2 美元。购买 Pro-Max 后，剩余天数将免费升级，并叠加所选期限。',
-        upgradeSummaryNote: '按剩余 {days} 天精准补差价（原到期日不变）· 立即补发 +{credits} AI Credits · 后续周期自动按 +280/期 发放。',
+        upgradeSummaryNote: '按剩余 {days} 天补差价 · 到期日不变 · 立即补发 {credits} 积分 · 从下期起每期发放 300 积分',
         billingFootnote: '一次付清 31、93 或 372 天，仅手动续期，不自动扣费。会员额度每 31 天发放一次。',
         activeUntil: '有效期至 {date} · 手动续费（不自动扣款）',
-        nextProGrantInfo: '下次 Pro 周期赠送：{date}（剩余 {remaining} 期）',
+        nextProGrantInfo: '下次 Pro 额度发放时间为 {date}（剩余 {remaining} 期）',
         duration1m: '1 个月',
         duration3m: '3 个月',
         duration1y: '1 年',
         cannotDowngradeNote: 'Pro-Max 有效期内不支持降级购买 Pro-Plus，到期后可自由选择方案。',
         paymentUnderMaintenance: 'Pro 暂未开放购买。支付开通后，我们会在 Discord 发布公告。',
-        buyCreditsTip: '不更换会员方案也能单独增加生成额度。',
-        buyCreditsBtn: '查看 AI 生成算力包',
+        buyCreditsTip: '无需更换会员方案，也可以单独购买积分。',
+        buyCreditsBtn: '查看积分包',
         plansData: {
             free: '免费版',
             pro_plus: 'Pro-Plus 会员',
@@ -1236,10 +1236,8 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
             free: {
                 title: '免费版',
                 price: '0',
-                totalCreditsLabel: '登录奖励',
-                totalCreditsValue: '10 AI Credits',
-                creditFormula: '每 31 天登录领取 10 AI Credits',
-                quota: '每 31 天登录领取 10 AI Credits 额度',
+                totalCreditsLabel: '每 31 天登录领取',
+                totalCreditsValue: '10 积分',
                 figureRedeem: '',
                 collections: '仅支持公开收藏夹',
                 private: '不支持私有空间',
@@ -1251,9 +1249,7 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
                 title: 'Pro-Plus',
                 price: '8',
                 totalCreditsLabel: '每 31 天自动发放',
-                totalCreditsValue: '90 AI Credits',
-                creditFormula: '每 31 天登录还可另领 10 AI Credits。',
-                quota: '每 31 天周期额外获得 90 AI Credits 额度',
+                totalCreditsValue: '100 积分',
                 figureRedeem: '',
                 collections: '支持创建私有收藏夹',
                 private: '1,000 个私有皮肤上限',
@@ -1265,9 +1261,7 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
                 title: 'Pro-Max',
                 price: '20',
                 totalCreditsLabel: '每 31 天自动发放',
-                totalCreditsValue: '280 AI Credits',
-                creditFormula: '每 31 天登录还可另领 10 AI Credits。',
-                quota: '每 31 天周期额外获得 280 AI Credits 额度',
+                totalCreditsValue: '300 积分',
                 figureRedeem: '',
                 collections: '支持创建私有收藏夹',
                 private: '5,000 个私有皮肤上限',
@@ -1278,77 +1272,78 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         }
     },
     credits: {
-        pageTitle: 'AI Credits 与用量',
-        pageDesc: '查看您可用的 AI Credits、使用记录与一次性 AI 生成算力包。',
-        balanceLabel: '可用 AI Credits',
-        topUpTitle: 'AI 生成算力包',
+        pageTitle: '积分与使用记录',
+        pageDesc: '查看您可用的积分、使用记录与一次性积分包。',
+        balanceLabel: '可用积分',
+        topUpTitle: '积分包',
         supportText: '支持与退款：',
-        creditsFor: '{credits} AI Credits',
-        stripeButton: '购买算力包',
+        creditsFor: '{credits} 积分',
+        stripeButton: '购买积分包',
         waitingPayment: '等待支付完成...',
-        purchaseSuccess: 'AI Credits 已到账！',
-        purchaseSuccessMsg: '{credits} AI Credits 已添加到您的账户。',
+        purchaseSuccess: '积分已到账！',
+        purchaseSuccessMsg: '{credits} 积分已添加到您的账户。',
         paymentUnderMaintenance: '购买暂未开放，可查看产品和价格。',
         tableTime: '时间',
         tableType: '类型',
         tableSource: '来源 / 详情',
-        tableAmount: 'AI Credits',
+        tableAmount: '积分',
         loading: '正在读取使用记录...',
         empty: '暂无使用记录',
         prevPage: '上一页',
         nextPage: '下一页',
         pageInfo: '第 {page} 页 / 共 {total} 页',
         actionDailyLogin: '每日登录奖励',
-        actionMonthlyLogin: '每月登录奖励',
+        actionMonthlyLogin: '登录奖励',
         actionGeneration: 'AI 皮肤生成',
+        actionSpaceHosting: 'Space 实体托管',
         actionRefund: '失败退还',
-        actionSubscriptionGrant: 'Pro 会员赠送',
-        actionPurchase: '算力包购买',
+        actionSubscriptionGrant: 'Pro 会员积分',
+        actionPurchase: '购买积分包',
         actionSystemGift: '系统赠送',
         actionDisputeHold: '争议冻结',
         actionDisputeWon: '争议胜诉返还',
         actionFigureRedemption: '历史手办兑换',
         actionFigureRedemptionRefund: '历史兑换退还',
-        nextMonthlyRewardLabel: '下次领取每月登录奖励（+10 AI Credits）',
+        nextMonthlyRewardLabel: '下次登录奖励（+10 积分）',
         nextMonthlyRewardDays: '还有 {days} 天',
         nextMonthlyRewardDate: '将于 {date} 可领',
         nextMonthlyRewardReady: '登录即可领取',
-        nextProGrantNotice: '下次 Pro 周期赠送：{date}（剩余 {remaining} 期）',
-        purchasePolicyNotice: 'AI Credits 仅作为 EntropyDrop 自有 AI 生成功能的数字使用额度，不具有现金价值，不可转让、提现或兑换现金及实物商品，除计费错误、重复扣费或经确认的服务故障外不予退款。',
-        privateGenerationNotice: "购买 AI Credits 不会解锁私密生成。免费账户只能公开生成，任何人都可能看到皮肤参考图、提示词和宠物参考照。公开的皮肤参考图、宠物造型及宠物参考图可能用于模型训练。私密生成需要有效的 Pro 会员资格。",
-        exchangeRateHint: '一次性 AI 生成算力包 · $5、$10、$20 或 $50 USD',
-        customAmountLabel: '算力包',
-        customAmountLegend: '选择 AI 生成算力包',
-        customAmountRangeError: '请选择一个可用的 AI 生成算力包。',
+        nextProGrantNotice: '下次 Pro 额度发放时间为 {date}（剩余 {remaining} 期）',
+        purchasePolicyNotice: 'EntropyDrop 积分仅可用于平台标明积分价格的自有数字功能，包括 AI 生成。积分没有现金价值，不能转让、提现或兑换现金及实物商品。除计费错误、重复扣费或经确认的服务故障外，购买后不予退款。',
+        privateGenerationNotice: "购买积分不会解锁私密生成。免费账户只能公开生成，任何人都可能看到皮肤参考图、提示词和宠物参考照。公开的皮肤参考图、宠物造型及宠物参考图可能用于模型训练。私密生成需要有效的 Pro 会员资格。",
+        exchangeRateHint: '一次性积分包 · $5、$10、$20 或 $50 USD',
+        customAmountLabel: '积分包',
+        customAmountLegend: '选择积分包',
+        customAmountRangeError: '请选择一个可用的积分包。',
         proUpsell: {
             textFree: '比较 Pro 方案，了解每 31 天发放的额度和合资格作品的数字商用许可。',
             textActive: '查看 Pro 手动续期的价格和额度发放安排。',
             ctaFree: '查看 Pro 会员',
             ctaActive: '续期 / 升级 Pro',
         },
-        paySummaryText: '支付 ${amount} USD 获取 {credits} AI Credits',
+        paySummaryText: '支付 ${amount} USD 获取 {credits} 积分',
         bestValueBadge: '超值推荐',
-        tabTopUp: 'AI 算力包',
+        tabTopUp: '积分包',
         tabEarn: '获取途径',
         tabHistory: '使用记录',
-        quickTopUpBtn: '购买算力包',
-        minAmountNotice: '算力包起售价为 $5.00 USD（50 AI Credits）',
-        earnSubtitle: '了解如何获取用于数字 AI 皮肤生成的 AI Credits 额度。',
-        earnMonthlyTitle: '每月登录奖励',
-        earnMonthlyReward: '+10 AI Credits / 每 31 天',
-        earnMonthlyDesc: '自上次领取起每满 31 天，登录网站自动领取 10 AI Credits 奖励额度，所有用户均可享受。',
+        quickTopUpBtn: '购买积分包',
+        minAmountNotice: '积分包起售价为 $5.00 USD（50 积分）',
+        earnSubtitle: '了解获取积分的方式，以及如何在 EntropyDrop 中使用积分。',
+        earnMonthlyTitle: '免费版登录奖励',
+        earnMonthlyReward: '+10 积分 / 每 31 天',
+        earnMonthlyDesc: '仅免费版用户可在登录时领取 10 积分。距上次领取满 31 天后，再次登录即可领取。',
         earnMonthlyBtn: '立即前往生成',
-        earnProTitle: 'Pro 会员周期赠送',
-        earnProReward: '+90 ~ 280 AI Credits / 每 31 天',
-        earnProDesc: 'Pro-Plus 每 31 天发放 90 AI Credits，Pro-Max 发放 280 AI Credits。两档均享生成排队优先权和合资格作品的数字商用许可。',
+        earnProTitle: 'Pro 会员积分',
+        earnProReward: '100 或 300 积分 / 每 31 天',
+        earnProDesc: '会员积分每 31 天自动发放，Pro-Plus 为 100 积分，Pro-Max 为 300 积分。两档均享生成排队优先权和合资格作品的数字商用许可。',
         earnProBtn: '查看 Pro 会员',
         earnBugTitle: 'Bug Report 漏洞反馈',
-        earnBugReward: '+100 ~ 600 AI Credits',
-        earnBugDesc: '在探索与使用过程中如发现系统 Bug、显示异常或安全漏洞，欢迎通过邮件联系我们（附复现步骤与截图）。经核实确认后将发放 100 ~ 600 AI Credits。',
+        earnBugReward: '+100 ~ 600 积分',
+        earnBugDesc: '在探索与使用过程中如发现系统 Bug、显示异常或安全漏洞，欢迎通过邮件联系我们（附复现步骤与截图）。经核实确认后将发放 100 ~ 600 积分。',
         earnBugBtn: '邮件联系我们',
         earnFeedbackTitle: '意见反馈',
-        earnFeedbackReward: '+100 ~ 600 AI Credits / 采纳',
-        earnFeedbackDesc: '为产品功能、用户体验或创意玩法提出宝贵建议，一经官方评估采纳，即可获得 100 ~ 600 AI Credits 奖励。可通过邮件或 Discord 社区向我们提交。',
+        earnFeedbackReward: '+100 ~ 600 积分 / 采纳',
+        earnFeedbackDesc: '为产品功能、用户体验或创意玩法提出宝贵建议，一经官方评估采纳，即可获得 100 ~ 600 积分奖励。可通过邮件或 Discord 社区向我们提交。',
         earnFeedbackBtn: '邮件反馈',
         earnFeedbackDiscordBtn: 'Discord 社区',
         filterAll: '全部记录',
@@ -1422,7 +1417,7 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         sections: [
             {
                 title: '1. 适用范围',
-                content: `本政策适用于通过 entropydrop.com 及相关客户端向 EntropyDrop LLC（以下称“我们”）购买的数字服务（AI 生成算力包 / AI Credits、Pro 会员、通行证或订阅及其他数字功能）和实物定制商品（如 3D 打印收藏手办、套件及周边商品），是《服务条款》的组成部分。商品与服务价格以美元（USD）或结账页面支持的其他币种报价与结算。`
+                content: `本政策适用于通过 entropydrop.com 及相关客户端向 EntropyDrop LLC（以下称“我们”）购买的数字服务（积分包 / 积分、Pro 会员、通行证或订阅及其他数字功能）和实物定制商品（如 3D 打印收藏手办、套件及周边商品），是《服务条款》的组成部分。商品与服务价格以美元（USD）或结账页面支持的其他币种报价与结算。`
             },
             {
                 title: '2. 付款、币种、税费与进口关税',
@@ -1432,9 +1427,9 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
             },
             {
                 title: '3. 数字商品',
-                content: `AI Credits（AI 生成算力包）：AI Credits 购买后不予退款，计费错误、重复扣费或经我们确认的平台故障除外。因生成失败退还的 AI Credits 依《服务条款》第 5 条处理。AI Credits 仅限 EntropyDrop 自有数字 AI 生成功能使用，不可兑换现金或实物商品。
+                content: `积分（积分包）：积分购买后不予退款，计费错误、重复扣费或经我们确认的平台故障除外。因生成失败退还的积分依《服务条款》第 5 条处理。EntropyDrop 积分仅可用于平台标明积分价格的自有数字功能，包括 AI 生成。积分不可兑换现金或实物商品。
 
-Pro 会员与订阅：付费方案（如 Pro 会员、通行证或订阅）的具体档位、有效期、计费模式（一次性手动续费会员，或如后续提供自动续费订阅）、升降级规则及赠送 AI Credits 发放方式，均以购买及结账页面公示为准。一次性手动续费会员绝不自动续费扣款；若后续提供并由您选择自动续费订阅，续费周期与取消方式将在购买前明确告知。付费方案周期或升级一旦生效，通常不按未使用时间折算退款，计费错误、重复扣费或适用法律另有要求的除外。
+Pro 会员与订阅：付费方案（如 Pro 会员、通行证或订阅）的具体档位、有效期、计费模式（一次性手动续费会员，或如后续提供自动续费订阅）、升降级规则及赠送积分发放方式，均以购买及结账页面公示为准。一次性手动续费会员绝不自动续费扣款；若后续提供并由您选择自动续费订阅，续费周期与取消方式将在购买前明确告知。付费方案周期或升级一旦生效，通常不按未使用时间折算退款，计费错误、重复扣费或适用法律另有要求的除外。
 
 如需就上述例外申请退款，请通过「我的订单」页面的退款或支持入口提交，或在扣款后 14 天内联系 support@entropydrop.com。`
             },
@@ -1474,7 +1469,7 @@ Pro 会员与订阅：付费方案（如 Pro 会员、通行证或订阅）的�
                 title: '8. 支付争议',
                 content: `如果您不认识某笔扣款，或对订单有疑问，请先联系 support@entropydrop.com，我们会在 2 个工作日内回复。
 
-如果您向银行、发卡机构或支付服务商（如 Stripe）提出争议或拒付，我们可能提交订单、配送和沟通记录进行回应，并在审核期间暂停相关订单、AI Credits、付费方案权益或账号。扣款被撤销的，通过该笔款项获得的权益可能被撤销。对于反复提出无依据争议的账号，我们可以拒绝其后续订单。`
+如果您向银行、发卡机构或支付服务商（如 Stripe）提出争议或拒付，我们可能提交订单、配送和沟通记录进行回应，并在审核期间暂停相关订单、积分、付费方案权益或账号。扣款被撤销的，通过该笔款项获得的权益可能被撤销。对于反复提出无依据争议的账号，我们可以拒绝其后续订单。`
             },
             {
                 title: '9. 促销优惠',
@@ -1509,7 +1504,7 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
 
 当您点击“同意并继续”、注册账号、购买服务或继续使用 EntropyDrop，即表示您已阅读、理解并同意本条款及《隐私政策》。若您不同意，请停止使用本服务。
 
-“EntropyDrop 服务”包括 entropydrop.com 网站、其子域名及相关桌面端、移动端或客户端应用，以及上述服务提供的 AI 图片、游戏角色皮肤和 3D 模型生成、编辑与转换，作品保存、展示、搜索、收藏、点赞和分享，论坛与社区，好友关系、Space 聊天、私信及其他社交功能，EntropyDrop Space 多人世界、世界编辑及可编程实体，AI Agent、开发者 API、AI Credits（AI 生成算力包）、Pro 会员与订阅、实物定制（含 3D 打印），以及今后推出的其他相关功能。部分功能可能处于测试或实验阶段，并可能适用页面、API 文档或开发者控制台另行公布的规则。
+“EntropyDrop 服务”包括 entropydrop.com 网站、其子域名及相关桌面端、移动端或客户端应用，以及上述服务提供的 AI 图片、游戏角色皮肤和 3D 模型生成、编辑与转换，作品保存、展示、搜索、收藏、点赞和分享，论坛与社区，好友关系、Space 聊天、私信及其他社交功能，EntropyDrop Space 多人世界、世界编辑及可编程实体，AI Agent、开发者 API、积分（积分包）、Pro 会员与订阅、实物定制（含 3D 打印），以及今后推出的其他相关功能。部分功能可能处于测试或实验阶段，并可能适用页面、API 文档或开发者控制台另行公布的规则。
 
 本服务还包括宠物工坊、照片生成宠物（如已开放）、宠物库及 Space 宠物跟随功能（见第 7.1 条）。
 
@@ -1542,16 +1537,16 @@ EntropyDrop 是独立运营的服务。非官方 Minecraft 产品，未获 Mojan
 您应在发布、销售、商业使用或依赖生成结果、Agent 输出或 API 输出前，自行检查其内容、技术可用性和权利状态。不得将其作为医疗、法律、金融、人身安全或其他高风险决定的唯一依据。对于涉及人物肖像、品牌、角色、建筑、艺术作品或其他第三方素材的内容，您应自行取得必要授权。`
             },
             {
-                title: '5. AI Credits 与付费方案',
-                content: `AI Credits 是仅限用于 EntropyDrop 自有 AI 生成工具及页面展示的指定数字软件功能的数字使用额度。AI Credits 不是货币、储值工具或礼品卡，不具有现金价值，不得转让、出售、兑换现金、兑换实物商品或在平台外交易。
+                title: '5. 积分与付费方案',
+                content: `EntropyDrop 积分仅可用于平台标明积分价格的自有数字功能，包括 AI 生成。积分不是货币、储值工具或礼品卡，不具有现金价值，不得转让、出售、兑换现金、兑换实物商品或在平台外交易。
 
-当 AI 生成任务因平台确认的技术故障而失败时，我们会将相应 AI Credits 退还至您的账户。已经成功处理的生成任务所消耗的 AI Credits，除购买页面另有说明、平台存在系统性错误或适用法律另有要求外，不予退还。
+当 AI 生成任务因平台确认的技术故障而失败时，我们会将相应积分退还至您的账户。已经成功处理的生成任务所消耗的积分，除购买页面另有说明、平台存在系统性错误或适用法律另有要求外，不予退还。
 
-付费方案（如 Pro 会员、通行证或订阅）通过我们支持的支付服务商（如 Stripe）处理，其具体档位、有效期、计费模式（一次性手动续费会员，或如后续提供自动续费订阅）、升降级规则及赠送 AI Credits 发放方式以购买及结账页面公示为准。一次性手动续费会员绝不自动续费；若后续提供并由您选择自动续费订阅，续费与取消规则将在购买前明确告知。除购买页面、支付服务商规则或强制性规定另有要求外，已生效的付费方案周期或升级通常不按未使用时间折算退款。
+付费方案（如 Pro 会员、通行证或订阅）通过我们支持的支付服务商（如 Stripe）处理，其具体档位、有效期、计费模式（一次性手动续费会员，或如后续提供自动续费订阅）、升降级规则及赠送积分发放方式以购买及结账页面公示为准。一次性手动续费会员绝不自动续费；若后续提供并由您选择自动续费订阅，续费与取消规则将在购买前明确告知。除购买页面、支付服务商规则或强制性规定另有要求外，已生效的付费方案周期或升级通常不按未使用时间折算退款。
 
 AI Agent 或 API 服务可以按照请求次数、输入输出量、计算时间、工具调用、存储、带宽或其他在购买页面及开发者控制台展示的计量方式收费。第三方工具或服务产生的费用可能由相应第三方另行收取。除计费错误、重复扣费、平台确认的服务故障或另有规定外，已经实际处理的 Agent 或 API 用量通常不予退还。
 
-我们可以调整价格、额度或套餐内容。涉及续费价格或核心权益的重大调整，将在生效前以合理方式通知您。通过欺诈、支付撤销、漏洞利用或其他不正当方式获得的 AI Credits 或付费方案权益，我们有权撤销。
+我们可以调整价格、额度或套餐内容。涉及续费价格或核心权益的重大调整，将在生效前以合理方式通知您。通过欺诈、支付撤销、漏洞利用或其他不正当方式获得的积分或付费方案权益，我们有权撤销。
 
 退款、取消、配送和支付争议的更多规则见我们的《配送、退换与退款政策》（公布于本站，目前位于 entropydrop.com/skin/refund-policy）。`
             },
@@ -1592,7 +1587,7 @@ AI Agent 或 API 服务可以按照请求次数、输入输出量、计算时间
             {
                 anchor: 'pets',
                 title: '7.1 宠物设计、照片生成与二次创作',
-                content: `请仅提交您有权使用的照片和设计。「照片生成宠物」按提交前显示的额度扣除 AI Credits。任务失败时会退回相应额度，退款规则见第 5 条。生成成功后，宠物会自动保存到「我的宠物」。点击「生成并公开」，即表示您确认有权并同意公开宠物及处理后的参考图。宠物会出现在「发现」中，任何人无需登录即可在宠物详情中查看参考图。公开生成或公开保存宠物时，您授权 EntropyDrop 将公开的宠物造型及其公开参考图（如有）用于模型训练。对参考照片的授权仅限于公开展示和模型训练。第 6 条和第 7 条中的其他许可（包括 CC BY-NC 4.0）不适用于照片。选择私密时，只有您能查看宠物及其参考图。生成历史始终仅您可见。
+                content: `请仅提交您有权使用的照片和设计。「照片生成宠物」按提交前显示的额度扣除积分。任务失败时会退回相应额度，退款规则见第 5 条。生成成功后，宠物会自动保存到「我的宠物」。点击「生成并公开」，即表示您确认有权并同意公开宠物及处理后的参考图。宠物会出现在「发现」中，任何人无需登录即可在宠物详情中查看参考图。公开生成或公开保存宠物时，您授权 EntropyDrop 将公开的宠物造型及其公开参考图（如有）用于模型训练。对参考照片的授权仅限于公开展示和模型训练。第 6 条和第 7 条中的其他许可（包括 CC BY-NC 4.0）不适用于照片。选择私密时，只有您能查看宠物及其参考图。生成历史始终仅您可见。
 
 免费账号只能将宠物公开保存到“我的宠物”。私密保存或修改私密宠物需要有效的 Pro 会员资格。Pro 到期后，已有的私密宠物仍保持私密，您可以查看或删除。网页工坊在首次保存时锁定可见性。猫狗、副本和二次创作共用账号的保存名额，每份副本单独占用一个名额。您只能将自己名下的公开宠物设为主宠物。
 
@@ -1683,7 +1678,7 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
                 title: '16. 账号终止与数据处理',
                 content: `您可以停止使用服务，并通过 support@entropydrop.com 申请删除账号。
 
-账号删除后，您将无法继续访问作品、AI Credits、付费方案权益、Space 状态和其他账号数据。必须保留的订单、支付、税务、安全和争议记录可能在必要期限内继续保留。
+账号删除后，您将无法继续访问作品、积分、付费方案权益、Space 状态和其他账号数据。必须保留的订单、支付、税务、安全和争议记录可能在必要期限内继续保留。
 
 账号终止不影响终止前已经产生的付款义务、第三方已经依法取得的有效许可或使用权益、必要证据保存及其他按性质应继续有效的条款。`
             },
@@ -1713,7 +1708,7 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
                 title: '1. 适用范围与处理者',
                 content: `EntropyDrop LLC 是 EntropyDrop 相关个人信息的处理者。我们遵循合法、正当、必要、诚信和最小化原则处理个人信息。
 
-本政策适用于 EntropyDrop 网站、子域名及相关应用、AI 生成服务、未来可能提供的 AI Agent 与开发者 API、好友、聊天、私信及其他社交功能、社区、Space、Pro 会员与订阅、AI Credits（AI 生成算力包）和定制商品服务。`
+本政策适用于 EntropyDrop 网站、子域名及相关应用、AI 生成服务、未来可能提供的 AI Agent 与开发者 API、好友、聊天、私信及其他社交功能、社区、Space、Pro 会员与订阅、积分（积分包）和定制商品服务。`
             },
             {
                 title: '2. 我们收集的信息',
@@ -1727,7 +1722,7 @@ EntropyDrop LLC 是通过本服务销售的定制商品的销售方和制造方�
 • 社区：帖子、评论、图片、视频链接、收藏、点赞、举报和通知，用于提供社区互动、展示内容和处理违规；
 • 好友与通信：好友申请、好友列表、屏蔽关系、发送者和接收者标识、聊天及私信内容和附件、所在 Space 或频道、发送、投递、阅读状态、时间、举报及审核记录，用于建立好友关系、投递和同步消息、提供屏蔽与举报功能、维护安全和防止滥用；
 • Space：用户及玩家标识、世界标识、角色位置和状态、世界修改、公开资源及脚本，用于多人同步、断线恢复、保存世界和防止滥用；
-• 付费方案、支付与 AI Credits：方案档位、AI Credits 额度及使用记录、支付服务商（如 Stripe）的会话、支付及方案标识、方案状态、支付金额和时间，用于完成支付、交付权益、续费、退款、对账和防欺诈（我们不接收也不保存完整银行卡号，银行卡信息由支付服务商处理）；
+• 付费方案、支付与积分：方案档位、积分及使用记录、支付服务商（如 Stripe）的会话、支付及方案标识、方案状态、支付金额和时间，用于完成支付、交付权益、续费、退款、对账和防欺诈（我们不接收也不保存完整银行卡号，银行卡信息由支付服务商处理）；
 • 定制实物：收件人姓名、国家或地区、联系电话、邮编、省州、市、详细地址、定制模型、订单及物流状态，用于制作、配送、售后和履行必要义务；
 • 分析信息：页面访问、交互事件、引荐来源、设备与浏览器类型及大致地区（采用无 Cookie 的隐私友好型统计工具，不写入跟踪 Cookie，不收集个人身份信息），用于统计使用情况并改进产品；
 • 客服：电子邮箱、咨询内容、附件和沟通时间，用于回复问题、处理投诉和售后。
@@ -2409,7 +2404,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             noUsername: '未设置',
             currentStatusLabel: '当前会员',
             noExpiry: '无',
-            pendingGrantsBadge: '待发 {count} 期 Credits',
+            pendingGrantsBadge: '待发 {count} 期积分',
             accountNotFound: '未找到该邮箱对应的账号。',
             ambiguousEmail: '该邮箱匹配到多个账号。',
             levelLabel: '会员等级',
@@ -2417,8 +2412,8 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             expiryLabel: '会员到期日期与时间（必填）',
             localTime: '按浏览器时区填写（{zone}）',
             invalidExpiry: '请选择有效的未来日期与时间。',
-            clearPendingGrantsLabel: '同时清零剩余 {count} 期未发放的周期 Credits',
-            clearMembershipHint: '将账号恢复为免费版，清空会员到期时间及全部未发放的周期 Credits。',
+            clearPendingGrantsLabel: '同时清零剩余 {count} 期未发放的周期积分',
+            clearMembershipHint: '将账号恢复为免费版，清空会员到期时间及全部未发放的周期积分。',
             saveAction: '保存会员到期时间',
             clearAction: '恢复为免费版',
             saving: '保存中…',

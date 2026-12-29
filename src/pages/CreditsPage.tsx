@@ -3,7 +3,7 @@ import { useAuthSession } from '../hooks/useAuthSession'
 import { useCheckoutReturn, useCheckoutStart } from '../hooks/useCheckout'
 import { CheckoutNotice, PaymentNotice } from '../components/CheckoutNotice'
 import { CreditUsageExample } from '../components/CreditUsageExample'
-import { GENERATION_PACKS, CREDIT_RATE } from '../constants/products'
+import { CREDIT_PACKS, CREDIT_RATE } from '../constants/products'
 import { useLatestRequest } from '../hooks/useLatestRequest'
 import { usePaymentStatus } from '../hooks/usePaymentStatus'
 import { PageContainer } from '../components/PageContainer'
@@ -18,8 +18,8 @@ import { apiFetch, apiResponseJson } from '../utils/api'
 import { SEO } from '../components/SEO'
 import { NotificationActionLink } from '../components/NotificationActionLink'
 
-type GenerationPackDollars = (typeof GENERATION_PACKS)[number]
-const DEFAULT_PACK_AMOUNT: GenerationPackDollars = GENERATION_PACKS[0]
+type CreditPackDollars = (typeof CREDIT_PACKS)[number]
+const DEFAULT_PACK_AMOUNT: CreditPackDollars = CREDIT_PACKS[0]
 
 interface CreditsPageProps {
     current: LangData
@@ -54,7 +54,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
     const [historyFailed, setHistoryFailed] = useState(false)
     const [filter, setFilter] = useState<'all' | 'income' | 'expense'>('all')
 
-    const [selectedPack, setSelectedPack] = useState<GenerationPackDollars>(DEFAULT_PACK_AMOUNT)
+    const [selectedPack, setSelectedPack] = useState<CreditPackDollars>(DEFAULT_PACK_AMOUNT)
     const c = current.credits
 
     const tabs = [
@@ -119,6 +119,8 @@ export function CreditsPage({ current }: CreditsPageProps) {
     }
 
     const currentBalance = user?.credits ?? '—'
+    const proPlan = user?.is_pro ? current.pro.perks[user.pro_level === 'pro-max' ? 'pro_max' : 'pro_plus'] : null
+    const showFreeReward = !authSession || (user && !user.is_pro)
 
     const sectionLink = (tab: typeof tabs[number]['key']) => {
         const params = new URLSearchParams(searchParams)
@@ -152,6 +154,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
         daily_login: c.actionDailyLogin,
         monthly_login: c.actionMonthlyLogin,
         generation: c.actionGeneration,
+        space_entity_hosting: c.actionSpaceHosting,
         refund: c.actionRefund,
         subscription_grant: c.actionSubscriptionGrant,
         purchase: c.actionPurchase,
@@ -198,7 +201,21 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                 {currentBalance}
                             </span>
                         </div>
-                        {user && <div className="flex flex-col justify-center border border-white/10 bg-white/5 p-2.5 sm:p-3">
+                        {user && proPlan && (
+                            <div className="flex flex-col justify-center gap-1 border border-white/10 bg-white/5 p-2.5 sm:p-3">
+                                <span className="text-[11px] text-white/70">{proPlan.title}</span>
+                                <strong className="text-sm sm:text-lg text-white tabular-nums">{proPlan.totalCreditsValue}</strong>
+                                <span className="text-[11px] text-white/70">{proPlan.totalCreditsLabel}</span>
+                                {(user.pro_credit_grants_remaining ?? 0) > 0 && user.pro_credit_next_grant_at && (
+                                    <span className="text-[11px] text-[#a6df7a]">
+                                        {c.nextProGrantNotice
+                                            .replace('{date}', new Date(user.pro_credit_next_grant_at).toLocaleDateString(getIntlLocale(current.lang)))
+                                            .replace('{remaining}', String(user.pro_credit_grants_remaining))}
+                                    </span>
+                                )}
+                            </div>
+                        )}
+                        {user && !user.is_pro && <div className="flex flex-col justify-center border border-white/10 bg-white/5 p-2.5 sm:p-3">
                             <span className="text-[11px] text-white/70 flex items-center gap-1.5">
                                 <Icon icon="pixelarticons:calendar-month" className="shrink-0 text-xs text-[#a6df7a]" aria-hidden="true" />
                                 {c.nextMonthlyRewardLabel}
@@ -216,18 +233,6 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                     )}
                                 </span>
                             )}
-                            {user.is_pro &&
-                                (user.pro_credit_grants_remaining ?? 0) > 0 &&
-                                user.pro_credit_next_grant_at && (
-                                    <span className="text-[10px] text-[#a6df7a]/85 mt-1 pt-1 border-t border-white/10">
-                                        {c.nextProGrantNotice
-                                            .replace(
-                                                '{date}',
-                                                new Date(user.pro_credit_next_grant_at).toLocaleDateString(getIntlLocale(current.lang)),
-                                            )
-                                            .replace('{remaining}', String(user.pro_credit_grants_remaining))}
-                                    </span>
-                                )}
                         </div>}
                     </div>
                 )}
@@ -290,14 +295,14 @@ export function CreditsPage({ current }: CreditsPageProps) {
                     </p>
                     <CreditUsageExample current={current} credits={selectedPack * CREDIT_RATE} />
 
-                    {/* Fixed AI Generation Pack Choice Cards + Pay Action */}
+                    {/* Fixed Credit Packs */}
                     <div className="flex flex-col lg:flex-row lg:items-start gap-3 lg:gap-6">
                         <fieldset disabled={isProcessing} className="m-0 p-0 border-0 min-w-0 flex-1">
                             <legend className="sr-only">{c.customAmountLegend}</legend>
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                                {GENERATION_PACKS.map((d) => {
+                                {CREDIT_PACKS.map((d) => {
                                     const active = selectedPack === d
-                                    const inputId = `ai-generation-pack-${d}`
+                                    const inputId = `credit-pack-${d}`
                                     return (
                                         <label
                                             key={d}
@@ -541,23 +546,24 @@ export function CreditsPage({ current }: CreditsPageProps) {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {/* Method 1: Monthly Login */}
-                        <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
-                            <div className="space-y-2">
-                                <div className="flex flex-wrap gap-2 items-center justify-between">
-                                    <div className="flex items-center gap-2 text-[#a6df7a]">
-                                        <Icon icon="pixelarticons:calendar-month" className="text-xl" />
-                                        <h3 className="text-base font-bold text-white">{c.earnMonthlyTitle}</h3>
+                        {showFreeReward && (
+                            <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
+                                <div className="space-y-2">
+                                    <div className="flex flex-wrap gap-2 items-center justify-between">
+                                        <div className="flex items-center gap-2 text-[#a6df7a]">
+                                            <Icon icon="pixelarticons:calendar-month" className="text-xl" />
+                                            <h3 className="text-base font-bold text-white">{c.earnMonthlyTitle}</h3>
+                                        </div>
+                                        <span className="border border-[#a6df7a]/30 bg-[#a6df7a]/10 text-[#a6df7a] px-2 py-0.5 text-[10px] font-bold">
+                                            {c.earnMonthlyReward}
+                                        </span>
                                     </div>
-                                    <span className="border border-[#a6df7a]/30 bg-[#a6df7a]/10 text-[#a6df7a] px-2 py-0.5 text-[10px] font-bold">
-                                        {c.earnMonthlyReward}
-                                    </span>
+                                    <p className="text-xs text-white/60 leading-relaxed">{c.earnMonthlyDesc}</p>
                                 </div>
-                                <p className="text-xs text-white/60 leading-relaxed">{c.earnMonthlyDesc}</p>
                             </div>
-                        </div>
+                        )}
 
-                        {/* Method 3: Pro Subscription */}
+                        {/* Pro membership */}
                         <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
                             <div className="space-y-2">
                                 <div className="flex flex-wrap gap-2 items-center justify-between">
@@ -582,7 +588,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                             </div>
                         </div>
 
-                        {/* Method 4: Bug Report */}
+                        {/* Bug report */}
                         <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
                             <div className="space-y-2">
                                 <div className="flex flex-wrap gap-2 items-center justify-between">
@@ -607,7 +613,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                             </div>
                         </div>
 
-                        {/* Method 5: Feedback & Suggestions */}
+                        {/* Feedback & suggestions */}
                         <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
                             <div className="space-y-2">
                                 <div className="flex flex-wrap gap-2 items-center justify-between">

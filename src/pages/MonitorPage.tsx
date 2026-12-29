@@ -542,7 +542,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
         setDeleteMessage({
           type: 'success',
           text: isZh 
-            ? `成功向 ${data.gifted_users} 位 Pro 会员赠送 ${giftProAmount} Credits，备注: ${giftProMessageInput.trim()}`
+            ? `成功向 ${data.gifted_users} 位 Pro 会员赠送 ${giftProAmount} 积分，备注: ${giftProMessageInput.trim()}`
             : `Successfully gifted ${giftProAmount} credits to ${data.gifted_users} Pro users. Reason: ${giftProMessageInput.trim()}`
         })
         setGiftProMessageInput('')
@@ -607,7 +607,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
         setDeleteMessage({
           type: 'success',
           text: isZh 
-            ? `成功向 ${data.gifted_users} 位近 7 日活跃用户赠送 ${giftAmount} Credits，备注: ${giftMessageInput.trim()}`
+            ? `成功向 ${data.gifted_users} 位近 7 日活跃用户赠送 ${giftAmount} 积分，备注: ${giftMessageInput.trim()}`
             : `Successfully gifted ${giftAmount} credits to ${data.gifted_users} seven-day active users. Reason: ${giftMessageInput.trim()}`
         })
         setGiftMessageInput('')
@@ -673,7 +673,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
         setDeleteMessage({
           type: 'success',
           text: isZh 
-            ? `成功向用户 ${data.username} (${data.email}) 赠送 ${singleGiftAmount} Credits，当前余额: ${data.new_credits}`
+            ? `成功向用户 ${data.username} (${data.email}) 赠送 ${singleGiftAmount} 积分，当前余额: ${data.new_credits}`
             : `Successfully gifted ${singleGiftAmount} credits to user ${data.username} (${data.email}). New balance: ${data.new_credits}`
         })
         setSingleGiftEmail('')

@@ -1,3 +1,4 @@
+import { formatCreditAmount } from '../utils/creditAmount'
 import { useLatestRequest } from '../hooks/useLatestRequest'
 import { useVisiblePolling } from '../hooks/useVisiblePolling'
 import { FigureOrderNotification } from './FigureOrderNotification'
@@ -377,7 +378,7 @@ export function UserMenu({ current, compactSignIn }: UserMenuProps) {
                                                                     ? current.user.notifications.proReward
                                                                     : current.user.notifications.systemGift.replace('{reason}', (n.postTitle || '').split('|')[1] || '')
                                                                 }
-                                                                <span className="text-[#a6df7a] font-bold"> +{n.type === 'system_gift' ? (n.postTitle || '').split('|')[0] : n.postTitle} AI Credits</span>
+                                                                <span className="text-[#a6df7a] font-bold"> +{formatCreditAmount(current, n.type === 'system_gift' ? (n.postTitle || '').split('|')[0] : (n.postTitle ?? ''))}</span>
                                                             </span>
                                                         ) : (
                                                             <>

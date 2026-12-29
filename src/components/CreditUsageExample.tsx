@@ -1,3 +1,4 @@
+import { formatCreditAmount } from '../utils/creditAmount'
 import { useEffect, useState } from 'react'
 import type { LangData } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
@@ -21,7 +22,7 @@ export function CreditUsageExample({ current, credits }: { current: LangData; cr
             {example && (
                 <p className="m-0 text-[#c9faa8]" aria-live="polite">
                     {current.checkout.usageExample.replace('{model}', () => example.model)
-                        .replace('{cost}', String(example.credits)).replace('{credits}', String(credits))
+                        .replace('{cost}', formatCreditAmount(current, example.credits)).replace('{credits}', String(credits))
                         .replace('{count}', String(Math.floor(credits / example.credits)))}
                 </p>
             )}

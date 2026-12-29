@@ -1,3 +1,4 @@
+import { formatCreditAmount } from '../utils/creditAmount'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
@@ -276,7 +277,7 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                         </div>
                         <div className="text-right">
                             <strong className="text-[#a6df7a]">
-                                {order.payment_method === 'credits' && `${order.credits_charged} Credits + `}
+                                {order.payment_method === 'credits' && `${formatCreditAmount(current, order.credits_charged)} + `}
                                 ${order.total_price.toFixed(2)} USD
                             </strong>
                             {order.checkout_mode === 'cart' && order.status === 'pending_payment' && (

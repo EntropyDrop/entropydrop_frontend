@@ -127,10 +127,10 @@ test('shows contextual Discover and Collection links across unauthenticated, emp
         const links = linkHrefs(loggedOut.node);
         assert.deepEqual(links, [
             { href: '/skin/', text: 'Discover Public Skins' },
-            { href: '/credits?tab=topup', text: 'AI Generation Packs' },
+            { href: '/credits?tab=topup', text: 'Credit Packs' },
             { href: '/pro', text: 'Pro Membership' },
         ]);
-        assert.ok(loggedOut.node.textContent.includes('One-time AI Generation Packs · $5, $10, $20, or $50 USD'));
+        assert.ok(loggedOut.node.textContent.includes('One-time Credit Packs · $5, $10, $20, or $50 USD'));
         let authEvents = 0;
         loggedOut.window.addEventListener('auth-token-updated', () => { authEvents++; });
         const signInBtn = [...loggedOut.node.querySelectorAll('button')].find(btn => btn.textContent === 'Google sign in');

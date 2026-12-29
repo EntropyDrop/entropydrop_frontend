@@ -16,6 +16,7 @@ const compiled = build({
             export { renderToStaticMarkup } from 'react-dom/server';
             export { MemoryRouter } from 'react-router-dom';
             export * from './src/constants/lang';
+            export { formatCreditAmount } from './src/utils/creditAmount';
             export { PRIVACY_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from './src/constants/figurePrintTerms';
             export { publicInfo } from './scripts/public-info';
             export { countries, getCountryName } from './src/constants/countries';
@@ -314,16 +315,52 @@ test('public training disclosures reach both generation flows, workshop, credits
     }
 });
 
-test('all locales distinguish cycle grants, login bonuses and fixed terms without the old cross-product discount', async () => {
+test('all locales use one credit name and the same scope on the store, terms and refund page', async () => {
+    const m = await compiled;
+    const labels = {
+        en: ['Credits', 'Credit Packs'], 'zh-hans': ['积分', '积分包'], 'zh-hant': ['積分', '積分包'],
+        ja: ['クレジット', 'クレジットパック'], ko: ['크레딧', '크레딧 팩'], de: ['Credits', 'Credit-Pakete'],
+        es: ['Créditos', 'Paquetes de créditos'], fr: ['Crédits', 'Packs de crédits'], ru: ['Кредиты', 'Пакеты кредитов'],
+    };
+    for (const lang of EXPECTED_LANGS) {
+        const data = await m.loadLangData(lang);
+        const { credits, user, orders, termsOfService, shippingRefundPolicy } = data;
+        const [unit, packs] = labels[lang];
+        assert.equal(user.credits, unit, lang);
+        assert.equal(credits.topUpTitle, packs, lang);
+        assert.equal(credits.tabTopUp, packs, lang);
+        assert.equal(credits.creditsFor, orders.purchasedCredits, lang);
+        assert.match(credits.actionSpaceHosting, /Space/, lang);
+        const scope = credits.purchasePolicyNotice.split(/[。.]/)[0];
+        assert.match(scope, /EntropyDrop/, lang);
+        assert.ok(termsOfService.sections.some(section => section.content.includes(scope)), lang);
+        assert.ok(shippingRefundPolicy.sections.some(section => section.content.includes(scope)), lang);
+        assert.doesNotMatch(JSON.stringify(data), /AI[ -]?(?:Credits?|Generation Packs?|クレジット|크레딧)|算力包|KI-Generierungspaket|パック生成|AI 생성 팩/i, lang);
+    }
+    for (const [lang, amount, expected] of [
+        ['en', 1, '1 Credit'], ['en', 10, '10 Credits'], ['en', 0, '0 Credits'],
+        ['ru', 21, '21 кредит'], ['ru', 22, '22 кредита'], ['ru', 11, '11 кредитов'],
+        ['fr', 1, '1 crédit'], ['es', 1, '1 crédito'], ['zh-hans', 1, '1 积分'],
+    ]) {
+        assert.equal(m.formatCreditAmount(await m.loadLangData(lang), amount), expected);
+    }
+});
+
+test('all locales show Free sign-in credits and automatic Pro grants with fixed terms', async () => {
     const m = await compiled;
     for (const lang of EXPECTED_LANGS) {
         const { pro, credits, checkout } = await m.loadLangData(lang);
         assert.match(pro.billingFootnote, /31.*93.*372/s, lang);
-        for (const [tier, grant] of [['pro_plus', '90'], ['pro_max', '280']]) {
+        for (const [tier, grant] of [['free', '10'], ['pro_plus', '100'], ['pro_max', '300']]) {
             const perk = pro.perks[tier];
             assert.deepEqual(perk.totalCreditsValue.match(/\d+/g), [grant], lang + ' ' + tier);
-            assert.match(perk.creditFormula, /10/, lang);
+            assert.deepEqual(perk.totalCreditsLabel.match(/\d+/g), ['31'], lang + ' ' + tier);
         }
+        assert.equal(pro.perks.pro_plus.totalCreditsLabel, pro.perks.pro_max.totalCreditsLabel, lang);
+        assert.notEqual(pro.perks.free.totalCreditsLabel, pro.perks.pro_plus.totalCreditsLabel, lang);
+        assert.match(credits.earnMonthlyDesc, /10/, lang);
+        for (const label of [credits.earnProReward, credits.earnProDesc]) assert.match(label, /100.*300/s, lang);
+        for (const label of [pro.upgradeConfirm, pro.upgradeSummaryNote]) assert.match(label, /300/, lang);
         assert.doesNotMatch(JSON.stringify({ pro, credits, checkout }), /42\s*[%％]|336\s*(?:USD|\$)/, lang);
         assert.match(pro.upgradeFreeFallbackNote, /2/, lang);
         assert.ok(checkout.packDelivery && checkout.proDelivery && checkout.licenseLimits && checkout.figuresPaused, lang);
@@ -351,6 +388,12 @@ test('no-script catalog and all nine static pages share the live prices, policy 
         assert.ok(names.every(Boolean) && new Set(names).size === 2);
         assert.equal(doc.querySelectorAll('a[hreflang]').length, 9);
         assert.ok(main.textContent.includes(data.credits.privateGenerationNotice), lang);
+        for (const tier of ['pro_plus', 'pro_max']) {
+            const perk = data.pro.perks[tier];
+            const heading = [...main.querySelectorAll('h3')].find(h => h.textContent === perk.title);
+            const grant = heading.nextElementSibling.nextElementSibling.textContent;
+            assert.equal(grant, perk.totalCreditsValue + ' · ' + perk.totalCreditsLabel, lang);
+        }
         assert.ok(doc.querySelector('a[href="mailto:support@entropydrop.com"]'));
         for (const a of doc.querySelectorAll('a[hreflang]')) {
             assert.ok(files.has(a.getAttribute('href').slice(1)));

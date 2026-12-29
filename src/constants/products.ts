@@ -1,5 +1,5 @@
 // Mirrors the public USD catalog. Checkout always uses the server's price.
-export const GENERATION_PACKS = [5, 10, 20, 50] as const
+export const CREDIT_PACKS = [5, 10, 20, 50] as const
 export const CREDIT_RATE = 10
 export const PASS_PRICING = {
     pro_plus: { 31: 8, 93: 21, 372: 76 },

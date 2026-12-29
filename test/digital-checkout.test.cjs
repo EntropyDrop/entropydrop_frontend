@@ -66,7 +66,7 @@ async function fixture(options, check) {
             if (name === '@iconify/react') return { Icon: () => null };
             if (name.endsWith('/useAuthSession')) return { useAuthSession: () => auth };
             if (name.endsWith('/useCurrentUser')) return { useCurrentUser: () => {
-                const [user, setUser] = React.useState({ credits: 10 });
+                const [user, setUser] = React.useState({ credits: 10, is_pro: false, ...options.profile });
                 return { user: auth ? user : null, setUser };
             } };
             if (name.endsWith('/GenerationSignIn')) return { GenerationSignIn: () => React.createElement('button', { id: 'sign-in' }) };
@@ -116,6 +116,43 @@ async function fixture(options, check) {
 const currentSection = () => document.querySelector('nav a[aria-current="page"]').textContent;
 const openSection = tab => React.act(async () => document.querySelector(`nav a[href*="tab=${tab}"]`).click());
 const payButton = () => document.querySelector('form button[type="submit"]');
+
+test('Free accounts keep the rolling sign-in reward after Pro expires', async () => {
+    await fixture({
+        creditsPage: true, query: '?tab=earn',
+        profile: { is_pro: false, pro_level: 'pro-plus', next_monthly_login_days: 15 },
+    }, async e => {
+        const c = e.en.credits;
+        assert.ok(e.text().includes(c.nextMonthlyRewardLabel));
+        assert.ok(e.text().includes(c.nextMonthlyRewardDays.replace('{days}', '15')));
+        assert.ok(e.text().includes(c.earnMonthlyDesc));
+        assert.ok(!e.text().includes(e.en.pro.perks.pro_plus.totalCreditsLabel));
+    });
+});
+
+for (const level of ['pro-plus', 'pro-max']) {
+    test(level + ' shows only plan grants, including when the last grant has been issued', async () => {
+        for (const remaining of [0, 2]) {
+            await fixture({
+                creditsPage: true, query: '?tab=earn',
+                profile: {
+                    is_pro: true, pro_level: level, next_monthly_login_at: null, next_monthly_login_days: 0,
+                    pro_credit_grants_remaining: remaining,
+                    pro_credit_next_grant_at: remaining ? '2027-01-31T12:00:00Z' : null,
+                },
+            }, async e => {
+                const c = e.en.credits;
+                const plan = e.en.pro.perks[level.replace('-', '_')];
+                assert.ok(e.text().includes(plan.totalCreditsValue));
+                assert.ok(e.text().includes(plan.totalCreditsLabel));
+                assert.equal(e.text().includes('Next Pro credits on'), remaining > 0);
+                for (const label of [c.nextMonthlyRewardLabel, c.nextMonthlyRewardReady, c.earnMonthlyTitle, c.earnMonthlyDesc]) {
+                    assert.ok(!e.text().includes(label), label);
+                }
+            });
+        }
+    });
+}
 
 test('credits opens the ledger first and restores independent sections on Back and Forward', async () => {
     await fixture({
@@ -305,11 +342,11 @@ test('Pro retry after 409 produces one success and no global or inline failure',
     let count = 0;
     await fixture({ product: 'pro', reply: () => ++count === 1
         ? Response.json({ detail: 'processing' }, { status: 409 })
-        : ok({ ...pro, credits_awarded: 90 }) }, async e => {
+        : ok({ ...pro, credits_awarded: 100 }) }, async e => {
         assert.equal(e.current().checkout.state.phase, 'confirming');
         await React.act(async () => new Promise(resolve => setTimeout(resolve, 600)));
         assert.equal(e.current().checkout.state.phase, 'success');
-        assert.ok(e.text().includes('90 AI Credits'));
+        assert.ok(e.text().includes('100 Credits'));
         assert.equal(document.querySelectorAll('[role=alert]').length, 0);
         assert.equal(e.posts().length, 2);
         assert.equal(e.updates(), 1);
@@ -382,8 +419,12 @@ test('a failed session creation is not automatically retried and has a single lo
 });
 
 test('the public example uses integer generations at the returned rate and updates on pack change', async () => {
+    await fixture({ query: '', example: { model: 'Test', credits: 1 } }, async e => {
+        assert.ok(e.text().includes('costs 1 Credit per generation'));
+    });
     const opts = { query: '', example: { model: 'Test', credits: 3 } };
     await fixture(opts, async e => {
+        assert.ok(e.text().includes('costs 3 Credits per generation'));
         assert.ok(e.text().includes('16 times'));
         opts.credits = 500;
         await e.render();
@@ -420,10 +461,10 @@ test('Pro upgrade binds expected_amount_cents and expected_credits, blocks redir
         ),
     }, async e => {
         await React.act(async () => e.current().start.begin({
-            tier: 'pro_max', duration_days: 31, action: 'upgrade', expected_amount_cents: 1200, expected_credits: 190,
+            tier: 'pro_max', duration_days: 31, action: 'upgrade', expected_amount_cents: 1200, expected_credits: 200,
         }));
         assert.deepEqual(JSON.parse(e.posts()[0].body), {
-            tier: 'pro_max', duration_days: 31, action: 'upgrade', expected_amount_cents: 1200, expected_credits: 190,
+            tier: 'pro_max', duration_days: 31, action: 'upgrade', expected_amount_cents: 1200, expected_credits: 200,
             return_url: 'https://shop.test/pro',
         });
         assert.deepEqual(e.redirects, []);
@@ -440,11 +481,11 @@ test('Pro upgrade binds expected_amount_cents and expected_credits, blocks redir
             session_id: 'cs_drift',
             checkout_url: 'https://checkout.stripe.com/c/pay/cs_drift',
             amount_cents: 1300,
-            credits: 190,
+            credits: 200,
         }),
     }, async e => {
         await React.act(async () => e.current().start.begin({
-            tier: 'pro_max', duration_days: 31, action: 'upgrade', expected_amount_cents: 1200, expected_credits: 190,
+            tier: 'pro_max', duration_days: 31, action: 'upgrade', expected_amount_cents: 1200, expected_credits: 200,
         }));
         assert.deepEqual(e.redirects, [], 'mismatched amount_cents must block redirect');
         assert.equal(driftChanges.length, 1);
@@ -457,11 +498,11 @@ test('Pro upgrade binds expected_amount_cents and expected_credits, blocks redir
             session_id: 'cs_match',
             checkout_url: 'https://checkout.stripe.com/c/pay/cs_match',
             amount_cents: 1200,
-            credits: 190,
+            credits: 200,
         }),
     }, async e => {
         await React.act(async () => e.current().start.begin({
-            tier: 'pro_max', duration_days: 31, action: 'upgrade', expected_amount_cents: 1200, expected_credits: 190,
+            tier: 'pro_max', duration_days: 31, action: 'upgrade', expected_amount_cents: 1200, expected_credits: 200,
         }));
         assert.deepEqual(e.redirects, ['https://checkout.stripe.com/c/pay/cs_match']);
     });

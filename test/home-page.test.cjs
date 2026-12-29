@@ -110,7 +110,7 @@ test('HomePage.tsx renders Footer with contact info, terms of service, and priva
         assert.match(localeSource, /emailAddress:\s*'support@entropydrop\.com'/);
     }
 
-    // About us, AI Generation Packs, terms of service and privacy policy links
+    // About us, Credit Packs, terms of service and privacy policy links
     assert.match(footerSource, /topUpLink = \{ to: '\/credits\?tab=topup' \}/);
     assert.match(footerSource, /current\.credits\.topUpTitle/);
     assert.match(footerSource, /to="\/public"/);

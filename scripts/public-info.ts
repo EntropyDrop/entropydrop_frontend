@@ -1,6 +1,6 @@
 import type { Plugin } from 'vite'
 import { getHtmlLang, LANGUAGE_LABELS, loadLangData, SUPPORTED_LANGUAGES, type LangData } from '../src/constants/lang'
-import { CREDIT_RATE, GENERATION_PACKS, PASS_PRICING } from '../src/constants/products'
+import { CREDIT_RATE, CREDIT_PACKS, PASS_PRICING } from '../src/constants/products'
 
 // Use the same catalog and policy text as the application. No accounts, scripts,
 // payment links or network calls are required to read these documents.
@@ -30,14 +30,14 @@ function catalog(current: LangData, prefix = '') {
   const langLinks = SUPPORTED_LANGUAGES.map(key =>
     `<a href="/info/${key}.html" lang="${getHtmlLang(key)}" hreflang="${getHtmlLang(key)}">${html(LANGUAGE_LABELS[key])}</a>`).join(' ')
   const { checkout, credits, pro, termsOfService, privacyPolicy, shippingRefundPolicy } = current
-  const packs = GENERATION_PACKS.map(price =>
+  const packs = CREDIT_PACKS.map(price =>
     `<li>$${price} USD · ${html(credits.creditsFor.replace('{credits}', String(price * CREDIT_RATE)))}</li>`).join('')
   const passes = (['pro_plus', 'pro_max'] as const).map(tier => {
     const perk = pro.perks[tier]
     const prices = Object.entries(PASS_PRICING[tier]).map(([days, price]) =>
       `<li>${html(checkout.termDays.replace('{days}', days))} · $${price} USD</li>`).join('')
     return `<h3>${html(perk.title)}</h3><ul>${prices}</ul>
-      <p>${html(perk.totalCreditsLabel)} · ${html(perk.totalCreditsValue)}. ${html(perk.creditFormula)}</p>`
+      <p><strong>${html(perk.totalCreditsValue)}</strong> · ${html(perk.totalCreditsLabel)}</p>`
   }).join('')
   return `<nav aria-label="${html(current.user.language)}">${langLinks}</nav>
     <h1>${html(company.company)}${current.subtitle ? ` · ${html(current.subtitle)}` : ''}</h1>

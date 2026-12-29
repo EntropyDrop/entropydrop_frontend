@@ -343,11 +343,9 @@ export function ProPage({ current }: ProPageProps) {
                               : `$${price.toFixed(2)}`
 
                     const unitSuffix =
-                        tier.key === 'free'
-                            ? `USD / ${current.pro.plansData.month}`
-                            : isProratedUpgrade
-                              ? `USD (${current.checkout.termDays.replace('{days}', String(upgradeQuote?.remaining_days ?? 0))})`
-                              : `USD / ${current.checkout.termDays.replace('{days}', String(tierDuration))}`
+                        isProratedUpgrade
+                            ? `USD (${current.checkout.termDays.replace('{days}', String(upgradeQuote?.remaining_days ?? 0))})`
+                            : `USD / ${current.checkout.termDays.replace('{days}', String(tierDuration))}`
 
                     const actionLabel = isProratedUpgrade
                         ? current.pro.upgrade.replace('{days}', String(upgradeQuote?.remaining_days ?? 0))
@@ -395,26 +393,31 @@ export function ProPage({ current }: ProPageProps) {
                                 <h2 className={`text-lg font-bold ${current.fontClass}`}>{tier.perks.title}</h2>
                             </div>
 
-                            <div
-                                className={`flex flex-wrap items-baseline gap-1.5 mb-3 ${
-                                    paidTierKey && !isProratedUpgrade ? 'lg:mb-4' : 'lg:mb-6'
-                                }`}
-                            >
+                            <div className="flex flex-wrap items-baseline gap-1.5 mb-3 lg:mb-4">
                                 <span className={`text-xl lg:text-3xl font-bold ${current.fontClass} ${tier.styles.text}`}>
                                     {displayPrice}
                                 </span>
                                 <span className={`text-white/50 text-xs ${fontClass}`}>
                                     {unitSuffix}
                                 </span>
-                                {!isProratedUpgrade && savings > 0 && (
-                                    <p className={`m-0 basis-full text-xs leading-relaxed text-[#a6df7a] ${fontClass}`}>
-                                        {current.checkout.multiCycleSavings
-                                            .replace('{saving}', `$${savings}`)
-                                            .replace('{cycles}', String(cycles))
-                                            .replace('{regular}', `$${regular}`)}
-                                    </p>
-                                )}
                             </div>
+
+                            {isProratedUpgrade ? (
+                                <p className="m-0 mb-4 text-xs leading-relaxed text-purple-200 bg-purple-500/10 border border-purple-500/30 p-3">
+                                    {current.pro.upgradeSummaryNote
+                                        .replace('{days}', String(upgradeQuote?.remaining_days ?? 0))
+                                        .replace('{credits}', String(upgradeQuote?.immediate_bonus_credits ?? 0))}
+                                </p>
+                            ) : (
+                                /* Mobile already shows each plan’s credits in the comparison above. */
+                                <div className={`hidden lg:flex flex-col gap-1 p-3.5 mb-5 border ${tier.styles.border} ${tier.styles.bg}`}>
+                                    <strong className={`flex items-center gap-1.5 text-base tabular-nums ${tier.styles.text}`}>
+                                        <Icon icon="pixelarticons:zap" className="shrink-0" aria-hidden="true" />
+                                        {tier.perks.totalCreditsValue}
+                                    </strong>
+                                    <span className="text-xs leading-relaxed text-white/80">{tier.perks.totalCreditsLabel}</span>
+                                </div>
+                            )}
 
                             {paidTierKey && !isProratedUpgrade && (
                                 <div role="group" aria-label={tier.perks.title} className="grid grid-cols-3 gap-1.5 mb-3 lg:mb-5">
@@ -447,50 +450,16 @@ export function ProPage({ current }: ProPageProps) {
                                             </button>
                                         )
                                     })}
+                                    {savings > 0 && (
+                                        <p className={`m-0 col-span-full text-xs leading-relaxed text-[#a6df7a] ${fontClass}`}>
+                                            {current.checkout.multiCycleSavings
+                                                .replace('{saving}', `$${savings}`)
+                                                .replace('{cycles}', String(cycles))
+                                                .replace('{regular}', `$${regular}`)}
+                                        </p>
+                                    )}
                                 </div>
                             )}
-
-                            {/* Automatic plan grants and conditional login rewards are separate. */}
-                            <div
-                                className={`p-2.5 mb-3 lg:p-3.5 lg:mb-6 border flex flex-col gap-2 ${
-                                    tier.key === 'free'
-                                        ? 'bg-white/[0.03] border-white/10'
-                                        : tier.key === 'pro_plus'
-                                          ? 'bg-green-500/[0.08] border-green-500/30 shadow-[0_0_15px_rgba(34,197,94,0.06)]'
-                                          : 'bg-purple-500/[0.08] border-purple-500/30 shadow-[0_0_15px_rgba(168,85,247,0.06)]'
-                                }`}
-                            >
-                                <div className="hidden lg:flex flex-wrap items-center justify-between gap-2">
-                                    <div className={`flex items-center gap-1.5 text-white/70 text-[11px] ${current.fontClass}`}>
-                                        <Icon icon="pixelarticons:zap" className={`text-sm shrink-0 ${tier.styles.text}`} />
-                                        <span>{tier.perks.totalCreditsLabel}</span>
-                                    </div>
-                                    <span
-                                        className={`text-xs font-bold px-1.5 py-0.5 border shrink-0 ${current.fontClass} ${
-                                            tier.key === 'free'
-                                                ? 'bg-white/10 border-white/20 text-white'
-                                                : tier.key === 'pro_plus'
-                                                  ? 'bg-green-500/20 border-green-500/40 text-green-400'
-                                                  : 'bg-purple-500/20 border-purple-500/40 text-purple-300'
-                                        }`}
-                                    >
-                                        {tier.perks.totalCreditsValue}
-                                    </span>
-                                </div>
-                                <div
-                                    className={`text-xs lg:text-[11px] leading-relaxed text-white/80 lg:pt-2 lg:border-t border-dashed ${current.fontClass} ${
-                                        tier.key === 'free'
-                                            ? 'border-white/10'
-                                            : tier.key === 'pro_plus'
-                                              ? 'border-green-500/20'
-                                              : 'border-purple-500/20'
-                                    }`}
-                                >
-                                    <div className={`break-words select-text ${current.fontClass}`}>
-                                        {tier.perks.creditFormula}
-                                    </div>
-                                </div>
-                            </div>
 
                             <div className="flex-1 flex flex-col gap-2 mb-3 lg:gap-4 lg:mb-6">
                                 {tier.perks.figureRedeem && (
@@ -537,13 +506,6 @@ export function ProPage({ current }: ProPageProps) {
                                 <div className="flex flex-col gap-2 mt-auto">
                                     {!isProratedUpgrade && !isLowerTier && !needsQuote && (
                                         <p className="m-0 text-xs leading-relaxed text-white/75">{current.pro.billingFootnote}</p>
-                                    )}
-                                    {isProratedUpgrade && (
-                                        <p className={`m-0 text-[11px] leading-relaxed text-purple-200/85 bg-purple-500/10 border border-purple-500/30 p-2 ${current.fontClass}`}>
-                                            {current.pro.upgradeSummaryNote
-                                                .replace('{days}', String(upgradeQuote?.remaining_days ?? 0))
-                                                .replace('{credits}', String(upgradeQuote?.immediate_bonus_credits ?? 0))}
-                                        </p>
                                     )}
                                     {needsQuote && quoteFailed && (
                                         <div role="alert" className="text-xs text-amber-200">
