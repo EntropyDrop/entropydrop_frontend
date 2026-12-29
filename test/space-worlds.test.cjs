@@ -31,7 +31,7 @@ function load(entry, pageUrl = 'https://entropydrop.com/space/intro', browser = 
     return module.exports;
 }
 
-test('development gateways allow multiplayer and public builds keep maintenance enabled', () => {
+test('production launches the public Space client and keeps development gateways isolated', () => {
     const lan = 'https://space-dev-908123.entropydrop.com';
     const localhost = 'http://localhost:5173/space/intro';
     const env = { DEV: false, MODE: 'space-lan', VITE_SPACE_URL: lan + '/', VITE_SPACE_API_BASE_URL: lan };
@@ -40,8 +40,33 @@ test('development gateways allow multiplayer and public builds keep maintenance 
     assert.equal(paused(localhost, { DEV: true, VITE_SPACE_URL: 'https://space.entropydrop.com/' }), true);
     assert.equal(paused(lan + '/space/intro', env), false);
     assert.equal(paused(lan + '/space/intro', { ...env, MODE: 'production' }), true);
-    assert.equal(paused('https://entropydrop.com/space/intro?mode=space-lan', env), true);
-    assert.equal(paused('https://entropydrop.com/space/intro?mode=space-lan'), true);
+    const intro = 'https://entropydrop.com/space/intro';
+    const production = { DEV: false, MODE: 'production' };
+    const space = 'https://space.entropydrop.com';
+    assert.equal(paused(intro, production), false);
+    assert.equal(paused(intro, { ...production, VITE_SPACE_URL: space + '/', VITE_SPACE_API_BASE_URL: space }), false);
+    assert.equal(paused(intro, { ...production, VITE_SPACE_URL: space, VITE_SPACE_API_BASE_URL: space + '/' }), false);
+    assert.equal(paused(intro, { ...production, VITE_SPACE_URL: lan + '/' }), true);
+    assert.equal(paused(intro, { ...production, VITE_SPACE_API_BASE_URL: lan }), true);
+    assert.equal(paused(intro + '?mode=space-lan', env), true);
+    assert.equal(paused(intro + '?mode=space-lan'), false);
+});
+
+test('a misconfigured LAN build keeps the offline fallback and maintenance notice', () => {
+    const current = load('src/constants/locales/en.ts').default;
+    const { SpacePage } = load('src/pages/SpacePage.tsx', 'https://entropydrop.com/space/intro', null, { DEV: false, MODE: 'space-lan' });
+    const dom = new JSDOM(renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(SpacePage, { current }))));
+    const doc = dom.window.document;
+    assert.equal(doc.querySelectorAll('a[href^="/space/login?"]').length, 0);
+    assert.equal(doc.querySelector('.space-world-play').getAttribute('href'), '/space/offline/?world=aether-archipelago');
+    const buttons = doc.querySelectorAll('button[aria-disabled="true"]');
+    assert.equal(buttons.length, 2);
+    for (const button of buttons) {
+        assert.ok(button.textContent.includes(current.space_page.maintenanceCta));
+        const notice = doc.getElementById(button.getAttribute('aria-describedby'));
+        assert.ok(notice.textContent.includes(current.space_page.maintenanceNotice));
+    }
+    dom.window.close();
 });
 
 for (const world of ['aether-archipelago', 'nature', 'copper-metropolis']) {
@@ -118,22 +143,19 @@ for (const locale of ['en', 'zh-hans']) {
             assert.ok(fs.existsSync(path.join(root, 'public', image.getAttribute('src'))));
             assert.match(image.getAttribute('srcset'), /960w, .*1920w/);
         });
-        assert.equal(hero.querySelectorAll('a').length, 1);
+        assert.equal(hero.querySelectorAll('a').length, 2);
         assert.equal(hero.querySelectorAll('h1').length, 1);
         assert.equal(dom.window.document.querySelector('.space-worlds-grid'), null);
         const play = hero.querySelector('.space-world-play');
         assert.ok(play);
-        assert.equal(play.getAttribute('href'), '/space/offline/?world=aether-archipelago');
-        assert.ok(play.textContent.includes(current.space_page.offlineCta));
+        assert.equal(play.getAttribute('href'), '/space/login?destination=' + encodeURIComponent('https://space.entropydrop.com/?world=aether-archipelago'));
+        assert.ok(play.textContent.includes(current.space_page.primaryCta));
         assert.ok(play.getAttribute('aria-label').includes('Aether Archipelago'));
         assert.equal(play.closest('.space-world-choice').querySelector('button').getAttribute('aria-pressed'), 'true');
-        const maintenanceButton = hero.querySelector('button[aria-disabled="true"]');
-        assert.ok(maintenanceButton);
-        assert.ok(maintenanceButton.textContent.includes(current.space_page.maintenanceCta));
-        const noticeId = maintenanceButton.getAttribute('aria-describedby');
-        assert.ok(noticeId);
-        const noticeText = hero.querySelector(`[id="${noticeId}"]`).textContent;
-        assert.ok(noticeText.includes(current.space_page.maintenanceNotice));
+        const offline = hero.querySelector('a[href="/space/offline/?world=aether-archipelago"]');
+        assert.ok(offline.textContent.includes(current.space_page.offlineCta));
+        assert.equal(hero.querySelector('button[aria-disabled="true"]'), null);
+        assert.ok(!hero.textContent.includes(current.space_page.maintenanceNotice));
         assert.equal(hero.querySelectorAll('[aria-pressed]').length, 3);
         dom.window.close();
     });
@@ -164,13 +186,17 @@ for (const reducedMotion of [false, true]) {
             assert.ok(browser.document.querySelector('.space-world-background .is-active').src.endsWith(`space_world_${image}.webp`));
             const heroPlay = browser.document.querySelector('.space-world-hero .space-world-play');
             assert.equal(heroPlay.parentElement, active.parentElement);
-            assert.equal(heroPlay.getAttribute('href'), `/space/offline/?world=${slug}`);
-            assert.equal(browser.document.querySelectorAll('a[href^="/space/login?"]').length, 0);
+            const onlineLinks = [...browser.document.querySelectorAll('a[href^="/space/login?"]')];
+            assert.equal(onlineLinks.length, 2);
+            assert.ok(onlineLinks.includes(heroPlay));
+            for (const link of onlineLinks) {
+                assert.equal(new URL(link.href).searchParams.get('destination'), `https://space.entropydrop.com/?world=${slug}`);
+            }
             const offlineLinks = [...browser.document.querySelectorAll('a[href^="/space/offline/?"]')];
             assert.equal(offlineLinks.length, 2);
             offlineLinks.forEach(link => assert.equal(link.getAttribute('href'), `/space/offline/?world=${slug}`));
             const maintenanceButtons = [...browser.document.querySelectorAll('button[aria-disabled="true"]')];
-            assert.equal(maintenanceButtons.length, 2);
+            assert.equal(maintenanceButtons.length, 0);
             assert.equal(browser.document.querySelector('#space-agent-external pre').textContent, spaceAgentPrompt('https://api.example.test', slug));
         };
         const tick = async () => {

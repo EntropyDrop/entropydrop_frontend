@@ -1,6 +1,5 @@
-// The public launch is paused. Keep the local gateway and the isolated LAN
-// build playable without letting a query parameter change the public site.
-function developmentMultiplayer(): boolean {
+// Use build settings only. Keep the development gateways isolated from production.
+function multiplayerEnabled(): boolean {
     if (import.meta.env.DEV) {
         const targets = [import.meta.env.VITE_SPACE_URL, import.meta.env.VITE_SPACE_API_BASE_URL, import.meta.env.VITE_API_BASE_URL]
         return targets.every(target => {
@@ -11,12 +10,18 @@ function developmentMultiplayer(): boolean {
             } catch { return false }
         })
     }
+    if (import.meta.env.MODE === 'production') {
+        const publicOrigin = 'https://space.entropydrop.com'
+        const app = import.meta.env.VITE_SPACE_URL
+        const api = import.meta.env.VITE_SPACE_API_BASE_URL
+        return [app, api].every(target => !target || target === publicOrigin || target === publicOrigin + '/')
+    }
     return import.meta.env.MODE === 'space-lan' && typeof window !== 'undefined'
         && import.meta.env.VITE_SPACE_URL === window.location.origin + '/'
         && import.meta.env.VITE_SPACE_API_BASE_URL === window.location.origin
 }
 
-export const SPACE_LAUNCH_UNDER_MAINTENANCE = !developmentMultiplayer()
+export const SPACE_LAUNCH_UNDER_MAINTENANCE = !multiplayerEnabled()
 export const SPACE_DEFAULT_ENTRANCE_WORLD = 'aether-archipelago' as const
 export const SPACE_OFFLINE_APP_PATH = '/space/offline/'
 
