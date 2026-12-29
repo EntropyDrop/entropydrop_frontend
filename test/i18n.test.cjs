@@ -17,6 +17,8 @@ const compiled = build({
             export { MemoryRouter } from 'react-router-dom';
             export * from './src/constants/lang';
             export { formatCreditAmount } from './src/utils/creditAmount';
+            export { getProPackSavings, getProSavingsNote } from './src/utils/proSavings';
+            export { FREE_LOGIN_CREDITS, PRO_CYCLE_CREDITS, PRO_CYCLE_DAYS } from './src/constants/products';
             export { PRIVACY_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from './src/constants/figurePrintTerms';
             export { publicInfo } from './scripts/public-info';
             export { countries, getCountryName } from './src/constants/countries';
@@ -363,7 +365,38 @@ test('all locales show Free sign-in credits and automatic Pro grants with fixed 
         for (const label of [pro.upgradeConfirm, pro.upgradeSummaryNote]) assert.match(label, /300/, lang);
         assert.doesNotMatch(JSON.stringify({ pro, credits, checkout }), /42\s*[%％]|336\s*(?:USD|\$)/, lang);
         assert.match(pro.upgradeFreeFallbackNote, /2/, lang);
-        assert.ok(checkout.packDelivery && checkout.proDelivery && checkout.licenseLimits && checkout.figuresPaused, lang);
+        assert.ok(checkout.packDelivery && checkout.proDelivery && checkout.figuresPaused, lang);
+        assert.match(credits.commercialRightsNotice, /^[^。.!?！？]+[。.]$/, lang);
+        assert.equal(checkout.licenseLimits, undefined, lang);
+    }
+});
+
+test('all languages use the pack unit price for Pro grants above the Free sign-in reward', async () => {
+    const m = await compiled;
+    assert.equal(m.PRO_CYCLE_DAYS, 31);
+    assert.equal(m.FREE_LOGIN_CREDITS, 10);
+    assert.deepEqual(m.PRO_CYCLE_CREDITS, { pro_plus: 100, pro_max: 300 });
+    for (const lang of EXPECTED_LANGS) {
+        const current = await m.loadLangData(lang);
+        const locale = m.getIntlLocale(lang);
+        const note = m.getProSavingsNote(current);
+        assert.ok(note.includes(current.pro.perks.free.totalCreditsValue), lang);
+        assert.match(note, /31/, lang);
+        if (lang === 'zh-hans') assert.match(note, /仅比较积分价值，未计入其他会员权益/);
+        for (const [tier, days, extra, cost, saved, fraction] of [
+            ['pro_plus', 31, 90, 9, 1, 0.111], ['pro_plus', 93, 270, 27, 6, 0.222],
+            ['pro_plus', 372, 1080, 108, 32, 0.296], ['pro_max', 31, 290, 29, 9, 0.31],
+            ['pro_max', 93, 870, 87, 33, 0.379], ['pro_max', 372, 3480, 348, 156, 0.448],
+        ]) {
+            const { badge, summary } = m.getProPackSavings(current, tier, days);
+            const pct = fraction.toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 });
+            assert.ok(badge.includes(pct), lang + ' ' + badge);
+            const credits = current.credits.creditsFor.replace('{credits}', extra.toLocaleString(locale));
+            for (const part of [credits, '$' + cost, '$' + saved]) {
+                assert.ok(summary.includes(part), lang + ' ' + summary + ' / ' + part);
+            }
+            assert.doesNotMatch(note + badge + summary, /\{\w+\}/, lang);
+        }
     }
 });
 
@@ -388,11 +421,27 @@ test('no-script catalog and all nine static pages share the live prices, policy 
         assert.ok(names.every(Boolean) && new Set(names).size === 2);
         assert.equal(doc.querySelectorAll('a[hreflang]').length, 9);
         assert.ok(main.textContent.includes(data.credits.privateGenerationNotice), lang);
+        for (const catalog of lang === 'en' ? [main, rootDoc.querySelector('noscript main')] : [main]) {
+            const notice = data.credits.commercialRightsNotice;
+            const pro = catalog.querySelector('#pro');
+            const policy = pro.previousElementSibling.textContent;
+            assert.ok(policy.includes(data.credits.purchasePolicyNotice), lang);
+            assert.ok(policy.includes(notice), lang);
+            assert.equal(catalog.textContent.split(notice).length, 2, lang);
+        }
+        assert.ok(main.textContent.includes(m.getProSavingsNote(data)), lang);
+        if (lang === 'en') assert.ok(rootDoc.querySelector('noscript main').textContent.includes(m.getProSavingsNote(data)));
         for (const tier of ['pro_plus', 'pro_max']) {
             const perk = data.pro.perks[tier];
             const heading = [...main.querySelectorAll('h3')].find(h => h.textContent === perk.title);
             const grant = heading.nextElementSibling.nextElementSibling.textContent;
             assert.equal(grant, perk.totalCreditsValue + ' · ' + perk.totalCreditsLabel, lang);
+            const prices = heading.nextElementSibling.querySelectorAll('li');
+            for (const [index, days] of [31, 93, 372].entries()) {
+                const expected = m.getProPackSavings(data, tier, days);
+                assert.equal(prices[index].querySelector('strong').textContent, expected.badge, lang);
+                assert.equal(prices[index].querySelector('small').textContent, expected.summary, lang);
+            }
         }
         assert.ok(doc.querySelector('a[href="mailto:support@entropydrop.com"]'));
         for (const a of doc.querySelectorAll('a[hreflang]')) {

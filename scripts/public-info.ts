@@ -1,6 +1,7 @@
 import type { Plugin } from 'vite'
 import { getHtmlLang, LANGUAGE_LABELS, loadLangData, SUPPORTED_LANGUAGES, type LangData } from '../src/constants/lang'
-import { CREDIT_RATE, CREDIT_PACKS, PASS_PRICING } from '../src/constants/products'
+import { CREDIT_RATE, CREDIT_PACKS, PASS_PRICING, type DurationDays } from '../src/constants/products'
+import { getProPackSavings, getProSavingsNote } from '../src/utils/proSavings'
 
 // Use the same catalog and policy text as the application. No accounts, scripts,
 // payment links or network calls are required to read these documents.
@@ -34,8 +35,11 @@ function catalog(current: LangData, prefix = '') {
     `<li>$${price} USD · ${html(credits.creditsFor.replace('{credits}', String(price * CREDIT_RATE)))}</li>`).join('')
   const passes = (['pro_plus', 'pro_max'] as const).map(tier => {
     const perk = pro.perks[tier]
-    const prices = Object.entries(PASS_PRICING[tier]).map(([days, price]) =>
-      `<li>${html(checkout.termDays.replace('{days}', days))} · $${price} USD</li>`).join('')
+    const prices = Object.entries(PASS_PRICING[tier]).map(([days, price]) => {
+      const savings = getProPackSavings(current, tier, Number(days) as DurationDays)
+      const comparison = savings ? ` · <strong>${html(savings.badge)}</strong><br><small>${html(savings.summary)}</small>` : ''
+      return `<li>${html(checkout.termDays.replace('{days}', days))} · $${price} USD${comparison}</li>`
+    }).join('')
     return `<h3>${html(perk.title)}</h3><ul>${prices}</ul>
       <p><strong>${html(perk.totalCreditsValue)}</strong> · ${html(perk.totalCreditsLabel)}</p>`
   }).join('')
@@ -48,9 +52,10 @@ function catalog(current: LangData, prefix = '') {
       <a href="${prefix}#privacy">${html(privacyPolicy.title)}</a></nav>
     <h2 id="credits">${html(credits.topUpTitle)}</h2><ul>${packs}</ul>
     <p>${html(credits.privateGenerationNotice)}</p>
-    <p>${html(checkout.packDelivery)}</p><p>${html(credits.purchasePolicyNotice)}</p>
+    <p>${html(checkout.packDelivery)}</p><p>${html(credits.purchasePolicyNotice)} ${html(credits.commercialRightsNotice)}</p>
     <h2 id="pro">${html(pro.title)}</h2><p>${html(pro.billingFootnote)}</p>${passes}
-    <p>${html(checkout.proDelivery)}</p><p>${html(checkout.licenseLimits)}</p>
+    <p><small>${html(getProSavingsNote(current))}</small></p>
+    <p>${html(checkout.proDelivery)}</p>
     <p>${html(company.jurisdiction)}<br>${html(company.registeredAddressLabel)} · ${html(company.registeredAddress)}
       <br>${html(company.operationsLabel)} · ${html(company.operations)}</p>`
 }

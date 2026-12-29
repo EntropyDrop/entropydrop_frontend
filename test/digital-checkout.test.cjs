@@ -117,6 +117,20 @@ const currentSection = () => document.querySelector('nav a[aria-current="page"]'
 const openSection = tab => React.act(async () => document.querySelector(`nav a[href*="tab=${tab}"]`).click());
 const payButton = () => document.querySelector('form button[type="submit"]');
 
+test('Credit Packs keep one commercial rights reminder alongside the purchase policy and links', async () => {
+    await fixture({ creditsPage: true, query: '?tab=topup' }, async e => {
+        const form = document.querySelector('form[aria-labelledby="buy-credits-heading"]');
+        const { commercialRightsNotice, purchasePolicyNotice } = e.en.credits;
+        assert.equal(commercialRightsNotice, 'Buying Credits alone does not grant commercial rights.');
+        assert.equal(form.textContent.split(commercialRightsNotice).length, 2);
+        assert.ok(form.textContent.includes(purchasePolicyNotice));
+        assert.doesNotMatch(form.textContent, /Physical goods and print files are excluded/);
+        assert.ok(form.querySelector('a[href="/skin/tos"]'));
+        assert.ok(form.querySelector('a[href="/skin/refund-policy"]'));
+        assert.equal(e.posts().length, 0);
+    });
+});
+
 test('Free accounts keep the rolling sign-in reward after Pro expires', async () => {
     await fixture({
         creditsPage: true, query: '?tab=earn',

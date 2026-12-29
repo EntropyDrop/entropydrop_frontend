@@ -396,6 +396,50 @@ test('mobile Pro comparison keeps terms per plan and only starts checkout on exp
     }
 });
 
+test('Pro savings compare only the extra Credits over Free, even while checkout is paused', async () => {
+    const env = await runEnv({
+        paymentStatus: { status: 'maintenance', isPaymentEnabled: false, isPaymentUnderMaintenance: true },
+    });
+    try {
+        await env.render(React.createElement(
+            MemoryRouter, { initialEntries: ['/pro'] }, React.createElement(env.ProPage, { current: env.en }),
+        ));
+        const note = env.node.querySelector('#pro-savings-note').textContent;
+        assert.ok(!env.node.textContent.includes(env.en.credits.commercialRightsNotice));
+        assert.doesNotMatch(env.node.textContent, /Digital commercial use is limited to eligible works/);
+        assert.ok(env.node.querySelector('a[href="/skin/tos"]'));
+        assert.ok(env.node.querySelector('a[href="/skin/refund-policy"]'));
+        assert.match(note, /exclude other Pro benefits/);
+        assert.match(note, /10 Credits.*Free.*31 days/);
+        assert.match(note, /fixed-size packs/);
+        assert.equal(env.node.querySelector('#plan-details-free output'), null);
+        for (const [tier, values] of [
+            ['pro_plus', [['11.1%', '90', 9, 1], ['22.2%', '270', 27, 6], ['29.6%', '1,080', 108, 32]]],
+            ['pro_max', [['31%', '290', 29, 9], ['37.9%', '870', 87, 33], ['44.8%', '3,480', 348, 156]]],
+        ]) {
+            await React.act(async () => env.node.querySelector(`input[value="${tier}"]`).click());
+            const panel = env.node.querySelector('#plan-details-' + tier);
+            const choices = [...panel.querySelectorAll('button[aria-pressed]')];
+            assert.equal(choices.length, 3);
+            const group = panel.querySelector('[role="group"]');
+            const summary = panel.querySelector('output');
+            assert.equal(group.getAttribute('aria-describedby'), summary.id + ' pro-savings-note');
+            assert.equal(summary.getAttribute('aria-live'), 'polite');
+            for (const [index, [percent, extra, packCost, saved]] of values.entries()) {
+                assert.ok(choices[index].textContent.includes('Save ' + percent));
+                await React.act(async () => choices[index].click());
+                assert.equal(choices[index].getAttribute('aria-pressed'), 'true');
+                assert.ok(summary.textContent.includes(extra + ' Credits'));
+                assert.ok(summary.textContent.includes('$' + packCost + ' at pack rates'));
+                assert.ok(summary.textContent.includes('Save $' + saved));
+            }
+        }
+        assert.equal(env.apiCalls.length, 0);
+    } finally {
+        await env.close();
+    }
+});
+
 test('Pro-Max opens its own renewal and switching plans preserves the downgrade restriction', async () => {
     const env = await runEnv({ token: jwt('u1'), currentUser: { user: { id: 'u1', is_pro: true, pro_level: 'pro-max' } } });
     try {
@@ -407,6 +451,8 @@ test('Pro-Max opens its own renewal and switching plans preserves the downgrade 
         await React.act(async () => env.node.querySelector('input[value="pro_plus"]').click());
         const plus = env.node.querySelector('#plan-details-pro_plus');
         assert.ok(plus.textContent.includes(env.en.pro.cannotDowngradeNote));
+        assert.equal(plus.querySelector('output'), null);
+        assert.ok(env.node.querySelector('#plan-details-pro_max output'));
         assert.ok([...plus.querySelectorAll('button')].find(button => button.textContent.includes('Buy 1 Month')).disabled);
         assert.equal(env.apiCalls.length, 0);
     } finally {
@@ -453,6 +499,8 @@ test('CONTRACT-2: ProPage sends expected_amount_cents & expected_credits on upgr
         await React.act(async () => env.node.querySelector('input[value="pro_max"]').click());
         const upgrade = env.node.querySelector('#plan-details-pro_max').textContent;
         assert.ok(upgrade.includes(env.en.pro.upgradeSummaryNote.replace('{days}', '31').replace('{credits}', '200')));
+        assert.doesNotMatch(upgrade, /Save |at pack rates/);
+        assert.equal(env.node.querySelector('#plan-details-pro_max output'), null);
         assert.ok(!upgrade.includes(env.en.pro.perks.pro_max.totalCreditsLabel));
         const upgradeBtn = [...env.node.querySelectorAll('button')].find(b => b.textContent.includes('Upgrade Remaining 31 Days'));
         assert.ok(upgradeBtn);

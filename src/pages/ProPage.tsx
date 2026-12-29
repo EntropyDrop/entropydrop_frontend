@@ -11,7 +11,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getIntlLocale, type LangData } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
-import { PASS_PRICING, type DurationDays } from '../constants/products'
+import { PASS_PRICING, PRO_CYCLE_DAYS, type DurationDays } from '../constants/products'
+import { getProPackSavings, getProSavingsNote } from '../utils/proSavings'
 import { SEO } from '../components/SEO'
 
 interface ProPageProps {
@@ -68,8 +69,8 @@ export function ProPage({ current }: ProPageProps) {
     const [selectedDurationByTier, setSelectedDurationByTier] = useState<
         Record<'pro_plus' | 'pro_max', DurationDays>
     >({
-        pro_plus: 31,
-        pro_max: 31,
+        pro_plus: PRO_CYCLE_DAYS,
+        pro_max: PRO_CYCLE_DAYS,
     })
 
     const isActiveProPlus = Boolean(userProfile?.is_pro && userProfile?.pro_level === 'pro-plus')
@@ -156,17 +157,10 @@ export function ProPage({ current }: ProPageProps) {
             : null
 
     const durationOptions: { days: DurationDays; label: string }[] = [
-        { days: 31, label: current.pro.duration1m },
+        { days: PRO_CYCLE_DAYS, label: current.pro.duration1m },
         { days: 93, label: current.pro.duration3m },
         { days: 372, label: current.pro.duration1y },
     ]
-
-    const getPeriodLabel = (days: DurationDays) =>
-        days === 31
-            ? current.pro.duration1m
-            : days === 93
-              ? current.pro.duration3m
-              : current.pro.duration1y
 
     const tiers = [
         {
@@ -303,10 +297,10 @@ export function ProPage({ current }: ProPageProps) {
                             </span>
                             <span id={`plan-price-${key}`}>
                                 <strong className={`block text-xl leading-tight tabular-nums ${styles.text}`}>
-                                    ${key === 'free' ? 0 : PASS_PRICING[key][31]}
+                                    ${key === 'free' ? 0 : PASS_PRICING[key][PRO_CYCLE_DAYS]}
                                 </strong>
                                 <span className="text-white/65">
-                                    USD / <span className="inline-block max-w-full">{current.checkout.termDays.replace('{days}', '31')}</span>
+                                    USD / <span className="inline-block max-w-full">{current.checkout.termDays.replace('{days}', String(PRO_CYCLE_DAYS))}</span>
                                 </span>
                             </span>
                             <span id={`plan-credits-${key}`} className="border-t border-white/10 pt-2">
@@ -327,13 +321,17 @@ export function ProPage({ current }: ProPageProps) {
                     const isLowerTier = tier.key === 'pro_plus' && isActiveProMax
 
                     const paidTierKey = tier.key === 'free' ? null : tier.key
-                    const tierDuration: DurationDays = paidTierKey ? selectedDurationByTier[paidTierKey] : 31
-                    const periodLabel = getPeriodLabel(tierDuration)
+                    const tierDuration = paidTierKey ? selectedDurationByTier[paidTierKey] : PRO_CYCLE_DAYS
                     const price = paidTierKey ? PASS_PRICING[paidTierKey][tierDuration] : 0
-                    const cycles = tierDuration / 31
-                    const regular = paidTierKey ? PASS_PRICING[paidTierKey][31] * cycles : 0
-                    const savings = regular - price
                     const needsQuote = tier.key === 'pro_max' && isActiveProPlus && !isProratedUpgrade && !isFreeFallbackUpgrade
+                    const options = paidTierKey && !isProratedUpgrade ? durationOptions.map(opt => ({
+                        ...opt,
+                        savings: needsQuote || isLowerTier || awaitingProfile
+                            ? null : getProPackSavings(current, paidTierKey, opt.days),
+                    })) : []
+                    const selection = options.find(opt => opt.days === tierDuration)
+                    const periodLabel = selection?.label ?? current.pro.duration1m
+                    const savings = selection?.savings
 
                     const displayPrice =
                         tier.key === 'free'
@@ -420,8 +418,10 @@ export function ProPage({ current }: ProPageProps) {
                             )}
 
                             {paidTierKey && !isProratedUpgrade && (
-                                <div role="group" aria-label={tier.perks.title} className="grid grid-cols-3 gap-1.5 mb-3 lg:mb-5">
-                                    {durationOptions.map((opt) => {
+                                <div role="group" aria-label={tier.perks.title}
+                                    aria-describedby={savings ? `plan-savings-${paidTierKey} pro-savings-note` : undefined}
+                                    className="grid grid-cols-3 gap-1.5 mb-3 lg:mb-5">
+                                    {options.map((opt) => {
                                         const active = tierDuration === opt.days
                                         return (
                                             <button
@@ -435,7 +435,7 @@ export function ProPage({ current }: ProPageProps) {
                                                         [paidTierKey]: opt.days,
                                                     }))
                                                 }
-                                                className={`min-w-0 min-h-12 [overflow-wrap:anywhere] px-1.5 py-1.5 border text-center transition-colors cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                                                className={`min-w-0 min-h-12 [overflow-wrap:anywhere] px-0.5 py-1.5 border text-center transition-colors cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                                                     active
                                                         ? paidTierKey === 'pro_plus'
                                                             ? 'border-green-500 bg-green-500/15 text-green-300'
@@ -447,16 +447,19 @@ export function ProPage({ current }: ProPageProps) {
                                                 <span className="text-[11px] leading-tight tabular-nums">
                                                     ${PASS_PRICING[paidTierKey][opt.days]} USD
                                                 </span>
+                                                {opt.savings && (
+                                                    <span className="text-[11px] font-bold leading-tight tabular-nums text-[#a6df7a]">
+                                                        {opt.savings.badge}
+                                                    </span>
+                                                )}
                                             </button>
                                         )
                                     })}
-                                    {savings > 0 && (
-                                        <p className={`m-0 col-span-full text-xs leading-relaxed text-[#a6df7a] ${fontClass}`}>
-                                            {current.checkout.multiCycleSavings
-                                                .replace('{saving}', `$${savings}`)
-                                                .replace('{cycles}', String(cycles))
-                                                .replace('{regular}', `$${regular}`)}
-                                        </p>
+                                    {savings && (
+                                        <output id={`plan-savings-${paidTierKey}`} aria-live="polite" aria-atomic="true"
+                                            className="col-span-full text-xs leading-relaxed text-white/85 tabular-nums">
+                                            {savings.summary}
+                                        </output>
                                     )}
                                 </div>
                             )}
@@ -575,8 +578,12 @@ export function ProPage({ current }: ProPageProps) {
                 })}
             </div>
 
+            <p id="pro-savings-note" className="m-0 flex items-start gap-2 text-xs leading-relaxed text-white/75">
+                <Icon icon="pixelarticons:info-box" className="mt-0.5 shrink-0 text-sm" aria-hidden="true" />
+                {getProSavingsNote(current)}
+            </p>
+
             <p className={`m-0 text-xs leading-relaxed text-white/80 ${current.fontClass}`}>
-                {current.checkout.licenseLimits}{' '}
                 <Link to="/skin/tos" className="underline hover:text-white">
                     {current.terms.tos}
                 </Link>{' '}

@@ -400,7 +400,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                     </div>
 
                     <p className="m-0 pt-2.5 border-t border-white/10 text-xs leading-relaxed text-white/80">
-                        {c.purchasePolicyNotice} {current.checkout.licenseLimits}{' '}
+                        {c.purchasePolicyNotice} {c.commercialRightsNotice}{' '}
                         <Link to="/skin/tos" className="underline hover:text-white">
                             {current.terms.tos}
                         </Link>{' '}
