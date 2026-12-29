@@ -225,8 +225,8 @@ async function check(page, origin) {
         await page.locator('.pg-model img').waitFor()
         assert.equal(await page.locator('.pg-model canvas').count(), 0)
         await page.emulateMedia({ reducedMotion: 'no-preference' })
-        for (const id of ['ragdoll', 'shiba']) {
-            if (id === 'shiba') await page.locator('.pg-breeds button').first().click()
+        for (const id of ['shiba', 'ragdoll']) {
+            if (id === 'ragdoll') await page.locator('.pg-breeds button').last().click()
             await model.waitFor()
             assert.equal(await page.locator('.pg-preview .pg-row button').count(), 0)
             assert.equal(await page.locator('.pg-pair').getAttribute('data-breed'), id)

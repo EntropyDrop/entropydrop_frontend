@@ -22,7 +22,7 @@ const preference = '(prefers-reduced-motion: reduce)'
 
 export function PhotoExamples({ current }: { current: LangData }) {
     const t = current.pet.fromPhoto
-    const [breed, setBreed] = useState<Breed>('ragdoll')
+    const [breed, setBreed] = useState<Breed>('shiba')
     const [reduced, setReduced] = useState(() => !!window.matchMedia?.(preference).matches)
     const [ready, setReady] = useState(false)
     const canvas = useRef<HTMLCanvasElement>(null)
@@ -46,7 +46,7 @@ export function PhotoExamples({ current }: { current: LangData }) {
         const { create, design } = examples[breed]
         let announced = false
         const handle: WorkshopHandle<PetConfigUnion> | null = create(element, {
-            ...callbacks, initialAnimation: 'auto', wheelZoom: false, onGesture,
+            ...callbacks, initialAnimation: breed === 'ragdoll' ? 'sit' : 'auto', wheelZoom: false, onGesture,
             onError(message) {
                 announced = false
                 if (message) setReady(false)
@@ -61,7 +61,13 @@ export function PhotoExamples({ current }: { current: LangData }) {
         handle.setBackdrop('light')
         handle.update(design)
         handle.setCamera(.24, .12, 1.04)
-        handle.setAnimation('auto', { rest: 'sit', greeting: { zone: 'paw' } })
+        if (breed === 'shiba') {
+            handle.setAnimation('auto', { rest: 'sit', greeting: { zone: 'paw' } })
+        } else {
+            // Keep the Ragdoll's natural eyes and allow taps and strokes from the seated pose.
+            handle.setExpression('normal')
+            handle.setAnimation('auto', { rest: 'sit' })
+        }
 
         let visible = true
         let paused = false

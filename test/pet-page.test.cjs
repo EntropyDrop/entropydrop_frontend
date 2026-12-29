@@ -907,7 +907,7 @@ test('Pet workshop keeps CSS strictly scoped and never imports standalone voxel_
     }
 });
 
-test('Photo to Pet greets with a paw for both breeds and falls back to local front views without WebGL', async () => {
+test('Photo to Pet opens on the waving Shiba, seats the neutral Ragdoll and has static front views without WebGL', async () => {
     const { en, dom } = await loadHelpers();
     const { outputFiles } = await build({
         entryPoints: [path.join(projectRoot, 'src/pages/petLibrary/PhotoExamples.tsx')],
@@ -916,16 +916,19 @@ test('Photo to Pet greets with a paw for both breeds and falls back to local fro
     const mod = { exports: {} };
     const shared = await petModules();
     let webgl = false;
-    const greetings = [];
+    const previews = [];
     for (const species of ['cat', 'dog']) {
         const id = '@entropydrop/voxel-pet/' + species;
-        shared[id] = { ...shared[id], createViewport(canvas) {
+        shared[id] = { ...shared[id], createViewport(canvas, { initialAnimation }) {
             if (!webgl) return null;
             canvas.getContext = () => null;
+            const preview = { species, initialAnimation, expression: 'auto' };
+            previews.push(preview);
             return {
                 toggleGrid() {}, setBackdrop() {}, update() {}, setCamera() {}, dispose() {},
+                setExpression(id) { preview.expression = id; },
                 setAnimation(mode, { rest, greeting }) {
-                    greetings.push([species, mode, rest, greeting.zone, greeting.expression]);
+                    Object.assign(preview, { mode, rest, zone: greeting?.zone, face: greeting?.expression });
                 },
             };
         } };
@@ -943,8 +946,9 @@ test('Photo to Pet greets with a paw for both breeds and falls back to local fro
     const root = createRoot(host);
     try {
         await React.act(() => root.render(React.createElement(mod.exports.PhotoExamples, { current: en })));
-        assert.equal(host.querySelector('.pg-pair').dataset.breed, 'ragdoll');
-        assert.equal(host.querySelector('.pg-pair img').getAttribute('src'), '/articles/images/cat_original.webp');
+        assert.equal(host.querySelector('.pg-pair').dataset.breed, 'shiba');
+        assert.equal(host.querySelector('.pg-pair img').getAttribute('src'), '/articles/images/dog_original.webp');
+        assert.equal(host.querySelector('.pg-breeds button[aria-pressed=true]').textContent, 'Black Shiba');
         assert.deepEqual(Array.from(host.querySelectorAll('.pg-breeds button'), el => el.textContent),
             ['Black Shiba', 'Ragdoll']);
         assert.equal(host.querySelectorAll('button').length, 2);
@@ -961,14 +965,13 @@ test('Photo to Pet greets with a paw for both breeds and falls back to local fro
             assert.equal(readFileSync(path.join(projectRoot, 'public', url)).toString('ascii', 8, 12), 'WEBP');
         }
 
-        // Let the motion choose its own face on first load and after a breed switch.
         webgl = true;
         await React.act(() => root.render(React.createElement(mod.exports.PhotoExamples, { key: 'live', current: en })));
+        await React.act(() => host.querySelector('.pg-breeds button:last-child').click());
         await React.act(() => host.querySelector('.pg-breeds button').click());
-        assert.deepEqual(greetings, [
-            ['cat', 'auto', 'sit', 'paw', undefined],
-            ['dog', 'auto', 'sit', 'paw', undefined],
-        ]);
+        const dog = { species: 'dog', initialAnimation: 'auto', expression: 'auto', mode: 'auto', rest: 'sit', zone: 'paw', face: undefined };
+        const cat = { species: 'cat', initialAnimation: 'sit', expression: 'normal', mode: 'auto', rest: 'sit', zone: undefined, face: undefined };
+        assert.deepEqual(previews, [dog, cat, dog]);
     } finally {
         await React.act(() => root.unmount());
         global.window = previous.window;
