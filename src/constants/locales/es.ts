@@ -961,6 +961,10 @@ export default {
         googleSignInUnavailable: 'Inicio de sesión con Google no disponible',
         googleSignInLoading: 'Cargando inicio de sesión con Google…',
         notifications: {
+            paymentOverdue: 'Han pasado 5 minutos desde el pago y la compra sigue sin entregarse.',
+            unfulfilledPayments: 'Pagos pendientes de entrega',
+            retryScheduled: 'Reintento automático programado',
+            backToReview: 'Volver a la revisión manual',
             title: 'Notificaciones',
             systemNotification: 'Notificación del sistema',
             markAllRead: 'Marcar todo como leído',

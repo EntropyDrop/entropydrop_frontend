@@ -961,6 +961,10 @@ export default {
         googleSignInUnavailable: 'Google 登录暂时不可用',
         googleSignInLoading: '正在加载 Google 登录…',
         notifications: {
+            paymentOverdue: '收款已超过 5 分钟，权益仍未到账，请核查。',
+            unfulfilledPayments: '已付款未到账',
+            retryScheduled: '等待自动重试',
+            backToReview: '返回人工复核',
             title: '消息通知',
             systemNotification: '系统通知',
             markAllRead: '全部已读',

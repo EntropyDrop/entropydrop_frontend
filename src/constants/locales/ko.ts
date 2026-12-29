@@ -961,6 +961,10 @@ export default {
         googleSignInUnavailable: 'Google 로그인을 사용할 수 없습니다',
         googleSignInLoading: 'Google 로그인을 불러오는 중…',
         notifications: {
+            paymentOverdue: '결제가 확인된 지 5분이 지났지만 구매 내역이 아직 반영되지 않았습니다.',
+            unfulfilledPayments: '결제 완료, 지급 대기',
+            retryScheduled: '자동 재시도 예정',
+            backToReview: '수동 검토로 돌아가기',
             title: '알림',
             systemNotification: '시스템 알림',
             markAllRead: '모두 읽음으로 표시',

@@ -961,6 +961,10 @@ export default {
         googleSignInUnavailable: 'Connexion Google indisponible',
         googleSignInLoading: 'Chargement de la connexion Google…',
         notifications: {
+            paymentOverdue: 'Le paiement a été reçu il y a plus de 5 minutes, mais la commande reste à livrer.',
+            unfulfilledPayments: 'Commandes payées en attente',
+            retryScheduled: 'Nouvel essai automatique prévu',
+            backToReview: 'Retour aux vérifications manuelles',
             title: 'Notifications',
             systemNotification: 'Notification système',
             markAllRead: 'Tout marquer comme lu',

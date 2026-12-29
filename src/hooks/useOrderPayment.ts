@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { LangData } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
 import { extractApiErrorMessage } from '../utils/apiError'
+import { isStripeId } from '../utils/stripeId'
 import { isTrustedStripeUrl } from '../utils/checkout'
 import type { usePaymentStatus } from './usePaymentStatus'
 import { useNavigate } from 'react-router-dom'
@@ -85,7 +86,7 @@ export function useOrderPayment({ authSession, current, payment, onError, onChec
             })
             const data = await apiResponseJson(response).catch(() => null)
             if (!isCurrent()) return
-            if (!response.ok || typeof data?.id !== 'string' || !data.id) {
+            if (!response.ok || !isStripeId(data?.id)) {
                 if (response.status === 409) {
                     const detail = data?.detail
                     const message = isPendingPaymentConflictDetail(detail)

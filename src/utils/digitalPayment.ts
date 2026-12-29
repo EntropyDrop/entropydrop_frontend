@@ -1,4 +1,5 @@
 import { apiFetch, apiResponseJson } from './api'
+import { isStripeId } from './stripeId'
 
 export interface DigitalPayment {
     status: 'paid' | 'refund_pending' | 'partially_refunded' | 'refunded'
@@ -24,7 +25,7 @@ export async function checkDigitalPayment(
     })
     if (!result.ok) throw new Error('No verified payment data')
     const data = await apiResponseJson(result)
-    if (data?.order_id !== order.id || typeof data.stripe_payment_intent_id !== 'string'
+    if (data?.order_id !== order.id || !isStripeId(data.stripe_payment_intent_id)
         || (order.stripe_payment_intent_id && order.stripe_payment_intent_id !== data.stripe_payment_intent_id)
         || typeof data.checked_at !== 'string' || !Number.isFinite(Date.parse(data.checked_at))
         || ![null, 'open', 'lost'].includes(data.dispute)) {
@@ -43,8 +44,7 @@ export async function checkDigitalPayment(
             throw new Error('Inconsistent tax amount')
         }
     }
-    if (data.stripe_invoice_id != null && (typeof data.stripe_invoice_id !== 'string'
-        || !/^in_[A-Za-z0-9_-]{1,117}$/.test(data.stripe_invoice_id))) {
+    if (data.stripe_invoice_id != null && !isStripeId(data.stripe_invoice_id)) {
         throw new Error('Invalid invoice reference')
     }
     if (data.stripe_invoice_url != null && (!data.stripe_invoice_id || typeof data.stripe_invoice_url !== 'string'

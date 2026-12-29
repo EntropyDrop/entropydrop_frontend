@@ -461,6 +461,7 @@ for (const [label, fields] of [
     ['unexplained tax', { tax_cents: 50, tax_behavior: 'disabled' }],
     ['partial tax data', { tax_cents: 50 }],
     ['untrusted invoice', { stripe_invoice_id: 'https://invalid.test' }],
+    ['overlong invoice', { stripe_invoice_id: 'v'.repeat(256) }],
     ['untrusted invoice link', { stripe_invoice_id: 'in_sale', stripe_invoice_url: 'https://invoice.stripe.com.invalid/i/test' }],
 ]) {
     test(`${label} cannot replace an existing order or produce a receipt`, async () => fixture(async e => {
@@ -537,5 +538,21 @@ test('OrdersPage gates figure-paused copy on available status and handles struct
     }, {
         order: { id: 'order/special?1', status: 'cancelled' },
         deleteResponse: { ok: false, status: 422, json: async () => ({ detail: [{ loc: ['path', 'order_id'], msg: 'Cannot delete' }] }) },
+    });
+});
+
+test('full-length opaque Stripe IDs survive order verification and receipt generation', async () => {
+    const invoice = 'receipt-'.padEnd(255, 'X');
+    const intent = 'payment-'.padEnd(255, 'Y');
+    const session = 'checkout-'.padEnd(255, 'Z');
+    await fixture(async e => {
+        await e.click(receiptButton(e.en.orders.receipt.download));
+        const receipt = e.receipts[0].data;
+        assert.equal(receipt.stripeInvoiceId, invoice);
+        assert.equal(receipt.stripePaymentIntentId, intent);
+        assert.equal(receipt.stripeSessionId, session);
+    }, {
+        order: { ...creditOrder, stripe_payment_intent_id: intent, stripe_checkout_session_id: session },
+        verified: { ...checked, stripe_payment_intent_id: intent, stripe_invoice_id: invoice },
     });
 });

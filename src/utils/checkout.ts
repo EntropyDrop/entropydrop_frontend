@@ -1,4 +1,5 @@
 import { apiFetch, apiResponseJson } from './api'
+import { isStripeId } from './stripeId'
 
 const ALLOWED_STRIPE_HOSTS = new Set([
     'checkout.stripe.com',
@@ -10,7 +11,7 @@ export function isTrustedStripeUrl(rawUrl: unknown): string | null {
     if (typeof rawUrl !== 'string' || !rawUrl) return null
     try {
         const parsed = new URL(rawUrl)
-        if (parsed.protocol !== 'https:' || !ALLOWED_STRIPE_HOSTS.has(parsed.hostname)) {
+        if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port || !ALLOWED_STRIPE_HOSTS.has(parsed.hostname)) {
             return null
         }
         return parsed.href
@@ -55,6 +56,7 @@ export async function confirmCheckout(
     orderId: string | null,
     signal: AbortSignal,
 ): Promise<Confirmation> {
+    if (!isStripeId(sessionId)) return { phase: 'failed' }
     const path = product === 'credits' ? '/api/credits/capture'
         : product === 'pro' ? '/api/orders/subscription/activate'
         : `/api/orders/${encodeURIComponent(orderId ?? '')}/pay`

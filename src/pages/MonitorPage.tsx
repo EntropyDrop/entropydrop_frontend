@@ -1913,7 +1913,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
           )}
         </div>
 
-        <MonitorDigitalCheckouts isZh={isZh} onResolved={() => void fetchSubAudits()} />
+        <MonitorDigitalCheckouts labels={current.user.notifications} isZh={isZh} onResolved={() => void fetchSubAudits()} />
 
         {/* Subscription Payment & Credit Recharge Audit Section */}
         <div className="bg-white/5 border border-white/10 p-4 sm:p-6 flex flex-col gap-5 shrink-0">

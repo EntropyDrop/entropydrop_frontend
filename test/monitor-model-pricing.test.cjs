@@ -265,7 +265,7 @@ test('Digital review requires evidence and confirmation, closes once and refresh
         assert.match(node.textContent, /test-purchase · refunded/);
     }, [{
         purchase_id: 'test-purchase', user_id: 'test-user', kind: 'credits', amount_cents: 500,
-        stripe_checkout_session_id: 'cs_test_1', reason: 'refund_or_dispute',
+        stripe_checkout_session_id: 'cs_test_1', state: 'manual_review', reason: 'refund_or_dispute',
         created_at: '2026-12-20T00:00:00Z', review_history: [],
     }]);
 });

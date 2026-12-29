@@ -961,6 +961,10 @@ export default {
         googleSignInUnavailable: 'Вход через Google недоступен',
         googleSignInLoading: 'Загрузка входа через Google…',
         notifications: {
+            paymentOverdue: 'С момента оплаты прошло более 5 минут, но покупка ещё не начислена.',
+            unfulfilledPayments: 'Оплачено, но не начислено',
+            retryScheduled: 'Запланирована автоматическая повторная попытка',
+            backToReview: 'К ручной проверке',
             title: 'Уведомления',
             systemNotification: 'Системное уведомление',
             markAllRead: 'Прочитать все',

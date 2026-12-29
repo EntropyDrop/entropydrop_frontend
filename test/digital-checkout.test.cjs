@@ -641,3 +641,40 @@ test('Pro upgrade binds expected_amount_cents and expected_credits, blocks redir
         assert.deepEqual(e.redirects, ['https://checkout.stripe.com/c/pay/cs_match']);
     });
 });
+
+for (const product of ['pro', 'credits']) {
+    test(`${product} accepts an opaque 255-character checkout reference and confirms it verbatim`, async () => {
+        const id = 'future-1_'.padEnd(255, 'a');
+        const url = 'https://checkout.stripe.com/c/pay/' + id;
+        await fixture({ product, query: '', reply: () => ok({ session_id: id, checkout_url: url }) }, async e => {
+            await React.act(async () => e.current().start.begin(product === 'credits' ? { amount: 5 } : { tier: 'pro_plus' }));
+            assert.deepEqual(e.redirects, [url]);
+        });
+        const result = product === 'pro' ? { ...pro, session_id: id } : { credits_awarded: 50, new_balance: 50 };
+        await fixture({ product, query: '?session_id=' + id, reply: () => ok(result) }, async e => {
+            assert.equal(e.successes.length, 1);
+            assert.equal(e.posts().length, 1);
+            assert.equal(JSON.parse(e.posts()[0].body).session_id, id);
+            assert.equal(e.current().location.search, '');
+        });
+    });
+    test(`${product} does not send malformed references or hand off to untrusted URLs`, async () => {
+        for (const id of ['x'.repeat(256), 'bad/path', 'key\n', 'bad?query', ' whiteSpace']) {
+            await fixture({ product, query: '?session_id=' + encodeURIComponent(id) }, async e => {
+                assert.equal(e.posts().length, 0);
+                assert.equal(e.successes.length, 0);
+            });
+        }
+        for (const [id, url] of [
+            ['x'.repeat(256), 'https://checkout.stripe.com/c/pay'],
+            ['valid', 'https://bad@checkout.stripe.com/c/pay'],
+            ['valid', 'https://checkout.stripe.com:8080/c/pay'],
+        ]) {
+            await fixture({ product, query: '', reply: () => ok({ session_id: id, checkout_url: url }) }, async e => {
+                await React.act(async () => e.current().start.begin(product === 'credits' ? { amount: 5 } : { tier: 'pro_plus' }));
+                assert.equal(e.redirects.length, 0);
+                assert.equal(e.posts().length, 1);
+            });
+        }
+    });
+}

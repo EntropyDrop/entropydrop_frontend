@@ -338,7 +338,10 @@ export function UserMenu({ current, compactSignIn }: UserMenuProps) {
                                                 key={n.id}
                                                 onClick={async () => {
                                                     setIsNotifOpen(false);
-                                                    if (n.orderId) {
+                                                    if (n.type === 'digital_payment_overdue') {
+                                                        navigate('/monitor#digital-checkouts');
+                                                        window.dispatchEvent(new Event('show-overdue-payments'));
+                                                    } else if (n.orderId) {
                                                         navigate(`/skin/orders?order=${encodeURIComponent(n.orderId)}`);
                                                     } else if (isCreditNotification(n.type)) {
                                                         navigate('/credits');
@@ -349,7 +352,7 @@ export function UserMenu({ current, compactSignIn }: UserMenuProps) {
                                                 }}
                                                 className={`p-3 border-b border-white/5 hover:bg-white/5 flex gap-2.5 items-start cursor-pointer transition-colors ${!n.isRead ? 'bg-white/5' : ''} ${current.fontClass}`}
                                             >
-                                                {n.orderId || isCreditNotification(n.type) ? (
+                                                {n.orderId || isCreditNotification(n.type) || n.type === 'digital_payment_overdue' ? (
                                                     <span
                                                         role="img"
                                                         aria-label={current.user.notifications.systemNotification}
@@ -368,7 +371,9 @@ export function UserMenu({ current, compactSignIn }: UserMenuProps) {
                                                 )}
                                                 <div className="flex-1 flex flex-col gap-0.5 min-w-0">
                                                     <p className="text-[11px] text-white/90 leading-tight m-0 break-words">
-                                                        {n.orderId ? <FigureOrderNotification current={current} notification={n} /> : isCreditNotification(n.type) ? (
+                                                        {n.type === 'digital_payment_overdue' ? (
+                                                            <strong className="text-amber-300">{current.user.notifications.paymentOverdue}</strong>
+                                                        ) : n.orderId ? <FigureOrderNotification current={current} notification={n} /> : isCreditNotification(n.type) ? (
                                                             <span>
                                                                 {n.type === 'daily_login'
                                                                     ? current.user.notifications.dailyLoginReward

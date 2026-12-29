@@ -961,6 +961,10 @@ export default {
         googleSignInUnavailable: 'Google sign-in unavailable',
         googleSignInLoading: 'Loading Google sign-in…',
         notifications: {
+            paymentOverdue: 'Payment received, but the purchase is still unfulfilled after 5 minutes.',
+            unfulfilledPayments: 'Paid, awaiting fulfillment',
+            retryScheduled: 'Automatic retry scheduled',
+            backToReview: 'Back to manual reviews',
             title: 'Notifications',
             systemNotification: 'System notification',
             markAllRead: 'Mark all as read',

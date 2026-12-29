@@ -961,6 +961,10 @@ export default {
         googleSignInUnavailable: 'Google ログインは現在利用できません',
         googleSignInLoading: 'Google ログインを読み込んでいます…',
         notifications: {
+            paymentOverdue: '入金確認から5分以上経過しましたが、購入内容が反映されていません。',
+            unfulfilledPayments: '支払い済み・未反映',
+            retryScheduled: '自動再試行待ち',
+            backToReview: '手動確認に戻る',
             title: '通知',
             systemNotification: 'システム通知',
             markAllRead: 'すべて既読にする',

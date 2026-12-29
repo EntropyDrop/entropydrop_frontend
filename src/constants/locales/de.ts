@@ -961,6 +961,10 @@ export default {
         googleSignInUnavailable: 'Google-Anmeldung nicht verfügbar',
         googleSignInLoading: 'Google-Anmeldung wird geladen…',
         notifications: {
+            paymentOverdue: 'Die Zahlung ist seit über 5 Minuten bestätigt. Die Freischaltung steht noch aus.',
+            unfulfilledPayments: 'Bezahlt, noch nicht freigeschaltet',
+            retryScheduled: 'Automatischer Neuversuch geplant',
+            backToReview: 'Zurück zur manuellen Prüfung',
             title: 'Benachrichtigungen',
             systemNotification: 'Systembenachrichtigung',
             markAllRead: 'Alle als gelesen markieren',

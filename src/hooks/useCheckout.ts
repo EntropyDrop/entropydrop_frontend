@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 import { useSearchParams } from 'react-router-dom'
 import { apiFetch, apiResponseJson } from '../utils/api'
 import { extractApiErrorMessage } from '../utils/apiError'
+import { isStripeId } from '../utils/stripeId'
 import { beginAttempt, finishAttempt } from '../utils/checkoutAttempts'
 import { confirmCheckout, isTrustedStripeUrl, type CheckoutResult, type Confirmation, type Product } from '../utils/checkout'
 
@@ -176,7 +177,7 @@ export function useCheckoutStart(
             }
             const url = isTrustedStripeUrl(data?.checkout_url)
             const confirmed = data?.checkout_status === 'complete' || data?.checkout_status === 'fulfilled'
-            if (!response.ok || typeof data?.session_id !== 'string' || !/^cs_[a-zA-Z0-9_-]{1,117}$/.test(data.session_id)
+            if (!response.ok || !isStripeId(data?.session_id)
                 || (!url && !confirmed)) {
                 active.current = null
                 setState({ auth, busy: false, error: data?.checkout_status === 'manual_review' ? 'pending' : 'failed' })

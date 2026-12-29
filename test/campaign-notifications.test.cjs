@@ -56,6 +56,10 @@ async function fixture(check, notifications = [], history = [], options = {}) {
             else if (url === '/api/monitor/mode_status') data = { text_to_skin_enabled: true, image_to_skin_enabled: true, image_edit_to_skin_enabled: true };
             else if (url.startsWith('/api/monitor/unfinished?') || url.startsWith('/api/monitor/subscription-credit-audits?')) {
                 data = { items: [], total_count: 0, total_pages: 0, summary: { total_orders: 0, success_count: 0, anomaly_count: 0, total_credits_granted: 0, total_revenue: 0 } };
+            } else if (url.startsWith('/api/monitor/digital-checkouts?') && options.overdue) {
+                const overdue = new URL(url, window.location.href).searchParams.get('state') === 'overdue';
+                data = { items: overdue ? options.overdue : [], total_count: overdue ? options.overdue.length : 0,
+                    overdue_count: options.overdue.length, page: 1 };
             } else if (url.startsWith('/api/monitor/model-feedback-stats') || url.startsWith('/api/monitor/digital-checkouts?')) {
                 data = { items: [], total_count: 0, page: 1 };
             } else throw new Error(`Unexpected request: ${url}`);
@@ -346,4 +350,29 @@ test('forum notification click navigates to /figure/discussions?postId=... and l
     }, notifications, [], {
         onRevoke: () => new Promise(resolve => { finishRevoke = resolve; }),
     });
+});
+
+test('overdue payment message links to the admin queue without exposing payment data', async () => {
+    const notification = { id: 'alert', type: 'digital_payment_overdue', senderName: 'System', createdAt: 'Now', isRead: false };
+    const row = { user_id: 'buyer', kind: 'credits', amount_cents: 500, paid_observed_at: '2026-10-17T10:00:00Z',
+        stripe_checkout_session_id: 'opaque_'.padEnd(255, 's'), created_at: '2026-10-17T09:58:00Z', review_history: [] };
+    const overdue = [{ ...row, purchase_id: 'pending-id', state: 'pending' },
+        { ...row, purchase_id: 'review-id', state: 'manual_review', reason: 'fulfillment_conflict' }];
+    await fixture(async ({ render, click, requests, navigations }) => {
+        await render('UserMenu');
+        await click(document.querySelector('[data-icon="pixelarticons:mail"]').closest('button'));
+        const alert = Array.from(document.querySelectorAll('strong')).find(e => e.textContent.includes('unfulfilled'));
+        assert.ok(alert);
+        assert.ok(!document.body.textContent.includes('opaque_'));
+        await click(alert);
+        assert.deepEqual(navigations, ['/monitor#digital-checkouts']);
+        window.history.replaceState(null, '', navigations[0]);
+        await render('MonitorPage');
+        assert.ok(requests.some(r => r.url.includes('/digital-checkouts?') && r.url.includes('state=overdue')));
+        const section = document.getElementById('digital-checkouts');
+        assert.ok(section.textContent.includes('Automatic retry scheduled'));
+        assert.ok(section.textContent.includes(row.stripe_checkout_session_id));
+        assert.equal(section.querySelectorAll('button[type="submit"]').length, 1);
+        assert.ok(section.querySelector('button[type="submit"]').closest('form').textContent.includes('review-id'));
+    }, [notification], [], { overdue });
 });
