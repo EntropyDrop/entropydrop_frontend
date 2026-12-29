@@ -205,6 +205,13 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
         assert.equal(loaded.space_page.title, 'EntropyDrop Space');
         assert.equal(loaded.pet.title, 'EntropyDrop Pets', lang);
         assert.equal(loaded.petApps.title, loaded.pet.title, lang);
+        assert.doesNotMatch(
+            loaded.petApps.codexName,
+            /Codex Pets|Codex 宠物|Codex 寵物|Codex-Haustiere|Codex ペット|Codex 펫|Mascotas de Codex|Animaux Codex|Питомцы Codex/i,
+            `${lang}: petApps.codexName must use the Export for Codex label`,
+        );
+        assert.match(loaded.petApps.codexName, /Codex/, lang);
+        if (lang === 'en') assert.equal(loaded.petApps.codexName, 'Export for Codex');
         assert.equal(loaded.nav.pet, 'Pets', lang);
         assert.equal(loaded.home.carousels.hero.pet.badge, 'Pets', lang);
         assert.ok(loaded.pet.files.invalidFile.includes(loaded.pet.title), lang);
@@ -348,6 +355,34 @@ test('all locales use one credit name and the same scope on the store, terms and
     }
 });
 
+test('all locales state in checkout, ToS §5, and Refund Policy §3 that unused Credits do not expire', async () => {
+    const m = await compiled;
+    const noExpiry = {
+        en: /do not expire/i,
+        'zh-hans': /永久有效.*不设到期日/,
+        'zh-hant': /永久有效.*不設到期日/,
+        ja: /有効期限はなく/,
+        ko: /만료일이 없으며|만료되지 않으며/,
+        es: /no caducan/i,
+        ru: /не имеют срока действия|не сгорают/i,
+        fr: /n’expirent pas/i,
+        de: /verfallen nicht/i,
+    };
+    const hedging = /no scheduled expiry|目前不设到期日|目前沒有到期日|現在は有効期限がありません|현재 만료일이 없습니다|actualmente no caducan|без установленного срока действия|sans date d’expiration prévue|derzeit ohne Ablaufdatum/i;
+    for (const lang of EXPECTED_LANGS) {
+        const data = await m.loadLangData(lang);
+        const tos5 = data.termsOfService.sections.find(s => /^5\.\s/.test(s.title)).content;
+        const refund3 = data.shippingRefundPolicy.sections.find(s => /^3\.\s/.test(s.title)).content;
+        for (const [field, text] of [['packDelivery', data.checkout.packDelivery], ['tos5', tos5], ['refund3', refund3]]) {
+            assert.match(text, noExpiry[lang], `${lang}:${field} must state unused Credits do not expire`);
+            assert.doesNotMatch(text, hedging, `${lang}:${field} must not hedge permanent Credit validity`);
+        }
+        assert.match(tos5, /16/, `${lang}: ToS §5 must reference Section 16 for account deletion`);
+        assert.match(refund3, /16/, `${lang}: Refund §3 must reference Section 16 for account deletion`);
+        assert.match(refund3, /8/, `${lang}: Refund §3 must reference Section 8 for payment disputes/revocation`);
+    }
+});
+
 test('all locales show Free sign-in credits and automatic Pro grants with fixed terms', async () => {
     const m = await compiled;
     for (const lang of EXPECTED_LANGS) {
@@ -360,7 +395,10 @@ test('all locales show Free sign-in credits and automatic Pro grants with fixed 
         }
         assert.equal(pro.perks.pro_plus.totalCreditsLabel, pro.perks.pro_max.totalCreditsLabel, lang);
         assert.notEqual(pro.perks.free.totalCreditsLabel, pro.perks.pro_plus.totalCreditsLabel, lang);
-        assert.match(credits.earnMonthlyDesc, /10/, lang);
+        assert.match(credits.earnMonthlyDesc, /10.*31.*31/s, lang);
+        assert.match(credits.earnMonthlyDesc, /Pro/, lang);
+        assert.match(pro.billingFootnote, /372.*31.*31/s, lang);
+        assert.match(pro.upgradeSummaryNote, /\{days\}.*\{credits\}.*300/s, lang);
         for (const label of [credits.earnProReward, credits.earnProDesc]) assert.match(label, /100.*300/s, lang);
         for (const label of [pro.upgradeConfirm, pro.upgradeSummaryNote]) assert.match(label, /300/, lang);
         assert.doesNotMatch(JSON.stringify({ pro, credits, checkout }), /42\s*[%％]|336\s*(?:USD|\$)/, lang);

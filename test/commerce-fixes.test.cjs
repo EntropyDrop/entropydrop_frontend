@@ -318,6 +318,10 @@ test('Apps and paused Pro checkout share one Discord invite without replacing pa
         await env.render(React.createElement(
             MemoryRouter, { initialEntries: ['/pet/apps'] }, React.createElement(env.PetAppsPage, { current: env.en }),
         ));
+        assert.deepEqual(
+            [...env.node.querySelectorAll('.pet-apps-grid h2')].map(node => node.textContent),
+            ['macOS', 'Android', 'Windows', 'Export for Codex'],
+        );
         const choosePet = env.node.querySelector('.pet-apps-grid a[href="/pet/discover"]');
         assert.ok(choosePet.textContent.includes(env.en.petApps.codexChoose));
         const link = env.node.querySelector('.pet-apps-heading ' + invite);

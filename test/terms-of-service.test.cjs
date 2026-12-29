@@ -165,6 +165,9 @@ for (const [lang, pick] of [['en', m => m.en], ['zh', m => m.zh]]) {
         const section = (title) => current.termsOfService.sections.find(item => title.test(item.title));
         const sec5 = section(/^5\./);
         assert.doesNotMatch(sec5.title + sec5.content, /Creator Earnings|创作者佣金|promo code|优惠码/i);
+        assert.match(sec5.content, lang === 'en' ? /Unused Credits do not expire[\s\S]*Section 16[\s\S]*Section 5/ : /未使用的积分永久有效（不设到期日），随账号存续保留[\s\S]*第 16 条[\s\S]*第 5 条/);
+        const refund3 = current.shippingRefundPolicy.sections.find(item => /^3\./.test(item.title));
+        assert.match(refund3.content, lang === 'en' ? /Unused Credits do not expire[\s\S]*Section 16[\s\S]*Section 5[\s\S]*Section 8/ : /未使用的积分永久有效（不设到期日），随账号存续保留[\s\S]*第 16 条[\s\S]*第 5 条[\s\S]*第 8 条/);
         assert.match(section(/^15\./).content, /100\.00 USD/);
         assert.match(section(/^17\./).content, /Wyoming|怀俄明/);
         assert.match(section(/^17\./).content, /Sheridan|谢里登/);

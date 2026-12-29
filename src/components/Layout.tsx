@@ -24,6 +24,7 @@ interface LayoutProps {
 export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: LayoutProps) {
     const location = useLocation()
     const { user, setUser } = useCurrentUser()
+    const proExpiry = user?.is_pro ? user.pro_expires_at : null
     const [errorModal, setErrorModal] = useState({ isOpen: false, title: '', message: '' })
     const isHomeSection = location.pathname === '/'
     const sectionKey = isHomeSection ? 'home' : location.pathname.split('/')[1]?.toLowerCase()
@@ -36,6 +37,33 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
     const actions = useRef<HTMLDivElement>(null)
     const [compactSignIn, setCompactSignIn] = useState(false)
     const fullRowWidth = useRef(0)
+
+    // Refresh the shared profile once, even when the user stays on the same
+    // page through expiry. Only the server decides whether Pro was renewed.
+    useEffect(() => {
+        if (!proExpiry) return
+        const deadline = Date.parse(proExpiry)
+        if (!Number.isFinite(deadline)) return
+        let timer: number | undefined
+        const checkExpiry = () => {
+            window.clearTimeout(timer)
+            if (document.hidden) return
+            const remaining = deadline - Date.now()
+            if (remaining > 0) {
+                // A prepaid term can outlast the browser's signed 32-bit timer.
+                timer = window.setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647))
+                return
+            }
+            document.removeEventListener('visibilitychange', checkExpiry)
+            window.dispatchEvent(new Event('user-updated'))
+        }
+        document.addEventListener('visibilitychange', checkExpiry)
+        checkExpiry()
+        return () => {
+            window.clearTimeout(timer)
+            document.removeEventListener('visibilitychange', checkExpiry)
+        }
+    }, [proExpiry, user?.id])
 
     // Google sizes its button after the fonts and the localized iframe load.
     // Keep the last full width while compact so the smaller icon cannot trigger a resize loop.

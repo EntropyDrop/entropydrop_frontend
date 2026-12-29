@@ -118,7 +118,7 @@ VITE_UMAMI_SCRIPT_URL=https://cloud.umami.is/script.js
 
 ### EntropyDrop Pets
 
-[Pets → Apps](http://localhost:5173/pet/apps) lists macOS, Android, Windows and Codex Pets. Native clients show **Coming soon** until you add a public `installUrl` in `src/pages/PetAppsPage.tsx`. The Codex card opens the pet library.
+[Pets → Apps](http://localhost:5173/pet/apps) lists macOS, Android, Windows and Export for Codex. Native clients show **Coming soon** until you add a public `installUrl` in `src/pages/PetAppsPage.tsx`. The Codex card opens the pet library.
 
 On desktop, open a pet from a shared link, **Discover** or **My Pets** and choose **Install in Codex** at the bottom right of the preview. This action is hidden in the mobile layout. Owners can export their pets. Visitors can export public designs with a CC BY-NC 4.0 grant.
 

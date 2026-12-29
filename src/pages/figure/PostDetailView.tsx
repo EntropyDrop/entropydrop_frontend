@@ -9,6 +9,7 @@ import { ArticleMarkdown } from '../../components/ArticleMarkdown'
 import { CommentNode } from './CommentNode'
 import { getBodyTypeLabel, getMultiColorTypeLabel } from './helpers'
 import { SkinAvatarImage } from '../../components/SkinAvatarImage'
+import { GenerationSignIn } from '../GenerationSignIn'
 
 interface PostDetailViewProps {
     selectedPost: ForumPost
@@ -81,20 +82,22 @@ export function PostDetailView({
             {/* Back Button and Actions */}
             <div className="flex justify-between items-center">
                 <button
+                    type="button"
                     onClick={() => navigate(`/figure/${activeCategory}`)}
                     className={`flex items-center gap-2 text-xs text-white/60 hover:text-white transition-colors bg-white/5 border border-white/10 px-3 py-1.5 cursor-pointer ${current.fontClass}`}
                 >
-                    <Icon icon="pixelarticons:arrow-left" />
+                    <Icon icon="pixelarticons:arrow-left" aria-hidden="true" />
                     <span>{current.figureForum.backToForum}</span>
                 </button>
 
                 {/* Show Delete Button only if user is author or admin */}
                 {(currentUser?.is_admin || (currentUser && currentUser.username === selectedPost.author)) && (
                     <button
+                        type="button"
                         onClick={() => handleDeletePost(selectedPost.id)}
                         className={`flex items-center gap-2 text-xs text-red-400 hover:text-red-300 transition-colors bg-red-950/20 hover:bg-red-950/40 border border-red-900/30 px-3 py-1.5 cursor-pointer ${current.fontClass}`}
                     >
-                        <Icon icon="pixelarticons:trash" />
+                        <Icon icon="pixelarticons:trash" aria-hidden="true" />
                         <span>{current.figureForum.deletePost}</span>
                     </button>
                 )}
@@ -220,18 +223,20 @@ export function PostDetailView({
                 {/* Interaction Row */}
                 <div className={`flex items-center gap-6 text-xs text-white/40 border-b border-white/5 pb-4 shrink-0 ${current.fontClass}`}>
                     <button
+                        type="button"
+                        aria-pressed={selectedPost.isLiked}
                         onClick={(e) => handleLikePost(selectedPost.id, e)}
                         className="flex items-center gap-2 hover:text-red-500 transition-colors border-none bg-transparent cursor-pointer"
                     >
-                        <Icon icon="pixelarticons:heart" className={`text-sm ${selectedPost.isLiked ? 'text-red-500' : ''}`} />
+                        <Icon icon="pixelarticons:heart" aria-hidden="true" className={`text-sm ${selectedPost.isLiked ? 'text-red-500' : ''}`} />
                         <span className={selectedPost.isLiked ? 'text-red-500' : ''}>{selectedPost.likes} {current.figureForum.likes}</span>
                     </button>
                     <div className="flex items-center gap-2">
-                        <Icon icon="pixelarticons:comment" className="text-sm" />
+                        <Icon icon="pixelarticons:comment" aria-hidden="true" className="text-sm" />
                         <span>{selectedPost.commentsCount} {current.figureForum.commentsCount}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                        <Icon icon="pixelarticons:sun" className="text-sm" />
+                        <Icon icon="pixelarticons:sun" aria-hidden="true" className="text-sm" />
                         <span>{selectedPost.views} {current.figureForum.views}</span>
                     </div>
                 </div>
@@ -242,23 +247,49 @@ export function PostDetailView({
                         {current.figureForum.comments}
                     </h3>
 
-                    {/* Root comment form */}
-                    <form onSubmit={handleAddComment} className="flex gap-2 mb-4">
-                        <input
-                            type="text"
-                            placeholder={current.figureForum.writeComment}
-                            maxLength={2000}
-                            className={`bg-black/50 border border-white/10 p-2.5 text-xs text-white focus:outline-none focus:border-[#3c8527] flex-1 ${current.fontClass}`}
-                            value={commentText}
-                            onChange={e => setCommentText(e.target.value)}
-                        />
-                        <button
-                            type="submit"
-                            className={`px-4 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs font-semibold cursor-pointer ${current.fontClass}`}
+                    {/* Root comment form (signed-in) or inline sign-in prompt (guest) */}
+                    {currentUser ? (
+                        <form onSubmit={handleAddComment} className="flex gap-2 mb-4">
+                            <input
+                                type="text"
+                                name="comment"
+                                aria-label={current.figureForum.writeComment}
+                                placeholder={current.figureForum.writeComment}
+                                maxLength={2000}
+                                className={`bg-black/50 border border-white/10 p-2.5 text-xs text-white focus:outline-none focus:border-[#3c8527] flex-1 ${current.fontClass}`}
+                                value={commentText}
+                                onChange={e => setCommentText(e.target.value)}
+                            />
+                            <button
+                                type="submit"
+                                className={`px-4 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/15 text-xs font-semibold cursor-pointer ${current.fontClass}`}
+                            >
+                                {current.figureForum.commentBtn}
+                            </button>
+                        </form>
+                    ) : (
+                        <div
+                            data-guest-auth-prompt="comment"
+                            className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-white/15 bg-black/35 p-4"
                         >
-                            {current.figureForum.commentBtn}
-                        </button>
-                    </form>
+                            <div className="flex items-center gap-3 min-w-0">
+                                <div className="grid size-9 shrink-0 place-items-center border border-white/15 bg-white/5">
+                                    <Icon icon="pixelarticons:lock" aria-hidden="true" className="text-base text-[#a6df7a]" />
+                                </div>
+                                <div className="flex flex-col gap-0.5 min-w-0">
+                                    <p className={`m-0 text-xs font-bold text-white ${current.fontClass}`}>
+                                        {current.common.authRequired}
+                                    </p>
+                                    <p className={`m-0 text-[11px] text-white/60 ${current.fontClass}`}>
+                                        {current.figureForum.writeComment}
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="flex flex-col items-start sm:items-end gap-1 shrink-0">
+                                <GenerationSignIn current={current} />
+                            </div>
+                        </div>
+                    )}
 
                     {/* Recursive comments list */}
                     <div className="flex flex-col gap-4">
@@ -272,6 +303,7 @@ export function PostDetailView({
                                     key={c.id}
                                     comment={c}
                                     current={current}
+                                    currentUser={currentUser}
                                     onReply={handleCommentReply}
                                 />
                             ))

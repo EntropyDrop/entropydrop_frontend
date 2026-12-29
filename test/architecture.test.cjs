@@ -217,6 +217,33 @@ test('mounted current-user hooks reuse profile data and clear it on account chan
     } finally { await env.close(); }
 });
 
+for (const hidden of [false, true]) {
+    test('Pro expiry refreshes the shared profile once ' + (hidden ? 'on returning to the tab' : 'while visible'), async () => {
+        let reads = 0;
+        const env = await setup(async () => json({
+            id: 'user', profile_setup_completed: true, is_pro: ++reads === 1,
+            pro_expires_at: new Date(Date.now() - 1000).toISOString(),
+            next_monthly_login_days: reads === 1 ? 0 : 31,
+        }));
+        const props = { current: env.current, lang: 'en', setLang() {}, isAuto: true, setIsAuto() {} };
+        function Countdown() {
+            const { user } = env.useCurrentUser();
+            return React.createElement('output', null, user?.is_pro ? 'Pro' : user?.next_monthly_login_days);
+        }
+        try {
+            Object.defineProperty(env.window.document, 'hidden', { configurable: true, value: hidden });
+            await env.render(React.createElement(MemoryRouter, null,
+                React.createElement(env.Layout, props, React.createElement(Countdown))));
+            assert.equal(reads, hidden ? 1 : 2);
+            assert.equal(env.node.querySelector('output').textContent, hidden ? 'Pro' : '31');
+            Object.defineProperty(env.window.document, 'hidden', { configurable: true, value: false });
+            await React.act(() => env.window.document.dispatchEvent(new env.window.Event('visibilitychange')));
+            assert.equal(reads, 2);
+            assert.equal(env.node.querySelector('output').textContent, '31');
+        } finally { await env.close(); }
+    });
+}
+
 test('Discovery selection uses one modal, preserves URL parameters and follows back/forward', async () => {
     const env = await setup(async url => String(url).includes('/search') ? json({ items: [skin('one')], total: 1 }) : json(skin('seed')));
     let navigate, location;

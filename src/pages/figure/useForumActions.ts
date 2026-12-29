@@ -51,9 +51,41 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
 
     // Feedback/Toast state
     const [toastMessage, setToastMessage] = useState<string | null>(null)
+    const [isGuestAuthPromptOpen, setIsGuestAuthPromptOpen] = useState(false)
+
+    useEffect(() => {
+        if (currentUser) {
+            setIsGuestAuthPromptOpen(false)
+        }
+    }, [currentUser])
+
+    const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+    useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
+
+    // Toast helper
+    const triggerToast = (msg: string) => {
+        setToastMessage(msg)
+        if (toastTimer.current) clearTimeout(toastTimer.current)
+        toastTimer.current = setTimeout(() => setToastMessage(null), 3000)
+    }
+
+    const requireSignedIn = (): boolean => {
+        if (currentUser) return true
+        triggerToast(current.common.authRequired)
+        setIsGuestAuthPromptOpen(true)
+        return false
+    }
+
+    const requireAdmin = (): boolean => {
+        if (currentUser?.is_admin) return true
+        triggerToast(current.common.authRequired)
+        if (!currentUser) setIsGuestAuthPromptOpen(true)
+        return false
+    }
 
     const handleCreateVideo = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (!requireAdmin()) return
         if (!newVideoUrl.trim() || createVideoInFlight.current) return
         createVideoInFlight.current = true
 
@@ -84,6 +116,7 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
     }
 
     const handleDeleteVideo = async (videoId: string) => {
+        if (!requireAdmin()) return
         if (deleteVideoInFlight.current.has(videoId)) return
         if (!confirm(current.figureForum.confirmDeleteVideo)) return
         deleteVideoInFlight.current.add(videoId)
@@ -109,6 +142,7 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
     }
 
     const handleDeletePost = async (postId: string) => {
+        if (!requireSignedIn()) return
         if (deletePostInFlight.current.has(postId)) return
         if (!confirm(current.figureForum.confirmDeletePost)) return
         deletePostInFlight.current.add(postId)
@@ -135,6 +169,7 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
     }
 
     const handleUpdatePostCategory = async (postId: string, newCat: 'discussions' | 'showcase'): Promise<boolean> => {
+        if (!requireSignedIn()) return false
         if (updateCategoryInFlight.current) return false
         updateCategoryInFlight.current = true
         try {
@@ -172,6 +207,7 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
     }
 
     const handleUpdatePostTitle = async (postId: string, title: string): Promise<boolean> => {
+        if (!requireSignedIn()) return false
         if (!title.trim() || updateTitleInFlight.current) return false
         updateTitleInFlight.current = true
         try {
@@ -202,23 +238,10 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
         }
     }
 
-    const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-    useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current) }, [])
-
-    // Toast helper
-    const triggerToast = (msg: string) => {
-        setToastMessage(msg)
-        if (toastTimer.current) clearTimeout(toastTimer.current)
-        toastTimer.current = setTimeout(() => setToastMessage(null), 3000)
-    }
-
     // Like handler
     const handleLikePost = async (postId: string, e: React.MouseEvent) => {
         e.stopPropagation()
-        if (!currentUser) {
-            triggerToast(current.common.authRequired + '!')
-            return
-        }
+        if (!requireSignedIn()) return
         if (likeInFlight.current.has(postId)) return
         likeInFlight.current.add(postId)
 
@@ -249,12 +272,8 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
     // Add comment handler
     const handleAddComment = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (!requireSignedIn()) return
         if (!commentText.trim()) return
-
-        if (!currentUser) {
-            triggerToast(current.common.authRequired + '!')
-            return
-        }
 
         if (selectedPost && !commentRequest.current) {
             const postId = selectedPost.id
@@ -291,12 +310,8 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
 
     // Add nested comment reply handler
     const handleCommentReply = async (parentCommentId: string, replyText: string): Promise<boolean> => {
+        if (!requireSignedIn()) return false
         if (!replyText.trim()) return false
-
-        if (!currentUser) {
-            triggerToast(current.common.authRequired + '!')
-            return false
-        }
 
         if (!selectedPost || replyInFlight.current.has(parentCommentId)) return false
         const postId = selectedPost.id
@@ -335,6 +350,7 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
     // Create post handler
     const handleCreatePost = async (e: React.FormEvent) => {
         e.preventDefault()
+        if (!requireSignedIn()) return
         if (createPostInFlight.current) return
         if (!newTitle.trim() || !newContent.trim()) {
             triggerToast('Title and content are required!')
@@ -391,6 +407,7 @@ export function useForumActions({ data, current, currentUser, activeCategory, na
 
     return {
         isCreateFormOpen, setIsCreateFormOpen, isAddVideoFormOpen, setIsAddVideoFormOpen,
+        isGuestAuthPromptOpen: !currentUser && isGuestAuthPromptOpen, setIsGuestAuthPromptOpen,
         newVideoUrl, setNewVideoUrl, newTitle, setNewTitle, newContent, setNewContent,
         newCategory, setNewCategory, newBodyType, setNewBodyType, newMultiColorType, setNewMultiColorType,
         commentText, setCommentText, toastMessage,

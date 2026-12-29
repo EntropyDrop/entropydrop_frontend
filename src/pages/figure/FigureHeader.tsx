@@ -55,6 +55,7 @@ export function FigureHeader({
                     <div className="flex items-center bg-black/40 border border-white/10 focus-within:border-white/30 transition-all p-1 w-full sm:w-48 md:w-52">
                         <input
                             type="text"
+                            aria-label={activeCategory === 'videos' ? current.figureForum.searchVideosPlaceholder : current.figureForum.searchDiscussionsPlaceholder}
                             placeholder={activeCategory === 'videos' ? current.figureForum.searchVideosPlaceholder : current.figureForum.searchDiscussionsPlaceholder}
                             className="bg-transparent text-white px-2 py-0.5 text-xs outline-none flex-1 placeholder:text-white/30 font-pixel-hans"
                             value={searchInput}
@@ -68,21 +69,24 @@ export function FigureHeader({
                         />
                         {searchInput && (
                             <button
+                                type="button"
+                                aria-label={current.figureForum.cancel}
                                 onClick={() => {
                                     setSearchInput('');
                                     setSearchQuery('');
                                 }}
                                 className="text-white/30 hover:text-white px-1 cursor-pointer border-none bg-transparent"
                             >
-                                <Icon icon="pixelarticons:close" />
+                                <Icon icon="pixelarticons:close" aria-hidden="true" />
                             </button>
                         )}
                     </div>
                     <button
+                        type="button"
                         onClick={() => setSearchQuery(searchInput)}
-                        className={`px-3 py-1 bg-[#3c8527] hover:bg-[#4ea632] text-white border border-white/10 transition-colors font-semibold flex items-center gap-1 cursor-pointer text-xs shrink-0 ${current.fontClass}`}
+                        className={`px-3 py-1 bg-[#3c8527] hover:bg-[#4ea632] text-white border border-white/10 transition-colors font-semibold flex items-center gap-1 cursor-pointer text-xs shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${current.fontClass}`}
                     >
-                        <Icon icon="pixelarticons:search" />
+                        <Icon icon="pixelarticons:search" aria-hidden="true" />
                         <span>{current.figureForum.searchBtn}</span>
                     </button>
                 </div>
@@ -92,17 +96,21 @@ export function FigureHeader({
                     <div className="flex items-center">
                         <div className="flex border border-white/10 p-0.5 bg-black/20">
                             <button
+                                type="button"
+                                aria-pressed={sortBy === 'latest'}
                                 onClick={() => setSortBy('latest')}
-                                className={`px-2.5 py-1 text-[10px] font-semibold cursor-pointer transition-colors flex items-center gap-1 border-none ${sortBy === 'latest' ? 'bg-[#3c8527] text-white' : 'text-white/60 hover:text-white hover:bg-white/5'} ${current.fontClass}`}
+                                className={`px-2.5 py-1 text-[10px] font-semibold cursor-pointer transition-colors flex items-center gap-1 border-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${sortBy === 'latest' ? 'bg-[#3c8527] text-white' : 'text-white/60 hover:text-white hover:bg-white/5'} ${current.fontClass}`}
                             >
-                                <Icon icon="pixelarticons:clock" className="text-xs" />
+                                <Icon icon="pixelarticons:clock" aria-hidden="true" className="text-xs" />
                                 <span>{current.discovery.sortByTime}</span>
                             </button>
                             <button
+                                type="button"
+                                aria-pressed={sortBy === 'popular'}
                                 onClick={() => setSortBy('popular')}
-                                className={`px-2.5 py-1 text-[10px] font-semibold cursor-pointer transition-colors flex items-center gap-1 border-none ${sortBy === 'popular' ? 'bg-[#3c8527] text-white' : 'text-white/60 hover:text-white hover:bg-white/5'} ${current.fontClass}`}
+                                className={`px-2.5 py-1 text-[10px] font-semibold cursor-pointer transition-colors flex items-center gap-1 border-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${sortBy === 'popular' ? 'bg-[#3c8527] text-white' : 'text-white/60 hover:text-white hover:bg-white/5'} ${current.fontClass}`}
                             >
-                                <Icon icon="pixelarticons:heart" className="text-xs" />
+                                <Icon icon="pixelarticons:heart" aria-hidden="true" className="text-xs" />
                                 <span>{current.discovery.sortByLikes}</span>
                             </button>
                         </div>
@@ -112,10 +120,11 @@ export function FigureHeader({
                 {/* Publish Post button */}
                 {activeCategory !== 'videos' && (
                     <button
+                        type="button"
                         onClick={onCreatePost}
-                        className={`px-3 py-1.5 bg-[#3c8527] hover:bg-[#4ea632] text-white border border-white/20 transition-all font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-md hover:scale-105 active:scale-95 text-xs ${current.fontClass}`}
+                        className={`px-3 py-1.5 bg-[#3c8527] hover:bg-[#4ea632] text-white border border-white/20 transition-all font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-md hover:scale-105 active:scale-95 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${current.fontClass}`}
                     >
-                        <Icon icon="pixelarticons:plus" className="text-sm" />
+                        <Icon icon={currentUser ? 'pixelarticons:plus' : 'pixelarticons:lock'} aria-hidden="true" className="text-sm" />
                         <span>{current.figureForum.publishPost}</span>
                     </button>
                 )}
@@ -123,12 +132,13 @@ export function FigureHeader({
                 {/* Add Video button (Admin only) */}
                 {activeCategory === 'videos' && currentUser?.is_admin && (
                     <button
+                        type="button"
                         onClick={() => {
                             setIsAddVideoFormOpen(true);
                         }}
-                        className={`px-3 py-1.5 bg-[#3c8527] hover:bg-[#4ea632] text-white border border-white/20 transition-all font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-md hover:scale-105 active:scale-95 text-xs ${current.fontClass}`}
+                        className={`px-3 py-1.5 bg-[#3c8527] hover:bg-[#4ea632] text-white border border-white/20 transition-all font-semibold flex items-center justify-center gap-1.5 cursor-pointer shadow-md hover:scale-105 active:scale-95 text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${current.fontClass}`}
                     >
-                        <Icon icon="pixelarticons:plus" className="text-sm" />
+                        <Icon icon="pixelarticons:plus" aria-hidden="true" className="text-sm" />
                         <span>{current.figureForum.addVideoBtn}</span>
                     </button>
                 )}

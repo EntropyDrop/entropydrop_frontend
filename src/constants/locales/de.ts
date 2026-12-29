@@ -12,7 +12,7 @@ export default {
         macos: "Dein Tier läuft auf Fensterrändern. Wirf ihm in der Pause einen Ball zu.",
         android: "Gib deinem Tier auf dem Handy einen neuen Look und tippe es zum Spielen an.",
         windows: "Zieh dein Tier an seinen Lieblingsplatz oder lass es über den Desktop spazieren.",
-        codexName: "Codex-Haustiere",
+        codexName: "Für Codex exportieren",
         codex: "Öffne auf deinem Computer die Vorschau eines Tiers und wähle „In Codex installieren“.",
         codexChoose: "Tier auswählen",
         codexPrepare: "In Codex installieren",
@@ -1200,7 +1200,7 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         quoteUnavailable: 'Upgrade-Preis wird geprüft…',
         quoteFailed: 'Der Upgrade-Preis konnte nicht bestätigt werden.',
         usageExample: 'Mit {model} kostet die Umwandlung eines Bildes in einen Skin {cost}. Mit {credits} Credits können Sie den Vorgang {count}-mal ausführen.',
-        packDelivery: 'Nach Zahlungsbestätigung werden die Credits diesem Konto gutgeschrieben. Ungenutzte Credits bleiben derzeit ohne Ablaufdatum erhalten. Die Modellkosten siehst du vor der Generierung. Bei einem bestätigten technischen Fehler werden die verbrauchten Credits zurückgebucht.',
+        packDelivery: 'Nach Zahlungsbestätigung werden die Credits diesem Konto gutgeschrieben. Ungenutzte Credits verfallen nicht und bleiben auf diesem Konto erhalten, solange es aktiv bleibt. Die Modellkosten siehst du vor der Generierung. Bei einem bestätigten technischen Fehler werden die verbrauchten Credits zurückgebucht.',
         proDelivery: 'Bei einer neuen Pro-Mitgliedschaft erhältst du die erste Gutschrift nach Zahlungsbestätigung. Verlängerst du denselben Tarif, bleiben die Gutschrifttermine bestehen.',
     },
     pro: {
@@ -1216,8 +1216,8 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         upgrade: 'Verbleibende {days} Tage upgraden',
         upgradeConfirm: 'Möchtest du die restlichen {days} Tage von Pro-Plus für einmalig {price} USD über Stripe auf Pro-Max upgraden? Dein Ablaufdatum bleibt gleich. Du erhältst sofort {credits} Credits und ab dem nächsten Zyklus jeweils 300 Credits.',
         upgradeFreeFallbackNote: 'Die Differenz liegt unter dem Mindestbetrag von 2 USD. Beim Kauf von Pro-Max erhältst du für die Restlaufzeit ein kostenloses Upgrade. Die gewählte Laufzeit kommt hinzu.',
-        upgradeSummaryNote: 'Anteiliger Aufpreis für {days} verbleibende Tage · Ablaufdatum unverändert · Sofort +{credits} Credits · Danach 300 Credits pro Zyklus',
-        billingFootnote: 'Einmalzahlung für 31, 93 oder 372 Tage. Manuelle Verlängerung ohne automatische Abbuchung. Pro-Credits werden alle 31 Tage gutgeschrieben.',
+        upgradeSummaryNote: 'Anteilig zum ursprünglichen Tarif jeder Laufzeit · Noch ca. {days} Tage · Ablaufdatum unverändert · Sofort +{credits} Credits · Danach 300 Credits pro Zyklus',
+        billingFootnote: 'Einmalzahlung für 31, 93 oder 372 Tage. Manuelle Verlängerung ohne automatische Abbuchung. Pro-Credits gibt es alle 31 Tage. Der kostenlose Anmeldebonus ist 31 Tage nach Ablauf von Pro wieder verfügbar.',
         activeUntil: 'Aktiv bis {date} · Manuelle Verlängerung (keine automatische Abbuchung)',
         nextProGrantInfo: 'Nächste Pro-Gutschrift am {date} (noch {remaining} Zyklen)',
         duration1m: '1 Monat',
@@ -1333,7 +1333,7 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         earnSubtitle: 'So erhalten Sie Credits für Funktionen von EntropyDrop.',
         earnMonthlyTitle: 'Anmeldebonus im kostenlosen Tarif',
         earnMonthlyReward: '+10 Credits / 31 Tage',
-        earnMonthlyDesc: 'Nur im kostenlosen Tarif erhältst du bei der Anmeldung 10 Credits. Ab 31 Tagen nach dem letzten Bonus kannst du ihn erneut erhalten.',
+        earnMonthlyDesc: 'Bei deiner ersten Anmeldung im kostenlosen Tarif erhältst du 10 Credits. 31 Tage nach jedem Bonus bekommst du beim nächsten Anmelden wieder 10 Credits. Sobald Pro abläuft, beginnen die 31 Tage von vorn.',
         earnMonthlyBtn: 'Generierung starten',
         earnProTitle: 'Pro-Gutschriften',
         earnProReward: '100 oder 300 Credits / 31 Tage',
@@ -1429,7 +1429,7 @@ Der fällige Gesamtbetrag setzt sich aus dem Artikelpreis, den anfallenden Versa
             },
             {
                 title: '3. Digitale Käufe',
-                content: `Credits (Credit-Pakete): Einmal erworbene Credits sind grundsätzlich nicht erstattungsfähig, außer bei einem Abrechnungsfehler, einer doppelten Abbuchung oder einer von uns bestätigten Plattformstörung. Credits, die aufgrund einer fehlgeschlagenen Generierung zurückerstattet werden, richten sich nach Abschnitt 5 der Nutzungsbedingungen. EntropyDrop Credits gelten nur für eigene digitale Funktionen von EntropyDrop mit ausgewiesenen Kosten in Credits, etwa die KI-Generierung. Credits können nicht gegen Bargeld oder physische Produkte eingelöst werden.
+                content: `Credits (Credit-Pakete): Einmal erworbene Credits sind grundsätzlich nicht erstattungsfähig, außer bei einem Abrechnungsfehler, einer doppelten Abbuchung oder einer von uns bestätigten Plattformstörung. Credits, die aufgrund einer fehlgeschlagenen Generierung zurückerstattet werden, richten sich nach Abschnitt 5 der Nutzungsbedingungen. EntropyDrop Credits gelten nur für eigene digitale Funktionen von EntropyDrop mit ausgewiesenen Kosten in Credits, etwa die KI-Generierung. Credits können nicht gegen Bargeld oder physische Produkte eingelöst werden. Ungenutzte Credits verfallen nicht und bleiben auf Ihrem Konto erhalten, solange Ihr Konto aktiv bleibt; vorbehalten bleiben der Verlust bei Kontolöschung (Abschnitt 16 der Nutzungsbedingungen) sowie der Widerruf bei Betrug, Rückbuchungen oder sonstiger unzulässiger Erlangung (Abschnitt 5 der Nutzungsbedingungen und Abschnitt 8 dieser Richtlinie).
 
 Pro-Mitgliedschaften und Abonnements: Kostenpflichtige Tarife (wie Pro-Mitgliedschaften, Pässe oder Abonnements) werden mit der auf der Kaufseite und beim Checkout angezeigten Stufe, Laufzeit, Abrechnungsart (einmalige Mitgliedschaft mit manueller Verlängerung oder, sofern angeboten, wiederkehrendes Abonnement), Upgrade-/Downgrade-Berechtigung sowie dem Bonus-Credit-Zeitplan angeboten. Einmalige Mitgliedschaften mit manueller Verlängerung verlängern sich niemals automatisch. Sofern ein wiederkehrendes Abonnement angeboten und ausgewählt wird, werden dessen Verlängerungsintervall und Kündigungsverfahren vor dem Kauf offengelegt. Sobald ein kostenpflichtiger Tarifzeitraum oder ein Upgrade aktiviert wurde, erfolgt grundsätzlich keine vollständige oder anteilige Erstattung für ungenutzte Zeit, außer bei einem Abrechnungsfehler, einer doppelten Abbuchung oder soweit zwingendes geltendes Recht etwas anderes vorschreibt.
 
@@ -1540,7 +1540,7 @@ Bevor Sie generierte Inhalte, Agenten-Ergebnisse oder API-Ausgaben veröffentlic
             },
             {
                 title: '5. Credits und kostenpflichtige Tarife',
-                content: `EntropyDrop Credits gelten nur für eigene digitale Funktionen von EntropyDrop mit ausgewiesenen Kosten in Credits, etwa die KI-Generierung. Credits sind weder Währung noch Wertguthaben (Stored Value) oder Geschenkkarten, besitzen keinen Barwert und dürfen weder übertragen, verkauft, gegen Bargeld eingelöst, gegen physische Produkte eingetauscht noch außerhalb der Plattform gehandelt werden.
+                content: `EntropyDrop Credits gelten nur für eigene digitale Funktionen von EntropyDrop mit ausgewiesenen Kosten in Credits, etwa die KI-Generierung. Credits sind weder Währung noch Wertguthaben (Stored Value) oder Geschenkkarten, besitzen keinen Barwert und dürfen weder übertragen, verkauft, gegen Bargeld eingelöst, gegen physische Produkte eingetauscht noch außerhalb der Plattform gehandelt werden. Ungenutzte Credits verfallen nicht und bleiben auf Ihrem Konto erhalten, solange Ihr Konto aktiv bleibt; bei einer Kontolöschung entfällt jedoch der Zugriff auf verbleibende Credits (Abschnitt 16), und durch Betrug, Rückbuchungen oder auf sonstige unzulässige Weise erlangte Credits können gemäß diesem Abschnitt 5 widerrufen werden.
 
 Schlägt eine KI-Generierung aufgrund einer von uns bestätigten technischen Störung fehl, schreiben wir die entsprechenden Credits Ihrem Konto wieder gut. Für eine erfolgreich verarbeitete Generierung verbrauchte Credits sind nicht erstattungsfähig, sofern auf der Kaufseite nichts anderes angegeben ist, kein systemischer Plattformfehler vorliegt oder zwingendes Recht nichts anderes vorsieht.
 
@@ -1877,6 +1877,19 @@ E-Mail: support@entropydrop.com`
         reportSuccess: 'Meldung übermittelt, wir werden sie in Kürze prüfen',
         reasons: ['Unangemessene Inhalte', 'Plagiat / Rechtsverletzung', 'Spam', 'Sonstiges'],
         reportEmailSubject: 'Inhaltsmeldung',
+        reportGuide: 'Keine Anmeldung erforderlich. Wählen Sie einen Grund und senden Sie die vorausgefüllte Meldung über Ihre E-Mail-App an support@entropydrop.com, oder kopieren Sie die Angaben unten und schreiben Sie uns direkt.',
+        reportPetScopeNote: 'Sie können entweder das Aussehen dieses Tiers oder sein öffentliches Referenzbild melden.',
+        reportReasonLabel: 'Grund',
+        reportDetailsLabel: 'Zusätzliche Angaben (optional)',
+        reportDetailsPlaceholder: 'Beschreiben Sie das Problem oder fügen Sie hilfreiche Links hinzu...',
+        reportSummaryLabel: 'Vorausgefüllte Meldedaten',
+        reportOpenEmail: 'E-Mail-App öffnen',
+        reportCopyDetails: 'Meldedaten kopieren',
+        reportCopied: 'Kopiert',
+        reportCopyFailed: 'Kopieren fehlgeschlagen. Markieren und kopieren Sie die Angaben manuell.',
+        reportEmailHint: 'Ihre Meldung wird erst übermittelt, wenn Sie die E-Mail absenden. Öffnet sich keine E-Mail-App, kopieren Sie die Angaben und senden Sie sie an support@entropydrop.com.',
+        reportTypeSkin: 'Skin',
+        reportTypePet: 'Tier',
         loginToSeeMore: 'Anmelden, um weitere Details zu sehen',
         saveToCollection: 'In Sammlung speichern',
         public: 'Öffentlich',

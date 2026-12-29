@@ -1,10 +1,13 @@
 import { Icon } from '@iconify/react'
 import type { LangData } from '../../constants/lang'
+import type { CurrentUser } from '../../hooks/useCurrentUser'
 import { MarkdownEditor } from '../../components/MarkdownEditor'
+import { GenerationSignIn } from '../GenerationSignIn'
 import { BODY_TYPES_EN, MULTICOLOR_TYPES_EN } from './helpers'
 
 interface CreatePostFormProps {
     current: LangData
+    currentUser?: CurrentUser | null
     handleCreatePost: (e: React.FormEvent) => void
     newTitle: string
     setNewTitle: (title: string) => void
@@ -21,6 +24,7 @@ interface CreatePostFormProps {
 
 export function CreatePostForm({
     current,
+    currentUser,
     handleCreatePost,
     newTitle,
     setNewTitle,
@@ -34,15 +38,53 @@ export function CreatePostForm({
     setNewContent,
     setIsCreateFormOpen
 }: CreatePostFormProps) {
+    if (currentUser === null) {
+        return (
+            <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 pb-16 min-h-0 animate-in fade-in duration-300 flex flex-col gap-6">
+                <div>
+                    <button
+                        type="button"
+                        onClick={() => setIsCreateFormOpen(false)}
+                        className={`flex min-h-10 items-center gap-2 text-xs text-white/60 hover:text-white transition-colors bg-white/5 border border-white/10 px-3 py-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${current.fontClass}`}
+                    >
+                        <Icon icon="pixelarticons:arrow-left" aria-hidden="true" />
+                        <span>{current.figureForum.backToForum}</span>
+                    </button>
+                </div>
+
+                <div
+                    data-guest-auth-prompt="create-post"
+                    className="mx-auto flex w-full max-w-md flex-col items-center gap-4 border border-white/15 bg-black/40 p-6 sm:p-8 text-center"
+                >
+                    <div className="grid size-12 place-items-center border border-white/15 bg-white/5">
+                        <Icon icon="pixelarticons:lock" aria-hidden="true" className="text-2xl text-[#a6df7a]" />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                        <h2 className={`m-0 text-base sm:text-lg font-bold text-white ${current.fontClass}`}>
+                            {current.figureForum.publishPost}
+                        </h2>
+                        <p className={`m-0 text-xs leading-relaxed text-white/65 ${current.fontClass}`}>
+                            {current.common.authRequired}
+                        </p>
+                    </div>
+                    <div className="flex w-full flex-col items-center gap-2 pt-1">
+                        <GenerationSignIn current={current} />
+                    </div>
+                </div>
+            </div>
+        )
+    }
+
     return (
         <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 pb-16 min-h-0 animate-in fade-in duration-300 flex flex-col gap-6">
             {/* Back Button */}
             <div>
                 <button
+                    type="button"
                     onClick={() => setIsCreateFormOpen(false)}
                     className={`flex items-center gap-2 text-xs text-white/60 hover:text-white transition-colors bg-white/5 border border-white/10 px-3 py-1.5 cursor-pointer ${current.fontClass}`}
                 >
-                    <Icon icon="pixelarticons:arrow-left" />
+                    <Icon icon="pixelarticons:arrow-left" aria-hidden="true" />
                     <span>{current.figureForum.backToForum}</span>
                 </button>
             </div>
@@ -59,8 +101,10 @@ export function CreatePostForm({
                 <form onSubmit={handleCreatePost} className="flex flex-col gap-4">
                     {/* Title */}
                     <div className="flex flex-col gap-1.5">
-                        <label className={`text-xs text-white/60 uppercase ${current.fontClass}`}>{current.figureForum.postTitle}</label>
+                        <label htmlFor="forum-post-title" className={`text-xs text-white/60 uppercase ${current.fontClass}`}>{current.figureForum.postTitle}</label>
                         <input
+                            id="forum-post-title"
+                            name="title"
                             type="text"
                             placeholder="e.g. Slicing micro figurines instructions"
                             maxLength={100}
@@ -98,8 +142,10 @@ export function CreatePostForm({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         {/* Body Type Selector */}
                         <div className="flex flex-col gap-1.5">
-                            <label className={`text-xs text-white/60 uppercase ${current.fontClass}`}>{current.figureForum.bodyTypeSelect}</label>
+                            <label htmlFor="forum-post-body-type" className={`text-xs text-white/60 uppercase ${current.fontClass}`}>{current.figureForum.bodyTypeSelect}</label>
                             <select
+                                id="forum-post-body-type"
+                                name="body_type"
                                 value={newBodyType}
                                 onChange={e => setNewBodyType(e.target.value)}
                                 className={`bg-black/50 border border-white/10 p-2.5 text-xs text-white focus:outline-none focus:border-[#3c8527] w-full ${current.fontClass}`}
@@ -114,8 +160,10 @@ export function CreatePostForm({
 
                         {/* Multicolor Type Selector */}
                         <div className="flex flex-col gap-1.5">
-                            <label className={`text-xs text-white/60 uppercase ${current.fontClass}`}>{current.figureForum.colorModeSelect}</label>
+                            <label htmlFor="forum-post-color-mode" className={`text-xs text-white/60 uppercase ${current.fontClass}`}>{current.figureForum.colorModeSelect}</label>
                             <select
+                                id="forum-post-color-mode"
+                                name="multi_color_type"
                                 value={newMultiColorType}
                                 onChange={e => setNewMultiColorType(e.target.value)}
                                 className={`bg-black/50 border border-white/10 p-2.5 text-xs text-white focus:outline-none focus:border-[#3c8527] w-full ${current.fontClass}`}

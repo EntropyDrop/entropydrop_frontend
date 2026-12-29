@@ -11,6 +11,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import type { SkinModalItem } from '../types/log'
 import { MCModalSidebar, type SidebarType } from './MCModalSidebar'
 import { DerivedSkinDiffButton } from './SkinDiffDialog'
+import { ContentReportModal } from './ContentReportModal'
 import { MCModalPreview } from './MCModalPreview'
 import { PreviewLicenseCard } from './PreviewLicenseCard'
 import { SkinPreviewStars } from './SkinPreviewStars'
@@ -200,7 +201,6 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
 
     const [showShareToast, setShowShareToast] = useState(false);
     const [isReportOpen, setIsReportOpen] = useState(false);
-    const [isReportSubmitted, setIsReportSubmitted] = useState(false);
 
     const { user: currentUser } = useCurrentUser();
     const authSession = useAuthSession();
@@ -402,33 +402,12 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
 
     const lastSidebarContext = useRef<{ type: SidebarType; id: string } | null>(null);
     const sidebarAbortRef = useRef<AbortController | null>(null);
-    const reportRef = useRef<HTMLDivElement>(null);
-    const reportButtonRef = useRef<HTMLButtonElement>(null);
 
     useLayoutEffect(() => {
         // A derived list and its signed texture URLs belong to one viewer session.
         setSidebarType(null);
         return () => sidebarAbortRef.current?.abort();
     }, [authSession]);
-
-    useEffect(() => {
-        const handleClickOutside = (event: MouseEvent) => {
-            if (
-                isReportOpen &&
-                reportRef.current &&
-                !reportRef.current.contains(event.target as Node) &&
-                reportButtonRef.current &&
-                !reportButtonRef.current.contains(event.target as Node)
-            ) {
-                setIsReportOpen(false);
-            }
-        };
-
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
-        };
-    }, [isReportOpen]);
 
     useEffect(() => {
         if (!showSidebar) {
@@ -463,7 +442,6 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
         setIsEditingName(false);
         setEditedName('');
         setIsReportOpen(false);
-        setIsReportSubmitted(false);
         setShowShareToast(false);
         setShowModelTempNotice(false);
         setIsSettingSkin(false);
@@ -940,28 +918,10 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
         }
     };
 
-    const handleReport = () => {
+    const handleReport = useCallback(() => {
         setIsDropdownOpen(false);
-        setIsReportOpen(prev => !prev);
-        setIsReportSubmitted(false);
-    };
-
-    const submitReport = async (reason: string) => {
-        console.log('Report submitted for reason:', reason);
-
-        // Construct email subject and body
-        const subject = `${current.mcmodal.reportEmailSubject} - ${reason}`;
-        const body = `Item ID: ${item.id}\nReason: ${reason}\nUser: ${currentUser?.username || 'Guest'} (${currentUser?.id || 'N/A'})`;
-
-        // Trigger mailto link
-        window.location.href = `mailto:support@entropydrop.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-
-        setIsReportSubmitted(true);
-        setTimeout(() => {
-            setIsReportOpen(false);
-            setIsReportSubmitted(false);
-        }, 1500);
-    };
+        setIsReportOpen(true);
+    }, []);
 
     const handleQualityFeedback = async (isSuccess: boolean) => {
         if (!item.id) return;
@@ -1117,6 +1077,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                 convertModel={convertModel}
                                                 showModelTempNotice={showModelTempNotice}
                                                 onEdit={onEdit ? () => onEdit(textureUrl, item.id, item.is_public === true, item.name || '') : undefined}
+                                                onReport={item.id ? handleReport : undefined}
                                                 printHref={printHref}
                                                 origamiHref={origamiHref}
                                                 downloadFilename={item.id ? `skin_${item.id.toString().substring(0, 8)}.png` : 'skin.png'}
@@ -1570,15 +1531,6 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                                     </div>
                                                                 </div>
                                                             )}
-
-                                                            {item.id && (
-                                                                <div className="flex justify-end gap-3 text-white/30 text-[9px] font-pixel-hans pt-0.5">
-                                                                    <button ref={reportButtonRef} onClick={handleReport} className={`hover:text-red-400 transition-colors flex items-center gap-1 cursor-pointer ${isReportOpen ? 'text-orange-400' : ''}`}>
-                                                                        <Icon icon="pixelarticons:warning-box" className="text-[11px]" />
-                                                                        <span>Report</span>
-                                                                    </button>
-                                                                </div>
-                                                            )}
                                                         </div>
                                                     </>
                                                 ) : (
@@ -1623,44 +1575,6 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                             onLoadMore={() => fetchMyCollections(myColPage + 1)}
                                                             current={current}
                                                         />
-                                                    )}
-                                                </AnimatePresence>
-
-                                                {/* Report Dropdown */}
-                                                <AnimatePresence>
-                                                    {isReportOpen && (
-                                                        <motion.div
-                                                            ref={reportRef}
-                                                            initial={{ opacity: 0, y: 10, scale: 0.95 }}
-                                                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                                                            exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                                                            transition={{ duration: 0.2 }}
-                                                            className="absolute bottom-full mb-3 right-0 w-[240px] bg-[#0a0a0a] border border-white/10 shadow-[0_4px_20px_rgba(0,0,0,0.8)] z-50 flex flex-col pointer-events-auto overflow-hidden"
-                                                            onClick={e => e.stopPropagation()}
-                                                        >
-                                                            <div className="p-3 border-b border-white/5 font-pixel-hans text-[11px] text-white/60">
-                                                                {current.mcmodal.reportTitle}
-                                                            </div>
-                                                            {isReportSubmitted ? (
-                                                                <div className="p-4 text-center text-[#4ea632] text-[11px] font-pixel-hans flex items-center justify-center gap-1">
-                                                                    <Icon icon="pixelarticons:check" />
-                                                                    {current.mcmodal.reportSuccess}
-                                                                </div>
-                                                            ) : (
-                                                                <div className="flex flex-col p-1 gap-0.5">
-                                                                    {current.mcmodal.reasons.map((reason) => (
-                                                                        <div
-                                                                            key={reason}
-                                                                            onClick={() => submitReport(reason)}
-                                                                            className="p-2 hover:bg-white/5 cursor-pointer rounded transition-colors text-white/80 font-pixel-hans text-xs flex items-center justify-between group"
-                                                                        >
-                                                                            <span>{reason}</span>
-                                                                            <Icon icon="pixelarticons:chevron-right" className="text-xs opacity-0 group-hover:opacity-40" />
-                                                                        </div>
-                                                                    ))}
-                                                                </div>
-                                                            )}
-                                                        </motion.div>
                                                     )}
                                                 </AnimatePresence>
 
@@ -1728,6 +1642,22 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                     </motion.div>
                 )}
             </AnimatePresence>
+
+            {isReportOpen && item.id && (
+                <ContentReportModal
+                    current={current}
+                    target={{
+                        kind: 'skin',
+                        id: String(item.id),
+                        name: item.name || undefined,
+                        url: typeof window !== 'undefined'
+                            ? `${window.location.origin}/skin/?id=${encodeURIComponent(String(item.id))}`
+                            : `/skin/?id=${encodeURIComponent(String(item.id))}`,
+                    }}
+                    reporter={currentUser ? { id: currentUser.id, username: currentUser.username } : null}
+                    onClose={() => setIsReportOpen(false)}
+                />
+            )}
 
         </div>
     );

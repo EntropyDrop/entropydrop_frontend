@@ -12,7 +12,7 @@ export default {
         macos: "Tu mascota pasea por los bordes de las ventanas. En tus descansos, lánzale la pelota.",
         android: "Cambia el aspecto de tu mascota en el móvil y tócala para jugar.",
         windows: "Arrastra a tu mascota a su rincón favorito o deja que pasee por el escritorio.",
-        codexName: "Mascotas de Codex",
+        codexName: "Exportar para Codex",
         codex: "En tu ordenador, abre la vista previa de una mascota y elige «Instalar en Codex».",
         codexChoose: "Elegir mascota",
         codexPrepare: "Instalar en Codex",
@@ -1200,7 +1200,7 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
         quoteUnavailable: 'Consultando el precio de la mejora…',
         quoteFailed: 'No se pudo verificar el precio de la mejora.',
         usageExample: 'Con {model}, generar un aspecto a partir de una imagen cuesta {cost}. Con {credits} créditos puedes hacerlo {count} veces.',
-        packDelivery: 'Los créditos se abonan en esta cuenta al confirmarse el pago. Los que no uses se conservan y actualmente no caducan. Verás el coste de cada modelo antes de generar. Si se confirma un fallo técnico, se restituyen los créditos consumidos.',
+        packDelivery: 'Los créditos se abonan en esta cuenta al confirmarse el pago. Los créditos no utilizados no caducan y se conservan mientras la cuenta permanezca activa. Verás el coste de cada modelo antes de generar. Si se confirma un fallo técnico, se restituyen los créditos consumidos.',
         proDelivery: 'Al contratar Pro por primera vez, recibes los créditos iniciales al confirmarse el pago. Si amplías el mismo plan, se conserva el calendario de abonos.',
     },
     pro: {
@@ -1216,8 +1216,8 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
         upgrade: 'Mejorar {days} días restantes',
         upgradeConfirm: '¿Quieres pasar los {days} días restantes de Pro-Plus a Pro-Max con un pago único de {price} USD mediante Stripe? La fecha de vencimiento no cambia. Recibirás {credits} créditos ahora y 300 créditos en cada ciclo posterior.',
         upgradeFreeFallbackNote: 'La diferencia es inferior al mínimo de 2 USD. Al comprar Pro-Max, se mejoran gratis los días restantes y se añade el periodo seleccionado.',
-        upgradeSummaryNote: 'Diferencia prorrateada por los {days} días restantes · Mismo vencimiento · +{credits} créditos ahora · 300 créditos en cada ciclo posterior',
-        billingFootnote: 'Pago único por 31, 93 o 372 días. Renovación manual, sin cobros automáticos. Los créditos Pro se abonan cada 31 días.',
+        upgradeSummaryNote: 'Diferencia proporcional al precio original de cada período · Quedan unos {days} días · Mismo vencimiento · +{credits} créditos ahora · 300 créditos por ciclo posterior',
+        billingFootnote: 'Pago único por 31, 93 o 372 días. Renovación manual sin cobros automáticos. Los créditos Pro se abonan cada 31 días. El bono gratuito vuelve a estar disponible 31 días después de que venza Pro.',
         activeUntil: 'Activa hasta {date} · Renovación manual (sin cobro automático)',
         nextProGrantInfo: 'Próximo abono Pro el {date} (quedan {remaining} ciclos)',
         duration1m: '1 mes',
@@ -1333,7 +1333,7 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
         earnSubtitle: 'Descubre cómo obtener créditos para usar las funciones de EntropyDrop.',
         earnMonthlyTitle: 'Bono de inicio de sesión del plan gratuito',
         earnMonthlyReward: '+10 créditos / 31 días',
-        earnMonthlyDesc: 'Solo las cuentas gratuitas reciben 10 créditos al iniciar sesión. Puedes volver a recibirlos cuando hayan pasado 31 días desde el último bono.',
+        earnMonthlyDesc: 'Recibes 10 créditos al iniciar sesión por primera vez en el plan gratuito. Vuelve a iniciar sesión cuando hayan pasado 31 días desde el último bono. Al vencer Pro, los 31 días empiezan a contar de nuevo.',
         earnMonthlyBtn: 'Empezar a generar',
         earnProTitle: 'Créditos del plan Pro',
         earnProReward: '100 o 300 créditos / 31 días',
@@ -1429,7 +1429,7 @@ El total a pagar comprende el precio del artículo, el costo de envío aplicable
             },
             {
                 title: '3. Compras digitales',
-                content: `Créditos (Paquetes de créditos): Una vez comprados, los créditos no son reembolsables, salvo por un error de facturación, un cargo duplicado o un fallo de la Plataforma confirmado por nosotros. Los créditos devueltos por una generación fallida se gestionan conforme a la Sección 5 de los Términos de Servicio. Los créditos de EntropyDrop solo sirven para las funciones digitales propias de EntropyDrop cuyo coste se indica en créditos, como la generación con IA. Los créditos no pueden canjearse por efectivo ni por productos físicos.
+                content: `Créditos (Paquetes de créditos): Una vez comprados, los créditos no son reembolsables, salvo por un error de facturación, un cargo duplicado o un fallo de la Plataforma confirmado por nosotros. Los créditos devueltos por una generación fallida se gestionan conforme a la Sección 5 de los Términos de Servicio. Los créditos de EntropyDrop solo sirven para las funciones digitales propias de EntropyDrop cuyo coste se indica en créditos, como la generación con IA. Los créditos no pueden canjearse por efectivo ni por productos físicos. Los créditos no utilizados no caducan y permanecen en su cuenta mientras esta siga activa, salvo en caso de eliminación de la cuenta (Sección 16 de los Términos de Servicio) o revocación por fraude, contracargos u otros medios indebidos (Sección 5 de los Términos de Servicio y Sección 8 de esta política).
 
 Membresías Pro y suscripciones: Los planes de pago (como Membresías Pro, pases o suscripciones) se ofrecen con el nivel, la duración, el modelo de facturación (membresía de pago único con renovación manual o, si se ofrece, suscripción recurrente), las reglas de mejora o cambio de nivel y el calendario de créditos adicionales mostrados en la página de compra y al finalizar el pago. Las membresías de pago único con renovación manual nunca se renuevan automáticamente. Si se ofrece y selecciona una suscripción recurrente, su frecuencia de renovación y el método de cancelación se informan antes de la compra. Una vez activado un período de plan de pago o una mejora, por lo general no se reembolsa ni se prorratea por el tiempo no utilizado, salvo por error de facturación, cargo duplicado o cuando la ley aplicable exija lo contrario.
 
@@ -1540,7 +1540,7 @@ Antes de publicar, vender, usar comercialmente o basarse en contenido generado, 
             },
             {
                 title: '5. Créditos y planes de pago',
-                content: `Los créditos de EntropyDrop solo sirven para las funciones digitales propias de EntropyDrop cuyo coste se indica en créditos, como la generación con IA. Los créditos no constituyen moneda, valor almacenado ni tarjetas de regalo, no tienen valor en efectivo y no pueden transferirse, venderse, cambiarse por dinero, canjearse por productos físicos ni negociarse fuera de la Plataforma.
+                content: `Los créditos de EntropyDrop solo sirven para las funciones digitales propias de EntropyDrop cuyo coste se indica en créditos, como la generación con IA. Los créditos no constituyen moneda, valor almacenado ni tarjetas de regalo, no tienen valor en efectivo y no pueden transferirse, venderse, cambiarse por dinero, canjearse por productos físicos ni negociarse fuera de la Plataforma. Los créditos no utilizados no caducan y permanecen en su cuenta mientras esta siga activa, salvo que se pierden al eliminar la cuenta (Sección 16) y pueden revocarse si se obtuvieron mediante fraude, contracargos u otros medios indebidos conforme a esta Sección 5.
 
 Si una generación con IA falla debido a un fallo técnico confirmado por nosotros, devolvemos los créditos correspondientes a su cuenta. Los créditos empleados en una generación procesada correctamente no son reembolsables, salvo que la página de compra disponga lo contrario, haya ocurrido un error sistémico de la Plataforma o la ley aplicable exija otra cosa.
 
@@ -1877,6 +1877,19 @@ Correo electrónico: support@entropydrop.com`
         reportSuccess: 'Denuncia enviada; la revisaremos pronto',
         reasons: ['Contenido inapropiado', 'Plagio/Infracción', 'Spam', 'Otro'],
         reportEmailSubject: 'Denuncia de contenido',
+        reportGuide: 'No es necesario iniciar sesión. Elige un motivo y envía la denuncia ya rellenada a support@entropydrop.com con tu aplicación de correo, o copia los datos de abajo y envíanos un correo directamente.',
+        reportPetScopeNote: 'Puedes denunciar tanto el aspecto de esta mascota como su imagen de referencia pública.',
+        reportReasonLabel: 'Motivo',
+        reportDetailsLabel: 'Detalles adicionales (opcional)',
+        reportDetailsPlaceholder: 'Describe el problema o incluye enlaces útiles...',
+        reportSummaryLabel: 'Datos de la denuncia',
+        reportOpenEmail: 'Abrir aplicación de correo',
+        reportCopyDetails: 'Copiar datos de la denuncia',
+        reportCopied: 'Copiado',
+        reportCopyFailed: 'No se pudo copiar. Selecciona y copia los datos manualmente.',
+        reportEmailHint: 'La denuncia solo se envía cuando envías el correo electrónico. Si no se abre ninguna aplicación de correo, copia los datos y escribe a support@entropydrop.com.',
+        reportTypeSkin: 'Skin',
+        reportTypePet: 'Mascota',
         loginToSeeMore: 'Inicia sesión para ver más detalles',
         saveToCollection: 'Guardar en colección',
         public: 'Público',

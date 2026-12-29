@@ -12,7 +12,7 @@ export default {
         macos: "Ton animal se promène sur le bord des fenêtres. Lance-lui la balle pendant ta pause.",
         android: "Change le look de ton animal sur ton téléphone et touche-le pour jouer.",
         windows: "Fais glisser ton animal dans son coin préféré ou laisse-le se balader sur ton bureau.",
-        codexName: "Animaux Codex",
+        codexName: "Exporter vers Codex",
         codex: "Sur ton ordinateur, ouvre l’aperçu d’un animal et choisis « Installer dans Codex ».",
         codexChoose: "Choisir un animal",
         codexPrepare: "Installer dans Codex",
@@ -1200,7 +1200,7 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
         quoteUnavailable: 'Vérification du prix du changement d’offre…',
         quoteFailed: 'Impossible de vérifier le prix du changement d’offre.',
         usageExample: 'Avec {model}, créer un skin à partir d’une image coûte {cost}. Avec {credits} crédits, vous pouvez le faire {count} fois.',
-        packDelivery: 'Les crédits sont ajoutés à ce compte dès la confirmation du paiement. Le solde inutilisé est conservé sans date d’expiration prévue. Le coût de chaque modèle est indiqué avant la génération. En cas d’échec technique confirmé, les crédits utilisés sont restitués.',
+        packDelivery: 'Les crédits sont ajoutés à ce compte dès la confirmation du paiement. Les crédits inutilisés n’expirent pas et restent sur ce compte tant qu’il demeure actif. Le coût de chaque modèle est indiqué avant la génération. En cas d’échec technique confirmé, les crédits utilisés sont restitués.',
         proDelivery: 'Pour une nouvelle offre Pro, le premier versement de crédits a lieu à la confirmation du paiement. Prolonger la même offre ne change pas le calendrier des versements.',
     },
     pro: {
@@ -1216,8 +1216,8 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
         upgrade: 'Mettre à niveau les {days} jours restants',
         upgradeConfirm: 'Passer de Pro-Plus à Pro-Max pour les {days} jours restants en payant {price} USD en une fois via Stripe ? La date d’expiration reste inchangée. Vous recevez {credits} crédits immédiatement et 300 crédits à chaque cycle suivant.',
         upgradeFreeFallbackNote: 'La différence est inférieure au minimum de 2 USD. L’achat de Pro-Max couvre gratuitement les jours restants et ajoute la durée choisie.',
-        upgradeSummaryNote: 'Supplément au prorata des {days} jours restants · Même date d’expiration · +{credits} crédits immédiatement · 300 crédits à chaque cycle suivant',
-        billingFootnote: 'Paiement unique pour 31, 93 ou 372 jours. Renouvellement manuel sans prélèvement automatique. Crédits Pro versés tous les 31 jours.',
+        upgradeSummaryNote: 'Supplément au prorata du tarif initial de chaque période · Environ {days} jours restants · Même échéance · +{credits} crédits maintenant · 300 crédits par cycle suivant',
+        billingFootnote: 'Paiement unique pour 31, 93 ou 372 jours. Renouvellement manuel sans prélèvement automatique. Crédits Pro versés tous les 31 jours. Le bonus de connexion gratuit redevient disponible 31 jours après la fin de Pro.',
         activeUntil: 'Actif jusqu’au {date} · Renouvellement manuel (aucun prélèvement automatique)',
         nextProGrantInfo: 'Prochain versement Pro le {date} ({remaining} cycles restants)',
         duration1m: '1 mois',
@@ -1333,7 +1333,7 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
         earnSubtitle: 'Découvrez comment obtenir des crédits pour utiliser les fonctionnalités d’EntropyDrop.',
         earnMonthlyTitle: 'Bonus de connexion de l’offre gratuite',
         earnMonthlyReward: '+10 crédits / 31 jours',
-        earnMonthlyDesc: 'Seuls les comptes gratuits reçoivent 10 crédits à la connexion. Vous pouvez les obtenir à nouveau 31 jours après votre dernier bonus.',
+        earnMonthlyDesc: 'Recevez 10 crédits à votre première connexion avec la formule gratuite. Reconnectez-vous 31 jours après chaque bonus pour le recevoir à nouveau. À l’expiration de Pro, le délai de 31 jours repart de zéro.',
         earnMonthlyBtn: 'Commencer à générer',
         earnProTitle: 'Crédits de l’offre Pro',
         earnProReward: '100 ou 300 crédits / 31 jours',
@@ -1429,7 +1429,7 @@ Le total dû comprend le prix de l’article, les frais de livraison applicables
             },
             {
                 title: '3. Achats numériques',
-                content: `Crédits (Packs de crédits) : une fois achetés, les crédits ne sont pas remboursables, sauf en cas d’erreur de facturation, de double facturation ou de défaillance de la Plateforme confirmée par nos soins. Les crédits restitués à la suite d’une génération échouée sont régis par la section 5 des Conditions d’utilisation. Les crédits EntropyDrop sont réservés aux fonctionnalités numériques d’EntropyDrop dont le coût est indiqué en crédits, comme la génération par IA. Les crédits ne peuvent pas être échangés contre de l’argent ou des produits physiques.
+                content: `Crédits (Packs de crédits) : une fois achetés, les crédits ne sont pas remboursables, sauf en cas d’erreur de facturation, de double facturation ou de défaillance de la Plateforme confirmée par nos soins. Les crédits restitués à la suite d’une génération échouée sont régis par la section 5 des Conditions d’utilisation. Les crédits EntropyDrop sont réservés aux fonctionnalités numériques d’EntropyDrop dont le coût est indiqué en crédits, comme la génération par IA. Les crédits ne peuvent pas être échangés contre de l’argent ou des produits physiques. Les crédits inutilisés n’expirent pas et restent sur votre compte tant que celui-ci demeure actif, sous réserve de la suppression du compte (section 16 des Conditions d’utilisation) et de la révocation en cas de fraude, de rétrofacturation ou de tout autre moyen irrégulier (section 5 des Conditions d’utilisation et section 8 de la présente politique).
 
 Adhésions Pro et abonnements : les formules payantes (telles que les Adhésions Pro, pass ou abonnements) sont proposées selon le niveau, la durée, le modèle de facturation (adhésion ponctuelle à renouvellement manuel ou, lorsqu’il est proposé, abonnement récurrent), les conditions de mise à niveau ou de rétrogradation et le calendrier des crédits bonus affichés sur la page d’achat et lors du paiement. Les adhésions ponctuelles à renouvellement manuel ne se renouvellent jamais automatiquement. Si un abonnement récurrent est proposé et sélectionné, sa fréquence de renouvellement et ses modalités de résiliation sont précisées avant l’achat. Une fois une période de formule payante ou une mise à niveau activée, elle ne fait en principe l’objet d’aucun remboursement ni calcul au prorata pour la durée non utilisée, sauf erreur de facturation, double facturation ou disposition légale impérative contraire.
 
@@ -1540,7 +1540,7 @@ Avant de publier, vendre, exploiter commercialement ou vous appuyer sur un conte
             },
             {
                 title: '5. Crédits et formules payantes',
-                content: `Les crédits EntropyDrop sont réservés aux fonctionnalités numériques d’EntropyDrop dont le coût est indiqué en crédits, comme la génération par IA. Les crédits ne constituent ni une monnaie, ni une valeur stockée, ni des cartes-cadeaux ; ils n’ont aucune valeur monétaire et ne peuvent être transférés, vendus, convertis en espèces, échangés contre des produits physiques ni négociés en dehors de la Plateforme.
+                content: `Les crédits EntropyDrop sont réservés aux fonctionnalités numériques d’EntropyDrop dont le coût est indiqué en crédits, comme la génération par IA. Les crédits ne constituent ni une monnaie, ni une valeur stockée, ni des cartes-cadeaux ; ils n’ont aucune valeur monétaire et ne peuvent être transférés, vendus, convertis en espèces, échangés contre des produits physiques ni négociés en dehors de la Plateforme. Les crédits inutilisés n’expirent pas et restent sur votre compte tant que celui-ci demeure actif, étant précisé que l’accès aux crédits est perdu lors de la suppression du compte (section 16) et que les crédits obtenus par fraude, rétrofacturation ou tout autre moyen irrégulier peuvent être révoqués en vertu de la présente section 5.
 
 Si une génération IA échoue en raison d’une défaillance technique confirmée par nos soins, nous restituons les crédits correspondants sur votre compte. Les crédits utilisés pour une génération correctement traitée ne sont pas remboursables, sauf indication contraire sur la page d’achat, erreur systémique de la Plateforme ou obligation légale applicable.
 
@@ -1877,6 +1877,19 @@ E-mail : support@entropydrop.com`
         reportSuccess: 'Signalement envoyé, nous le vérifierons prochainement',
         reasons: ['Contenu inapproprié', 'Plagiat / Atteinte aux droits', 'Spam', 'Autre'],
         reportEmailSubject: 'Signalement de contenu',
+        reportGuide: 'Aucune connexion requise. Choisissez un motif et envoyez le signalement prérempli à support@entropydrop.com via votre application de messagerie, ou copiez les informations ci-dessous pour nous écrire directement.',
+        reportPetScopeNote: 'Vous pouvez signaler l’apparence de cet animal ou son image de référence publique.',
+        reportReasonLabel: 'Motif',
+        reportDetailsLabel: 'Précisions supplémentaires (facultatif)',
+        reportDetailsPlaceholder: 'Décrivez le problème ou ajoutez des liens utiles...',
+        reportSummaryLabel: 'Détails préremplis du signalement',
+        reportOpenEmail: 'Ouvrir l’application de messagerie',
+        reportCopyDetails: 'Copier les détails du signalement',
+        reportCopied: 'Copié',
+        reportCopyFailed: 'Échec de la copie. Sélectionnez et copiez les informations manuellement.',
+        reportEmailHint: 'Votre signalement n’est transmis qu’une fois l’e-mail envoyé. Si aucune application de messagerie ne s’ouvre, copiez les informations et écrivez à support@entropydrop.com.',
+        reportTypeSkin: 'Skin',
+        reportTypePet: 'Animal',
         loginToSeeMore: 'Connectez-vous pour voir plus de détails',
         saveToCollection: 'Enregistrer dans une collection',
         public: 'Public',

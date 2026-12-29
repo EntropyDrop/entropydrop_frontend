@@ -42,11 +42,12 @@ function restoreView(handle: WorkshopHandle<PetConfigUnion>) {
     } catch { removeLocal(viewKey) }
 }
 
-export function LivePet({ design, current, children, action, paper, busy, initialPose, onConfirm }: {
+export function LivePet({ design, current, children, action, topLeftTool, paper, busy, initialPose, onConfirm }: {
     design: Pick<CloudPet, 'name' | 'species' | 'config'>
     current: LangData
     children?: ReactNode
     action?: ReactNode
+    topLeftTool?: ReactNode
     paper?: PaperSource
     busy?: boolean
     initialPose?: FrozenPose
@@ -145,13 +146,14 @@ export function LivePet({ design, current, children, action, paper, busy, initia
         {feedback}
         <span id={help} hidden>{current.pet.viewport.helpKeyboard}</span>
         {!pose && children}
+        {topLeftTool && <div className="vp-view-tools">{topLeftTool}</div>}
         {failed ? <span className="vp-preview-error" role="status">{current.mcmodal.previewUnavailable}</span> : <>
-            <div className="vp-view-tools">
+            {!topLeftTool && <div className="vp-view-tools">
                 <button type="button" aria-label={current.headSymmetry.resetView} title={current.headSymmetry.resetView}
                     onClick={() => viewport.current?.reset()}>
                     <Icon icon="pixelarticons:reload" aria-hidden="true" />
                 </button>
-            </div>
+            </div>}
             {pose ? <div className="vp-pose">
                 <div className="vp-pose-time">
                     <span>{motionLabel}</span>

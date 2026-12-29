@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '@iconify/react'
+import { ContentReportModal } from '../../components/ContentReportModal'
 import { PreviewLicenseCard } from '../../components/PreviewLicenseCard'
 import { LicenseRights } from '../../components/SkinLicenseNotice'
 import type { LangData } from '../../constants/lang'
@@ -87,7 +88,7 @@ function ReferenceImage({ id, current }: Pick<Props, 'id' | 'current'>) {
     </>
 }
 
-type Action = 'rename' | 'delete' | 'codex'
+type Action = 'rename' | 'delete' | 'codex' | 'report'
 function Details({ current, initial, session, close }: Omit<Props, 'id'> & { initial: CloudPet }) {
     const t = current.petLibrary
     const c = current.collection
@@ -165,6 +166,13 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
     return <>
         <Dialog current={current} title={pet.name} close={done} busy={busy} preview={
             <LivePet design={pet} current={current}
+                topLeftTool={
+                    <button type="button" className="vp-report-trigger" aria-haspopup="dialog"
+                        title={current.mcmodal.report} disabled={busy} onClick={() => choose('report')}>
+                        <Icon icon="pixelarticons:flag" aria-hidden="true" />
+                        <span>{current.mcmodal.report}</span>
+                    </button>
+                }
                 paper={canRemix(pet) ? { kind: 'pet', id: pet.id, revision: pet.revision } : undefined}
                 busy={busy || task === 'rename'} action={canRemix(pet) &&
                 <button type="button" className="vp-btn vp-main vp-install-codex"
@@ -256,6 +264,23 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
             </div>
         </Dialog>
         {task === 'codex' && <CodexExport current={current} pet={pet} close={() => choose()} />}
+        {task === 'report' && <ContentReportModal
+            current={current}
+            target={{
+                kind: 'pet',
+                id: pet.id,
+                name: pet.name,
+                species: pet.species,
+                hasPublicReferenceImage: photo && pet.has_reference && pet.is_public,
+                url: typeof window !== 'undefined'
+                    ? (pet.is_public
+                        ? new URL('/pet/discover?view=' + encodeURIComponent(pet.id), window.location.origin).href
+                        : window.location.href)
+                    : '/pet/discover?view=' + encodeURIComponent(pet.id),
+            }}
+            reporter={user ? { id: user.id, username: user.username } : null}
+            onClose={() => choose()}
+        />}
         {task === 'delete' && <Dialog current={current} title={pet.name} close={() => choose()} busy={busy}>
             <p>{t.remove}</p>
             {error && <p role="alert">{error}</p>}

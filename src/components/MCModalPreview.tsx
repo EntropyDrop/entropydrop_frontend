@@ -21,6 +21,7 @@ interface MCModalPreviewProps {
     convertModel: (target: 'steve' | 'alex') => void;
     showModelTempNotice?: boolean;
     onEdit?: () => void;
+    onReport?: () => void;
     printHref?: string;
     origamiHref?: string;
     downloadFilename?: string;
@@ -496,6 +497,7 @@ export function MCModalPreview({
     convertModel,
     showModelTempNotice,
     onEdit,
+    onReport,
     printHref,
     origamiHref,
     downloadFilename,
@@ -612,7 +614,21 @@ export function MCModalPreview({
                 </div>
 
                 <div className="flex justify-between items-end">
-                    <div className="flex flex-col gap-2 pointer-events-auto">
+                    <div className="flex flex-col gap-2 items-start pointer-events-auto">
+                        {onReport && (
+                            <div className="bg-black/40 backdrop-blur-md p-1 border border-white/10 flex w-fit">
+                                <button
+                                    type="button"
+                                    aria-haspopup="dialog"
+                                    onClick={onReport}
+                                    title={current.mcmodal?.report || 'Report'}
+                                    className={`px-3 py-1.5 text-[10px] font-pixel-hans uppercase transition-all cursor-pointer text-white/60 hover:text-red-400 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#b7f29d] flex items-center gap-1.5 max-w-[180px] ${current.fontClass || ''}`}
+                                >
+                                    <Icon icon="pixelarticons:flag" aria-hidden="true" className="text-xs shrink-0" />
+                                    <span className="truncate">{current.mcmodal?.report || 'Report'}</span>
+                                </button>
+                            </div>
+                        )}
                         <div className="bg-black/40 backdrop-blur-md p-1 border border-white/10 flex flex-col lg:flex-row gap-1">
                             {(['idle', 'walk', 'dance'] as const).map((a) => (
                                 <button

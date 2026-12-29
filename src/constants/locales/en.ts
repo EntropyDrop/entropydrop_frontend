@@ -12,7 +12,7 @@ export default {
         macos: "Watch your pet walk along window edges and play fetch on your break.",
         android: "Give your pet a new look on your phone and tap to play.",
         windows: "Drag your pet to a favorite spot or let it roam your desktop.",
-        codexName: "Codex Pets",
+        codexName: "Export for Codex",
         codex: "On your computer, open a pet’s preview and choose “Install in Codex”.",
         codexChoose: "Choose a pet",
         codexPrepare: "Install in Codex",
@@ -1200,7 +1200,7 @@ This section governs your use of this website’s service. It does not replace s
         quoteUnavailable: 'Checking upgrade price…',
         quoteFailed: 'We couldn’t verify your upgrade price.',
         usageExample: 'Image to skin with {model} costs {cost} per generation. With {credits} Credits you can run it {count} times.',
-        packDelivery: 'Credits are added to this account after payment confirmation. Unused credits carry over with no scheduled expiry. Each model’s cost is shown before generation. A confirmed technical failure restores the credits used.',
+        packDelivery: 'Credits are added to this account after payment confirmation. Unused Credits do not expire and remain in this account while it stays active. Each model’s cost is shown before generation. A confirmed technical failure restores the Credits used.',
         proDelivery: 'Your first Pro grant arrives when payment is confirmed. Extending the same plan keeps your existing grant schedule.',
     },
     pro: {
@@ -1216,8 +1216,8 @@ This section governs your use of this website’s service. It does not replace s
         upgrade: 'Upgrade Remaining {days} Days',
         upgradeConfirm: 'Upgrade your remaining {days} days of Pro-Plus to Pro-Max for a one-time payment of {price} USD via Stripe? Your expiration date stays the same. You get {credits} Credits now and 300 Credits for each future cycle.',
         upgradeFreeFallbackNote: 'The upgrade difference is below the $2 USD minimum. Buying Pro-Max upgrades your remaining days at no extra charge and adds the selected term.',
-        upgradeSummaryNote: 'Prorated upgrade for {days} remaining days · Same expiration date · +{credits} Credits now · 300 Credits per future cycle',
-        billingFootnote: 'One-time payment for 31, 93 or 372 days. Renew manually. No automatic charges. Pro credits are granted every 31 days.',
+        upgradeSummaryNote: 'Prorated at each pass’s original rate · About {days} days left · Same expiry · +{credits} Credits now · 300 Credits per future cycle',
+        billingFootnote: 'Pay once for 31, 93 or 372 days. Renew manually, with no automatic charges. Pro Credits arrive every 31 days. The Free sign-in bonus resumes 31 days after Pro expires.',
         activeUntil: 'Active until {date} · Manual renewal (no auto-charge)',
         nextProGrantInfo: 'Next Pro credits on {date} ({remaining} left)',
         duration1m: '1 Month',
@@ -1333,7 +1333,7 @@ This section governs your use of this website’s service. It does not replace s
         earnSubtitle: 'Learn how to earn Credits for EntropyDrop features.',
         earnMonthlyTitle: 'Free plan sign-in bonus',
         earnMonthlyReward: '+10 Credits / 31 days',
-        earnMonthlyDesc: 'Only Free accounts earn 10 Credits on sign-in. You can earn them again 31 days after your last bonus.',
+        earnMonthlyDesc: 'Earn 10 Credits the first time you sign in on Free. Sign in again at least 31 days after each bonus to earn another. The 31-day wait restarts when Pro expires.',
         earnMonthlyBtn: 'Start Generating',
         earnProTitle: 'Pro plan credits',
         earnProReward: '100 or 300 Credits / 31 days',
@@ -1429,7 +1429,7 @@ The total due is the item price, applicable shipping fee, and any taxes or dutie
             },
             {
                 title: '3. Digital Purchases',
-                content: `Credits (Credit Packs): Credits are non-refundable once purchased, except for a billing error, a duplicate charge, or a Platform failure confirmed by us. Credits returned for a failed generation are handled under Section 5 of the Terms of Service. EntropyDrop Credits can be used only for EntropyDrop’s own digital features that show a Credit cost, including AI generation. Credits cannot be redeemed for cash or physical products.
+                content: `Credits (Credit Packs): Credits are non-refundable once purchased, except for a billing error, a duplicate charge, or a Platform failure confirmed by us. Credits returned for a failed generation are handled under Section 5 of the Terms of Service. EntropyDrop Credits can be used only for EntropyDrop’s own digital features that show a Credit cost, including AI generation. Credits cannot be redeemed for cash or physical products. Unused Credits do not expire and remain in your account while it stays active, subject to account deletion (Section 16 of the Terms of Service) and revocation for fraud, chargebacks, or other improper means (Section 5 of the Terms of Service and Section 8 of this policy).
 
 Pro Memberships and Subscriptions: Paid plans (such as Pro Memberships, passes, or subscriptions) are offered with the tier, duration, billing model (one-time manual-renewal membership or, if offered, recurring subscription), upgrade/downgrade eligibility, and Credit grant schedule displayed on the purchase page and at checkout. One-time manual-renewal memberships never automatically renew. If a recurring subscription is offered and selected, its renewal cadence and cancellation method are disclosed prior to purchase. Once a paid plan period or upgrade is activated, it is generally not refunded or prorated for unused time, except for a billing error, a duplicate charge, or where applicable law requires otherwise.
 
@@ -1540,7 +1540,7 @@ Before publishing, selling, commercially using, or relying on generated content,
             },
             {
                 title: '5. Credits and Paid Plans',
-                content: `EntropyDrop Credits can be used only for EntropyDrop’s own digital features that show a Credit cost, including AI generation. Credits are not currency, stored value, or gift cards, have no cash value, and may not be transferred, sold, exchanged for cash, redeemed for physical products, or traded outside the Platform.
+                content: `EntropyDrop Credits can be used only for EntropyDrop’s own digital features that show a Credit cost, including AI generation. Credits are not currency, stored value, or gift cards, have no cash value, and may not be transferred, sold, exchanged for cash, redeemed for physical products, or traded outside the Platform. Unused Credits do not expire and remain in your account for as long as your account remains active, except that Credits are lost upon account deletion (Section 16) and may be revoked if obtained through fraud, chargebacks, or other improper means under this Section 5.
 
 If an AI generation fails because of a technical failure confirmed by us, we return the corresponding Credits to your account. Credits used for a successfully processed generation are non-refundable unless the purchase page states otherwise, a systemic Platform error occurred, or applicable law requires otherwise.
 
@@ -1877,6 +1877,19 @@ Email: support@entropydrop.com`
         reportSuccess: 'Report submitted, we will verify it soon',
         reasons: ['Inappropriate Content', 'Plagiarism/Infringement', 'Spam', 'Other'],
         reportEmailSubject: 'Content Report',
+        reportGuide: 'No sign-in required. Choose a reason and send the prefilled report to support@entropydrop.com via your email app, or copy the details below and email us directly.',
+        reportPetScopeNote: 'You can report either this pet’s appearance or its public reference image.',
+        reportReasonLabel: 'Reason',
+        reportDetailsLabel: 'Additional details (optional)',
+        reportDetailsPlaceholder: 'Describe the issue or include any helpful links...',
+        reportSummaryLabel: 'Prefilled report details',
+        reportOpenEmail: 'Open email app',
+        reportCopyDetails: 'Copy report details',
+        reportCopied: 'Copied',
+        reportCopyFailed: 'Copy failed. Select and copy the details manually.',
+        reportEmailHint: 'Your report is only sent after you send the email. If no email app opens, copy the details and email support@entropydrop.com.',
+        reportTypeSkin: 'Skin',
+        reportTypePet: 'Pet',
         loginToSeeMore: 'Log in to see more details',
         saveToCollection: 'Save to Collection',
         public: 'Public',

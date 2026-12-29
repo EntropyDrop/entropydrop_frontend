@@ -310,6 +310,39 @@
   cursor: pointer;
 }
 .vp-stage .vp-view-tools button:hover { background-color: #ffffff1a; color: white; }
+.vp-stage .vp-view-tools button.vp-report-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  padding: .45rem .75rem;
+  max-inline-size: 9.5rem;
+  text-transform: uppercase;
+}
+.vp-stage .vp-view-tools button.vp-report-trigger span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vp-stage .vp-view-tools button.vp-report-trigger:hover:not(:disabled) {
+  background-color: #f551511f;
+  color: #ff9e98;
+}
+@container pet-stage (width < 32rem) {
+  .vp-stage .vp-view-tools button.vp-report-trigger {
+    padding: 0;
+  }
+  .vp-stage .vp-view-tools button.vp-report-trigger span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 .vp-stage button { flex: none; }
 .vp-stage :is(button, .vp-edit) svg { font-size: 1rem; flex: none; }
 

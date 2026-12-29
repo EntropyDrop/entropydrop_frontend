@@ -4,9 +4,11 @@ import { useForumActions } from './figure/useForumActions'
 import { LoadingPlaceholder } from '../components/LoadingPlaceholder'
 import { PageContainer } from '../components/PageContainer';
 import { Footer } from '../components/Footer';
+import { Icon } from '@iconify/react'
 import { useState, lazy, Suspense } from 'react'
 import { useSearchParams, useParams, useNavigate } from 'react-router-dom'
 import type { LangData } from '../constants/lang'
+import { GenerationSignIn } from './GenerationSignIn'
 
 // Split out components, types and helpers
 import { FigureHeader } from './figure/FigureHeader'
@@ -86,6 +88,7 @@ export function FigurePage({ current }: FigurePageProps) {
         comments, totalComments, commentPage, setCommentPage, commentPageSize, youtubeVideos } = data
     const {
         isCreateFormOpen, setIsCreateFormOpen, isAddVideoFormOpen, setIsAddVideoFormOpen,
+        isGuestAuthPromptOpen, setIsGuestAuthPromptOpen,
         newVideoUrl, setNewVideoUrl, newTitle, setNewTitle, newContent, setNewContent,
         newCategory, setNewCategory, newBodyType, setNewBodyType, newMultiColorType, setNewMultiColorType,
         commentText, setCommentText, toastMessage,
@@ -98,7 +101,7 @@ export function FigurePage({ current }: FigurePageProps) {
             <title>{`${activeCategory === 'showcase' ? current.nav.showcase : activeCategory === 'videos' ? current.nav.videos : current.nav.discussions} | ${current.title}`}</title>
             {/* Toast Notification */}
             {toastMessage && (
-                <div className={`fixed top-24 left-1/2 transform -translate-x-1/2 bg-[#3c8527] border border-white/20 px-4 py-2 text-xs shadow-2xl z-[100] animate-in fade-in slide-in-from-top-4 duration-300 ${current.fontClass}`}>
+                <div role="status" aria-live="polite" className={`fixed top-24 left-1/2 transform -translate-x-1/2 bg-[#3c8527] border border-white/20 px-4 py-2 text-xs shadow-2xl z-[100] animate-in fade-in slide-in-from-top-4 duration-300 ${current.fontClass}`}>
                     {toastMessage}
                 </div>
             )}
@@ -124,6 +127,36 @@ export function FigurePage({ current }: FigurePageProps) {
                 current={current}
             />
 
+            {/* Inline Guest Sign-In Prompt for guarded interactions (e.g. Like) */}
+            {isGuestAuthPromptOpen && !currentUser && !isCreateFormOpen && (
+                <div
+                    data-guest-auth-prompt="action"
+                    className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-[#3c8527]/50 bg-black/55 px-4 py-3 animate-in fade-in duration-200"
+                >
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="grid size-9 shrink-0 place-items-center border border-white/15 bg-white/5">
+                            <Icon icon="pixelarticons:lock" aria-hidden="true" className="text-base text-[#a6df7a]" />
+                        </div>
+                        <p className={`m-0 text-xs font-bold text-white ${current.fontClass}`}>
+                            {current.common.authRequired}
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 sm:justify-end shrink-0">
+                        <div className="flex flex-col items-start sm:items-end gap-1">
+                            <GenerationSignIn current={current} />
+                        </div>
+                        <button
+                            type="button"
+                            aria-label={current.figureForum.cancel}
+                            onClick={() => setIsGuestAuthPromptOpen(false)}
+                            className="grid size-9 place-items-center border border-white/10 bg-white/5 text-white/60 hover:bg-white/10 hover:text-white transition-colors cursor-pointer shrink-0"
+                        >
+                            <Icon icon="pixelarticons:close" aria-hidden="true" className="text-sm" />
+                        </button>
+                    </div>
+                </div>
+            )}
+
             <Suspense fallback={<LoadingPlaceholder current={current} />} >
             {selectedPost ? (
                 <PostDetailView
@@ -146,22 +179,57 @@ export function FigurePage({ current }: FigurePageProps) {
                     handleUpdatePostTitle={handleUpdatePostTitle}
                 />
             ) : isCreateFormOpen ? (
-                <CreatePostForm
-                    current={current}
-                    handleCreatePost={handleCreatePost}
-                    newTitle={newTitle}
-                    setNewTitle={setNewTitle}
-                    newCategory={newCategory}
-                    setNewCategory={setNewCategory}
-                    newBodyType={newBodyType}
-                    setNewBodyType={setNewBodyType}
-                    newMultiColorType={newMultiColorType}
-                    setNewMultiColorType={setNewMultiColorType}
-                    newContent={newContent}
-                    setNewContent={setNewContent}
-                    setIsCreateFormOpen={setIsCreateFormOpen}
-                />
-            ) : isAddVideoFormOpen ? (
+                currentUser ? (
+                    <CreatePostForm
+                        current={current}
+                        currentUser={currentUser}
+                        handleCreatePost={handleCreatePost}
+                        newTitle={newTitle}
+                        setNewTitle={setNewTitle}
+                        newCategory={newCategory}
+                        setNewCategory={setNewCategory}
+                        newBodyType={newBodyType}
+                        setNewBodyType={setNewBodyType}
+                        newMultiColorType={newMultiColorType}
+                        setNewMultiColorType={setNewMultiColorType}
+                        newContent={newContent}
+                        setNewContent={setNewContent}
+                        setIsCreateFormOpen={setIsCreateFormOpen}
+                    />
+                ) : (
+                    <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 pb-16 min-h-0 animate-in fade-in duration-300 flex flex-col gap-6">
+                        <div>
+                            <button
+                                type="button"
+                                onClick={() => setIsCreateFormOpen(false)}
+                                className={`flex min-h-10 items-center gap-2 text-xs text-white/60 hover:text-white transition-colors bg-white/5 border border-white/10 px-3 py-1.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${current.fontClass}`}
+                            >
+                                <Icon icon="pixelarticons:arrow-left" aria-hidden="true" />
+                                <span>{current.figureForum.backToForum}</span>
+                            </button>
+                        </div>
+                        <div
+                            data-guest-auth-prompt="create-post"
+                            className="mx-auto flex w-full max-w-md flex-col items-center gap-4 border border-white/15 bg-black/40 p-6 sm:p-8 text-center"
+                        >
+                            <div className="grid size-12 place-items-center border border-white/15 bg-white/5">
+                                <Icon icon="pixelarticons:lock" aria-hidden="true" className="text-2xl text-[#a6df7a]" />
+                            </div>
+                            <div className="flex flex-col gap-1.5">
+                                <h2 className={`m-0 text-base sm:text-lg font-bold text-white ${current.fontClass}`}>
+                                    {current.figureForum.publishPost}
+                                </h2>
+                                <p className={`m-0 text-xs leading-relaxed text-white/65 ${current.fontClass}`}>
+                                    {current.common.authRequired}
+                                </p>
+                            </div>
+                            <div className="flex w-full flex-col items-center gap-2 pt-1">
+                                <GenerationSignIn current={current} />
+                            </div>
+                        </div>
+                    </div>
+                )
+            ) : isAddVideoFormOpen && currentUser?.is_admin ? (
                 <AddVideoForm
                     current={current}
                     handleCreateVideo={handleCreateVideo}

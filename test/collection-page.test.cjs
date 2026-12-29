@@ -27,7 +27,7 @@ const compiled = build({
     // Keep the page, router, authentication and API code real. Only replace
     // visuals that do not participate in collection loading.
     plugins: [{ name: 'collection-visuals', setup(build) {
-        build.onResolve({ filter: /^(?:@iconify\/react|framer-motion)$|\/components\/(?:SEO|Skin2DImg|MCModal|LoadingPlaceholder)$/ },
+        build.onResolve({ filter: /^(?:@iconify\/react|framer-motion)$|\/components\/(?:SEO|Skin2DImg|MCModal|LoadingPlaceholder)$|\/GenerationSignIn$/ },
             () => ({ path: 'collection-visuals', external: true }));
     } }],
 }).then(result => result.outputFiles[0].text);
@@ -86,6 +86,7 @@ async function mount(fetch, { userId = 42, width = 1920, collectionId, loggedIn 
         SEO: ({ title }) => React.createElement('span', { 'data-page-title': title }), Skin2DImg: () => null,
         MCModal: ({ item }) => React.createElement('div', { 'data-modal-skin-public': String(item.is_public) }),
         LoadingPlaceholder: () => null,
+        GenerationSignIn: () => React.createElement('button', { type: 'button', 'data-generation-sign-in': 'true' }, 'Sign in with Google'),
     };
     const context = vm.createContext({
         window, localStorage: window.localStorage, document: window.document,
@@ -861,6 +862,11 @@ test('guests still see the login requirement and do not request another user’s
     }, { userId: 99, loggedIn: false });
     try {
         assert.ok(env.node.textContent.includes(env.current.collection.loginPrompt));
+        assert.ok(env.node.querySelector('[data-generation-sign-in="true"]'), 'inline Google sign-in button must be shown');
+        const discoverLink = env.node.querySelector('a[href="/skin/"]');
+        assert.ok(discoverLink, 'direct link back to /skin/ discovery page must be shown');
+        assert.ok(discoverLink.textContent.includes(env.current.generate.discoverPublicSkins));
+        assert.ok(env.node.querySelector('footer'), 'complete Footer must be rendered in guest state');
         assert.equal(requests.length, 0);
         assertNoManagement(env);
     } finally { await env.close(); }
