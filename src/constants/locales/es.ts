@@ -1,7 +1,7 @@
 import pet from './pet/es'
 import { PET_SHORT_NAME } from '../petBrand'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
-import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
+import { PRIVACY_POLICY_VERSION, REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
     petApps: {
@@ -48,7 +48,7 @@ export default {
     },
     petLibrary: {
         description: `Explora perros y gatos en 3D creados con ${pet.title} y mira sus animaciones.`,
-        publishNotice: "Al guardar en público, confirmas que puedes permitir a otros usar y adaptar el diseño con atribución y sin fines comerciales bajo CC BY-NC 4.0. Eliminarlo no revoca las licencias concedidas.",
+        publishNotice: "Al guardar en público, autorizas a EntropyDrop a usar el diseño para entrenar modelos. Confirmas que puedes permitir su uso y adaptación con atribución y sin fines comerciales bajo CC BY-NC 4.0. Eliminarlo no revoca las licencias CC concedidas.",
         companion: "Mascota principal",
         follow: "Establecer como mascota principal",
         followHint: "Tu mascota principal aparece en tu perfil. En Space te sigue y solo tú puedes verla.",
@@ -76,8 +76,8 @@ export default {
         publicCopy: "Guardar una copia pública",
         editPublic: "Los cambios se publican al guardar. Cada copia ocupa una plaza más.",
         visibilityLocked: "No podrás cambiar la visibilidad después de crear la mascota.",
-        photoVisibility: "Si la mascota es pública, cualquiera puede ver la imagen de referencia procesada. Si es privada, solo tú puedes verla.",
-        publicPhotoConsent: "Al publicar, confirmas que tienes permiso para mostrar la mascota y su imagen de referencia en «Descubrir». CC BY-NC 4.0 solo se aplica al diseño de la mascota.",
+        photoVisibility: "Si la mascota es pública, cualquiera puede ver la imagen de referencia procesada. Si es privada, solo tú puedes verla. EntropyDrop puede usar los diseños públicos de mascotas y sus imágenes de referencia públicas para entrenar modelos. Las mascotas e imágenes privadas quedan excluidas.",
+        publicPhotoConsent: "Al publicar, confirmas que puedes mostrar la mascota y su imagen de referencia en «Descubrir» y autorizas a EntropyDrop a usar ambas para entrenar modelos. CC BY-NC 4.0 solo se aplica al diseño de la mascota.",
         privateExpired: "Tu mascota sigue siendo privada. Renueva Pro para seguir editándola.",
         photoUnavailable: "No se puede acceder a este diseño. Inicia sesión con la cuenta que lo creó e inténtalo de nuevo.",
         remix: "Remezclar",
@@ -567,7 +567,7 @@ export default {
         uploadConsent: "Al guardar, confirmas que tienes derecho a subir esta obra.",
         publicTitle: "Confirmar publicación pública",
         privateInherited: "Permanece privado · se conservan los permisos existentes",
-        referenceConsent: "Al generar, confirmas que tienes permiso para utilizar esta imagen de referencia con este fin.",
+        referenceConsent: "Al generar, confirmas que tienes permiso para utilizar esta imagen de referencia con este fin. Las imágenes de referencia privadas no se usan para entrenar modelos.",
     },
     lang: 'es',
     title: 'EntropyDrop',
@@ -700,9 +700,8 @@ export default {
         public: 'Público',
         visibility: 'Visibilidad',
         privateTip: 'Disponible para Pro',
-        visibilityHelp: "En modo público, cualquiera puede ver la skin, el texto de la solicitud, la imagen de referencia y los resultados intermedios. El modo privado requiere Pro y solo tú puedes verlos. No puedes cambiar la visibilidad después de generar la skin.",
-        publicScope: "Al generar en modo público, cualquiera puede ver tu imagen de referencia, el texto de la solicitud, los resultados intermedios y la skin final. Omite los datos personales.",
-        publicConsent: "Tengo permiso y acepto publicar la imagen de referencia, el texto de la solicitud y los resultados intermedios, y compartir la skin bajo CC BY-NC 4.0.",
+        visibilityHelp: "En modo público, cualquiera puede ver la skin, el texto de la solicitud, la imagen de referencia y los resultados intermedios. El modo privado requiere Pro y solo tú puedes verlos. No puedes cambiar la visibilidad después de generar la skin. EntropyDrop puede usar imágenes de referencia públicas para entrenar modelos. Las privadas quedan excluidas.",
+        publicConsent: "Tengo permiso y acepto publicar la solicitud, los resultados intermedios y la imagen de referencia, si la hay. Comparto la skin bajo CC BY-NC 4.0 y autorizo a EntropyDrop a usar la imagen de referencia pública para entrenar modelos.",
         generationFailed: 'Error en la generación: ',
         notice: 'Aviso',
         pleaseUploadImage: 'Sube una imagen',
@@ -1316,7 +1315,7 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
         nextMonthlyRewardReady: 'Disponible ahora al iniciar sesión',
         nextProGrantNotice: 'Próxima bonificación de ciclo Pro: {date} (quedan {remaining})',
         purchasePolicyNotice: 'Los AI Credits son asignaciones digitales de uso exclusivas para las funciones propias de generación con IA de EntropyDrop; no tienen valor en efectivo, no pueden transferirse, retirarse ni canjearse por dinero o productos físicos, y no son reembolsables salvo por errores de facturación, cargos duplicados o fallos confirmados del servicio.',
-        privateGenerationNotice: "Comprar AI Credits no habilita la generación privada. Las cuentas gratuitas solo generan en modo público. Cualquiera puede ver las imágenes de referencia de las skins, las instrucciones y las fotos de mascotas. La generación privada requiere una membresía Pro activa.",
+        privateGenerationNotice: "Comprar AI Credits no habilita la generación privada. Las cuentas gratuitas solo generan en modo público. Cualquiera puede ver las imágenes de referencia de las skins, las instrucciones y las fotos de mascotas. Los diseños públicos de mascotas y las imágenes de referencia públicas de skins y mascotas pueden usarse para entrenar modelos. La generación privada requiere una membresía Pro activa.",
         exchangeRateHint: 'Paquetes únicos de Generación IA · $5, $10, $20 o $50 USD',
         customAmountLabel: 'Paquete',
         customAmountLegend: 'Elige un Paquete de Generación IA',
@@ -1582,6 +1581,8 @@ Debido a la naturaleza de la IA, otros usuarios pueden recibir salidas idéntica
 
 Respecto del Contenido Público, además de la licencia pública entre usuarios mostrada en la página de detalle de la obra, usted concede a EntropyDrop una licencia mundial, no exclusiva, libre de regalías y sublicenciable para almacenar, reproducir, transformar y mostrar el contenido; ofrecer funciones de búsqueda, compartición, recomendación, creación derivada y comunidad; realizar revisiones de seguridad, moderación y atención de infracciones; promocionar razonablemente los Servicios; y evaluar, ajustar o entrenar modelos utilizando Contenido Público expresamente identificado como elegible para la mejora de modelos. El carácter Público de una obra es independiente de la licencia del usuario que la generó; una licencia comercial exclusiva del creador mostrada en la página de detalle no se extiende a otros usuarios por el mero hecho de ser Pública.
 
+Si proporciona una imagen de referencia al generar una skin pública y autoriza su uso, EntropyDrop puede utilizar la imagen de referencia publicada con la skin para entrenar modelos. La licencia CC BY-NC 4.0 de la skin no se aplica a la imagen de referencia.
+
 En la medida en que posea los derechos necesarios, usted también autoriza a EntropyDrop a fabricar productos físicos basados en su Contenido Público —como figuras, pegatinas y kits— y a venderlos y enviarlos a los usuarios que los soliciten a través de los Servicios para su propio uso personal y no comercial, con la atribución mostrada en los Servicios. Esta autorización cubre exclusivamente la producción y el despacho de dichos pedidos por parte de EntropyDrop y no confiere al comprador derechos de uso comercial. Los pedidos realizados antes de que usted elimine una obra podrán seguir completándose.
 
 Si elimina Contenido Público, dejaremos de utilizarlo en nuevas exhibiciones públicas y en nuevas rondas de entrenamiento. No obstante, el contenido ya incorporado en entrenamientos de modelos concluidos puede no ser separable ni susceptible de eliminación inversa de los parámetros del modelo, y los derechos ya adquiridos válidamente por terceros en virtud de una licencia pública irrevocable no se verán afectados, salvo que disposiciones imperativas establezcan lo contrario.
@@ -1591,7 +1592,7 @@ Los mensajes directos, chats limitados a participantes específicos y datos de a
             {
                 anchor: 'pets',
                 title: '7.1 Diseños de mascotas, fotos y remezclas',
-                content: `Envíe únicamente fotos y diseños que tenga permiso para utilizar con el fin previsto. Donde esté disponible, la función «De foto a mascota» consume la cantidad de AI Credits indicada antes del envío. La Sección 5 regula los reembolsos, incluida la devolución de créditos por tareas fallidas. Si la generación se completa correctamente, se consumen los créditos aunque nunca guarde el resultado. En el modo de vista previa anterior, la generación por sí sola no publicaba nada. En la página actual «De foto a mascota», al pulsar «Crear» solicita tanto la creación como el guardado. La mascota se guarda automáticamente en «Mis mascotas» al finalizar. Si elige la visibilidad pública, confirma que tiene permiso para publicar la mascota y su imagen de referencia procesada. La mascota aparece en «Descubrir» y cualquiera puede ver la imagen en su ficha sin iniciar sesión. Para la foto solo autoriza su exhibición pública. Las licencias de las Secciones 6 y 7, incluida CC BY-NC 4.0, no se aplican a la foto. Su historial de generaciones sigue siendo privado.
+                content: `Envíe únicamente fotos y diseños que tenga permiso para utilizar. «De foto a mascota» consume la cantidad de AI Credits indicada antes del envío. Si la tarea falla, le devolvemos los créditos conforme a la Sección 5. Cuando se completa la generación, la mascota se guarda automáticamente en «Mis mascotas». Al elegir «Crear y publicar», confirma que tiene permiso para publicar la mascota y su imagen de referencia procesada y acepta que ambas se hagan públicas. La mascota aparece en «Descubrir» y cualquiera puede ver la imagen en su ficha sin iniciar sesión. Al generar o guardar una mascota en modo público, autoriza a EntropyDrop a utilizar el diseño público de la mascota y la imagen de referencia publicada con ella, si la hay, para entrenar modelos. El permiso para utilizar la foto se limita a su exhibición pública y al entrenamiento de modelos. Las demás licencias de las Secciones 6 y 7, incluida CC BY-NC 4.0, no se aplican a la foto. Si elige la opción privada, solo usted podrá ver la mascota y su imagen de referencia. Su historial de generaciones siempre será privado.
 
 Las cuentas del plan Gratuito pueden guardar mascotas en su biblioteca en modo público. Para guardar o actualizar una mascota privada se requiere una Membresía Pro activa. Cuando finaliza Pro, las mascotas privadas existentes siguen siendo privadas y usted puede seguir viéndolas o eliminarlas. En el taller web, la visibilidad queda fijada la primera vez que guarda una mascota. Los gatos, los perros, las copias y las remezclas cuentan para el mismo límite de la cuenta. Cada copia ocupa una plaza adicional. Solo puede elegir como mascota principal una de sus propias mascotas públicas.
 
@@ -1706,7 +1707,7 @@ Correo electrónico: support@entropydrop.com`
     privacyPolicy: {
         title: 'Política de Privacidad de EntropyDrop',
         lastUpdatedLabel: 'Última actualización',
-        lastUpdated: TERMS_OF_SERVICE_VERSION,
+        lastUpdated: PRIVACY_POLICY_VERSION,
         sections: [
             {
                 title: '1. Alcance y responsable del tratamiento',
@@ -1754,6 +1755,8 @@ Rechazar información opcional no afectará a las funciones básicas. Rechazar i
 
 En el plan Gratuito, el contenido generado por lo general solo puede guardarse como Público y se ofrece a cualquiera para uso no comercial bajo CC BY-NC 4.0. Para las skins guardadas y generadas, registramos los derechos de origen o de cuenta aplicables, la licencia pública, la versión de la licencia, la fecha de concesión y la obra asociada. Las generaciones Pro elegibles pueden recibir una licencia comercial exclusiva del creador sujeta a las restricciones de origen; subir una skin no otorga derechos comerciales mediante Pro. Los nuevos guardados y generaciones públicas exigen confirmar el derecho a compartir bajo CC BY-NC 4.0. Las cargas heredadas pueden mostrar «Licencia desconocida». Revise el aviso de visibilidad y licencia antes de enviar, y no suba fotografías personales, información sensible ni una obra respecto de la cual carezca de autorización para licenciarla. Tras aviso claro y la autorización correspondiente, podemos utilizar Contenido Público, prompts y comentarios de calidad para evaluación, ajuste fino o entrenamiento de modelos.
 
+Con su autorización, EntropyDrop puede utilizar las imágenes de referencia públicas de skins, los diseños públicos de mascotas y sus imágenes de referencia públicas para entrenar modelos. No usamos imágenes de referencia privadas, mascotas privadas ni su historial personal de generaciones para entrenar modelos.
+
 Los mensajes directos, chats restringidos a participantes específicos, información de amistad no pública, conversaciones con agentes de IA, entradas de API, contexto que usted proporcione y datos privados obtenidos mediante herramientas se tratan como Contenido Privado. El Contenido Privado no se muestra a usuarios comunes distintos de los destinatarios o participantes que usted elija y no se utiliza para ajuste fino ni entrenamiento de modelos. Accedemos al Contenido Privado únicamente para prestar generación, responder una solicitud de API, ejecutar una tarea de agente que usted autorice, entregar mensajes, ofrecer almacenamiento, edición y seguridad, atender denuncias o una incidencia que usted envíe o desempeñar otra función necesaria, sujeto a controles de acceso.
 
 El destinatario de un mensaje directo puede guardar, capturar, reenviar o denunciar el contenido recibido. Cuando se denuncia un mensaje, el contenido denunciado, el contexto circundante necesario y la información de cuenta asociada pueden facilitarse a los revisores de la Plataforma. Los mensajes directos no cuentan con cifrado de extremo a extremo salvo que el producto lo indique expresamente.`
@@ -1761,15 +1764,21 @@ El destinatario de un mensaje directo puede guardar, capturar, reenviar o denunc
             {
                 anchor: 'pets',
                 title: '5.1 Fotos de mascotas, diseños guardados y Space',
-                content: `Cuando solicita generar una mascota a partir de una foto, su navegador cambia el tamaño de la imagen y la vuelve a codificar antes de subirla para su procesamiento mediante IA. Recórtela primero para excluir rostros, direcciones y otros datos personales. Eliminamos los metadatos de la imagen y la colocamos temporalmente en una cola. El proceso encargado de tratarla elimina la copia de la cola al recogerla. Las copias que no se recogen caducan a los 15 minutos. No utilizamos fotos de mascotas para entrenar modelos, aunque las haga públicas.
+                content: `La imagen de referencia tiene la misma visibilidad que la mascota. Cualquiera puede ver la imagen de referencia guardada en la ficha de una mascota pública sin iniciar sesión. Solo usted puede ver la imagen de referencia de su mascota privada. La licencia CC BY-NC 4.0 del diseño no se aplica a la foto de referencia. Las copias y adaptaciones no incluyen la imagen de referencia de la mascota original. Solo usted puede consultar su historial de generaciones.
 
-Para las nuevas solicitudes de «De foto a mascota», mantenemos temporalmente en memoria una copia adicional de la imagen procesada. Cuando se guarda la mascota, almacenamos la imagen sin metadatos como referencia en su ficha. Si la mascota es pública, cualquiera puede ver la imagen de referencia guardada en su ficha sin iniciar sesión, independientemente de cuándo se creó la mascota. Si es privada, solo su propietario puede ver la imagen. Si falla la generación o el guardado, no conservamos la imagen. Al eliminar la mascota o su cuenta, borramos la imagen de referencia de la base de datos activa. Las copias de seguridad se rigen por la Sección 9.
+Con su autorización, EntropyDrop puede utilizar los diseños públicos de mascotas y las imágenes de referencia publicadas con ellos para entrenar modelos. Las mascotas privadas y sus imágenes quedan excluidas. Si elimina una mascota, dejaremos de usar el diseño y la imagen en nuevos entrenamientos. Es posible que no se puedan revertir los efectos de un entrenamiento ya completado. Consulte la Sección 7 de los Términos del servicio.
+
+Cuando solicita generar una mascota a partir de una foto, su navegador cambia el tamaño de la imagen y la vuelve a codificar antes de subirla para su procesamiento mediante IA. Recórtela primero para excluir rostros, direcciones y otros datos personales. Eliminamos los metadatos de la imagen y la colocamos temporalmente en una cola. El proceso encargado de tratarla elimina la copia de la cola al recogerla. Las copias que no se recogen caducan a los 15 minutos.
+
+Durante la generación mantenemos temporalmente en memoria una copia adicional de la imagen procesada. Al guardar la mascota, almacenamos esa imagen sin metadatos como referencia en su ficha. Si falla la generación o el guardado, no conservamos la imagen de referencia. Al eliminar la mascota o su cuenta, borramos la imagen de referencia de la base de datos activa. Las copias de seguridad se rigen por la Sección 9.
 
 Conservamos el identificador y el estado de la tarea, los ajustes del diseño generado, su preferencia de guardado, la licencia y los registros de créditos para mantener su historial privado, recuperar resultados y gestionar la facturación. Al eliminar una mascota guardada, la retiramos de su biblioteca junto con sus «Me gusta». Esto no borra el registro independiente de generación, los borradores locales ni las copias de otras personas. Consulte las Secciones 9 y 11 para obtener información sobre la conservación de datos y las solicitudes de eliminación.
 
 Vinculamos a su cuenta los diseños guardados, los «Me gusta» y la elección de su mascota principal. Cualquier persona puede ver el nombre y los ajustes editables de una mascota pública, su imagen de referencia si se ha guardado, el identificador y el nombre público del creador, el origen y el enlace al diseño original si está disponible, la licencia, las fechas y el número de «Me gusta». Su mascota principal aparece en su perfil. En Space, solo usted puede verla seguirlo.
 
-El taller guarda los borradores y los identificadores de las tareas en localStorage. Otras personas que utilicen el mismo perfil del navegador podrían ver los borradores incluso después de que usted cierre sesión. Borre los datos del sitio en los dispositivos compartidos. Cuando lleva una mascota a Space en modo sin conexión, el taller utiliza brevemente sessionStorage para transmitir al juego la especie y el aspecto público de la mascota.`
+El taller guarda los borradores y los identificadores de las tareas en localStorage. Otras personas que utilicen el mismo perfil del navegador podrían ver los borradores incluso después de que usted cierre sesión. Borre los datos del sitio en los dispositivos compartidos. Cuando lleva una mascota a Space en modo sin conexión, el taller utiliza brevemente sessionStorage para transmitir al juego la especie y el aspecto público de la mascota.
+
+Para exportar a Codex, su navegador puede crear un archivo PNG o ZIP en su dispositivo sin subir la hoja de sprites. Si elige preparar la instalación, el navegador sube la hoja a EntropyDrop. Cualquiera que tenga el enlace podrá verla durante un máximo de 10 minutos, incluso si la mascota es privada. La información de instalación puede incluir el nombre y el identificador de la mascota, el nombre público del autor y un enlace a la obra. Si utiliza un chat para la instalación, podrá revisar la solicitud preparada antes de decidir si la envía. La exportación no incluye fotos de referencia ni archivos de diseño editables.`
             },
             {
                 title: '6. Cookies, almacenamiento del navegador y analítica',

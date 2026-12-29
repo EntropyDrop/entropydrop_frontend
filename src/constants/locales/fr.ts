@@ -1,7 +1,7 @@
 import pet from './pet/fr'
 import { PET_SHORT_NAME } from '../petBrand'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
-import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
+import { PRIVACY_POLICY_VERSION, REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
     petApps: {
@@ -48,7 +48,7 @@ export default {
     },
     petLibrary: {
         description: `Découvrez les chiens et les chats en 3D créés avec ${pet.title} et prévisualisez leurs animations.`,
-        publishNotice: "En publiant ce modèle, vous confirmez pouvoir en autoriser l’utilisation et l’adaptation non commerciales avec attribution sous CC BY-NC 4.0. Le supprimer ne révoque pas les licences accordées.",
+        publishNotice: "En publiant ce modèle, vous autorisez EntropyDrop à l’utiliser pour entraîner ses modèles d’IA. Vous confirmez pouvoir en permettre l’utilisation et l’adaptation non commerciales avec attribution sous CC BY-NC 4.0. La suppression ne révoque pas les licences CC accordées.",
         companion: "Animal principal",
         follow: "Définir comme animal principal",
         followHint: "Votre animal principal apparaît sur votre profil. Dans Space, il vous suit et vous seul pouvez le voir.",
@@ -76,8 +76,8 @@ export default {
         publicCopy: "Enregistrer une copie publique",
         editPublic: "Les modifications sont publiées dès l’enregistrement. Chaque copie occupe une place supplémentaire.",
         visibilityLocked: "Une fois l’animal créé, vous ne pourrez plus modifier sa visibilité.",
-        photoVisibility: "Si l’animal est public, tout le monde peut voir l’image de référence traitée. S’il est privé, vous seul pouvez la voir.",
-        publicPhotoConsent: "En publiant, vous confirmez avoir le droit de partager l’animal et son image de référence dans « Découvrir ». La licence CC BY-NC 4.0 couvre uniquement le modèle de l’animal.",
+        photoVisibility: "Si l’animal est public, tout le monde peut voir l’image de référence traitée. S’il est privé, vous seul pouvez la voir. EntropyDrop peut utiliser les créations d’animaux publiques et leurs images de référence publiques pour entraîner ses modèles. Les animaux et images privés sont exclus.",
+        publicPhotoConsent: "En publiant, vous confirmez pouvoir partager l’animal et son image de référence dans « Découvrir » et autorisez EntropyDrop à utiliser les deux pour entraîner ses modèles. La licence CC BY-NC 4.0 couvre uniquement le modèle de l’animal.",
         privateExpired: "Cet animal reste privé. Renouvelez Pro pour continuer à le modifier.",
         photoUnavailable: "Ce modèle issu d’une photo est indisponible. Connectez-vous au compte qui l’a créé et réessayez.",
         remix: "Remixer",
@@ -567,7 +567,7 @@ export default {
         uploadConsent: "En enregistrant, vous confirmez disposer du droit d’importer cette œuvre.",
         publicTitle: "Confirmer le partage public",
         privateInherited: "Reste privé · les autorisations existantes sont conservées",
-        referenceConsent: "En lançant la génération, vous confirmez être autorisé à utiliser cette image de référence à cette fin.",
+        referenceConsent: "En lançant la génération, vous confirmez être autorisé à utiliser cette image de référence à cette fin. Les images de référence privées ne servent pas à entraîner des modèles.",
     },
     lang: 'fr',
     title: 'EntropyDrop',
@@ -700,9 +700,8 @@ export default {
         public: 'Public',
         visibility: 'Visibilité',
         privateTip: 'Disponible avec Pro',
-        visibilityHelp: "En mode public, tout le monde peut voir le skin, la consigne, l’image de référence et les résultats intermédiaires. Le mode privé nécessite Pro et vous seul pouvez les voir. Ce choix est définitif après la génération.",
-        publicScope: "En mode public, tout le monde peut voir votre image de référence, votre consigne, les résultats intermédiaires et le skin final. Évitez les données personnelles.",
-        publicConsent: "J’ai le droit de publier mon image de référence, ma consigne et les résultats intermédiaires. J’accepte de les publier et de partager le skin sous licence CC BY-NC 4.0.",
+        visibilityHelp: "En mode public, tout le monde peut voir le skin, la consigne, l’image de référence et les résultats intermédiaires. Le mode privé nécessite Pro et vous seul pouvez les voir. Ce choix est définitif après la génération. EntropyDrop peut utiliser les images de référence publiques pour entraîner ses modèles. Les images privées sont exclues.",
+        publicConsent: "J’ai le droit de publier ma consigne, les résultats intermédiaires et l’éventuelle image de référence et j’accepte de le faire. Je partage le skin sous CC BY-NC 4.0 et autorise EntropyDrop à utiliser l’image de référence publique pour entraîner ses modèles.",
         generationFailed: 'Échec de la génération : ',
         notice: 'Avis',
         pleaseUploadImage: 'Veuillez importer une image',
@@ -1316,7 +1315,7 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
         nextMonthlyRewardReady: 'Disponible dès maintenant à la connexion',
         nextProGrantNotice: 'Prochain bonus de cycle Pro : {date} ({remaining} restant(s))',
         purchasePolicyNotice: 'Les AI Credits sont des quotas d’utilisation numériques réservés exclusivement aux fonctionnalités propriétaires de génération IA d’EntropyDrop ; ils n’ont aucune valeur monétaire, ne peuvent être ni transférés, ni retirés, ni échangés contre de l’argent ou des produits physiques, et ne sont pas remboursables sauf erreur de facturation, double facturation ou défaillance confirmée du service.',
-        privateGenerationNotice: "L’achat d’AI Credits ne donne pas accès à la génération privée. Avec un compte gratuit, la génération est publique. Tout le monde peut voir les images de référence des skins, les consignes et les photos des animaux. La génération privée nécessite un abonnement Pro actif.",
+        privateGenerationNotice: "L’achat d’AI Credits ne donne pas accès à la génération privée. Avec un compte gratuit, la génération est publique. Tout le monde peut voir les images de référence des skins, les consignes et les photos des animaux. Les images de référence publiques des skins et des animaux ainsi que les créations d’animaux publiques peuvent servir à entraîner des modèles. La génération privée nécessite un abonnement Pro actif.",
         exchangeRateHint: 'Packs uniques de Génération IA · $5, $10, $20 ou $50 USD',
         customAmountLabel: 'Pack',
         customAmountLegend: 'Choisir un Pack de Génération IA',
@@ -1582,6 +1581,8 @@ En raison de la nature de l’IA, d’autres utilisateurs peuvent obtenir des r�
 
 Pour les Contenus publics, outre la licence publique entre utilisateurs affichée sur la page de détail de l’œuvre, vous accordez à EntropyDrop une licence mondiale, non exclusive, gratuite et pouvant faire l’objet de sous-licences afin de stocker, reproduire, transformer et afficher le contenu ; fournir les fonctionnalités de recherche, partage, recommandation, création dérivée et communauté ; procéder aux contrôles de sécurité, à la modération et au traitement des atteintes aux droits ; assurer la promotion raisonnable des Services ; et évaluer, ajuster (fine-tuning) ou entraîner des modèles à partir des Contenus publics expressément identifiés comme éligibles à l’amélioration des modèles. Le statut Public d’une œuvre est indépendant de la licence du créateur ; une licence commerciale réservée au créateur affichée sur la page de détail ne s’étend pas aux autres utilisateurs du simple fait que l’œuvre est Publique.
 
+Si vous fournissez une image de référence lors de la génération d’un skin public et que vous en autorisez l’utilisation, EntropyDrop peut utiliser l’image de référence publiée avec le skin pour entraîner ses modèles. La licence CC BY-NC 4.0 du skin ne couvre pas l’image de référence.
+
 Dans la mesure où vous détenez les droits nécessaires, vous autorisez également EntropyDrop à fabriquer des produits physiques basés sur vos Contenus publics, tels que des figurines, autocollants et kits, ainsi qu’à les vendre et les expédier aux utilisateurs qui les commandent via les Services pour leur usage personnel et non commercial, avec l’attribution affichée dans les Services. Cette autorisation couvre uniquement la fabrication et l’exécution de ces commandes par EntropyDrop et ne confère à l’acheteur aucun droit commercial. Les commandes passées avant la suppression d’une œuvre peuvent néanmoins être honorées.
 
 Si vous supprimez un Contenu public, nous cesserons de l’utiliser pour de nouveaux affichages publics et de nouveaux cycles d’entraînement. Toutefois, les contenus déjà utilisés dans un entraînement de modèle achevé peuvent ne pas être séparables ni extractibles rétroactivement des paramètres du modèle, et les droits déjà valablement acquis par des tiers en vertu d’une licence publique irrévocable ne sont pas affectés, sauf disposition impérative contraire.
@@ -1591,7 +1592,7 @@ Les messages directs, les discussions limitées à des participants déterminés
             {
                 anchor: 'pets',
                 title: '7.1 Modèles d’animaux, photos et remix',
-                content: `N’envoyez que des photos et des modèles que vous avez le droit d’utiliser aux fins prévues. Lorsqu’elle est disponible, la fonctionnalité « Un animal à partir d’une photo » consomme le nombre d’AI Credits indiqué avant l’envoi. La section 5 régit les remboursements, y compris la restitution des crédits en cas d’échec d’une tâche. Une génération réussie consomme des crédits même si vous n’enregistrez jamais le résultat. Dans l’ancien mode aperçu, la génération seule ne publiait rien. Sur la page actuelle « Un animal à partir d’une photo », cliquer sur « Créer » demande à la fois la création et l’enregistrement. L’animal est automatiquement enregistré dans « Mes animaux » dès sa création. Si vous choisissez la visibilité publique, vous confirmez avoir le droit de publier l’animal et son image de référence traitée. L’animal apparaît dans « Découvrir » et tout le monde peut voir l’image dans sa fiche sans se connecter. Pour la photo, vous autorisez uniquement son affichage public. Les licences des sections 6 et 7, dont la licence CC BY-NC 4.0, ne s’appliquent pas à la photo. Votre historique de génération reste privé.
+                content: `N’envoyez que des photos et des modèles que vous avez le droit d’utiliser. La fonctionnalité « Un animal à partir d’une photo » consomme le nombre d’AI Credits indiqué avant l’envoi. En cas d’échec, nous vous rendons les crédits conformément à la section 5. Une fois créé, l’animal est automatiquement enregistré dans « Mes animaux ». En choisissant « Créer et publier », vous confirmez avoir le droit de publier l’animal et son image de référence traitée et vous acceptez leur publication. L’animal apparaît dans « Découvrir » et tout le monde peut voir l’image dans sa fiche sans se connecter. Quand vous générez ou enregistrez un animal en mode public, vous autorisez EntropyDrop à utiliser le modèle de l’animal et, le cas échéant, l’image de référence publiée avec lui pour entraîner ses modèles d’IA. Pour la photo, l’autorisation se limite à l’affichage public et à l’entraînement des modèles. Les autres licences des sections 6 et 7, dont la licence CC BY-NC 4.0, ne s’appliquent pas à la photo. Si vous choisissez le mode privé, vous seul pouvez voir l’animal et son image de référence. Votre historique de génération reste toujours privé.
 
 Avec la formule gratuite, vous pouvez enregistrer des animaux dans votre bibliothèque en mode public. Une Adhésion Pro active est nécessaire pour enregistrer ou mettre à jour un animal privé. À l’expiration de votre formule Pro, vos animaux privés restent privés et vous pouvez toujours les consulter ou les supprimer. L’atelier web verrouille la visibilité dès le premier enregistrement d’un animal. Les chats, les chiens, les copies et les remix sont tous comptabilisés dans la même limite par compte. Chaque copie occupe une place supplémentaire. Vous ne pouvez choisir comme animal principal que l’un de vos propres animaux publics.
 
@@ -1706,7 +1707,7 @@ E-mail : support@entropydrop.com`
     privacyPolicy: {
         title: 'Politique de confidentialité d’EntropyDrop',
         lastUpdatedLabel: 'Dernière mise à jour',
-        lastUpdated: TERMS_OF_SERVICE_VERSION,
+        lastUpdated: PRIVACY_POLICY_VERSION,
         sections: [
             {
                 title: '1. Champ d’application et responsable du traitement',
@@ -1754,6 +1755,8 @@ Le refus de fournir des informations facultatives n’affecte pas les fonctionna
 
 Dans le cadre de la formule gratuite, les contenus générés ne peuvent généralement être enregistrés qu’en mode Public et sont proposés à tous pour un usage non commercial sous licence CC BY-NC 4.0. Pour les skins enregistrés et générés, nous consignons les droits sources ou de compte applicables, la licence publique, la version de licence, l’horodatage d’attribution et l’œuvre associée. Les générations Pro éligibles peuvent bénéficier d’une licence commerciale réservée au créateur, sous réserve des restrictions sources ; le téléversement d’un skin n’accorde pas de droits commerciaux via Pro. Tout nouvel enregistrement ou toute nouvelle génération en mode Public requiert la confirmation du droit de partage sous licence CC BY-NC 4.0. Les imports antérieurs peuvent afficher « Licence inconnue ». Vérifiez la visibilité et l’avis de licence avant l’envoi, et ne téléversez ni photographies personnelles, ni informations sensibles, ni œuvre que vous n’êtes pas habilité à placer sous licence. Après information claire et autorisation appropriée, nous pouvons utiliser les Contenus publics, prompts et retours de qualité pour l’évaluation, l’ajustement ou l’entraînement des modèles.
 
+Avec votre autorisation, EntropyDrop peut utiliser les images de référence publiques des skins, les modèles d’animaux rendus publics et leurs images de référence publiques pour entraîner ses modèles d’IA. Les images de référence privées, les animaux privés et votre historique personnel de génération sont exclus de cet entraînement.
+
 Les messages directs, les discussions limitées à des participants déterminés, les informations d’amis non publiques, les conversations avec des agents IA, les entrées d’API, le contexte que vous fournissez et les données privées obtenues via des outils sont traités comme des Contenus privés. Les Contenus privés ne sont pas affichés aux autres utilisateurs ordinaires en dehors des destinataires ou participants que vous sélectionnez et ne sont pas utilisés pour l’ajustement ou l’entraînement de modèles. Nous n’accédons aux Contenus privés que pour fournir la génération, répondre à une requête API, exécuter une tâche d’agent autorisée par vous, remettre des messages, assurer le stockage, l’édition et la sécurité, traiter un signalement ou un problème que vous soumettez, ou accomplir toute autre fonction nécessaire, sous réserve de contrôles d’accès.
 
 Le destinataire d’un message direct peut enregistrer, capturer, transférer ou signaler le contenu reçu. Lorsqu’un message est signalé, le contenu signalé, le contexte environnant nécessaire et les informations de compte associées peuvent être transmis aux modérateurs de la Plateforme. Les messages directs ne sont pas chiffrés de bout en bout, sauf indication expresse du produit.`
@@ -1761,15 +1764,21 @@ Le destinataire d’un message direct peut enregistrer, capturer, transférer ou
             {
                 anchor: 'pets',
                 title: '5.1 Photos d’animaux, modèles enregistrés et Space',
-                content: `Lorsque vous demandez la création d’un animal à partir d’une photo, votre navigateur redimensionne et réencode l’image avant de la téléverser pour traitement par IA. Recadrez-la au préalable pour exclure les visages, les adresses et toute autre information personnelle. Nous supprimons les métadonnées de l’image et plaçons temporairement celle-ci dans une file d’attente. Le processus de traitement retire la copie de la file dès qu’il la prend en charge. Les copies qui n’ont pas été récupérées expirent au bout de 15 minutes. Nous n’utilisons pas les photos d’animaux pour entraîner les modèles, même si vous les rendez publiques.
+                content: `L’image de référence a la même visibilité que l’animal. Tout le monde peut voir l’image de référence enregistrée dans la fiche d’un animal public sans se connecter. Vous seul pouvez voir celle de votre animal privé. La licence CC BY-NC 4.0 du modèle ne s’applique pas à la photo de référence. Les copies et les adaptations ne reprennent pas l’image de référence de l’animal d’origine. Vous seul avez accès à votre historique de génération.
 
-Pour les nouvelles demandes de création d’un animal à partir d’une photo, nous gardons temporairement en mémoire une copie distincte de l’image traitée. Une fois l’animal enregistré, nous conservons cette image sans métadonnées comme image de référence dans sa fiche. Quelle que soit la date de création de l’animal, si celui-ci est public, tout le monde peut voir l’image de référence enregistrée dans sa fiche sans se connecter. Si l’animal est privé, seul son propriétaire peut voir l’image. Nous ne la conservons pas si la création ou l’enregistrement échoue. La suppression de l’animal ou de votre compte entraîne celle de l’image de référence dans la base de données active. La section 9 précise la durée de conservation des sauvegardes.
+Avec votre autorisation, EntropyDrop peut utiliser les modèles d’animaux rendus publics et les images de référence publiées avec eux pour entraîner ses modèles d’IA. Les animaux privés et leurs images sont exclus. Si vous supprimez un animal, nous cessons d’utiliser son modèle et son image de référence pour tout nouvel entraînement. Il peut être impossible d’annuler les effets d’un entraînement terminé. Voir la section 7 des Conditions d’utilisation.
+
+Lorsque vous demandez la création d’un animal à partir d’une photo, votre navigateur redimensionne et réencode l’image avant de la téléverser pour traitement par IA. Recadrez-la au préalable pour exclure les visages, les adresses et toute autre information personnelle. Nous supprimons les métadonnées de l’image et plaçons temporairement celle-ci dans une file d’attente. Le processus de traitement retire la copie de la file dès qu’il la prend en charge. Les copies qui n’ont pas été récupérées expirent au bout de 15 minutes.
+
+Pendant la génération, nous gardons temporairement en mémoire une copie distincte de l’image traitée. À l’enregistrement de l’animal, nous conservons cette image sans métadonnées comme image de référence dans sa fiche. Nous ne la conservons pas si la création ou l’enregistrement échoue. La suppression de l’animal ou de votre compte entraîne celle de l’image de référence dans la base de données active. La section 9 précise la durée de conservation des sauvegardes.
 
 Nous conservons l’identifiant et l’état de la tâche, les réglages du modèle généré, votre préférence d’enregistrement, la licence et les opérations sur les crédits pour gérer votre historique privé, la récupération des résultats et la facturation. La suppression d’un animal enregistré le retire de votre bibliothèque avec ses mentions « J’aime ». Elle n’efface ni la trace distincte de la génération, ni les brouillons locaux, ni les copies d’autres personnes. Pour la conservation des données et les demandes de suppression, consultez les sections 9 et 11.
 
 Nous associons à votre compte les modèles enregistrés, les mentions « J’aime » et le choix de votre animal principal. Tout le monde peut voir le nom et les réglages modifiables d’un animal public, son image de référence si elle est enregistrée, l’identifiant et le nom public de son créateur, sa provenance et le lien vers le modèle d’origine s’il est disponible, la licence, les dates et le nombre de mentions « J’aime ». Votre animal principal apparaît sur votre profil. Dans Space, vous seul pouvez le voir vous suivre.
 
-L’atelier conserve les brouillons et les identifiants de tâches dans localStorage. D’autres personnes utilisant le même profil de navigateur peuvent voir vos brouillons, même après votre déconnexion. Effacez les données du site sur les appareils partagés. Lorsque vous emmenez un animal dans Space en mode hors ligne, l’atelier utilise brièvement sessionStorage pour transmettre au jeu son espèce et son apparence publique.`
+L’atelier conserve les brouillons et les identifiants de tâches dans localStorage. D’autres personnes utilisant le même profil de navigateur peuvent voir vos brouillons, même après votre déconnexion. Effacez les données du site sur les appareils partagés. Lorsque vous emmenez un animal dans Space en mode hors ligne, l’atelier utilise brièvement sessionStorage pour transmettre au jeu son espèce et son apparence publique.
+
+Pour Codex, votre navigateur peut créer un fichier PNG ou ZIP sur votre appareil sans envoyer la planche de sprites au serveur. Si vous choisissez de préparer l’installation, le navigateur envoie la planche à EntropyDrop. Toute personne disposant du lien peut la consulter pendant 10 minutes au maximum, même si l’animal est privé. Les données d’installation peuvent inclure le nom et l’identifiant de l’animal, le nom public de l’auteur et un lien vers l’œuvre. Pour une installation par chat, vous pouvez relire la demande préremplie avant de décider de l’envoyer. L’export ne contient ni les photos de référence ni les fichiers de création modifiables.`
             },
             {
                 title: '6. Cookies, stockage navigateur et analyse d’audience',

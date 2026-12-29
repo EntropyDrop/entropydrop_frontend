@@ -1,7 +1,7 @@
 import pet from './pet/de'
 import { PET_SHORT_NAME } from '../petBrand'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
-import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
+import { PRIVACY_POLICY_VERSION, REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
     petApps: {
@@ -48,7 +48,7 @@ export default {
     },
     petLibrary: {
         description: `Entdecke mit ${pet.title} erstellte 3D-Hunde und -Katzen und sieh dir ihre Animationen an.`,
-        publishNotice: "Mit dem öffentlichen Speichern bestätigst du, dass du anderen die nichtkommerzielle Nutzung und Bearbeitung unter Namensnennung gemäß CC BY-NC 4.0 erlauben darfst. Erteilte Lizenzen gelten auch nach dem Löschen.",
+        publishNotice: "Mit dem öffentlichen Speichern erlaubst du EntropyDrop, das Design für das Modelltraining zu nutzen. Du bestätigst, dass du die nichtkommerzielle Nutzung und Bearbeitung mit Namensnennung unter CC BY-NC 4.0 erlauben darfst. Bereits erteilte CC-Lizenzen bleiben nach dem Löschen gültig.",
         companion: "Haupttier",
         follow: "Als Haupttier festlegen",
         followHint: "Dein Haupttier erscheint in deinem Profil. In Space folgt es dir und ist nur für dich sichtbar.",
@@ -76,8 +76,8 @@ export default {
         publicCopy: "Öffentliche Kopie speichern",
         editPublic: "Änderungen sind nach dem Speichern sofort öffentlich. Jede Kopie belegt einen weiteren Platz.",
         visibilityLocked: "Nach dem Erstellen kannst du die Sichtbarkeit des Tiers nicht mehr ändern.",
-        photoVisibility: "Bei einem öffentlichen Tier können alle das bearbeitete Referenzbild sehen. Bei einem privaten Tier siehst nur du es.",
-        publicPhotoConsent: "Mit der Veröffentlichung bestätigst du, dass du das Tier und sein Referenzbild unter „Entdecken“ zeigen darfst. CC BY-NC 4.0 gilt nur für das Design des Tiers.",
+        photoVisibility: "Bei einem öffentlichen Tier können alle das bearbeitete Referenzbild sehen. Bei einem privaten Tier siehst nur du es. EntropyDrop kann öffentliche Tierdesigns und ihre öffentlichen Referenzbilder für das Modelltraining nutzen. Private Tiere und Bilder sind ausgenommen.",
+        publicPhotoConsent: "Mit der Veröffentlichung bestätigst du, dass du das Tier und sein Referenzbild unter „Entdecken“ zeigen darfst. Du erlaubst EntropyDrop, beides für das Modelltraining zu nutzen. CC BY-NC 4.0 gilt nur für das Design des Tiers.",
         privateExpired: "Dieses Tier bleibt privat. Verlängere Pro, um es weiter zu bearbeiten.",
         photoUnavailable: "Dieser Fotoentwurf ist nicht verfügbar. Melde dich mit dem Konto an, das ihn erstellt hat, und versuche es erneut.",
         remix: "Neu gestalten",
@@ -567,7 +567,7 @@ export default {
         uploadConsent: "Mit dem Speichern bestätigen Sie, dass Sie berechtigt sind, dieses Werk hochzuladen.",
         publicTitle: "Öffentliche Freigabe bestätigen",
         privateInherited: "Bleibt privat · bestehende Berechtigungen bleiben erhalten",
-        referenceConsent: "Mit der Generierung bestätigen Sie, dass Sie dieses Referenzbild für diesen Zweck verwenden dürfen.",
+        referenceConsent: "Mit der Generierung bestätigen Sie, dass Sie dieses Referenzbild für diesen Zweck verwenden dürfen. Private Referenzbilder werden nicht für das Modelltraining verwendet.",
     },
     lang: 'de',
     title: 'EntropyDrop',
@@ -700,9 +700,8 @@ export default {
         public: 'Öffentlich',
         visibility: 'Sichtbarkeit',
         privateTip: 'Verfügbar für Pro',
-        visibilityHelp: "Bei öffentlicher Erstellung können alle den Skin, den Prompt, das Referenzbild und die Zwischenergebnisse sehen. Im privaten Modus (nur mit Pro) siehst nur du diese Inhalte. Die Sichtbarkeit lässt sich nach der Erstellung nicht mehr ändern.",
-        publicScope: "Bei öffentlicher Erstellung können alle dein Referenzbild, deinen Prompt, Zwischenergebnisse und den fertigen Skin sehen. Lass persönliche Daten weg.",
-        publicConsent: "Ich darf mein Referenzbild, meinen Prompt und die Zwischenergebnisse veröffentlichen und stimme dem zu. Ich teile den Skin unter CC BY-NC 4.0.",
+        visibilityHelp: "Bei öffentlicher Erstellung können alle den Skin, den Prompt, das Referenzbild und die Zwischenergebnisse sehen. Im privaten Modus (nur mit Pro) siehst nur du diese Inhalte. Die Sichtbarkeit lässt sich nach der Erstellung nicht mehr ändern. EntropyDrop kann öffentliche Referenzbilder für das Modelltraining nutzen. Private Bilder sind ausgenommen.",
+        publicConsent: "Ich darf meinen Prompt, die Zwischenergebnisse und ein etwaiges Referenzbild veröffentlichen und stimme dem zu. Ich teile den Skin unter CC BY-NC 4.0 und erlaube EntropyDrop, das öffentliche Referenzbild für das Modelltraining zu nutzen.",
         generationFailed: 'Generierung fehlgeschlagen: ',
         notice: 'Hinweis',
         pleaseUploadImage: 'Bitte laden Sie ein Bild hoch',
@@ -1316,7 +1315,7 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         nextMonthlyRewardReady: 'Jetzt bei Anmeldung verfügbar',
         nextProGrantNotice: 'Nächster Pro-Zyklusbonus: {date} ({remaining} verbleibend)',
         purchasePolicyNotice: 'AI Credits sind digitale Nutzungskontingente ausschließlich für die eigenen KI-Generierungsfunktionen von EntropyDrop; sie haben keinen Barwert, sind weder übertragbar noch auszahlbar oder gegen Bargeld bzw. physische Produkte einlösbar und außer bei Abrechnungsfehlern, doppelten Abbuchungen oder bestätigten Dienststörungen nicht erstattungsfähig.',
-        privateGenerationNotice: "AI Credits schalten die private Erstellung nicht frei. Mit einem kostenlosen Konto erstellst du nur öffentliche Werke. Alle können Referenzbilder für Skins, Prompts und Tierfotos sehen. Für die private Erstellung brauchst du eine aktive Pro-Mitgliedschaft.",
+        privateGenerationNotice: "AI Credits schalten die private Erstellung nicht frei. Mit einem kostenlosen Konto erstellst du nur öffentliche Werke. Alle können Referenzbilder für Skins, Prompts und Tierfotos sehen. Öffentliche Referenzbilder von Skins und Tieren sowie öffentliche Tierdesigns können für das Modelltraining verwendet werden. Für die private Erstellung brauchst du eine aktive Pro-Mitgliedschaft.",
         exchangeRateHint: 'Einmalige KI-Generierungspakete · $5, $10, $20 oder $50 USD',
         customAmountLabel: 'Paket',
         customAmountLegend: 'KI-Generierungspaket wählen',
@@ -1582,6 +1581,8 @@ Aufgrund der Funktionsweise von KI können andere Nutzer identische oder ähnlic
 
 Für Öffentliche Inhalte räumen Sie EntropyDrop – zusätzlich zu der auf der Werkdetailseite angezeigten öffentlichen Nutzer-zu-Nutzer-Lizenz – eine weltweite, nicht-exklusive, unentgeltliche, unterlizenzierbare Lizenz ein, die Inhalte zu speichern, zu vervielfältigen, umzuwandeln und anzuzeigen; Such-, Freigabe-, Empfehlungs-, Weiterverarbeitungs- und Community-Funktionen bereitzustellen; Sicherheitsprüfungen, Moderation und Rechtsverletzungsbearbeitung durchzuführen; die Dienste in angemessenem Umfang zu bewerben; sowie Modelle anhand Öffentlicher Inhalte zu evaluieren, feinabzustimmen oder zu trainieren, sofern diese ausdrücklich als für Modellverbesserungen geeignet gekennzeichnet sind. Der Status „Öffentlich“ ist unabhängig von der Lizenz des generierenden Nutzers; eine auf der Detailseite ausgewiesene reine Ersteller-Kommerzlizenz erstreckt sich nicht auf andere Nutzer, nur weil das Werk öffentlich ist.
 
+Wenn Sie bei der Erstellung eines öffentlichen Skins ein Referenzbild bereitstellen und der Nutzung zustimmen, kann EntropyDrop das mit dem Skin veröffentlichte Referenzbild für das Modelltraining verwenden. Die CC BY-NC 4.0-Lizenz des Skins gilt nicht für das Referenzbild.
+
 Soweit Sie über die erforderlichen Rechte verfügen, ermächtigen Sie EntropyDrop ferner, auf Grundlage Ihrer Öffentlichen Inhalte physische Produkte wie Figuren, Sticker und Bausätze herzustellen sowie diese an Nutzer zu verkaufen und zu versenden, die sie über die Dienste für ihren eigenen persönlichen, nicht-kommerziellen Gebrauch bestellen, unter der in den Diensten angezeigten Namensnennung. Diese Ermächtigung deckt ausschließlich die Herstellung und Ausführung solcher Bestellungen durch EntropyDrop ab und gewährt dem Käufer keine kommerziellen Nutzungsrechte. Bestellungen, die vor der Löschung eines Werks aufgegeben wurden, dürfen weiterhin ausgeführt werden.
 
 Wenn Sie Öffentliche Inhalte löschen, verwenden wir diese nicht mehr für neue öffentliche Darstellungen und neue Trainingsläufe. Inhalte, die bereits in abgeschlossenes Modelltraining eingeflossen sind, lassen sich jedoch möglicherweise nicht aus Modellparametern isolieren oder rückwirkend entfernen, und bereits wirksam von Dritten unter einer unwiderruflichen öffentlichen Lizenz erworbene Rechte bleiben unberührt, sofern zwingende Vorschriften nichts anderes vorsehen.
@@ -1591,7 +1592,7 @@ Direktnachrichten, auf bestimmte Teilnehmer beschränkte Chats sowie nicht-öffe
             {
                 anchor: 'pets',
                 title: '7.1 Tierentwürfe, Fotos und Bearbeitungen',
-                content: `Reichen Sie nur Fotos und Entwürfe ein, die Sie für den vorgesehenen Zweck verwenden dürfen. Für die Funktion „Vom Foto zum Haustier“ werden, soweit sie verfügbar ist, die vor dem Absenden angezeigten AI Credits abgebucht. Für Erstattungen, einschließlich der Rückerstattung von Credits bei fehlgeschlagenen Aufträgen, gilt Abschnitt 5. Eine erfolgreiche Generierung verbraucht auch dann Credits, wenn Sie das Ergebnis nicht speichern. Im früheren Vorschaumodus wurde beim Erstellen allein nichts veröffentlicht. Auf der aktuellen Seite „Vom Foto zum Haustier“ beauftragen Sie mit einem Klick auf „Erstellen“ sowohl das Erstellen als auch das Speichern. Das fertige Tier wird automatisch unter „Meine Tiere“ gespeichert. Wenn Sie „Öffentlich“ wählen, bestätigen Sie, dass Sie das Tier und das bearbeitete Referenzbild veröffentlichen dürfen. Das Tier erscheint unter „Entdecken“. Alle können das Bild ohne Anmeldung in den Details des Tiers sehen. Für das Foto erlauben Sie ausschließlich die öffentliche Anzeige. Die Lizenzen aus den Abschnitten 6 und 7, einschließlich CC BY-NC 4.0, gelten nicht für das Foto. Ihr Generierungsverlauf bleibt privat.
+                content: `Reichen Sie nur Fotos und Entwürfe ein, die Sie verwenden dürfen. Für „Vom Foto zum Haustier“ werden die vor dem Absenden angezeigten AI Credits abgebucht. Schlägt der Auftrag fehl, erstatten wir die Credits gemäß Abschnitt 5. Nach erfolgreicher Erstellung wird das Tier automatisch unter „Meine Tiere“ gespeichert. Mit „Erstellen und veröffentlichen“ bestätigen Sie, dass Sie das Tier und das bearbeitete Referenzbild veröffentlichen dürfen, und stimmen der Veröffentlichung zu. Das Tier erscheint unter „Entdecken“. Alle können das Bild ohne Anmeldung in den Details des Tiers sehen. Wenn Sie ein Tier öffentlich erstellen oder speichern, erlauben Sie EntropyDrop, das öffentliche Tierdesign und ein gegebenenfalls mitveröffentlichtes Referenzbild für das Modelltraining zu verwenden. Für das Foto beschränkt sich die Erlaubnis auf die öffentliche Anzeige und das Modelltraining. Die übrigen Lizenzen aus den Abschnitten 6 und 7, einschließlich CC BY-NC 4.0, gelten nicht für das Foto. Wählen Sie „Privat“, können nur Sie das Tier und sein Referenzbild sehen. Ihr Generierungsverlauf bleibt in jedem Fall privat.
 
 Mit einem kostenlosen Konto können Sie Tiere in Ihrer Sammlung nur öffentlich speichern. Zum privaten Speichern oder Aktualisieren eines privaten Tiers benötigen Sie eine aktive Pro-Mitgliedschaft. Nach Ablauf von Pro bleiben Ihre privaten Tiere privat. Sie können sie weiterhin ansehen oder löschen. In der Web-Werkstatt wird die Sichtbarkeit beim ersten Speichern eines Tiers festgelegt und kann danach nicht mehr geändert werden. Für Katzen, Hunde, Kopien und Bearbeitungen anderer Entwürfe gilt ein gemeinsames Limit pro Konto. Jede Kopie belegt einen eigenen Platz. Als Haupttier können Sie nur eines Ihrer eigenen öffentlichen Tiere auswählen.
 
@@ -1706,7 +1707,7 @@ E-Mail: support@entropydrop.com`
     privacyPolicy: {
         title: 'EntropyDrop Datenschutzerklärung',
         lastUpdatedLabel: 'Zuletzt aktualisiert',
-        lastUpdated: TERMS_OF_SERVICE_VERSION,
+        lastUpdated: PRIVACY_POLICY_VERSION,
         sections: [
             {
                 title: '1. Geltungsbereich und Verantwortlicher',
@@ -1754,6 +1755,8 @@ Die Ablehnung freiwilliger Angaben beeinträchtigt die Grundfunktionen nicht. Di
 
 Im kostenlosen Tarif (Free) können generierte Inhalte grundsätzlich nur öffentlich gespeichert werden und werden jedermann unter CC BY-NC 4.0 zur nicht-kommerziellen Nutzung angeboten. Für gespeicherte und generierte Skins erfassen wir die geltenden Quell- oder Kontorechte, die öffentliche Lizenz, die Lizenzversion, den Erteilungszeitpunkt sowie das zugehörige Werk. Berechtigte Pro-Generierungen können vorbehaltlich etwaiger Quellbeschränkungen eine rein auf den Ersteller beschränkte kommerzielle Lizenz erhalten; das Hochladen eines Skins gewährt über Pro keine kommerziellen Rechte. Neue öffentliche Speicherungen und Generierungen erfordern die Bestätigung der Berechtigung zur Freigabe unter CC BY-NC 4.0. Ältere Uploads können als „Unbekannte Lizenz“ ausgewiesen sein. Prüfen Sie vor dem Absenden die Sichtbarkeits- und Lizenzhinweise und laden Sie keine persönlichen Fotos, sensiblen Informationen oder Werke hoch, zu deren Lizenzierung Sie nicht befugt sind. Nach klarem Hinweis und entsprechender Berechtigung können wir Öffentliche Inhalte, Prompts und Qualitätsfeedback für Modellevaluation, Feinabstimmung oder Training nutzen.
 
+Mit Ihrer Zustimmung kann EntropyDrop öffentliche Referenzbilder von Skins sowie öffentliche Tierdesigns und deren öffentliche Referenzbilder für das Modelltraining verwenden. Private Referenzbilder, private Tiere und Ihr persönlicher Generierungsverlauf sind vom Modelltraining ausgeschlossen.
+
 Direktnachrichten, auf bestimmte Teilnehmer beschränkte Chats, nicht-öffentliche Freundesdaten, KI-Agenten-Konversationen, API-Eingaben, von Ihnen bereitgestellter Kontext sowie über Werkzeuge erlangte private Daten werden als Private Inhalte behandelt. Private Inhalte werden keinen gewöhnlichen Nutzern außer den von Ihnen ausgewählten Empfängern oder Teilnehmern angezeigt und nicht für Feinabstimmung oder Training von Modellen genutzt. Wir greifen auf Private Inhalte ausschließlich unter Zugriffskontrollen zu, um Generierungen bereitzustellen, API-Anfragen zu beantworten, von Ihnen autorisierte Agenten-Aufgaben auszuführen, Nachrichten zuzustellen, Speicherung, Bearbeitung und Sicherheit zu gewährleisten, auf Meldungen oder von Ihnen gemeldete Probleme zu reagieren oder sonstige notwendige Funktionen zu erfüllen.
 
 Ein Empfänger einer Direktnachricht kann empfangene Inhalte speichern, aufnehmen, weiterleiten oder melden. Bei einer Meldung können der gemeldete Inhalt, der erforderliche umgebende Kontext und zugehörige Kontoinformationen Prüfern der Plattform bereitgestellt werden. Direktnachrichten sind nicht Ende-zu-Ende-verschlüsselt, sofern das Produkt dies nicht ausdrücklich zusichert.`
@@ -1761,15 +1764,21 @@ Ein Empfänger einer Direktnachricht kann empfangene Inhalte speichern, aufnehme
             {
                 anchor: 'pets',
                 title: '5.1 Tierfotos, gespeicherte Entwürfe und Space',
-                content: `Wenn Sie ein Tier aus einem Foto erstellen lassen, passt Ihr Browser die Bildgröße an und kodiert das Bild neu, bevor er es zur KI-Verarbeitung hochlädt. Schneiden Sie zuvor Gesichter, Adressen und andere persönliche Angaben aus dem Bild. Wir entfernen die Bildmetadaten und speichern das Bild vorübergehend in einer Warteschlange. Sobald der Verarbeitungsdienst das Bild abruft, entfernt er die Kopie aus der Warteschlange. Nicht abgerufene Kopien verfallen nach 15 Minuten. Wir verwenden Tierfotos auch dann nicht zum Training von Modellen, wenn Sie sie veröffentlichen.
+                content: `Für das Referenzbild gilt dieselbe Sichtbarkeit wie für das Tier. Bei einem öffentlichen Tier kann jeder das gespeicherte Referenzbild ohne Anmeldung in den Details ansehen. Bei einem privaten Tier können nur Sie das Bild sehen. Die Lizenz CC BY-NC 4.0 für den Entwurf gilt nicht für das Referenzfoto. Kopien und Remixe enthalten das ursprüngliche Referenzbild nicht. Nur Sie können Ihren Generierungsverlauf einsehen.
 
-Bei neuen Aufträgen über „Vom Foto zum Haustier“ halten wir eine separate Kopie des verarbeiteten Bildes vorübergehend im Arbeitsspeicher. Sobald das Tier gespeichert ist, speichern wir das Bild ohne Metadaten als Referenzbild beim Tier. Bei einem öffentlichen Tier können alle das gespeicherte Referenzbild ohne Anmeldung in den Details sehen, unabhängig vom Erstellungsdatum. Bei einem privaten Tier kann nur der Inhaber des zugehörigen Kontos das Bild sehen. Schlägt das Erstellen oder Speichern fehl, behalten wir das Bild nicht. Wenn Sie das Tier oder Ihr Konto löschen, entfernen wir das Referenzbild aus der aktiven Datenbank. Für Sicherungskopien gilt Abschnitt 9.
+Mit Ihrer Zustimmung kann EntropyDrop öffentliche Tierdesigns und die damit veröffentlichten Referenzbilder für das Modelltraining nutzen. Private Tiere und ihre Bilder sind ausgenommen. Löschen Sie ein Tier, verwenden wir das Design und das Referenzbild nicht mehr für neue Trainingsläufe. Die Auswirkungen eines abgeschlossenen Trainings lassen sich möglicherweise nicht rückgängig machen. Siehe Abschnitt 7 der Nutzungsbedingungen.
+
+Wenn Sie ein Tier aus einem Foto erstellen lassen, passt Ihr Browser die Bildgröße an und kodiert das Bild neu, bevor er es zur KI-Verarbeitung hochlädt. Schneiden Sie zuvor Gesichter, Adressen und andere persönliche Angaben aus dem Bild. Wir entfernen die Bildmetadaten und speichern das Bild vorübergehend in einer Warteschlange. Sobald der Verarbeitungsdienst das Bild abruft, entfernt er die Kopie aus der Warteschlange. Nicht abgerufene Kopien verfallen nach 15 Minuten.
+
+Während der Erstellung halten wir eine separate Kopie des bearbeiteten Bildes vorübergehend im Arbeitsspeicher. Wenn das Tier gespeichert wird, speichern wir das Bild ohne Metadaten als Referenzbild beim Tier. Schlägt das Erstellen oder Speichern fehl, behalten wir das Referenzbild nicht. Wenn Sie das Tier oder Ihr Konto löschen, entfernen wir das Referenzbild aus der aktiven Datenbank. Für Sicherungskopien gilt Abschnitt 9.
 
 Für Ihren privaten Verlauf, die Wiederherstellung und die Abrechnung speichern wir Auftrags-ID, Status, Einstellungen des generierten Entwurfs, die Voreinstellung für das Speichern, Lizenz und Credit-Buchungen. Wenn Sie ein gespeichertes Tier löschen, entfernen wir es einschließlich seiner Likes aus Ihrer Sammlung. Der gesonderte Eintrag im Generierungsverlauf, lokale Entwürfe und Kopien anderer Nutzer bleiben erhalten. Informationen zur Aufbewahrung und zu Löschanträgen finden Sie in den Abschnitten 9 und 11.
 
 Wir ordnen gespeicherte Entwürfe, Likes und die Auswahl Ihres Haupttiers Ihrem Konto zu. Bei einem öffentlichen Tier sind der Tiername, die bearbeitbaren Einstellungen, das Referenzbild (sofern gespeichert), die ID und der öffentliche Name des Erstellers, die Herkunft und gegebenenfalls der Link zum ursprünglichen Entwurf, die Lizenz, die Zeitangaben und die Anzahl der Likes für alle sichtbar. Ihr Haupttier erscheint in Ihrem Profil. In Space sehen nur Sie, wie es Ihnen folgt.
 
-Die Werkstatt speichert Entwürfe und Auftragskennungen in localStorage. Andere Personen, die dasselbe Browserprofil verwenden, können Entwürfe auch nach Ihrer Abmeldung sehen. Löschen Sie auf gemeinsam genutzten Geräten die Websitedaten. Wenn Sie ein Tier in die Offline-Version von Space mitnehmen, werden Tierart und öffentliches Erscheinungsbild über sessionStorage kurzzeitig an das Spiel übergeben.`
+Die Werkstatt speichert Entwürfe und Auftragskennungen in localStorage. Andere Personen, die dasselbe Browserprofil verwenden, können Entwürfe auch nach Ihrer Abmeldung sehen. Löschen Sie auf gemeinsam genutzten Geräten die Websitedaten. Wenn Sie ein Tier in die Offline-Version von Space mitnehmen, werden Tierart und öffentliches Erscheinungsbild über sessionStorage kurzzeitig an das Spiel übergeben.
+
+Für Codex kann Ihr Browser eine PNG- oder ZIP-Datei auf Ihrem Gerät erstellen, ohne das Sprite-Sheet hochzuladen. Wenn Sie die Installation vorbereiten, lädt der Browser das Sprite-Sheet zu EntropyDrop hoch. Wer den Link hat, kann das Sprite-Sheet bis zu 10 Minuten lang ansehen, auch bei einem privaten Tier. Die Installationsdaten können den Namen und die ID des Tiers, die öffentliche Urheberangabe und einen Link zum Werk enthalten. Bei einer Installation per Chat können Sie die vorausgefüllte Anfrage prüfen, bevor Sie entscheiden, ob Sie sie absenden. Referenzfotos und bearbeitbare Designdateien sind im Export nicht enthalten.`
             },
             {
                 title: '6. Cookies, Browserspeicher und Analyse',

@@ -196,8 +196,9 @@ The examples play in the workshop viewport. Drag the background to orbit, or tap
 Upload a photo of one cat or dog and choose **Visibility**. Select the question
 mark beside it to see who can view the processed reference image.
 Selecting **Generate & publish** confirms you have permission to publish the
-pet and its reference image in **Discover**. Anyone can view the image without
-signing in. CC BY-NC 4.0 covers only the pet design. Pro members default to
+pet and its reference image in **Discover** and allows EntropyDrop to use both
+for model training. Anyone can view the image without signing in.
+CC BY-NC 4.0 covers only the pet design. Pro members default to
 private visibility. In private mode, select **Generate 1 pet** to keep the pet
 and photo visible only to you. Both actions save the finished design to **My pets**.
 The account service finishes saving even if you close the page. Use **My pets**
@@ -221,7 +222,10 @@ Open the pet’s details and click its reference image to enlarge the processed
 visibility, regardless of when the pet was created. Anyone can view a public
 pet’s image without signing in. Only the owner can view a private pet’s image.
 Pets without a stored image have no photo preview. Deleting a pet removes the
-stored reference. Reference photos are never used for model training.
+stored reference. Saving a design publicly in the workshop also allows
+EntropyDrop to use that design for model training. Private pets, private
+reference images and personal generation histories are excluded. Deleting
+a pet stops use of the design and image in new training runs.
 
 This tool appears when creating a pet. Choose a photo you have permission to
 use. The license for a photo design depends on your plan when you submit the
@@ -472,8 +476,11 @@ over a new source declaration. Manual edits inherit the owner's existing grant,
 including after Pro expires; other users receive only the source's public license.
 Collections link existing records and never recalculate rights or change visibility.
 
-Generation has no source-category selector or separate consent checkbox. Submitting
-a public generation sends `public_license_consent=true`; private generation sends false.
+Skin generation has no source-category selector. The public generation checkbox
+confirms publication, sharing the skin under CC BY-NC 4.0 and allowing EntropyDrop
+to use any public reference image for model training. The skin license does not
+cover the reference image. Public generation sends `public_license_consent=true`.
+Private generation has no publication checkbox and sends false.
 Local reference images default to source permissions on the backend, without an
 original-work declaration or a commercial upgrade. The preview uses the same rule.
 Manual public saves send it after confirmation. Independent uploads send the legacy `license_consent`

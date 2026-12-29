@@ -16,6 +16,7 @@ const compiled = build({
             export { renderToStaticMarkup } from 'react-dom/server';
             export { MemoryRouter } from 'react-router-dom';
             export * from './src/constants/lang';
+            export { PRIVACY_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from './src/constants/figurePrintTerms';
             export { publicInfo } from './scripts/public-info';
             export { countries, getCountryName } from './src/constants/countries';
             export { Footer } from './src/components/Footer';
@@ -276,9 +277,40 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
         const petPrivacy = loaded.privacyPolicy.sections.find(s => s.anchor === 'pets');
         assert.match(petTerms.title, /^7\.1 /, lang);
         assert.match(petPrivacy.title, /^5\.1 /, lang);
+        assert.equal(loaded.termsOfService.lastUpdated, m.TERMS_OF_SERVICE_VERSION, lang);
+        assert.equal(loaded.privacyPolicy.lastUpdated, m.PRIVACY_POLICY_VERSION, lang);
+        const publishAction = loaded.pet.fromPhoto.generatePublic.split(' · ')[0];
+        assert.ok(petTerms.content.includes(publishAction), lang + ' ' + publishAction);
+        assert.match(petPrivacy.content.split('\n\n')[0], /CC BY-NC 4\.0/, lang);
+        assert.match(petPrivacy.content, /Codex.*PNG.*ZIP.*10/, lang);
         for (const token of ['Pro', 'CC BY-NC 4.0']) assert.ok(petTerms.content.includes(token), lang);
         for (const token of ['15', 'localStorage', 'sessionStorage', 'Space']) assert.ok(petPrivacy.content.includes(token), lang);
         assert.match(loaded.petLibrary.publishNotice, /CC BY-NC 4\.0/, lang);
+    }
+});
+
+test('public training disclosures reach both generation flows, workshop, credits and policies in all locales', async () => {
+    const m = await compiled;
+    const training = {
+        'zh-hans': /模型训练|训练模型/, 'zh-hant': /模型訓練|訓練模型/,
+        en: /model training|train models/, ja: /モデルの学習/, ko: /모델 학습/,
+        es: /entrenar modelos/, ru: /обучения моделей/, fr: /entraîner (ses|des) modèles/, de: /Modelltraining/,
+    };
+    for (const lang of EXPECTED_LANGS) {
+        const { generate, petLibrary, skinLicense, credits, termsOfService, privacyPolicy } = await m.loadLangData(lang);
+        const petTerms = termsOfService.sections.find(s => s.anchor === 'pets').content;
+        const petPrivacy = privacyPolicy.sections.find(s => s.anchor === 'pets').content;
+        const skinTerms = termsOfService.sections.find(s => s.title.startsWith('7. ')).content;
+        const privacy = privacyPolicy.sections.find(s => s.title.startsWith('5. ')).content;
+        for (const message of [generate.publicConsent, generate.visibilityHelp,
+            petLibrary.publishNotice, petLibrary.publicPhotoConsent, petLibrary.photoVisibility,
+            skinLicense.referenceConsent, credits.privateGenerationNotice, petPrivacy, petTerms, skinTerms, privacy]) {
+            assert.match(message, training[lang], lang + ' ' + message);
+        }
+        for (const grant of [generate.publicConsent, petLibrary.publishNotice, petLibrary.publicPhotoConsent]) {
+            assert.match(grant, /EntropyDrop/, lang);
+            assert.match(grant, /CC BY-NC 4\.0/, lang);
+        }
     }
 });
 
@@ -318,6 +350,7 @@ test('no-script catalog and all nine static pages share the live prices, policy 
         const names = [...doc.querySelectorAll('nav')].map(el => el.getAttribute('aria-label'));
         assert.ok(names.every(Boolean) && new Set(names).size === 2);
         assert.equal(doc.querySelectorAll('a[hreflang]').length, 9);
+        assert.ok(main.textContent.includes(data.credits.privateGenerationNotice), lang);
         assert.ok(doc.querySelector('a[href="mailto:support@entropydrop.com"]'));
         for (const a of doc.querySelectorAll('a[hreflang]')) {
             assert.ok(files.has(a.getAttribute('href').slice(1)));

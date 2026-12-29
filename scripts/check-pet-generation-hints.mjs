@@ -123,6 +123,7 @@ try {
             else await help.tap()
             assert.ok(await scope.isVisible())
             assert.match(await scope.innerText(), /Anyone can view.*reference image.*public pet.*Only you can view.*private pet.*can’t change visibility/)
+            assert.match(await scope.innerText(), /train models on public pet designs and their public reference images/)
             if (pro) await page.keyboard.press('Escape')
             else await help.tap()
             assert.ok(await scope.isHidden())
@@ -167,7 +168,7 @@ try {
         const publish = button('Generate & publish · 5 credits')
         const generate = button('Generate 1 pet · 5 credits')
         const notice = generator.locator('#pet-photo-policy')
-        const publicNotice = /pet and its reference image in Discover.*CC BY-NC 4.0 covers only the pet design/
+        const publicNotice = /pet and its reference image in Discover.*both for model training.*CC BY-NC 4\.0 covers only the pet design/
         assert.equal(await generator.locator('.pg-submit').getAttribute('aria-describedby'), 'pet-photo-policy')
         // A submit without the generation button must not grant publishing permission.
         await generator.locator('form').evaluate(form => form.requestSubmit())
@@ -214,6 +215,7 @@ try {
             assert.match(await notice.innerText(), publicNotice)
             await text('Private').click()
             assert.doesNotMatch(await notice.innerText(), publicNotice)
+            assert.match(await notice.innerText(), /Private reference images are excluded from model training/)
             assert.equal(submissions, 0)
             await generate.press('Enter')
             const preview = generator.locator('.pg-preview')

@@ -1,7 +1,7 @@
 import pet from './pet/en'
 import { PET_SHORT_NAME } from '../petBrand'
 import { spaceAgentOnboarding } from '@entropydrop/space/agent-guide'
-import { REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
+import { PRIVACY_POLICY_VERSION, REFUND_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from '../figurePrintTerms'
 
 export default {
     petApps: {
@@ -48,7 +48,7 @@ export default {
     },
     petLibrary: {
         description: `Explore 3D cats and dogs made with ${pet.title} and preview their animations.`,
-        publishNotice: "By saving publicly, you confirm you have the right to allow non-commercial use and remixes with attribution (CC BY-NC 4.0). Deleting the pet won’t revoke existing licenses.",
+        publishNotice: "By saving publicly, you allow EntropyDrop to use this design for model training. You confirm you can allow non-commercial use and remixes with attribution under CC BY-NC 4.0. Deletion won’t revoke existing CC licenses.",
         companion: "Primary pet",
         follow: "Set as primary pet",
         followHint: "Your primary pet appears on your profile. In Space, it follows you and only you can see it.",
@@ -76,8 +76,8 @@ export default {
         publicCopy: "Save a public copy",
         editPublic: "Saving updates the public pet immediately. Each copy uses a separate slot.",
         visibilityLocked: "You can’t change visibility after creating a pet.",
-        photoVisibility: "Anyone can view the processed reference image for a public pet. Only you can view it for a private pet.",
-        publicPhotoConsent: "By publishing, you confirm you have permission to share the pet and its reference image in Discover. CC BY-NC 4.0 covers only the pet design.",
+        photoVisibility: "Anyone can view the processed reference image for a public pet. Only you can view it for a private pet. EntropyDrop may train models on public pet designs and their public reference images. Private pets and images are excluded.",
+        publicPhotoConsent: "By publishing, you confirm you may share the pet and its reference image in Discover and allow EntropyDrop to use both for model training. CC BY-NC 4.0 covers only the pet design.",
         privateExpired: "This pet stays private. Renew Pro to keep editing it.",
         photoUnavailable: "This photo design is unavailable. Sign in with the account that created it and try again.",
         remix: "Remix",
@@ -567,7 +567,7 @@ export default {
         uploadConsent: "By saving, you confirm that you have the right to upload this work.",
         publicTitle: "Confirm public sharing",
         privateInherited: "Stays private · existing permissions are preserved",
-        referenceConsent: "By generating, you confirm that you may use this reference image for this purpose.",
+        referenceConsent: "By generating, you confirm that you may use this reference image for this purpose. Private reference images are excluded from model training.",
     },
     lang: 'en',
     title: 'EntropyDrop',
@@ -700,9 +700,8 @@ export default {
         public: 'Public',
         visibility: 'Visibility',
         privateTip: 'Available for Pro',
-        visibilityHelp: "With Public, anyone can see your skin, prompt, reference image and intermediate results. With Private (Pro), only you can see them. You can’t change visibility after generation.",
-        publicScope: "Anyone may see your reference image, prompt, intermediate results and finished skin when you generate publicly. Leave out personal details.",
-        publicConsent: "I have permission and agree to make my reference image, prompt and intermediate results public and share the skin under CC BY-NC 4.0.",
+        visibilityHelp: "With Public, anyone can see your skin, prompt, reference image and intermediate results. With Private (Pro), only you can see them. You can’t change visibility after generation. EntropyDrop may use public reference images for model training. Private images are excluded.",
+        publicConsent: "I have permission and agree to publish my prompt, intermediate results and any reference image. I share the skin under CC BY-NC 4.0 and allow EntropyDrop to use the public reference image for model training.",
         generationFailed: 'Generation failed: ',
         notice: 'Notice',
         pleaseUploadImage: 'Please upload an image',
@@ -1316,7 +1315,7 @@ This section governs your use of this website’s service. It does not replace s
         nextMonthlyRewardReady: 'Available now on login',
         nextProGrantNotice: 'Next Pro cycle bonus: {date} ({remaining} left)',
         purchasePolicyNotice: 'AI Credits are digital usage allowances for EntropyDrop’s first-party AI generation features only. They have no cash value, cannot be transferred, withdrawn, or redeemed for cash or physical products, and are non-refundable except for billing errors, duplicate charges, or confirmed service failures.',
-        privateGenerationNotice: "Buying AI Credits does not unlock private generation. Free accounts can only generate publicly. Anyone may see skin reference images, prompts and pet photos. Private generation requires an active Pro membership.",
+        privateGenerationNotice: "Buying AI Credits does not unlock private generation. Free accounts can only generate publicly. Anyone may see skin reference images, prompts and pet photos. Public skin reference images, pet designs and pet reference images may be used for model training. Private generation requires an active Pro membership.",
         exchangeRateHint: 'One-time AI Generation Packs · $5, $10, $20, or $50 USD',
         customAmountLabel: 'Pack',
         customAmountLegend: 'Choose an AI Generation Pack',
@@ -1582,6 +1581,8 @@ Because of the nature of AI, other users may receive identical or similar output
 
 For Public Content, in addition to the user-to-user public license shown on the work detail page, you grant EntropyDrop a worldwide, non-exclusive, royalty-free, sublicensable license to store, reproduce, transform, and display the content; provide search, sharing, recommendation, derivative-creation, and community features; conduct safety review, moderation, and infringement handling; reasonably promote the Services; and evaluate, fine-tune, or train models using Public Content that is expressly identified as eligible for model improvement. A work’s Public status is independent of the generating user’s license; a creator-only commercial license displayed on the detail page does not extend to other users merely because the work is Public.
 
+If you provide a reference image when generating a public skin and confirm your permission, EntropyDrop may use that public reference image for model training. The skin’s CC BY-NC 4.0 license does not cover the reference image.
+
 To the extent you hold the necessary rights, you also authorize EntropyDrop to produce physical products based on your Public Content, such as figures, stickers, and kits, and to sell and ship them to users who order them through the Services for their own personal, non-commercial use, with attribution as shown in the Services. This authorization covers only EntropyDrop’s production and fulfillment of such orders and gives the purchaser no commercial-use rights. Orders placed before you delete a work may still be fulfilled.
 
 If you delete Public Content, we will stop using it for new public displays and new training runs. However, content already used in completed model training may not be separable or capable of being reverse-removed from model parameters, and rights already validly received by third parties under an irrevocable public license are unaffected, except where mandatory requirements provide otherwise.
@@ -1591,7 +1592,7 @@ Direct messages, chats limited to specified participants, and non-public friend 
             {
                 anchor: 'pets',
                 title: '7.1 Pet designs, photos, and remixes',
-                content: `Only submit photos and designs you have permission to use for the intended purpose. Where available, Photo to Pet charges the AI Credits shown before submission. Section 5 governs refunds, including credits returned for failed jobs. A successful generation uses credits even if you never save it. Generation alone publishes nothing in the earlier preview-only workflow. On the current Photo to Pet page, selecting Generate requests both generation and saving. The finished pet is automatically saved to My pets. If you select Public, you confirm that you have permission to publish the pet and its processed reference image. The pet appears in Discover and anyone can view the image in its details without signing in. For pet photos, you authorize public display only. The licenses in Sections 6 and 7, including CC BY-NC 4.0, do not extend to the photo. Your generation history stays private.
+                content: `Only submit photos and designs you have permission to use. Photo to Pet charges the AI Credits shown before submission. We return the credits if the job fails, as described in Section 5. When generation succeeds, the pet is automatically saved to My pets. By selecting “Generate & publish”, you confirm that you have permission and agree to share the pet and its processed reference image publicly. The pet appears in Discover and anyone can view the image in its details without signing in. When you generate or save a pet publicly, you authorize EntropyDrop to use the public pet design and its public reference image, if any, for model training. Permission for the photo is limited to public display and model training. The other licenses in Sections 6 and 7, including CC BY-NC 4.0, do not apply to the photo. If you choose Private, only you can see the pet and its reference image. Your generation history stays private.
 
 Free accounts can save pets to their library publicly. Saving or updating a private pet requires active Pro. When Pro ends, existing private pets stay private and you can still view or delete them. The web workshop locks visibility when you first save a pet. Cats, dogs, copies, and remixes share the account limit. Each copy uses a separate slot. Only your own public pet can be your primary pet.
 
@@ -1706,7 +1707,7 @@ Email: support@entropydrop.com`
     privacyPolicy: {
         title: 'EntropyDrop Privacy Policy',
         lastUpdatedLabel: 'Last updated',
-        lastUpdated: TERMS_OF_SERVICE_VERSION,
+        lastUpdated: PRIVACY_POLICY_VERSION,
         sections: [
             {
                 title: '1. Scope and Controller',
@@ -1754,6 +1755,8 @@ Refusing optional information will not affect basic features. Refusing informati
 
 Under the Free plan, generated content generally can only be stored as Public and is offered to anyone for non-commercial use under CC BY-NC 4.0. For saved and generated skins, we record the applicable source or account rights, public license, license version, grant time, and associated work. Eligible Pro generations may receive a creator-only commercial license subject to source restrictions; uploading a skin does not grant commercial rights through Pro. New public saves and generations require confirmation of the right to share under CC BY-NC 4.0. Legacy uploads may display “Unknown license.” Check the visibility and license notice before submission, and do not upload personal photographs, sensitive information, or a work you lack authority to license. After clear notice and the relevant authorization, we may use Public Content, prompts, and quality feedback for model evaluation, fine-tuning, or training.
 
+With your permission, EntropyDrop may use public skin reference images, public pet designs and their public reference images for model training. We exclude private reference images, private pets and personal generation histories from model training.
+
 Direct messages, chats limited to specified participants, non-public friend information, AI Agent conversations, API inputs, context you provide, and private data obtained through tools are treated as Private Content. Private Content is not displayed to ordinary users other than recipients or participants you select and is not used for model fine-tuning or training. We access Private Content only to provide generation, respond to an API request, perform an Agent task you authorize, deliver messages, provide storage, editing, security, respond to reports or an issue you submit, or perform another necessary function, subject to access controls.
 
 A direct-message recipient may save, capture, forward, or report content they receive. When a message is reported, the reported content, necessary surrounding context, and related account information may be provided to Platform reviewers. Direct messages are not end-to-end encrypted unless the product expressly says otherwise.`
@@ -1761,15 +1764,21 @@ A direct-message recipient may save, capture, forward, or report content they re
             {
                 anchor: 'pets',
                 title: '5.1 Pet photos, saved designs, and Space',
-                content: `When you request a pet from a photo, your browser resizes and re-encodes the image before uploading it for AI processing. Crop out faces, addresses, and other personal details first. We remove image metadata and temporarily queue the image. A worker removes the queued copy when it picks it up. Unclaimed copies expire after 15 minutes. We do not use pet photos for model training, even when you make them public.
+                content: `The reference image follows the pet’s visibility setting. Anyone can view a public pet’s saved reference image on its details page without signing in. Only you can view a private pet’s reference image. The CC BY-NC 4.0 license for a pet design does not cover its reference photo. Copies and remixes do not include the original pet’s reference image. Only you can view your generation history.
 
-For new Photo to Pet requests, we temporarily keep a separate copy of the processed image in memory. Once the pet is saved, we store that image without metadata as its reference image. Anyone can view a public pet’s saved reference image in its details without signing in, regardless of when the pet was created. Only the owner can view a private pet’s reference image. We do not retain it if generation or saving fails. Deleting the pet or your account removes the reference image from the active database. Section 9 covers backups.
+With your permission, EntropyDrop may use public pet designs and the reference images published with them for model training. We exclude private pets and their images. If you delete a pet, we stop using its design and reference image in new training runs. It may be impossible to undo the effects of completed training. See Section 7 of the Terms of Service.
+
+When you request a pet from a photo, your browser resizes and re-encodes the image before uploading it for AI processing. Crop out faces, addresses, and other personal details first. We remove image metadata and temporarily queue the image. A worker removes the queued copy when it picks it up. Unclaimed copies expire after 15 minutes.
+
+During generation, we temporarily keep a separate copy of the processed image in memory. When the pet is saved, we store that image without metadata as its reference image. We do not retain it if generation or saving fails. Deleting the pet or your account removes the reference image from the active database. Section 9 covers backups.
 
 We keep the job ID, status, generated design settings, save preference, license, and credit records for your private history, recovery, and billing. Deleting a saved pet removes it from your library along with its likes. It does not erase the separate generation record, local drafts, or other people’s copies. See Sections 9 and 11 for retention and deletion requests.
 
 We associate saved designs, likes, and your primary pet selection with your account. Anyone can view a public pet’s name, editable settings, any saved reference image, creator ID and public name, source and available parent link, license, dates, and like count. Your primary pet appears on your profile. In Space, only you see it following you.
 
-The workshop stores drafts and job identifiers in localStorage. Others using the same browser profile may see drafts, even after sign-out. Clear site data on shared devices. When you take a pet into offline Space, sessionStorage briefly passes its species and public appearance to the game.`
+The workshop stores drafts and job identifiers in localStorage. Others using the same browser profile may see drafts, even after sign-out. Clear site data on shared devices. When you take a pet into offline Space, sessionStorage briefly passes its species and public appearance to the game.
+
+For Codex, your browser can create a PNG or ZIP file on your device without uploading the sprite sheet. If you choose to prepare an installation, your browser uploads the sprite sheet to EntropyDrop. Anyone with the link can view the sheet for up to 10 minutes, even for a private pet. Installation details may include the pet’s name and ID, public creator credit and a link to the work. If you install through a chat, you can review the prefilled request before deciding whether to send it. Exports exclude reference photos and editable design files.`
             },
             {
                 title: '6. Cookies, Browser Storage, and Analytics',

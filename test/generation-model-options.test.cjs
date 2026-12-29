@@ -371,6 +371,8 @@ for (const isPublic of [true, false]) {
             await React.act(() => fileInput.dispatchEvent(new env.window.Event('change', { bubbles: true })));
             assert.equal(env.node.querySelector('input[value="private"]').checked, true);
             if (isPublic) await env.click(env.node.querySelector('input[value="public"]'));
+            assert.equal(env.node.textContent.includes(env.current.skinLicense.referenceConsent), !isPublic);
+            assert.match(env.current.skinLicense.referenceConsent, /Private reference images are excluded from model training/);
             const preview = env.requests.filter(url => url.pathname === '/api/licenses/preview').at(-1);
             assert.equal(preview.searchParams.get('source_rights'), 'external');
             assert.equal(env.node.textContent.includes(env.current.generate.licenseCommercialSummary), false);
@@ -426,14 +428,20 @@ async function checkPublicationChoice(env, generate, isPublic) {
     assert.equal(scope.getAttribute('popover'), 'auto');
     assert.equal(help.getAttribute('aria-describedby'), scope.id);
     assert.equal(scope.textContent, env.current.generate.visibilityHelp);
+    assert.equal(env.node.querySelector('#skin-public-scope'), null);
+    for (const field of env.node.querySelectorAll('input[type="file"], textarea')) {
+        assert.equal(field.getAttribute('aria-describedby'), isPublic ? scope.id : null);
+    }
     const consent = env.node.querySelector('input[name="public_license_consent"]');
     if (!isPublic) {
         assert.equal(consent, null);
+        assert.equal(env.node.textContent.includes(env.current.generate.publicConsent), false);
         return;
     }
     assert.match(consent.closest('label').textContent, /CC BY-NC 4\.0/);
-    assert.equal(env.node.querySelector('#' + consent.getAttribute('aria-describedby')).textContent,
-        env.current.generate.publicScope);
+    assert.match(consent.closest('label').textContent, /allow EntropyDrop.*public reference image for model training/);
+    assert.match(scope.textContent, /public reference images for model training/);
+    assert.equal(consent.getAttribute('aria-describedby'), scope.id);
     assert.equal(consent.required, true);
     assert.equal(consent.checked, false);
     assert.equal(generate.disabled, true);

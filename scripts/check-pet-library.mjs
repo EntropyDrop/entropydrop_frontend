@@ -165,7 +165,7 @@ try {
     }
     async function expectPublicSave(action = 'Save to my pets') {
         await dialog.getByRole('link', { name: 'CC BY-NC 4.0 terms' }).waitFor()
-        await dialog.getByText(/By saving publicly/).waitFor()
+        await dialog.getByText(/By saving publicly.*use this design for model training/).waitFor()
         assert.equal(await dialog.locator('input[type=checkbox]').count(), 0)
         assert.ok(await button(action, dialog).isEnabled())
     }

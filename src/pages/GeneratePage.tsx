@@ -6,7 +6,7 @@ import { useLatestRequest } from '../hooks/useLatestRequest'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { PageContainer } from '../components/PageContainer';
 import { Footer } from '../components/Footer';
-import { useState, useEffect, useRef, useCallback, useLayoutEffect, useEffectEvent } from 'react'
+import { useState, useEffect, useRef, useCallback, useLayoutEffect, useEffectEvent, useId } from 'react'
 import { Icon } from '@iconify/react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import type { LangData } from '../constants/lang'
@@ -94,6 +94,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const { file: imageFile, preview: imagePreviewUrl, parent: sourceId, type: editSourceType } = reference
     const isSourcePrivate = reference.private
     const isPrivate = sourceId ? isSourcePrivate : isPro && (privateChoice ?? true)
+    const visibilityHelpId = useId()
     const [isModelDropdownOpen, setIsModelDropdownOpen] = useState(false)
     const modelDropdownRef = useRef<HTMLDivElement>(null)
 
@@ -1010,9 +1011,6 @@ export function GeneratePage({ current }: GeneratePageProps) {
                         {/* Area 1: Upload & Prompt */}
                         <div className="w-full lg:w-60 xl:w-72 2xl:flex-1 flex flex-col gap-4 overflow-y-auto custom-scrollbar pr-1 shrink-0">
                             <div className="flex flex-col gap-4">
-                                {!isPrivate && <p id="skin-public-scope" className={`m-0 text-xs leading-relaxed text-amber-200 ${current.fontClass}`}>
-                                    {current.generate.publicScope}
-                                </p>}
                                 {(genMode === 'aigc_image_to_skin' || genMode === 'aigc_image_edit_to_skin') && (
                                     <div className="flex flex-col gap-3 lg:gap-4 animate-in fade-in duration-300">
                                         <h3 className={`text-white text-xs lg:text-sm m-0 opacity-60 ${current.fontClass}`}>{current.generate.uploadTitle}</h3>
@@ -1050,7 +1048,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                                     type="file"
                                                     className="sr-only"
                                                     aria-label={current.generate.uploadTitle}
-                                                    aria-describedby={isPrivate ? undefined : 'skin-public-scope'}
+                                                    aria-describedby={isPrivate ? undefined : visibilityHelpId}
                                                     accept="image/*"
                                                     onChange={(e) => {
                                                         const file = e.target.files?.[0]
@@ -1082,7 +1080,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                         <textarea
                                             value={prompt}
                                             aria-label={current.generate.textTitle}
-                                            aria-describedby={isPrivate ? undefined : 'skin-public-scope'}
+                                            aria-describedby={isPrivate ? undefined : visibilityHelpId}
                                             onChange={(e) => setPrompt(e.target.value)}
                                             placeholder={genMode === 'aigc_image_edit_to_skin' ? current.generate.imageEditTextPlaceholder : current.generate.textPlaceholder}
                                             className={`w-full h-32 lg:flex-1 bg-white/5 border border-white/10 p-3 text-white text-[11px] lg:text-xs resize-none focus:outline-none focus:border-green-500/30 transition-colors ${current.fontClass}`}
@@ -1267,7 +1265,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                             </div>
                             <div className="flex flex-col gap-3 mt-auto shrink-0">
                                 <GenerationVisibility current={current} isPro={isPro} isPrivate={isPrivate}
-                                    helpId="skin-visibility-help" helpText={current.generate.visibilityHelp}
+                                    helpId={visibilityHelpId} helpText={current.generate.visibilityHelp}
                                     disabled={!!sourceId || !currentUser || isGenerating} onChange={setPrivateChoice} />
                                 {sourceId && (
                                     <div className="text-yellow-500/80 text-[10px] flex items-center gap-1 -mt-1 animate-in fade-in duration-200">
@@ -1295,7 +1293,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                     count={queueStatus.queued_count} estimatedMinutes={2 * (queueStatus.queued_count + 1)} />}
 
                                 {needsConsent && <PublicationConsent {...consent} label={current.generate.publicConsent}
-                                    describedBy="skin-public-scope" />}
+                                    describedBy={visibilityHelpId} />}
                                 {isPrivate && hasLocalReference && <p className="m-0 text-xs leading-relaxed text-white/80">
                                     {current.skinLicense.referenceConsent}
                                 </p>}

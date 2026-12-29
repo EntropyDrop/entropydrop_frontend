@@ -42,13 +42,30 @@ for (const [lang, pick] of [['en', m => m.en], ['zh', m => m.zh]]) {
             assert.equal(html.split('id="pets"').length, 2);
             const section = policy.sections.find(item => item.anchor === 'pets');
             assert.ok(html.includes(section.title));
+            const general = policy.sections.find(item => item.title.startsWith(path === 'tos' ? '7. ' : '5. '));
+            assert.match(general.content, lang === 'en' ? /public skin reference images?.*model training|public reference image for model training/ : /参考图.*用于模型训练/);
+            assert.doesNotMatch(section.content, /authorize only public display|do not use pet photos for model training|授权仅限于公开展示。|不会将宠物照片用于模型训练/i);
             if (path === 'tos') {
-                assert.match(section.content, lang === 'en' ? /Generation alone publishes nothing/ : /生成不会自动发布宠物/);
+                assert.match(section.content, lang === 'en' ? /authorize EntropyDrop.*public pet design.*public reference image.*model training/ : /授权 EntropyDrop.*宠物造型.*公开参考图.*模型训练/);
+                assert.match(section.content, lang === 'en' ? /limited to public display and model training/ : /授权仅限于公开展示和模型训练/);
+                assert.match(general.content, lang === 'en' ? /skin’s CC BY-NC 4\.0 license does not cover the reference image/ : /皮肤的 CC BY-NC 4\.0 许可不适用于参考图/);
+                assert.match(section.content, lang === 'en' ? /automatically saved to My pets/ : /自动保存到「我的宠物」/);
+                assert.match(section.content, lang === 'en' ? /Generate & publish/ : /生成并公开/);
+                assert.match(section.content, lang === 'en' ? /do not apply to the photo/ : /不适用于照片/);
                 assert.match(section.content, lang === 'en' ? /commercial license does not transfer/ : /商用许可不会转移/);
             } else {
+                const scope = section.content.split('\n\n')[0];
+                assert.match(general.content, lang === 'en' ? /private reference images, private pets and personal generation histories from model training/ : /私密参考图、私密宠物和个人生成记录不会用于模型训练/);
+                assert.match(section.content, lang === 'en' ? /With your permission.*public pet designs.*reference images.*model training/ : /确认授权后.*宠物造型.*参考图训练模型/);
+                assert.match(section.content, lang === 'en' ? /delete a pet.*new training runs/ : /删除宠物后.*新的训练任务/);
+                assert.match(scope, lang === 'en' ? /Anyone can view a public pet’s saved reference image.*without signing in/ : /任何人无需登录即可.*公开宠物.*参考图/);
+                assert.match(scope, lang === 'en' ? /Only you can view a private pet’s reference image/ : /私密宠物的参考图仅您可见/);
+                assert.match(scope, lang === 'en' ? /Only you can view your generation history/ : /生成历史仅您可见/);
+                assert.match(section.content, lang === 'en' ? /Exports exclude reference photos/ : /导出内容不含参考照片/);
                 assert.match(section.content, lang === 'en' ? /Unclaimed copies expire after 15 minutes/ : /未领取的副本会在 15 分钟后过期/);
                 assert.match(section.content, lang === 'en' ? /does not erase the separate generation record/ : /不会一并删除独立的生成记录/);
             }
+            assert.doesNotMatch(section.content, /earlier preview-only|regardless of when the pet was created|旧版预览|无论宠物何时生成/);
         }
     });
 

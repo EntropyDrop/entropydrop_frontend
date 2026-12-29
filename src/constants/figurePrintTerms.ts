@@ -8,6 +8,7 @@ export const FIGURE_PRINT_TERMS = {
     legacyPath: '/figure/3dprint/terms',
 } as const
 
-export const TERMS_OF_SERVICE_VERSION = '2026-12-27'
+export const TERMS_OF_SERVICE_VERSION = '2026-12-29'
+export const PRIVACY_POLICY_VERSION = '2026-12-29'
 export const REFUND_POLICY_VERSION = '2026-12-18'
 export const FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY = 'figure_download_non_commercial_notice_dismissed'
