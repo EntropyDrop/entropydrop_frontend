@@ -17,7 +17,7 @@ import { useCallback, useState, useEffect } from 'react'
 import { FigureOrderStatus } from '../components/FigureOrderStatus'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { type LangData } from '../constants/lang'
-import { countries, getCountryName } from '../constants/countries'
+import { getCountryName } from '../constants/countries'
 import { Skin2DImg } from '../components/Skin2DImg'
 import { ConfirmModal } from '../components/ConfirmModal'
 import { apiFetch, apiResponseJson } from '../utils/api'
@@ -57,8 +57,6 @@ interface Order {
     payment_method?: 'usd' | 'credits' | string
     credits_charged?: number
     credits_refunded?: boolean
-    address_id?: string
-    shipping_source?: 'address_book'
     order_type?: string
     status: string
     price: number
@@ -81,7 +79,7 @@ interface Order {
         detail_address: string
         phone: string
         zip_code?: string
-    }
+    } | null
 }
 
 const paidStatuses = new Set([
@@ -583,6 +581,7 @@ export function OrdersPage({ current }: OrdersPageProps) {
                         {orders.map((order) => {
                             const isCredit = order.order_type === 'credits'
                             const isPhysical = !isCredit && order.order_type !== 'subscription'
+                            const address = isPhysical && order.status !== 'pending_payment' ? order.address : null
                             const checkoutClosed = checkout.blocked || !payment.isPaymentEnabled || (isPhysical && !payment.isFigurePaymentEnabled)
                             const isCreditRedemption = isPhysical && order.payment_method === 'credits'
                             const receiptAvailable =
@@ -660,7 +659,7 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                             {order.global_discount_amount.toFixed(2)} USD
                                         </p>
                                     )}
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-white/5 pt-3">
+                                    <div className={`grid grid-cols-1 ${address ? 'sm:grid-cols-2' : ''} gap-4 border-t border-white/5 pt-3`}>
                                         <div className="flex flex-col gap-1.5">
                                             <span className="text-white/60 text-xs flex items-center gap-1">
                                                 <Icon icon="pixelarticons:box" className="text-xs" />
@@ -803,34 +802,25 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                             </div>
                                         </div>
 
-                                        {isPhysical && order.address && (
+                                        {address && (
                                             <div className="flex flex-col gap-1.5 border-l border-white/5 pl-4">
                                                 <span className="text-white/60 text-xs flex items-center gap-1">
                                                     <Icon icon="pixelarticons:book-open" className="text-xs" />
                                                     {current.orders.shippingAddress}
                                                 </span>
                                                 <div className="text-[10px] text-white/40 flex flex-col gap-0.5 pl-4 break-words">
-                                                    {order.address.recipient_name && (
+                                                    {address.recipient_name && (
                                                         <div className="break-words text-white/80">
-                                                            {order.address.recipient_name}
+                                                            {address.recipient_name}
                                                         </div>
                                                     )}
+                                                    <div>{getCountryName(address.country, current.lang)}</div>
                                                     <div>
-                                                        {(() => {
-                                                            const countryObj = countries.find(
-                                                                (country) => country.code === order.address?.country,
-                                                            )
-                                                            return countryObj
-                                                                ? getCountryName(countryObj, current.lang)
-                                                                : order.address.country
-                                                        })()}
+                                                        {address.state} {address.city}
                                                     </div>
-                                                    <div>
-                                                        {order.address.state} {order.address.city}
-                                                    </div>
-                                                    <div className="text-white/60">{order.address.detail_address}</div>
-                                                    {order.address.zip_code && <div>{order.address.zip_code}</div>}
-                                                    <div className="text-white/30">{order.address.phone}</div>
+                                                    <div className="whitespace-pre-line text-white/60">{address.detail_address}</div>
+                                                    {address.zip_code && <div>{address.zip_code}</div>}
+                                                    <div className="text-white/30">{address.phone}</div>
                                                 </div>
                                             </div>
                                         )}
@@ -900,7 +890,11 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                             <div className="flex flex-wrap items-center justify-end gap-2">
                                                 {isPhysical && payment.status === 'available' && !payment.figureOrdersEnabled ? (
                                                     <span className="mr-auto text-xs text-amber-200">{current.checkout.figuresPaused}</span>
-                                                ) : !checkoutClosed && <span className="mr-auto text-xs text-white/75">Stripe Checkout</span>}
+                                                ) : !checkoutClosed && (
+                                                    <span className="mr-auto text-xs text-white/75">
+                                                        {isPhysical ? current.figurePrint.commissionOrder.shippingAtCheckout : 'Stripe Checkout'}
+                                                    </span>
+                                                )}
                                                 <button
                                                     type="button"
                                                     disabled={processingOrderId === order.id || checkout.blocked}

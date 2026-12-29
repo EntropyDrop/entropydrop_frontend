@@ -172,6 +172,7 @@ export default {
         },
         "statuses": {
                 "awaiting_review": "Manuelle Prüfung ausstehend",
+                "awaiting_address": "Adresse zu prüfen",
                 "awaiting_stock": "Manuelle Prüfung ausstehend",
                 "preparing": "Genehmigt · Produktionsbereit",
                 "printing": "In Produktion",
@@ -196,6 +197,7 @@ export default {
         "placed": "Bestellt am",
         "address": "Lieferadresse",
         "noAddress": "Kein Lieferadressen-Schnappschuss vorhanden",
+        "awaitingAddress": "Die Freigabe ist gesperrt. Prüfen Sie die Lieferdaten in Stripe. Falls eine Zustellung nicht möglich ist, lehnen Sie die Bestellung ab und erstatten Sie den Betrag.",
         "source": "Quell-Skin",
         "publisher": "Veröffentlicher-ID",
         "license": "Quelllizenz",
@@ -284,12 +286,9 @@ export default {
         emptyPricingTitle: 'CUTE-10cm Beweglicher DIY-Bausatz',
         emptyPricingSpecs: 'Weiße 3D-gedruckte Teile + 2 vorgestanzte Stickerbögen (leicht spritzwassergeschützt) + Montagewerkzeug · ~2 Tage Produktion, ~10 Werktage US-Versand',
         commissionOrder: {
-            shipTo: 'Lieferung nach (nur USA):',
+            shippingAtCheckout: 'Geben Sie in Stripe Checkout den Namen des Empfängers, eine US-Lieferadresse und eine Telefonnummer an.',
             usDdpBadge: 'Versand aus Shanghai, China · US-DDP (Einfuhrabgaben inbegriffen)',
             collectibleBadge: 'Sammlerstück 14+',
-            addressLoadFailed: 'Ihr Adressbuch konnte nicht geladen werden.',
-            change: 'Ändern',
-            noAddress: 'Noch keine US-Lieferadresse gespeichert. Klicken Sie auf „Ändern“, um eine hinzuzufügen.',
             createFailed: 'Bestellung konnte nicht erstellt werden',
             title: 'Figuren-Bausatz bestellen',
             specificationsUnavailable: 'Bausatz-Spezifikationen sind derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.',
@@ -1140,6 +1139,7 @@ export default {
             pro_1y: 'PRO – 1 Jahr'
         },
         shippingAddress: 'Lieferadresse',
+        awaitingAddress: 'Schreiben Sie an support@entropydrop.com, um Ihre Lieferdaten zu bestätigen.',
         totalAmount: 'Gesamtbetrag'
     },
     figurePrintTerms: {
@@ -1363,47 +1363,6 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         loadingConfig: 'Konfiguration wird geladen...',
         processingPayment: 'Zahlung wird verarbeitet...',
     },
-    address: {
-        requiredFields: 'Mit * gekennzeichnete Felder sind Pflichtfelder.',
-        usOnlyHint: 'Bestellungen physischer Figuren werden derzeit ausschließlich in die Vereinigten Staaten (US) per DDP (Einfuhrabgaben inbegriffen) geliefert.',
-        recipientName: 'Vollständiger Name des Empfängers',
-        completeAddress: 'Bitte vervollständigen Sie den Empfängernamen und die Lieferadresse, bevor Sie diesen Bausatz hinzufügen.',
-        selectState: 'Bundesstaat oder Provinz auswählen',
-        validation: {
-            required: 'Bitte füllen Sie dieses Feld aus.',
-            country_invalid: 'Bitte wählen Sie ein Land oder eine Region aus der Liste aus.',
-            country_unsupported: 'Bestellungen physischer Figuren werden derzeit ausschließlich in die Vereinigten Staaten (US) geliefert.',
-            state_invalid: 'Bitte wählen Sie einen gültigen Bundesstaat bzw. eine gültige Provinz aus.',
-            postal_unused: 'Dieses Zielland verwendet keine Postleitzahl. Bitte lassen Sie dieses Feld leer.',
-            postal_format: 'Geben Sie eine gültige Postleitzahl ein, zum Beispiel {example}.',
-            street_length: 'Die Adresse muss in zwei Zeilen mit jeweils höchstens 300 Zeichen passen.',
-            too_long: 'Verwenden Sie höchstens {limit} Zeichen.',
-        },
-        managerTitle: 'Lieferadresse',
-        addAddress: 'Adresse hinzufügen',
-        editAddress: 'Adresse bearbeiten',
-        deleteAddress: 'Adresse löschen',
-        country: 'Land oder Region',
-        searchCountry: 'Nach Name oder Ländercode suchen',
-        noMatchingCountries: 'Keine passenden Länder oder Regionen',
-        zipCode: 'Postleitzahl (ZIP)',
-        phone: 'Telefonnummer',
-        phonePrefix: 'Vorwahl',
-        phoneNumber: 'Rufnummer',
-        selectPhonePrefix: 'Vorwahl wählen',
-        state: 'Bundesstaat / Provinz / Region',
-        city: 'Stadt',
-        detailAddress: 'Adresse',
-        setDefault: 'Als Standard festlegen',
-        save: 'Speichern',
-        addedCount: '{count}/10 hinzugefügt',
-        addNew: 'Neu hinzufügen',
-        noAddresses: 'Keine Adressen',
-        maxAddresses: 'Maximal 10 Adressen zulässig',
-        fillAllFields: 'Bitte geben Sie Land oder Region, Stadt, Adresse und Telefonnummer ein.',
-        saveFailed: 'Speichern fehlgeschlagen',
-        confirmDelete: 'Möchten Sie diese Adresse wirklich löschen?'
-    },
     terms: {
         title: 'Nutzungsbedingungen & Datenschutzerklärung',
         intro: 'Bitte lesen Sie unsere Nutzungsbedingungen und unsere Datenschutzerklärung. Sie regeln die kommerzielle Nutzung digitaler Werke mit Pro (Abschnitt 6), Tierentwürfe und Foto-Uploads (Abschnitt 7.1 der Nutzungsbedingungen und Abschnitt 5.1 der Datenschutzerklärung) sowie maßgefertigte physische Produkte (Abschnitte 11 und 18).',
@@ -1447,7 +1406,7 @@ Eine unbezahlte Bestellung können Sie auf Ihrer Seite „Meine Bestellungen“ 
 
 Geschätzte Produktions- und Versandzeiten variieren je nach Produkt, Versandart und Zielort und werden auf der Produktseite oder beim Checkout angezeigt. Sämtliche Zeitangaben sind Schätzungen und keine Garantien; sie können durch Produktionsauslastung, Zollkontrollen, Versanddienstleister sowie Ereignisse außerhalb unseres Einflussbereichs beeinflusst werden. Bei Sendungen mit Sendungsverfolgung erscheinen Versanddienstleister und Sendungsnummer in Ihrer Bestellung, sobald das Paket an den Versanddienstleister übergeben wurde.
 
-Bitte geben Sie eine vollständige, korrekte und zustellbare Lieferadresse in einer unterstützten Zielregion an (Postfächer oder bestimmte abgelegene Gebiete werden möglicherweise nicht unterstützt, sofern beim Checkout nicht anders angegeben). Adressänderungen nach dem Versand können wir nicht garantieren; die Kosten für den erneuten Versand eines Pakets, das aufgrund einer fehlerhaften, unvollständigen oder unzustellbaren Adresse zurückgesendet, verzögert oder verloren geht, trägt die Käuferin bzw. der Käufer.
+Wir liefern Figurenbausätze derzeit nur in die USA. Geben Sie in Stripe Checkout den Namen des Empfängers, eine Telefonnummer sowie eine vollständige, korrekte und zustellbare Lieferadresse an (Postfächer oder bestimmte abgelegene Gebiete werden möglicherweise nicht unterstützt, sofern beim Checkout nicht anders angegeben). Adressänderungen nach dem Versand können wir nicht garantieren; die Kosten für den erneuten Versand eines Pakets, das aufgrund einer fehlerhaften, unvollständigen oder unzustellbaren Adresse zurückgesendet, verzögert oder verloren geht, trägt die Käuferin bzw. der Käufer.
 
 Die unterstützten Versandziele können sich von Zeit zu Zeit ändern. Wir versenden niemals an Zielorte oder Personen, die geltenden Sanktionen oder Exportkontrollen unterliegen.`
             },
@@ -1818,7 +1777,7 @@ Wir ergreifen geeignete Schutzmaßnahmen wie Datenminimierung, vertragliche Gara
 • Systemsicherungen (Backups): in der Regel fortlaufend innerhalb von 90 Tagen überschrieben;
 • Space-Spielerstatus: bis zur Kontolöschung; Bearbeitungen in geteilten Welten können in de-identifizierter Form bestehen bleiben;
 • Technische und Sicherheitsprotokolle: in der Regel nicht länger als sechs Monate, sofern für einen laufenden Sicherheitsvorfall oder eine andere geltende Pflicht kein längerer Zeitraum erforderlich ist;
-• Lieferadressen: bis Sie die Adresse oder das Konto löschen;
+• Wir speichern den Namen des Empfängers, die Lieferadresse und die Telefonnummer aus Stripe Checkout zusammen mit der Bestellung so lange, wie es für die Lieferung, den Kundendienst, die Beilegung von Streitigkeiten und die Erfüllung von Aufbewahrungspflichten erforderlich ist.
 • Bestell-, Zahlungs-, Erstattungs- und Finanzunterlagen: für die erforderlichen steuerlichen, buchhalterischen und verbraucherschutzrechtlichen Aufbewahrungsfristen;
 • Support-Unterlagen: in der Regel drei Monate nach Abschluss des Vorgangs, sofern kein Streitfall oder ein anderer zwingender Grund eine längere Aufbewahrung erfordert; sowie
 • Lokal im Browser gespeicherte Daten: auf Ihrem Gerät, bis Sie die Website-Daten löschen oder die jeweilige Anwendung deinstallieren.`
@@ -1831,7 +1790,7 @@ Kein Online-Dienst kann absolute Sicherheit garantieren. Sollten personenbezogen
             },
             {
                 title: '11. Ihre Rechte',
-                content: `Soweit anwendbar, können Sie Auskunft über, eine Kopie von oder den Export personenbezogener Daten verlangen; unrichtige Daten berichtigen oder ergänzen lassen; Freunde verwalten, eine Freundschaftsverbindung entfernen oder einen anderen Nutzer blockieren; Nachrichten (soweit vom Produkt unterstützt), Werke, Adressen oder ein Konto löschen; eine Einwilligung widerrufen; bestimmte Verarbeitungen einschränken oder ihnen widersprechen; ein Konto schließen; eine Erläuterung unserer Verarbeitungspraktiken anfordern; oder Einspruch gegen eine Konto-, Inhalts- oder Datenschutzentscheidung einlegen.
+                content: `Soweit anwendbar, können Sie Auskunft über, eine Kopie von oder den Export personenbezogener Daten verlangen; unrichtige Daten berichtigen oder ergänzen lassen; Freunde verwalten, eine Freundschaftsverbindung entfernen oder einen anderen Nutzer blockieren; Nachrichten (soweit vom Produkt unterstützt), Werke oder ein Konto löschen und die Löschung von Lieferdaten beantragen; eine Einwilligung widerrufen; bestimmte Verarbeitungen einschränken oder ihnen widersprechen; ein Konto schließen; eine Erläuterung unserer Verarbeitungspraktiken anfordern; oder Einspruch gegen eine Konto-, Inhalts- oder Datenschutzentscheidung einlegen.
 
 Ein Widerruf berührt nicht die Rechtmäßigkeit der vor dem Widerruf erfolgten Verarbeitung. Sie können verfügbare Rechte über Produktfunktionen oder per E-Mail an support@entropydrop.com ausüben. Zum Schutz der Kontosicherheit können wir Ihre Identität in angemessener Weise überprüfen.`
             },

@@ -21,7 +21,7 @@ const compiled = build({
             export { FREE_LOGIN_CREDITS, PRO_CYCLE_CREDITS, PRO_CYCLE_DAYS } from './src/constants/products';
             export { PRIVACY_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from './src/constants/figurePrintTerms';
             export { publicInfo } from './scripts/public-info';
-            export { countries, getCountryName } from './src/constants/countries';
+            export { getCountryName } from './src/constants/countries';
             export { Footer } from './src/components/Footer';
             export { default as en } from './src/constants/locales/en';
             export { default as zhHans } from './src/constants/locales/zh-hans';
@@ -194,6 +194,11 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
 
         const errors = compareLocale(m.en, locales[lang], lang);
         assert.deepEqual(errors, [], `Schema/placeholder errors in ${lang}:\n${errors.slice(0, 20).join('\n')}`);
+
+        assert.equal(loaded.address, undefined, lang);
+        assert.match(loaded.figurePrint.commissionOrder.shippingAtCheckout, /Stripe/, lang);
+        assert.match(loaded.orders.awaitingAddress, /support@entropydrop\.com/, lang);
+        assert.match(loaded.figureManagement.awaitingAddress, /Stripe/, lang);
 
         // Legal & contact invariants
         const regAddr = '30 N Gould St Ste N, Sheridan, WY 82801, USA';
@@ -506,10 +511,9 @@ test('no-script catalog and all nine static pages share the live prices, policy 
     }
 });
 
-test('countries catalog provides localized names for all 9 languages', async () => {
+test('order snapshot country names support all 9 languages and legacy free text', async () => {
     const m = await compiled;
-    const us = m.countries.find(c => c.code === 'US');
-    assert.ok(us);
+    const us = 'US';
     for (const lang of EXPECTED_LANGS) {
         const name = m.getCountryName(us, lang);
         assert.ok(typeof name === 'string' && name.length > 0, `US name missing for ${lang}`);
@@ -521,7 +525,8 @@ test('countries catalog provides localized names for all 9 languages', async () 
     assert.notEqual(m.getCountryName(us, 'es'), m.getCountryName(us, 'en'));
     assert.notEqual(m.getCountryName(us, 'fr'), m.getCountryName(us, 'en'));
     assert.notEqual(m.getCountryName(us, 'de'), m.getCountryName(us, 'en'));
-    assert.ok(m.countries.every(c => EXPECTED_LANGS.every(lang => Boolean(c.localizedNames[lang]))));
+    assert.equal(m.getCountryName('Canada', 'zh-hans'), 'Canada');
+    assert.equal(m.getCountryName('GB', 'en'), 'United Kingdom');
 });
 
 test('Footer renders all 9 languages with native labels and matching option lang attributes', async () => {

@@ -26,7 +26,6 @@
     "test:collection": "node --test test/collection-page.test.cjs",
     "test:edit": "node --test test/edit-save.test.cjs test/editor-model.test.cjs test/symmetry-fix.test.cjs test/skin-diff.test.cjs",
     "test:licenses": "node --test test/edit-save.test.cjs test/collection-page.test.cjs test/generation-model-options.test.cjs test/architecture.test.cjs",
-    "test:address": "node --test test/address-manager.test.cjs",
     "test:i18n": "node --test test/i18n.test.cjs"
   },
   "dependencies": {
@@ -39,7 +38,6 @@
     "@react-oauth/google": "^0.13.4",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.8.2",
-    "countries-list": "3.4.1",
     "fflate": "0.8.3",
     "framer-motion": "^12.35.2",
     "jspdf": "^4.2.1",

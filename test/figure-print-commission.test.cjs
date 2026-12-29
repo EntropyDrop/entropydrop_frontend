@@ -21,8 +21,6 @@ const compiled = build({
 }).then(result => result.outputFiles[0].text);
 
 function deferred() { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; }
-const addressA = { id: 'address-a', recipient_name: 'Alex Example', country: 'US', state: 'CA', city: 'San Jose', detail_address: 'First example address', zip_code: '95131', phone: '+1 2025550100', is_default: true };
-const addressB = { ...addressA, id: 'address-b', detail_address: 'Second example address', is_default: false };
 
 async function withDialog(options, check) {
     const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
@@ -34,9 +32,9 @@ async function withDialog(options, check) {
     const requests = [], navigated = [], events = [], redirects = [];
     let closed = 0, session = options.guest ? null : 'account-a';
     const listeners = new Set();
-    const server = { stock: [{ model_type: 'Cute DIY Kit', price: 30, shipping_fee: 10, stock: 300, available: true, kit_specifications: kitSpecifications }], addresses: [addressA], status: 200, addressStatus: 200, postStatus: 200, deleteStatus: 200, pendingPost: null, pendingLoad: null, ...options.server };
+    const server = { stock: [{ model_type: 'Cute DIY Kit', price: 30, shipping_fee: 10, stock: 300, available: true, kit_specifications: kitSpecifications }], status: 200, postStatus: 200, pendingPost: null, pendingLoad: null, ...options.server };
     const module = { exports: {} };
-    vm.runInNewContext(await compiled, { module, exports: module.exports, console, AbortController, URL, URLSearchParams, document, window: checkoutWindow(dom.window, redirects), localStorage: dom.window.localStorage, Event: dom.window.Event, confirm: () => options.confirmDelete !== false,
+    vm.runInNewContext(await compiled, { module, exports: module.exports, console, AbortController, URL, URLSearchParams, document, window: checkoutWindow(dom.window, redirects), localStorage: dom.window.localStorage, Event: dom.window.Event,
         require(name) {
             if (name.endsWith('/utils/authClient')) return { waitForAuthReady: async () => {} };
             if (name.endsWith('/utils/authSession')) return { getAuthSessionKey: () => session };
@@ -55,17 +53,6 @@ async function withDialog(options, check) {
                 const post = init.method === 'POST';
                 if (post && url === '/api/orders' && server.pendingPost) await server.pendingPost.promise;
                 if (!post && server.pendingLoad) await server.pendingLoad.promise;
-                if (init.method === 'PUT') server.addresses = server.addresses.map(address => address.id === url.split('/').at(-1) ? { ...address, ...JSON.parse(init.body) } : address);
-                if (init.method === 'DELETE') {
-                    if (server.pendingDelete) await server.pendingDelete.promise;
-                    if (server.deleteStatus === 200) server.addresses = server.addresses.filter(address => address.id !== url.split('/').at(-1));
-                    return { ok: server.deleteStatus === 200, status: server.deleteStatus };
-                }
-                if (url === '/api/addresses') {
-                    if (server.failAddressRefresh && requests.some(request => request.method === 'DELETE')) return { ok: false, status: 500, json: async () => ({}) };
-                    if (server.addressStatus !== 200) return { ok: false, status: server.addressStatus, json: async () => ({}) };
-                    return { ok: true, status: 200, json: async () => server.addresses };
-                }
                 const status = post ? server.postStatus : server.status;
                 return { ok: status === 200, status, json: async () => {
                     if (post && server.nonJsonPostError) throw new SyntaxError('Unexpected token < in JSON');
@@ -93,6 +80,7 @@ async function withDialog(options, check) {
             unmount: () => React.act(async () => root.unmount()),
             switchAccount: account => React.act(async () => { session = account; listeners.forEach(listener => listener()); }),
         });
+        assert.equal(requests.some(request => request.url.startsWith('/api/addresses')), false, 'only Stripe collects shipping details');
         assert.equal(requests.some(request => request.url.includes('figure_print_terms')), false, 'commissioning is separate from download consent');
     } finally {
         await React.act(() => root.unmount());
@@ -101,12 +89,14 @@ async function withDialog(options, check) {
     }
 }
 
-test('commissioning loads US address book, shows USD DDP & 14+ badges without creator or PayPal controls, then opens Orders', async () => {
+test('commissioning explains US delivery via Stripe, shows DDP & 14+ badges, and creates a cart without an address', async () => {
     await withDialog({}, async env => {
         const t = env.en.figurePrint.commissionOrder;
         assert.ok(document.body.textContent.includes('$30.00 USD'));
         assert.ok(document.body.textContent.includes(t.usDdpBadge));
         assert.ok(document.body.textContent.includes(t.collectibleBadge));
+        assert.ok(document.body.textContent.includes(t.shippingAtCheckout));
+        assert.equal(document.querySelector('input, textarea'), null);
         assert.equal(document.body.textContent.includes('PayPal'), false);
         assert.equal(document.body.textContent.includes('Creator'), false);
         for (const label of ['$10.00 USD per order (DDP)', '2 days', '10 business days', 'CUTE-10cm DIY kit', kitSpecifications.assembly_note]) {
@@ -127,7 +117,7 @@ test('commissioning loads US address book, shows USD DDP & 14+ badges without cr
         assert.equal(env.button(env.en.modal.cancel).disabled, true);
         await env.resolve(pending);
         const post = env.requests.find(request => request.url === '/api/orders' && request.method === 'POST');
-        assert.deepEqual(JSON.parse(post.body), { order_type: 'print', log_id: 'skin-a', model_type: 'Cute DIY Kit', shipping_source: 'address_book', address_id: addressA.id, quantity: 1, sticker_language: 'en', expected_shipping_fee: 10 });
+        assert.deepEqual(JSON.parse(post.body), { order_type: 'print', log_id: 'skin-a', model_type: 'Cute DIY Kit', quantity: 1, sticker_language: 'en', expected_shipping_fee: 10 });
         assert.deepEqual(env.navigated, ['/skin/orders']);
     });
 });
@@ -262,98 +252,6 @@ test('missing catalog specifications block ordering instead of substituting fron
     });
 });
 
-function addressCard(street) {
-    return [...document.querySelectorAll('div')].find(element => element.textContent === street)?.parentElement;
-}
-
-test('an incomplete selected address blocks adding a kit until its recipient is saved', async () => {
-    await withDialog({ server: { addresses: [{ ...addressA, recipient_name: '' }] } }, async env => {
-        assert.equal(env.submit().disabled, true);
-        assert.ok(document.querySelector('footer').textContent.includes(env.en.address.completeAddress));
-        await env.click(env.button(env.en.figurePrint.commissionOrder.change));
-        await env.click(env.button(env.en.address.editAddress));
-        await React.act(async () => {
-            const input = document.querySelector('[name="recipient_name"]');
-            Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input, 'Saved Recipient');
-            input.dispatchEvent(new window.Event('input', { bubbles: true }));
-        });
-        await env.click(env.button(env.en.address.save));
-        assert.ok(document.querySelector('footer').textContent.includes('Saved Recipient'));
-        assert.equal(env.submit().disabled, false);
-    });
-});
-
-test('a non-US legacy address shows US-only DDP guidance and blocks checkout until corrected', async () => {
-    await withDialog({ server: { addresses: [{ ...addressA, country: 'GB', state: '', city: 'London', zip_code: 'SW1A 1AA', phone: '+44 7700900123' }] } }, async env => {
-        assert.equal(env.submit().disabled, true);
-        assert.equal(env.buyNow().disabled, true);
-        assert.ok(document.querySelector('footer').textContent.includes(env.en.address.validation.country_unsupported));
-    });
-});
-
-test('deleting an explicitly selected address clears checkout until another address is selected', async () => {
-    await withDialog({ server: { addresses: [addressA, addressB] } }, async env => {
-        await env.click(env.button(env.en.figurePrint.commissionOrder.change));
-        await env.click(addressCard(addressB.detail_address));
-        assert.ok(document.querySelector('footer').textContent.includes(addressB.detail_address));
-        await env.click(env.button(env.en.figurePrint.commissionOrder.change));
-        const pending = deferred(); env.server.pendingDelete = pending;
-        await env.click(addressCard(addressB.detail_address).querySelector(`[aria-label="${env.en.address.deleteAddress}"]`));
-        assert.ok(document.querySelector('footer').textContent.includes(addressB.detail_address), 'keep the address until deletion succeeds');
-        await env.resolve(pending);
-        assert.equal(document.querySelector('footer').textContent.includes(addressB.detail_address), false);
-        assert.ok(document.querySelector('footer').textContent.includes(env.en.figurePrint.commissionOrder.noAddress));
-        assert.equal(env.submit().disabled, true);
-        await env.click(env.submit());
-        assert.equal(env.requests.some(request => request.url === '/api/orders' && request.method === 'POST'), false);
-        await env.click(addressCard(addressA.detail_address));
-        assert.equal(env.submit().disabled, false);
-        await env.click(env.submit());
-        assert.equal(JSON.parse(env.requests.find(request => request.url === '/api/orders' && request.method === 'POST').body).address_id, addressA.id);
-    });
-});
-
-for (const failAddressRefresh of [false, true]) test(`deleting the last address clears checkout even when refreshing fails: ${failAddressRefresh}`, async () => {
-    await withDialog({ server: { failAddressRefresh } }, async env => {
-        await env.click(env.button(env.en.figurePrint.commissionOrder.change));
-        await env.click(env.button(env.en.address.deleteAddress));
-        assert.equal(document.body.textContent.includes(addressA.detail_address), false);
-        assert.ok(document.body.textContent.includes(env.en.address.noAddresses));
-        assert.ok(document.querySelector('footer').textContent.includes(env.en.figurePrint.commissionOrder.noAddress));
-        assert.equal(env.submit().disabled, true);
-    });
-});
-
-test('deleting a different address keeps the selected shipping address', async () => {
-    await withDialog({ server: { addresses: [addressA, addressB] } }, async env => {
-        await env.click(env.button(env.en.figurePrint.commissionOrder.change));
-        await env.click(addressCard(addressB.detail_address).querySelector(`[aria-label="${env.en.address.deleteAddress}"]`));
-        assert.ok(document.querySelector('footer').textContent.includes(addressA.detail_address));
-        assert.equal(env.submit().disabled, false);
-    });
-});
-
-for (const [label, options] of [['cancelled', { confirmDelete: false }], ['failed', { server: { deleteStatus: 500 } }]]) test(`${label} deletion keeps the address in checkout and in the picker`, async () => {
-    await withDialog(options, async env => {
-        await env.click(env.button(env.en.figurePrint.commissionOrder.change));
-        await env.click(env.button(env.en.address.deleteAddress));
-        assert.ok(addressCard(addressA.detail_address));
-        assert.ok(document.querySelector('footer').textContent.includes(addressA.detail_address));
-        assert.equal(env.submit().disabled, false);
-        if (label === 'cancelled') assert.equal(env.requests.some(request => request.method === 'DELETE'), false);
-    });
-});
-
-test('address-book loading failure disables checkout and offers retry', async () => {
-    await withDialog({ server: { addressStatus: 500 } }, async env => {
-        assert.equal(env.submit().disabled, true);
-        assert.ok(document.body.textContent.includes(env.en.figurePrint.commissionOrder.addressLoadFailed));
-        env.server.addressStatus = 200;
-        await env.click(env.button(env.en.figurePrint.retry));
-        assert.equal(env.submit().disabled, false);
-    });
-});
-
 test('Buy Now creates one direct order and redirects in the same tab for that order', async () => {
     await withDialog({}, async env => {
         assert.equal(env.submit().nextElementSibling, env.buyNow());
@@ -363,7 +261,7 @@ test('Buy Now creates one direct order and redirects in the same tab for that or
         await env.click(env.buyNow());
         assert.deepEqual(env.events, ['/api/orders', '/api/orders/order-a/create-checkout-session']);
         const create = env.requests.find(request => request.url === '/api/orders' && request.method === 'POST');
-        assert.deepEqual(JSON.parse(create.body), { order_type: 'print', log_id: 'skin-a', model_type: 'Cute DIY Kit', shipping_source: 'address_book', address_id: addressA.id, quantity: 3, sticker_language: 'en', expected_shipping_fee: 10, checkout_mode: 'buy_now' });
+        assert.deepEqual(JSON.parse(create.body), { order_type: 'print', log_id: 'skin-a', model_type: 'Cute DIY Kit', quantity: 3, sticker_language: 'en', expected_shipping_fee: 10, checkout_mode: 'buy_now' });
         assert.deepEqual(env.redirects, ['https://checkout.stripe.com/c/pay/cs_test_direct_1']);
         assert.equal(JSON.parse(env.requests.at(-1).body).return_url, 'http://localhost/skin/orders');
         assert.deepEqual(env.navigated, []);
@@ -441,7 +339,7 @@ test('changing account during direct-order creation aborts checkout and ignores 
     });
 });
 
-for (const options of [{ guest: true }, { server: { addresses: [] } }, { server: { stock: [] } }]) test(`Buy Now keeps existing sign-in, address and stock requirements: ${JSON.stringify(options)}`, async () => {
+for (const options of [{ guest: true }, { server: { stock: [] } }]) test(`Buy Now keeps existing sign-in and stock requirements: ${JSON.stringify(options)}`, async () => {
     await withDialog(options, async env => {
         if (options.guest) assert.equal(env.buyNow(), undefined);
         else {
@@ -453,15 +351,15 @@ for (const options of [{ guest: true }, { server: { addresses: [] } }, { server:
     });
 });
 
-test('selecting a different saved address after cancelling Buy Now creates a new order with the updated address', async () => {
-    await withDialog({ server: { addresses: [addressA, addressB], captureError: 'Stripe payment is not completed' } }, async env => {
+test('changing quantity after cancelling Buy Now creates a new order with the updated selection', async () => {
+    await withDialog({}, async env => {
         await env.click(env.buyNow());
         await env.restore();
-        await env.click(env.button(env.en.figurePrint.commissionOrder.change));
-        await env.click(addressCard(addressB.detail_address));
-        assert.ok(document.querySelector('footer').textContent.includes(addressB.detail_address));
+        const select = document.querySelector('select');
+        await React.act(async () => { select.value = '2'; select.dispatchEvent(new window.Event('change', { bubbles: true })); });
         await env.click(env.buyNow());
-        assert.equal(env.requests.filter(request => request.url === '/api/orders' && request.method === 'POST').length, 2);
+        const orders = env.requests.filter(request => request.url === '/api/orders' && request.method === 'POST');
+        assert.deepEqual(orders.map(request => JSON.parse(request.body).quantity), [1, 2]);
     });
 });
 
@@ -547,22 +445,12 @@ test('a changed shipping fee refreshes both the shipping line and total before r
     assert.deepEqual(requests.map(r => r.expected_shipping_fee), [10, 12.9]);
 }));
 
-test('FE-STU-16 & CONTRACT-4: handles non-JSON 502 responses and structured invalid_shipping_address 409 details', async () => {
+test('handles non-JSON 502 responses and structured order validation errors', async () => {
     await withDialog({ server: { postStatus: 502, nonJsonPostError: true } }, async e => {
         await e.click(e.submit());
         const alert = document.querySelector('[role="alert"]').textContent;
         assert.ok(alert.includes(e.en.figurePrint.commissionOrder.createFailed));
         assert.equal(alert.includes('SyntaxError'), false);
-    });
-
-    await withDialog({ server: { postStatus: 409, postError: { code: 'invalid_shipping_address', fields: { country: 'country_unsupported' } } } }, async e => {
-        await e.click(e.submit());
-        assert.ok(document.querySelector('[role="alert"]').textContent.includes(e.en.address.validation.country_unsupported));
-    });
-
-    await withDialog({ server: { postStatus: 409, postError: { code: 'invalid_shipping_address', fields: { recipient_name: 'required' } } } }, async e => {
-        await e.click(e.submit());
-        assert.ok(document.querySelector('[role="alert"]').textContent.includes(e.en.address.completeAddress));
     });
 
     await withDialog({ server: { postStatus: 422, postError: [{ loc: ['body', 'quantity'], msg: 'must be <= 10' }] } }, async e => {

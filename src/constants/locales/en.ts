@@ -172,6 +172,7 @@ export default {
         },
         "statuses": {
                 "awaiting_review": "Awaiting human review",
+                "awaiting_address": "Address check needed",
                 "awaiting_stock": "Awaiting human review",
                 "preparing": "Approved · Ready for production",
                 "printing": "In production",
@@ -196,6 +197,7 @@ export default {
         "placed": "Ordered",
         "address": "Ship to",
         "noAddress": "No shipping address snapshot",
+        "awaitingAddress": "Approval is on hold. Check the shipping details in Stripe. If delivery is not possible, reject the order and issue a refund.",
         "source": "Source skin",
         "publisher": "Publisher ID",
         "license": "Source license",
@@ -284,12 +286,9 @@ export default {
         emptyPricingTitle: 'CUTE-10cm Articulated DIY Kit',
         emptyPricingSpecs: 'White 3D-printed parts + 2 pre-cut decal sheets (light splash-resistant) + assembly tools · ~2d production, ~10 business days US transit',
         commissionOrder: {
-            shipTo: 'Ship to (United States only):',
+            shippingAtCheckout: 'Enter the recipient’s name, US shipping address and contact phone number in Stripe Checkout.',
             usDdpBadge: 'Ships from Shanghai, China · US DDP (Import Duties Included)',
             collectibleBadge: '14+ Collectible',
-            addressLoadFailed: 'Could not load your address book.',
-            change: 'Change',
-            noAddress: 'No US shipping address saved yet. Click Change to add one.',
             createFailed: 'Failed to create order',
             title: 'Order a Figure Kit',
             specificationsUnavailable: 'Kit specifications are unavailable. Please try again later.',
@@ -1140,6 +1139,7 @@ export default {
             pro_1y: 'PRO - 1 Year'
         },
         shippingAddress: 'Shipping Address',
+        awaitingAddress: 'Email support@entropydrop.com to confirm your shipping details.',
         totalAmount: 'Total Amount'
     },
     figurePrintTerms: {
@@ -1363,47 +1363,6 @@ This section governs your use of this website’s service. It does not replace s
         loadingConfig: 'Loading Configuration...',
         processingPayment: 'Processing Payment...',
     },
-    address: {
-        requiredFields: 'Fields marked * are required.',
-        usOnlyHint: 'Physical figure orders currently ship to the United States (US) only via DDP (import duties included).',
-        recipientName: 'Recipient full name',
-        completeAddress: 'Complete the recipient name and shipping address before adding this kit.',
-        selectState: 'Select a state or province',
-        validation: {
-            required: 'Please fill in this field.',
-            country_invalid: 'Please select a country or region from the list.',
-            country_unsupported: 'Physical figure orders currently ship to the United States (US) only.',
-            state_invalid: 'Please select a valid state or province.',
-            postal_unused: 'This destination does not use a postal code. Please clear this field.',
-            postal_format: 'Enter a valid postal code, for example {example}.',
-            street_length: 'The address must fit into two lines of at most 300 characters each.',
-            too_long: 'Use at most {limit} characters.',
-        },
-        managerTitle: 'Shipping Address',
-        addAddress: 'Add Address',
-        editAddress: 'Edit Address',
-        deleteAddress: 'Delete Address',
-        country: 'Country or region',
-        searchCountry: 'Search by name or country code',
-        noMatchingCountries: 'No matching countries or regions',
-        zipCode: 'ZIP / postal code',
-        phone: 'Contact phone',
-        phonePrefix: 'Calling code',
-        phoneNumber: 'Phone number',
-        selectPhonePrefix: 'Select code',
-        state: 'State / province / region',
-        city: 'City',
-        detailAddress: 'Address',
-        setDefault: 'Set as default',
-        save: 'Save',
-        addedCount: 'Added {count}/10',
-        addNew: 'Add New',
-        noAddresses: 'No addresses',
-        maxAddresses: 'Maximum 10 addresses allowed',
-        fillAllFields: 'Please enter a country or region, city, address and contact phone.',
-        saveFailed: 'Save failed',
-        confirmDelete: 'Are you sure to delete this address?'
-    },
     terms: {
         title: 'Terms of Service & Privacy Policy',
         intro: 'Please read our Terms of Service and Privacy Policy. They cover digital commercial rights under Pro (Section 6), pet designs and photo uploads (Terms 7.1 and Privacy 5.1), and custom physical products (Sections 11 and 18).',
@@ -1447,7 +1406,7 @@ You can cancel an unpaid order on your Orders page. After payment, contact suppo
 
 Estimated production and transit timeframes vary by product, shipping method, and destination and are displayed on the product page or at checkout. All timeframes are estimates, not guarantees, and may be affected by production volume, customs inspection, carriers, and events beyond our control. Where tracked shipping applies, the shipping carrier and tracking number appear on your order once the package is handed to the carrier.
 
-Please provide a complete, accurate, and deliverable shipping address for a supported destination (P.O. boxes or certain remote locations may not be supported unless stated at checkout). We cannot guarantee address changes after shipment, and the cost of re-sending a package that is returned, delayed, or lost because of an incorrect, incomplete, or undeliverable address is the buyer’s responsibility.
+We currently ship figure kits only to the United States. In Stripe Checkout, enter the recipient’s name, a contact phone number and a complete, accurate address where the carrier can deliver the package (P.O. boxes or certain remote locations may not be supported unless stated at checkout). We cannot guarantee address changes after shipment, and the cost of re-sending a package that is returned, delayed, or lost because of an incorrect, incomplete, or undeliverable address is the buyer’s responsibility.
 
 Supported shipping destinations may change from time to time. We never ship to any destination or person restricted by applicable sanctions or export controls.`
             },
@@ -1818,7 +1777,7 @@ We will take appropriate measures such as data minimization, contractual safegua
 • System backups: generally overwritten on a rolling basis within 90 days;
 • Space player state: until account deletion; shared-world edits may remain in de-identified form;
 • Technical and security logs: generally no longer than six months unless a longer period is necessary for an active security incident or another applicable requirement;
-• Shipping addresses: until you delete the address or account;
+• We keep the recipient’s name, shipping address and contact phone number received from Stripe Checkout with the order for as long as needed for delivery, customer support, dispute resolution and required recordkeeping.
 • Order, payment, refund, and financial records: for necessary tax, accounting, and consumer-protection retention periods;
 • Support records: generally for three months after resolution, unless a dispute or another necessary circumstance requires longer retention; and
 • Browser-local data: on your device until you clear site data or uninstall the relevant application.`
@@ -1831,7 +1790,7 @@ No online service can guarantee absolute security. If personal information is le
             },
             {
                 title: '11. Your Rights',
-                content: `Where applicable, you may request access to, a copy of, or export of personal information; correct or supplement inaccurate information; manage friends, remove a friend connection, or block another user; delete messages where the product supports deletion, works, addresses, or an account; withdraw consent; restrict or object to particular processing; close an account; request an explanation of our processing practices; or appeal an account, content, or privacy decision.
+                content: `Where applicable, you may request access to, a copy of, or export of personal information; correct or supplement inaccurate information; manage friends, remove a friend connection, or block another user; delete works, an account or messages where supported, and request deletion of shipping details; withdraw consent; restrict or object to particular processing; close an account; request an explanation of our processing practices; or appeal an account, content, or privacy decision.
 
 Withdrawal does not affect processing completed before the withdrawal. You may exercise available rights through product features or by emailing support@entropydrop.com. We may reasonably verify your identity to protect account security.`
             },

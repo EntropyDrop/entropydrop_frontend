@@ -172,6 +172,7 @@ export default {
         },
         "statuses": {
                 "awaiting_review": "Pendiente de revisión manual",
+                "awaiting_address": "Dirección por verificar",
                 "awaiting_stock": "Pendiente de revisión manual",
                 "preparing": "Aprobado · Listo para producción",
                 "printing": "En producción",
@@ -196,6 +197,7 @@ export default {
         "placed": "Fecha del pedido",
         "address": "Enviar a",
         "noAddress": "Sin copia guardada de la dirección de envío",
+        "awaitingAddress": "La aprobación está en pausa. Comprueba los datos de envío en Stripe. Si no es posible entregar el pedido, recházalo y emite el reembolso.",
         "source": "Skin de origen",
         "publisher": "ID del autor",
         "license": "Licencia de origen",
@@ -284,12 +286,9 @@ export default {
         emptyPricingTitle: 'Kit DIY articulado CUTE-10cm',
         emptyPricingSpecs: 'Piezas blancas impresas en 3D + 2 hojas de pegatinas precortadas (resistentes a salpicaduras ligeras) + herramientas de ensamblaje · ~2 días de producción, ~10 días hábiles de tránsito a EE. UU.',
         commissionOrder: {
-            shipTo: 'Enviar a (solo Estados Unidos):',
+            shippingAtCheckout: 'Introduce el nombre del destinatario, la dirección de envío en EE. UU. y un teléfono de contacto en Stripe Checkout.',
             usDdpBadge: 'Envío desde Shanghái, China · EE. UU. DDP (aranceles de importación incluidos)',
             collectibleBadge: 'Coleccionable 14+',
-            addressLoadFailed: 'No se pudo cargar tu libreta de direcciones.',
-            change: 'Cambiar',
-            noAddress: 'Aún no tienes una dirección de envío en EE. UU. Haz clic en Cambiar para añadir una.',
             createFailed: 'No se pudo crear el pedido',
             title: 'Pedir un kit de figura',
             specificationsUnavailable: 'Las especificaciones del kit no están disponibles. Inténtalo más tarde.',
@@ -1140,6 +1139,7 @@ export default {
             pro_1y: 'PRO - 1 año'
         },
         shippingAddress: 'Dirección de envío',
+        awaitingAddress: 'Escribe a support@entropydrop.com para confirmar tus datos de envío.',
         totalAmount: 'Importe total'
     },
     figurePrintTerms: {
@@ -1363,47 +1363,6 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
         loadingConfig: 'Cargando configuración...',
         processingPayment: 'Procesando pago...',
     },
-    address: {
-        requiredFields: 'Los campos marcados con * son obligatorios.',
-        usOnlyHint: 'Los pedidos de figuras físicas actualmente solo se envían a Estados Unidos (US) mediante DDP (aranceles de importación incluidos).',
-        recipientName: 'Nombre completo del destinatario',
-        completeAddress: 'Completa el nombre del destinatario y la dirección de envío antes de añadir este kit.',
-        selectState: 'Selecciona un estado o provincia',
-        validation: {
-            required: 'Completa este campo.',
-            country_invalid: 'Selecciona un país o región de la lista.',
-            country_unsupported: 'Los pedidos de figuras físicas actualmente solo se envían a Estados Unidos (US).',
-            state_invalid: 'Selecciona un estado o provincia válido.',
-            postal_unused: 'Este destino no utiliza código postal. Borra este campo.',
-            postal_format: 'Introduce un código postal válido, por ejemplo {example}.',
-            street_length: 'La dirección debe caber en dos líneas de un máximo de 300 caracteres cada una.',
-            too_long: 'Usa como máximo {limit} caracteres.',
-        },
-        managerTitle: 'Dirección de envío',
-        addAddress: 'Añadir dirección',
-        editAddress: 'Editar dirección',
-        deleteAddress: 'Eliminar dirección',
-        country: 'País o región',
-        searchCountry: 'Buscar por nombre o código de país',
-        noMatchingCountries: 'No hay países o regiones que coincidan',
-        zipCode: 'Código postal / ZIP',
-        phone: 'Teléfono de contacto',
-        phonePrefix: 'Prefijo telefónico',
-        phoneNumber: 'Número de teléfono',
-        selectPhonePrefix: 'Seleccionar prefijo',
-        state: 'Estado / provincia / región',
-        city: 'Ciudad',
-        detailAddress: 'Dirección',
-        setDefault: 'Establecer como predeterminada',
-        save: 'Guardar',
-        addedCount: 'Añadidas {count}/10',
-        addNew: 'Añadir nueva',
-        noAddresses: 'No hay direcciones',
-        maxAddresses: 'Se permiten como máximo 10 direcciones',
-        fillAllFields: 'Introduce un país o región, ciudad, dirección y teléfono de contacto.',
-        saveFailed: 'Error al guardar',
-        confirmDelete: '¿Seguro que deseas eliminar esta dirección?'
-    },
     terms: {
         title: 'Términos de Servicio y Política de Privacidad',
         intro: 'Lee nuestros Términos de Servicio y nuestra Política de Privacidad. Abarcan los derechos de uso comercial digital de Pro (Sección 6), los diseños de mascotas y la subida de fotos (Sección 7.1 de los Términos y Sección 5.1 de la Política de Privacidad) y los productos físicos personalizados (Secciones 11 y 18).',
@@ -1447,7 +1406,7 @@ Puede cancelar un pedido impago en su página de Pedidos. Después del pago, esc
 
 Los plazos estimados de producción y tránsito varían según el producto, el método de envío y el destino, y se muestran en la página del producto o al finalizar la compra. Todos los plazos son estimaciones, no garantías, y pueden verse afectados por el volumen de producción, inspecciones aduaneras, transportistas y hechos fuera de nuestro control. Cuando corresponda envío con seguimiento, el transportista y el número de seguimiento aparecerán en su pedido una vez entregado el paquete al transportista.
 
-Proporcione una dirección de envío completa, exacta y apta para entrega en un destino admitido (es posible que no se admitan apartados postales ni ciertas zonas remotas salvo indicación expresa al finalizar la compra). No podemos garantizar cambios de dirección tras el envío, y el costo de reenviar un paquete devuelto, retrasado o extraviado debido a una dirección incorrecta, incompleta o imposible de entregar corre por cuenta del comprador.
+Por ahora, solo enviamos kits de figuras a Estados Unidos. En Stripe Checkout, indique el nombre del destinatario, un teléfono de contacto y una dirección de envío completa, exacta y apta para la entrega (es posible que no se admitan apartados postales ni ciertas zonas remotas salvo indicación expresa al finalizar la compra). No podemos garantizar cambios de dirección tras el envío, y el costo de reenviar un paquete devuelto, retrasado o extraviado debido a una dirección incorrecta, incompleta o imposible de entregar corre por cuenta del comprador.
 
 Los destinos de envío admitidos pueden cambiar ocasionalmente. Nunca realizamos envíos a ningún destino ni a ninguna persona sujetos a sanciones o controles de exportación aplicables.`
             },
@@ -1818,7 +1777,7 @@ Adoptaremos medidas adecuadas tales como minimización de datos, garantías cont
 • Copias de seguridad del sistema: generalmente se sobrescriben de forma rotativa en un plazo de 90 días;
 • Estado del jugador en Space: hasta la eliminación de la cuenta; las ediciones en mundos compartidos pueden permanecer de forma disociada;
 • Registros técnicos y de seguridad: generalmente durante no más de seis meses, salvo que un período mayor resulte necesario ante un incidente activo de seguridad u otro requisito aplicable;
-• Direcciones de envío: hasta que usted elimine la dirección o la cuenta;
+• Guardamos el nombre del destinatario, la dirección de envío y el teléfono de contacto que recibimos de Stripe Checkout junto con el pedido durante el tiempo necesario para la entrega, la atención posventa, la resolución de disputas y la conservación obligatoria de documentos.
 • Registros de pedidos, pagos, reembolsos y registros financieros: durante los plazos de conservación necesarios en materia fiscal, contable y de protección al consumidor;
 • Registros de soporte: por lo general durante tres meses tras la resolución, salvo que una disputa u otra circunstancia necesaria requiera una conservación mayor; y
 • Datos locales del navegador: en su dispositivo hasta que borre los datos del sitio o desinstale la aplicación correspondiente.`
@@ -1831,7 +1790,7 @@ Ningún servicio en línea puede garantizar una seguridad absoluta. Si se produc
             },
             {
                 title: '11. Sus derechos',
-                content: `Cuando resulte aplicable, usted puede solicitar acceso, copia o exportación de su información personal; corregir o complementar datos inexactos; gestionar amigos, eliminar una conexión de amistad o bloquear a otro usuario; eliminar mensajes cuando el producto permita borrarlos, obras, direcciones o una cuenta; retirar su consentimiento; limitar u oponerse a un tratamiento determinado; cerrar una cuenta; solicitar una explicación de nuestras prácticas de tratamiento; o apelar una decisión relativa a su cuenta, contenido o privacidad.
+                content: `Cuando resulte aplicable, usted puede solicitar acceso, copia o exportación de su información personal; corregir o complementar datos inexactos; gestionar amigos, eliminar una conexión de amistad o bloquear a otro usuario; eliminar mensajes cuando el producto permita borrarlos, obras o una cuenta, y solicitar la eliminación de los datos de envío; retirar su consentimiento; limitar u oponerse a un tratamiento determinado; cerrar una cuenta; solicitar una explicación de nuestras prácticas de tratamiento; o apelar una decisión relativa a su cuenta, contenido o privacidad.
 
 La retirada del consentimiento no afecta al tratamiento realizado antes de dicha retirada. Puede ejercer los derechos disponibles a través de las funciones del producto o escribiendo a support@entropydrop.com. Podemos verificar razonablemente su identidad para proteger la seguridad de la cuenta.`
             },

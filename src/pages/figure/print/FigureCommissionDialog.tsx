@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { getGoogleSignInLocale, type LangData } from '../../../constants/lang'
-import { AddressManager } from '../../../components/AddressManager'
 import { useAuthSession } from '../../../hooks/useAuthSession'
 import { useOrderPayment } from '../../../hooks/useOrderPayment'
 import { usePaymentStatus } from '../../../hooks/usePaymentStatus'
@@ -15,7 +14,6 @@ import type { FigureSkinSource } from './figureSource'
 import type { FigureModel } from './figureModels'
 import type { KitSpecifications } from './kitSpecifications'
 import { KitSpecificationsDetails } from './KitSpecificationsDetails'
-import { validateAddress } from '../../../constants/shippingAddress'
 import { figureDiscountAmount, type FigureOffer } from '../../../hooks/useFigureOffer'
 import { FigureDiscountBadge } from '../../../components/FigureDiscountBadge'
 
@@ -23,7 +21,6 @@ const GoogleSignInButton = lazy(() => import('../../../components/GoogleSignInBu
 const buttonClass = 'border border-white/20 px-4 py-2 text-xs hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer'
 const checkoutButtonClass = 'min-h-13 border border-white/20 px-4 py-3 text-sm font-medium hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer'
 
-interface Address { id: string; recipient_name: string; country: string; phone: string; zip_code: string; state: string; city: string; detail_address: string; is_default: boolean }
 interface Stock extends FigureOffer { available: boolean; shipping_fee: number; stock?: number; kit_specifications?: KitSpecifications | null }
 interface Props { current: LangData; source: FigureSkinSource; model: FigureModel & { orderModelType: string }; onClose: () => void }
 
@@ -46,11 +43,6 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
     const submitting = useRef(false)
     const directOrder = useRef<{ selection: string; id: string } | null>(null)
     const [stock, setStock] = useState<Stock | null>(null)
-    const [address, setAddress] = useState<Address | null>(null)
-    const [addressLoading, setAddressLoading] = useState(false)
-    const [addressError, setAddressError] = useState(false)
-    const [addressRetry, setAddressRetry] = useState(0)
-    const [addressOpen, setAddressOpen] = useState(false)
     const [loading, setLoading] = useState(true)
     const [saving, setSaving] = useState(false)
     const [loggingIn, setLoggingIn] = useState(false)
@@ -67,9 +59,6 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
         : 0
     const maxQuantity = Math.min(10, Math.max(0, stock?.stock ?? 10))
     const available = !!stock?.available && !!stock.kit_specifications && quantity <= maxQuantity
-    const addressErrors = address ? validateAddress(address) : {}
-    const addressValid = !!address && Object.keys(addressErrors).length === 0
-    const shippingReady = !addressLoading && addressValid
     const { pay, isProcessing } = useOrderPayment({
         authSession: session, current, payment,
         onError: setError,
@@ -79,8 +68,6 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
         order_type: 'print',
         log_id: source.id,
         model_type: model.orderModelType,
-        shipping_source: 'address_book' as const,
-        address_id: address?.id,
         quantity,
         // Backend /api/orders currently validates sticker_language as Literal["en", "zh-hans"].
         sticker_language: current.lang === 'zh-hans' ? 'zh-hans' : 'en',
@@ -100,12 +87,6 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
                 setRetry(value => value + 1)
                 throw new Error(detail === 'figure_discount_changed' ? current.figureDiscount.changed : current.figureShipping.changed)
             }
-            if (detail && typeof detail === 'object' && (detail as { code?: unknown }).code === 'invalid_shipping_address') {
-                const fields = (detail as { fields?: Record<string, unknown> }).fields
-                throw new Error(fields?.country === 'country_unsupported'
-                    ? current.address.validation.country_unsupported
-                    : current.address.completeAddress)
-            }
             throw new Error(detail === 'Kit specifications are unavailable' ? t.specificationsUnavailable
                 : detail === 'Item limit for unpaid orders reached' ? t.limitReached
                 : detail === 'This model is sold out' || detail === 'Insufficient stock for this quantity' ? t.unavailable
@@ -116,10 +97,10 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
     }
 
     function buyNow() {
-        if (isPaymentUnderMaintenance || submitting.current || busy || !session || session !== getAuthSessionKey() || !shippingReady || !available || loading) return
+        if (isPaymentUnderMaintenance || submitting.current || busy || !session || session !== getAuthSessionKey() || !available || loading) return
         submitting.current = true
         setError('')
-        const selection = JSON.stringify({ ...orderFields, address, unitPrice: stock?.price, shippingFee: stock?.shipping_fee })
+        const selection = JSON.stringify({ ...orderFields, unitPrice: stock?.price })
         void pay(async signal => {
             // A cancelled checkout or uncertain capture resumes the same order.
             if (directOrder.current?.selection === selection) return directOrder.current.id
@@ -179,26 +160,6 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
         return () => controller.abort()
     }, [session, retry, t.failed, model.orderModelType])
 
-    useEffect(() => {
-        if (!session) return
-        const controller = new AbortController()
-        async function loadAddresses() {
-            setAddressLoading(true)
-            setAddressError(false)
-            try {
-                const response = await apiFetch('/api/addresses', { signal: controller.signal, skipGlobalError: true, auth: 'required' })
-                if (!response.ok) throw new Error('Could not load addresses')
-                const addresses: Address[] = await apiResponseJson(response)
-                if (controller.signal.aborted || session !== getAuthSessionKey()) return
-                setAddress(selected => addresses.find(item => item.id === selected?.id) || addresses.find(item => item.is_default) || addresses[0] || null)
-            } catch {
-                if (!controller.signal.aborted && session === getAuthSessionKey()) setAddressError(true)
-            } finally { if (!controller.signal.aborted) setAddressLoading(false) }
-        }
-        void loadAddresses()
-        return () => controller.abort()
-    }, [session, addressRetry])
-
     async function login({ credential }: { credential?: string }) {
         if (!credential || loggingIn) return
         const controller = new AbortController()
@@ -219,7 +180,7 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
     }
 
     async function order() {
-        if (isPaymentUnderMaintenance || submitting.current || busy || !session || session !== getAuthSessionKey() || !shippingReady || !available || loading) return
+        if (isPaymentUnderMaintenance || submitting.current || busy || !session || session !== getAuthSessionKey() || !available || loading) return
         submitting.current = true
         setSaving(true)
         setError('')
@@ -274,27 +235,6 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
             </div>
             <footer className="flex shrink-0 flex-col gap-4 border-t border-white/10 px-6 py-5">
                 {!session ? <div className="space-y-3"><p className="text-sm">{t.signIn}</p><p className="text-xs text-white/50">{current.figurePrint.loginForCommission}</p>{loggingIn ? <p role="status">{current.figurePrint.loggingIn}</p> : <Suspense fallback={<p>{current.figurePrint.loggingIn}</p>}><GoogleSignInButton onSuccess={login} onError={() => setError(t.loginFailed)} locale={getGoogleSignInLocale(current.lang)} configErrorText={current.user.googleSignInUnavailable} loadingText={current.user.googleSignInLoading} /></Suspense>}</div> : <>
-                    <div className="min-w-0 space-y-2 border border-white/10 p-4">
-                        <div className="flex justify-between gap-3 text-sm">
-                            <span>{t.shipTo}</span>
-                            <button type="button" disabled={busy || addressLoading} onClick={() => setAddressOpen(true)} className="cursor-pointer text-[#84c96b] hover:underline">{t.change}</button>
-                        </div>
-                        <p className="mb-0 max-h-20 overflow-y-auto overscroll-contain break-words text-xs leading-relaxed text-white/65">
-                            {addressLoading
-                                ? current.orders.loading
-                                : address
-                                    ? <>{address.recipient_name && <>{address.recipient_name}<br /></>}{`${address.country} · ${address.state} ${address.city} ${address.detail_address} ${address.zip_code}`}</>
-                                    : t.noAddress}
-                        </p>
-                        {address && !addressValid && (
-                            <p role="status" className="mb-0 text-xs text-amber-200">
-                                {addressErrors.country === 'country_unsupported'
-                                    ? current.address.validation.country_unsupported
-                                    : current.address.completeAddress}
-                            </p>
-                        )}
-                        {addressError && <p role="alert" className="mb-0 text-xs text-amber-200">{t.addressLoadFailed} <button type="button" onClick={() => setAddressRetry(value => value + 1)} className="cursor-pointer underline">{current.figurePrint.retry}</button></p>}
-                    </div>
                     {isPaymentUnderMaintenance && (
                         <div className="flex items-center gap-2 border border-amber-500/30 bg-amber-500/10 p-3 text-amber-300 text-xs">
                             <Icon icon="pixelarticons:alert" className="text-base shrink-0 text-amber-400" />
@@ -304,8 +244,8 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
                         </div>
                     )}
                     <div className="grid grid-cols-2 gap-3">
-                        <button type="button" disabled={loading || busy || !available || !shippingReady || isPaymentUnderMaintenance} onClick={order} className={checkoutButtonClass}>{saving ? t.submitting : t.checkout}</button>
-                        <button type="button" disabled={loading || busy || !available || !shippingReady || isPaymentUnderMaintenance} onClick={buyNow} className={`${checkoutButtonClass} ${isPaymentUnderMaintenance ? 'bg-white/10 text-white/30 cursor-not-allowed border-white/10' : 'bg-[#3c8527] hover:bg-[#4ea632]'}`}>
+                        <button type="button" disabled={loading || busy || !available || isPaymentUnderMaintenance} onClick={order} className={checkoutButtonClass}>{saving ? t.submitting : t.checkout}</button>
+                        <button type="button" disabled={loading || busy || !available || isPaymentUnderMaintenance} onClick={buyNow} className={`${checkoutButtonClass} ${isPaymentUnderMaintenance ? 'bg-white/10 text-white/30 cursor-not-allowed border-white/10' : 'bg-[#3c8527] hover:bg-[#4ea632]'}`}>
                             {isProcessing
                                 ? t.buying
                                 : isPaymentUnderMaintenance
@@ -316,15 +256,11 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
                         </button>
                     </div>
                     {payment.isFigurePaymentEnabled && (
-                        <span className="self-end text-xs text-white/70">Stripe Checkout</span>
+                        <p className="m-0 text-xs leading-relaxed text-white/70">{t.shippingAtCheckout}</p>
                     )}
                 </>}
                 {error && <div role="alert" className="space-y-3 text-xs text-red-200"><p>{error}</p><button type="button" disabled={busy} onClick={() => { setError(''); setRetry(value => value + 1) }} className={buttonClass}>{current.figurePrint.retry}</button></div>}
             </footer>
         </div>
-        <AddressManager isOpen={addressOpen} current={current} onClose={() => setAddressOpen(false)}
-            onSelect={selected => { setAddress(selected); setAddressOpen(false) }}
-            onUpdate={updated => setAddress(selected => selected?.id === updated.id ? updated : selected)}
-            onDelete={id => setAddress(selected => selected?.id === id ? null : selected)} />
     </dialog>, document.body)
 }

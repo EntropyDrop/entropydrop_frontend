@@ -172,6 +172,7 @@ export default {
         },
         "statuses": {
                 "awaiting_review": "待人工审核",
+                "awaiting_address": "地址待核对",
                 "awaiting_stock": "待人工审核",
                 "preparing": "审核通过 · 待生产",
                 "printing": "生产中",
@@ -196,6 +197,7 @@ export default {
         "placed": "下单时间",
         "address": "收货信息",
         "noAddress": "没有收货信息快照",
+        "awaitingAddress": "暂无法通过审核。请核对 Stripe 中的收货信息。如无法配送，请拒绝订单并退款。",
         "source": "来源皮肤",
         "publisher": "发布者 ID",
         "license": "来源许可",
@@ -284,12 +286,9 @@ export default {
         emptyPricingTitle: 'CUTE-10cm 可动手办 DIY 套件',
         emptyPricingSpecs: '3D 打印白模部件 + 2 份预切贴纸（防轻微泼溅，含 1 份备用）+ 辅助工具 · 约 2 天制作，约 10 个工作日送达美国',
         commissionOrder: {
-            shipTo: '配送至（仅限美国 US）：',
+            shippingAtCheckout: '请在 Stripe 结账页填写收件人姓名、美国收货地址和联系电话。',
             usDdpBadge: '中国上海发货 · 美国 DDP 包税直邮（含进口关税）',
             collectibleBadge: '14+ 收藏摆件',
-            addressLoadFailed: '暂时无法加载地址簿。',
-            change: '修改',
-            noAddress: '暂无美国收货地址，请点击“修改”添加',
             createFailed: '下单失败',
             title: '委托制作',
             specificationsUnavailable: '套件规格暂不可用，请稍后重试。',
@@ -1140,6 +1139,7 @@ export default {
             pro_1y: 'PRO - 1 年'
         },
         shippingAddress: '收货地址',
+        awaitingAddress: '请联系 support@entropydrop.com 确认收货信息。',
         totalAmount: '支付总额'
     },
     figurePrintTerms: {
@@ -1363,47 +1363,6 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         loadingConfig: '加载配置中...',
         processingPayment: '支付处理中...',
     },
-    address: {
-        requiredFields: '标有 * 的项目为必填项。',
-        usOnlyHint: '定制实物手办目前仅支持寄往美国（US），采用 DDP 包税直邮（含进口关税）。',
-        recipientName: '收件人姓名',
-        completeAddress: '请先补全收件人姓名和收货地址，再添加套件。',
-        selectState: '请选择省或州',
-        validation: {
-            required: '请填写此项。',
-            country_invalid: '请从列表中选择国家或地区。',
-            country_unsupported: '定制实物手办目前仅支持寄往美国（US）。',
-            state_invalid: '请选择有效的省或州。',
-            postal_unused: '该目的地不使用邮编，请清空此项。',
-            postal_format: '请输入有效邮编，例如 {example}。',
-            street_length: '详细地址需能分为两行，每行不超过 300 个字符。',
-            too_long: '最多填写 {limit} 个字符。',
-        },
-        managerTitle: '收货地址管理',
-        addAddress: '新增地址',
-        editAddress: '修改地址',
-        deleteAddress: '删除地址',
-        country: '国家或地区',
-        searchCountry: '输入名称或国家代码搜索',
-        noMatchingCountries: '没有匹配的国家或地区',
-        zipCode: '邮编',
-        phone: '联系电话',
-        phonePrefix: '电话区号',
-        phoneNumber: '电话号码',
-        selectPhonePrefix: '选择区号',
-        state: '省 / 州 / 地区',
-        city: '城市',
-        detailAddress: '详细地址',
-        setDefault: '设为默认地址',
-        save: '保存',
-        addedCount: '已添加 {count}/10',
-        addNew: '新增地址',
-        noAddresses: '暂无地址',
-        maxAddresses: '最多只能存储10个地址',
-        fillAllFields: '请填写国家或地区、城市、详细地址和联系电话。',
-        saveFailed: '保存失败',
-        confirmDelete: '确定删除该地址吗？'
-    },
     terms: {
         title: '服务条款与隐私政策',
         intro: '请阅读《服务条款》与《隐私政策》，尤其是 Pro 数字商用许可（条款第 6 条）、宠物设计与照片上传（条款第 7.1 条、隐私政策第 5.1 条）及实物定制（条款第 11、18 条）。',
@@ -1447,7 +1406,7 @@ Pro 会员与订阅：付费方案（如 Pro 会员、通行证或订阅）的�
 
 生产与运输时间因商品类型、配送方式与收货目的地而异，具体预计时效见商品页或结账页面。所有时效均为预计时间而非承诺，可能受排产、海关查验、承运商及不可抗力影响。在适用可追踪物流时，包裹交给承运商后，承运商名称与物流追踪单号会显示在您的订单详情中。
 
-请在支持的配送范围内填写完整、准确且可妥投的收货地址（除非结账页面另有说明，否则可能不支持邮政信箱 P.O. Box 或部分偏远地区）。发货后无法保证修改地址；因地址错误、不完整或无法投递导致包裹退回、延误或丢失，重新寄送的费用由买家承担。
+手办套件目前仅配送至美国。请在 Stripe 结账页填写收件人姓名、联系电话以及完整、准确且可妥投的美国收货地址（除非结账页面另有说明，否则可能不支持邮政信箱 P.O. Box 或部分偏远地区）。发货后无法保证修改地址；因地址错误、不完整或无法投递导致包裹退回、延误或丢失，重新寄送的费用由买家承担。
 
 支持的配送目的地可能随业务调整而变化，但我们绝不向任何受适用制裁或出口管制限制的地区或主体发货。`
             },
@@ -1818,7 +1777,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
 • 系统备份：原则上在 90 日内循环覆盖；
 • Space 玩家状态：保存至账号删除；共享世界修改可在去标识化后继续保留；
 • 技术和安全日志：通常不超过 6 个月，另有必要要求或正在处理安全事件的除外；
-• 收货地址：保存至您主动删除或账号删除；
+• 我们将从 Stripe 结账页获取的收件人姓名、收货地址和联系电话随订单保存，保存期限以配送、售后、争议处理和必要的记录留存所需时间为限。
 • 订单、支付、退款和财务记录：按照税务、会计、消费者保护等必要期限保存；
 • 客服记录：通常保存至问题解决后 3 个月，存在争议或其他必要情形的除外；
 • 浏览器本地数据：保留在您的设备中，直至您清除网站数据或卸载相关应用。`
@@ -1831,7 +1790,7 @@ Agent 仅应在您授权的权限范围内连接外部服务。完成任务所�
             },
             {
                 title: '11. 您的权利',
-                content: `在适用范围内，您可以查询、复制或导出个人信息，更正或补充不准确的信息，管理好友、解除好友关系或屏蔽其他用户，删除产品支持删除的消息、作品、地址或账号，撤回同意，限制或拒绝特定处理，注销账号，要求说明个人信息处理规则，或对账号、内容及隐私处理决定提出申诉。
+                content: `在适用范围内，您可以查询、复制或导出个人信息，更正或补充不准确的信息，管理好友、解除好友关系或屏蔽其他用户，删除产品支持删除的消息、作品或账号，申请删除收货信息，撤回同意，限制或拒绝特定处理，注销账号，要求说明个人信息处理规则，或对账号、内容及隐私处理决定提出申诉。
 
 撤回同意不影响撤回前处理行为的有效性。您可通过产品内功能或发送邮件至 support@entropydrop.com 行使权利。为保护账号安全，我们可能要求进行合理身份验证。`
             },

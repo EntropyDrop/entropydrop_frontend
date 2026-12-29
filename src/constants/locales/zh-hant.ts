@@ -172,6 +172,7 @@ export default {
         },
         "statuses": {
                 "awaiting_review": "待人工審核",
+                "awaiting_address": "地址待核對",
                 "awaiting_stock": "待人工審核",
                 "preparing": "審核通過 · 待生產",
                 "printing": "生產中",
@@ -196,6 +197,7 @@ export default {
         "placed": "下單時間",
         "address": "收件資訊",
         "noAddress": "沒有收件資訊快照",
+        "awaitingAddress": "暫時無法通過審核。請核對 Stripe 中的收件資訊。若無法配送，請拒絕訂單並退款。",
         "source": "來源皮膚",
         "publisher": "發布者 ID",
         "license": "來源授權",
@@ -284,12 +286,9 @@ export default {
         emptyPricingTitle: 'CUTE-10cm 可動公仔 DIY 套件',
         emptyPricingSpecs: '3D 列印白模部件 + 2 份預切貼紙（防輕微潑濺，含 1 份備用）+ 輔助工具 · 約 2 天製作，約 10 個工作日送達美國',
         commissionOrder: {
-            shipTo: '配送至（僅限美國 US）：',
+            shippingAtCheckout: '請在 Stripe 結帳頁填寫收件人姓名、美國收件地址和聯絡電話。',
             usDdpBadge: '中國上海出貨 · 美國 DDP 包稅直郵（含進口關稅）',
             collectibleBadge: '14+ 收藏擺飾',
-            addressLoadFailed: '暫時無法載入地址簿。',
-            change: '修改',
-            noAddress: '目前沒有美國收件地址，請點擊「修改」新增',
             createFailed: '下單失敗',
             title: '委託製作',
             specificationsUnavailable: '套件規格暫不可用，請稍後重試。',
@@ -1140,6 +1139,7 @@ export default {
             pro_1y: 'PRO - 1 年'
         },
         shippingAddress: '收件地址',
+        awaitingAddress: '請聯絡 support@entropydrop.com 確認收件資訊。',
         totalAmount: '付款總額'
     },
     figurePrintTerms: {
@@ -1363,47 +1363,6 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
         loadingConfig: '載入設定中...',
         processingPayment: '付款處理中...',
     },
-    address: {
-        requiredFields: '標有 * 的項目為必填項。',
-        usOnlyHint: '訂製實體公仔目前僅支援寄往美國（US），採用 DDP 包稅直郵（含進口關稅）。',
-        recipientName: '收件人姓名',
-        completeAddress: '請先補齊收件人姓名與收件地址，再加入套件。',
-        selectState: '請選擇省或州',
-        validation: {
-            required: '請填寫此項。',
-            country_invalid: '請從清單中選擇國家或地區。',
-            country_unsupported: '訂製實體公仔目前僅支援寄往美國（US）。',
-            state_invalid: '請選擇有效的省或州。',
-            postal_unused: '該目的地不使用郵遞區號，請清空此項。',
-            postal_format: '請輸入有效郵遞區號，例如 {example}。',
-            street_length: '詳細地址需能分為兩行，每行不超過 300 個字元。',
-            too_long: '最多填寫 {limit} 個字元。',
-        },
-        managerTitle: '收件地址管理',
-        addAddress: '新增地址',
-        editAddress: '修改地址',
-        deleteAddress: '刪除地址',
-        country: '國家或地區',
-        searchCountry: '輸入名稱或國家代碼搜尋',
-        noMatchingCountries: '沒有符合的國家或地區',
-        zipCode: '郵遞區號',
-        phone: '聯絡電話',
-        phonePrefix: '電話區碼',
-        phoneNumber: '電話號碼',
-        selectPhonePrefix: '選擇區碼',
-        state: '省 / 州 / 地區',
-        city: '城市',
-        detailAddress: '詳細地址',
-        setDefault: '設為預設地址',
-        save: '儲存',
-        addedCount: '已新增 {count}/10',
-        addNew: '新增地址',
-        noAddresses: '暫無地址',
-        maxAddresses: '最多只能儲存 10 個地址',
-        fillAllFields: '請填寫國家或地區、城市、詳細地址與聯絡電話。',
-        saveFailed: '儲存失敗',
-        confirmDelete: '確定刪除此地址嗎？'
-    },
     terms: {
         title: '服務條款與隱私權政策',
         intro: '請閱讀《服務條款》與《隱私權政策》。內容涵蓋 Pro 數位商用授權（條款第 6 條）、寵物造型與照片上傳（條款第 7.1 條及隱私權政策第 5.1 條），以及實體訂製商品（條款第 11 條及第 18 條）。',
@@ -1447,7 +1406,7 @@ Pro 會員與訂閱：付費方案（如 Pro 會員、通行證或訂閱）的�
 
 生產與運輸時間因商品類型、配送方式與收件目的地而異，具體預計時效見商品頁或結帳頁面。所有時效均為預計時間而非承諾，可能受排產、海關查驗、承運商及不可抗力影響。在適用可追蹤物流時，包裹交給承運商後，承運商名稱與物流追蹤單號會顯示在您的訂單詳情中。
 
-請在支援的配送範圍內填寫完整、準確且可成功投遞的收件地址（除非結帳頁面另有說明，否則可能不支援郵政信箱 P.O. Box 或部分偏遠地區）。出貨後無法保證修改地址；因地址錯誤、不完整或無法投遞導致包裹退回、延誤或遺失，重新寄送的費用由買家承擔。
+公仔套件目前僅配送至美國。請在 Stripe 結帳頁填寫收件人姓名、聯絡電話以及完整、準確且可投遞的美國收件地址（除非結帳頁面另有說明，否則可能不支援郵政信箱 P.O. Box 或部分偏遠地區）。出貨後無法保證修改地址；因地址錯誤、不完整或無法投遞導致包裹退回、延誤或遺失，重新寄送的費用由買家承擔。
 
 支援的配送目的地可能隨業務調整而變化，但我們絕不向任何受適用制裁或出口管制限制的地區或主體出貨。`
             },
@@ -1818,7 +1777,7 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
 • 系統備份：原則上在 90 日內循環覆蓋；
 • Space 玩家狀態：保存至帳號刪除；共享世界修改可在去識別化後繼續保留；
 • 技術與安全日誌：通常不超過 6 個月，另有必要要求或正在處理安全事件的除外；
-• 收件地址：保存至您主動刪除或帳號刪除；
+• 我們會將從 Stripe 結帳頁取得的收件人姓名、收件地址和聯絡電話隨訂單保存，保存期限以配送、售後服務、爭議處理及必要的紀錄留存所需時間為限。
 • 訂單、付款、退款與財務紀錄：按照稅務、會計、消費者保護等必要期限保存；
 • 客服紀錄：通常保存至問題解決後 3 個月，存在爭議或其他必要情形的除外；
 • 瀏覽器本機資料：保留在您的裝置中，直至您清除網站資料或解除安裝相關應用程式。`
@@ -1831,7 +1790,7 @@ Agent 僅應在您授權的權限範圍內連接外部服務。完成任務所�
             },
             {
                 title: '11. 您的權利',
-                content: `在適用範圍內，您可以查詢、複製或匯出個人資訊，更正或補充不準確的資訊，管理好友、解除好友關係或封鎖其他使用者，刪除產品支援刪除的訊息、作品、地址或帳號，撤回同意，限制或拒絕特定處理，註銷帳號，要求說明個人資訊處理規則，或對帳號、內容及隱私處理決定提出申訴。
+                content: `在適用範圍內，您可以查詢、複製或匯出個人資訊，更正或補充不準確的資訊，管理好友、解除好友關係或封鎖其他使用者，刪除產品支援刪除的訊息、作品或帳號，申請刪除收件資訊，撤回同意，限制或拒絕特定處理，註銷帳號，要求說明個人資訊處理規則，或對帳號、內容及隱私處理決定提出申訴。
 
 撤回同意不影響撤回前處理行為的有效性。您可透過產品內功能或寄送電子郵件至 support@entropydrop.com 行使權利。為保護帳號安全，我們可能要求進行合理身分驗證。`
             },

@@ -31,7 +31,7 @@ async function fixture(check, options = {}) {
     let location;
     const items = Array.from({ length: 3 }, (_, i) => ({ id: `kit-${i}`, refer_log_id: 'skin-a', skin_url: `/snapshot-${i}.png`, model_type: 'Cute DIY Kit', price: 40, kit_specifications_snapshot: kitSpecifications }));
     const legacy = { id: 'legacy', refer_log_id: 'skin-b', skin_url: '/legacy.png', model_type: 'Figure10cm', price: 60 };
-    const order = { id: 'order-quantity', order_type: 'print', status: 'pending_payment', price: 180, total_price: 180, shipping_fee: 10, created_at: '2026-10-09T00:00:00Z', items: [...items, legacy], address: options.address, shipping_source: 'address_book', ...options.order };
+    const order = { id: 'order-quantity', order_type: 'print', status: 'pending_payment', price: 180, total_price: 180, shipping_fee: 10, created_at: '2026-10-09T00:00:00Z', items: [...items, legacy], address: options.address, ...options.order };
     const module = { exports: {} };
     vm.runInNewContext(await compiled, { module, exports: module.exports, console, AbortController, URL, URLSearchParams, setTimeout, clearTimeout, Event: dom.window.Event,
         document, window: checkoutWindow(dom.window, redirects),
@@ -116,13 +116,30 @@ test('orders show combined quantity, unit price, USD labels, US DDP shipping not
     assert.ok(e.button(e.en.figurePrint.commissionOrder.title));
 }));
 
-test('orders show the complete saved shipping address including country and postal code', async () => fixture(async () => {
+test('paid orders show the complete shipping snapshot including country and postal code', async () => fixture(async e => {
+    assert.equal(document.body.textContent.includes(e.en.figurePrint.commissionOrder.shippingAtCheckout), false);
     for (const text of ['Alex Example', 'United States', 'CA', 'San Jose', 'Example street', '95131', '+1 4085550123']) {
         assert.ok(document.body.textContent.includes(text), `missing address field: ${text}`);
     }
-}, { address: { recipient_name: 'Alex Example', country: 'US', state: 'CA', city: 'San Jose', detail_address: 'Example street', zip_code: '95131', phone: '+1 4085550123' } }));
+}, { order: { status: 'paid' }, address: { recipient_name: 'Alex Example', country: 'US', state: 'CA', city: 'San Jose', detail_address: 'Example street', zip_code: '95131', phone: '+1 4085550123' } }));
 
-test('Pay Now redirects in the same tab once and waits for the return before confirming', async () => fixture(async e => {
+test('paid orders awaiting address verification show support instructions and cannot pay again', async () => fixture(async e => {
+    assert.ok(document.body.textContent.includes(e.en.figureManagement.statuses.awaiting_address));
+    assert.ok(document.body.textContent.includes(e.en.orders.awaitingAddress));
+    assert.equal(document.body.textContent.includes(e.en.figureManagement.awaitingAddress), false);
+    assert.equal(document.body.textContent.includes(e.en.figureManagement.reviewPending), false);
+    assert.equal(e.button(e.en.orders.payNow), undefined);
+}, { order: { status: 'paid', goods_status: 'awaiting_address', figure_review_status: 'pending' } }));
+
+test('unpaid orders ignore old address data and collect shipping details during checkout', async () => fixture(async e => {
+    assert.equal(document.body.textContent.includes('Old recipient'), false);
+    assert.ok(document.body.textContent.includes(e.en.figurePrint.commissionOrder.shippingAtCheckout));
+    assert.equal(e.button(e.en.orders.payNow).disabled, false);
+}, { address: { recipient_name: 'Old recipient', country: 'US' } }));
+
+test('Pay Now for an order without an address redirects once and waits for the return before confirming', async () => fixture(async e => {
+    assert.ok(document.body.textContent.includes(e.en.figurePrint.commissionOrder.shippingAtCheckout));
+    assert.equal(e.requests.some(r => r.url.startsWith('/api/addresses')), false);
     const button = e.button(e.en.orders.payNow);
     await React.act(async () => { button.click(); button.click(); });
     const requests = e.requests.filter(r => r.method === 'POST');
@@ -435,7 +452,7 @@ test('cancel conflict refreshes server state without retrying the mutation', asy
     assert.equal(e.button(e.en.orders.cancelOrder), undefined);
 }, { cancelConflict: true }));
 
-test('useOrderPayment distinguishes 409 payment_pending from insufficient_stock, invalid_shipping_address, and non-JSON 409', async () => {
+test('useOrderPayment distinguishes 409 payment_pending from insufficient_stock and non-JSON 409', async () => {
     await fixture(async e => {
         await e.click(e.button(e.en.orders.payNow));
         assert.ok(document.body.textContent.includes(e.en.checkout.pending));

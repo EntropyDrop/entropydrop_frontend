@@ -172,6 +172,7 @@ export default {
         },
         "statuses": {
                 "awaiting_review": "En attente de vérification manuelle",
+                "awaiting_address": "Adresse à vérifier",
                 "awaiting_stock": "En attente de vérification manuelle",
                 "preparing": "Approuvée · Prête pour production",
                 "printing": "En production",
@@ -196,6 +197,7 @@ export default {
         "placed": "Commandée le",
         "address": "Livrer à",
         "noAddress": "Aucun instantané d’adresse de livraison",
+        "awaitingAddress": "L’approbation est suspendue. Vérifiez les coordonnées de livraison dans Stripe. Si la livraison est impossible, refusez la commande et procédez au remboursement.",
         "source": "Skin source",
         "publisher": "ID de l’auteur",
         "license": "Licence source",
@@ -284,12 +286,9 @@ export default {
         emptyPricingTitle: 'Kit DIY articulé CUTE-10cm',
         emptyPricingSpecs: 'Pièces blanches imprimées en 3D + 2 planches d’autocollants prédécoupés (résistants aux légères éclaboussures) + outils d’assemblage · ~2 j de production, ~10 jours ouvrés de transit vers les États-Unis',
         commissionOrder: {
-            shipTo: 'Livrer à (États-Unis uniquement) :',
+            shippingAtCheckout: 'Saisissez le nom du destinataire, l’adresse de livraison aux États-Unis et un numéro de téléphone dans Stripe Checkout.',
             usDdpBadge: 'Expédié depuis Shanghai, Chine · US DDP (droits d’importation inclus)',
             collectibleBadge: 'Objet de collection 14+',
-            addressLoadFailed: 'Impossible de charger votre carnet d’adresses.',
-            change: 'Modifier',
-            noAddress: 'Aucune adresse de livraison aux États-Unis enregistrée. Cliquez sur Modifier pour en ajouter une.',
             createFailed: 'Impossible de créer la commande',
             title: 'Commander un kit de figurine',
             specificationsUnavailable: 'Les spécifications du kit sont indisponibles. Veuillez réessayer plus tard.',
@@ -1140,6 +1139,7 @@ export default {
             pro_1y: 'PRO - 1 an'
         },
         shippingAddress: 'Adresse de livraison',
+        awaitingAddress: 'Écrivez à support@entropydrop.com pour confirmer vos coordonnées de livraison.',
         totalAmount: 'Montant total'
     },
     figurePrintTerms: {
@@ -1363,47 +1363,6 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
         loadingConfig: 'Chargement de la configuration...',
         processingPayment: 'Traitement du paiement...',
     },
-    address: {
-        requiredFields: 'Les champs marqués d’un * sont obligatoires.',
-        usOnlyHint: 'Les commandes de figurines physiques sont actuellement expédiées uniquement vers les États-Unis (US) en mode DDP (droits d’importation inclus).',
-        recipientName: 'Nom complet du destinataire',
-        completeAddress: 'Complétez le nom du destinataire et l’adresse de livraison avant d’ajouter ce kit.',
-        selectState: 'Sélectionnez un État ou une province',
-        validation: {
-            required: 'Veuillez renseigner ce champ.',
-            country_invalid: 'Veuillez sélectionner un pays ou une région dans la liste.',
-            country_unsupported: 'Les commandes de figurines physiques sont actuellement expédiées uniquement vers les États-Unis (US).',
-            state_invalid: 'Veuillez sélectionner un État ou une province valide.',
-            postal_unused: 'Cette destination n’utilise pas de code postal. Veuillez laisser ce champ vide.',
-            postal_format: 'Saisissez un code postal valide, par exemple {example}.',
-            street_length: 'L’adresse doit tenir sur deux lignes de 300 caractères maximum chacune.',
-            too_long: 'Utilisez au maximum {limit} caractères.',
-        },
-        managerTitle: 'Adresse de livraison',
-        addAddress: 'Ajouter une adresse',
-        editAddress: 'Modifier l’adresse',
-        deleteAddress: 'Supprimer l’adresse',
-        country: 'Pays ou région',
-        searchCountry: 'Rechercher par nom ou code pays',
-        noMatchingCountries: 'Aucun pays ou région correspondant',
-        zipCode: 'Code postal / ZIP',
-        phone: 'Téléphone de contact',
-        phonePrefix: 'Indicatif',
-        phoneNumber: 'Numéro de téléphone',
-        selectPhonePrefix: 'Choisir l’indicatif',
-        state: 'État / province / région',
-        city: 'Ville',
-        detailAddress: 'Adresse',
-        setDefault: 'Définir par défaut',
-        save: 'Enregistrer',
-        addedCount: 'Ajoutées : {count}/10',
-        addNew: 'Ajouter',
-        noAddresses: 'Aucune adresse',
-        maxAddresses: 'Maximum 10 adresses autorisées',
-        fillAllFields: 'Veuillez renseigner un pays ou une région, une ville, une adresse et un numéro de téléphone.',
-        saveFailed: 'Échec de l’enregistrement',
-        confirmDelete: 'Voulez-vous vraiment supprimer cette adresse ?'
-    },
     terms: {
         title: 'Conditions d’utilisation et Politique de confidentialité',
         intro: 'Veuillez lire nos Conditions d’utilisation et notre Politique de confidentialité. Elles couvrent les droits d’usage commercial numérique de la formule Pro (section 6), les modèles d’animaux et le téléversement de photos (section 7.1 des Conditions et section 5.1 de la Politique de confidentialité) ainsi que les produits physiques personnalisés (sections 11 et 18).',
@@ -1447,7 +1406,7 @@ Vous pouvez annuler une commande impayée depuis votre page Commandes. Après pa
 
 Les délais estimés de production et d’acheminement varient selon le produit, le mode d’expédition et la destination, et sont indiqués sur la page produit ou lors du paiement. Tous les délais sont des estimations et non des garanties ; ils peuvent être affectés par le volume de production, les contrôles douaniers, les transporteurs et des événements indépendants de notre volonté. Lorsqu’un envoi suivi s’applique, le transporteur et le numéro de suivi apparaissent sur votre commande dès la remise du colis au transporteur.
 
-Veuillez fournir une adresse de livraison complète, exacte et livrable dans une destination prise en charge (les boîtes postales ou certaines zones isolées peuvent ne pas être desservies, sauf mention contraire lors du paiement). Nous ne pouvons pas garantir la modification d’adresse après expédition, et les frais de réexpédition d’un colis retourné, retardé ou perdu en raison d’une adresse inexacte, incomplète ou non livrable restent à la charge de l’acheteur.
+Nous livrons actuellement les kits de figurines uniquement aux États-Unis. Dans Stripe Checkout, indiquez le nom du destinataire, un numéro de téléphone et une adresse de livraison complète, exacte et accessible au transporteur (les boîtes postales ou certaines zones isolées peuvent ne pas être desservies, sauf mention contraire lors du paiement). Nous ne pouvons pas garantir la modification d’adresse après expédition, et les frais de réexpédition d’un colis retourné, retardé ou perdu en raison d’une adresse inexacte, incomplète ou non livrable restent à la charge de l’acheteur.
 
 Les destinations de livraison prises en charge peuvent évoluer ponctuellement. Nous n’expédions jamais vers une destination ni à une personne soumise à des sanctions ou restrictions à l’exportation applicables.`
             },
@@ -1818,7 +1777,7 @@ Nous appliquons des mesures appropriées telles que la minimisation des données
 • Sauvegardes système : généralement écrasées par rotation sous 90 jours ;
 • État de joueur Space : jusqu’à la suppression du compte ; les modifications de mondes partagés peuvent subsister sous forme anonymisée ;
 • Journaux techniques et de sécurité : généralement pas plus de six mois, sauf si une durée supérieure est nécessaire pour un incident de sécurité actif ou une autre obligation applicable ;
-• Adresses de livraison : jusqu’à ce que vous supprimiez l’adresse ou le compte ;
+• Nous conservons avec la commande le nom du destinataire, l’adresse de livraison et le numéro de téléphone transmis par Stripe Checkout pendant la durée nécessaire à la livraison, au service après-vente, au règlement des litiges et au respect des obligations de conservation des documents.
 • Dossiers de commandes, paiements, remboursements et comptabilité : pendant les durées légales de conservation fiscale, comptable et de protection des consommateurs ;
 • Dossiers d’assistance : généralement pendant trois mois après résolution, sauf litige ou autre circonstance nécessitant une conservation plus longue ; et
 • Données locales du navigateur : sur votre appareil jusqu’à ce que vous effaciez les données du site ou désinstalliez l’application concernée.`
@@ -1831,7 +1790,7 @@ Aucun service en ligne ne peut garantir une sécurité absolue. En cas de fuite,
             },
             {
                 title: '11. Vos droits',
-                content: `Selon la réglementation applicable, vous pouvez demander l’accès à vos informations personnelles, leur copie ou leur exportation ; rectifier ou compléter des informations inexactes ; gérer vos amis, supprimer un lien d’amitié ou bloquer un autre utilisateur ; supprimer des messages lorsque le produit le permet, des œuvres, des adresses ou un compte ; retirer votre consentement ; limiter certains traitements ou vous y opposer ; fermer un compte ; demander une explication sur nos pratiques de traitement ; ou contester une décision concernant votre compte, vos contenus ou votre vie privée.
+                content: `Selon la réglementation applicable, vous pouvez demander l’accès à vos informations personnelles, leur copie ou leur exportation ; rectifier ou compléter des informations inexactes ; gérer vos amis, supprimer un lien d’amitié ou bloquer un autre utilisateur ; supprimer des messages lorsque le produit le permet, des œuvres ou un compte, et demander la suppression des coordonnées de livraison ; retirer votre consentement ; limiter certains traitements ou vous y opposer ; fermer un compte ; demander une explication sur nos pratiques de traitement ; ou contester une décision concernant votre compte, vos contenus ou votre vie privée.
 
 Le retrait du consentement n’affecte pas la licéité des traitements effectués avant ce retrait. Vous pouvez exercer les droits disponibles via les fonctionnalités du produit ou en écrivant à support@entropydrop.com. Nous pouvons vérifier raisonnablement votre identité afin de protéger la sécurité du compte.`
             },

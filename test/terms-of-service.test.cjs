@@ -15,7 +15,6 @@ const compiled = build({
         export { ShippingRefundPolicyPage } from './src/pages/ShippingRefundPolicyPage';
         export { PublicPage } from './src/pages/PublicPage';
         export { Footer } from './src/components/Footer';
-        export { SUPPORTED_SHIPPING_COUNTRIES } from './src/constants/shippingAddress';
         export { default as en } from './src/constants/locales/en';
         export { default as zh } from './src/constants/locales/zh-hans';
         export { FIGURE_PRINT_TERMS } from './src/constants/figurePrintTerms';`,
@@ -136,12 +135,12 @@ test('the policy page is routed, linked from the footer and the checkout dialog,
     }
 });
 
-test('supported shipping destinations are restricted to US DDP and exclude sanctioned countries', async () => {
+test('figure delivery is US only and checkout collects shipping details for each order', async () => {
     const m = await compiled;
-    assert.deepEqual(Array.from(m.SUPPORTED_SHIPPING_COUNTRIES), ['US']);
-    const rules = JSON.parse(fs.readFileSync(path.join(root, 'src/constants/shipping-address-rules.json'), 'utf8'));
-    assert.deepEqual(rules.unsupported_countries, ['CU', 'IR', 'KP', 'SY']);
-    for (const code of rules.unsupported_countries) assert.equal(rules.countries[code], undefined, code);
+    assert.match(m.en.figurePrint.commissionOrder.shippingAtCheckout, /US shipping address.*phone number.*Stripe/);
+    assert.match(m.zh.figurePrint.commissionOrder.shippingAtCheckout, /Stripe.*美国收货地址.*联系电话/);
+    assert.ok(m.en.shippingRefundPolicy.sections.some(section => /only to the United States.*Stripe Checkout/.test(section.content)));
+    assert.ok(m.en.privacyPolicy.sections.some(section => /shipping address.*Stripe Checkout.*with the order/.test(section.content)));
 });
 
 for (const [lang, pick] of [['en', m => m.en], ['zh', m => m.zh]]) {

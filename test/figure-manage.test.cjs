@@ -172,6 +172,23 @@ test('a credit redemption in the unpaid queue shows credits and shipping without
     assert.ok(document.querySelector('article').textContent.includes('600 Credits + $10.00 USD'));
 }));
 
+test('address holds prevent approval and production but allow a refund', async () => fixture({
+    order: { goods_status: 'awaiting_address', address: null },
+}, async e => {
+    assert.ok(document.body.textContent.includes(e.t.statuses.awaiting_address));
+    assert.ok(document.body.textContent.includes(e.t.awaitingAddress));
+    assert.equal(document.body.textContent.includes(e.t.reviewPending), false);
+    assert.equal(e.button(e.t.approve).disabled, true);
+    assert.equal(e.button(e.t.start), undefined);
+    await e.click(e.button(e.t.approve));
+    assert.equal(document.querySelector('dialog'), null);
+    await e.click(e.button(e.t.reject));
+    await e.input('No deliverable address.');
+    await e.click(e.button(e.t.confirm));
+    const post = e.requests.find(r => r.method === 'POST');
+    assert.deepEqual(JSON.parse(post.body), { decision: 'reject', reason: 'No deliverable address.' });
+}));
+
 test('paid unreviewed orders cannot start production and approval requires active confirmation', async () => fixture({}, async e => {
     assert.ok(document.body.textContent.includes('cc-by-nc-4.0'));
     assert.equal(e.button(e.t.start), undefined);

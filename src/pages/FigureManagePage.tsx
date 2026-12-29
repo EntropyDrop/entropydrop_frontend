@@ -68,7 +68,7 @@ interface FigureOrder extends FigureOrderProgress {
         detail_address: string
         phone: string
         zip_code: string
-    }
+    } | null
 }
 type Queue = keyof LangData['figureManagement']['filters']
 type Action = 'approve' | 'reject' | 'printing' | 'shipping' | 'completed' | 'sync' | 'prices'
@@ -391,7 +391,7 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                             })}
                         </div>
                         <div className="space-y-4">
-                            <FigureOrderStatus current={current} order={order} />
+                            <FigureOrderStatus current={current} order={order} admin />
                             {order.can_edit_cart_prices ? (
                                 <button type="button" className={button} onClick={() => select(order, 'prices')}>
                                     {t.cartPrices.edit}
@@ -399,26 +399,28 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                             ) : order.checkout_mode === 'cart' && order.status === 'pending_payment' && order.payment_method === 'usd' && (
                                 <p className="text-xs text-white/60">{t.cartPrices.locked}</p>
                             )}
-                            <div className="text-xs leading-relaxed text-white/55">
-                                <p className="m-0 mb-1 text-white/80">{t.address}</p>
-                                {order.address ? (
-                                    <p className="m-0 break-words">
-                                        {order.address.recipient_name && (
-                                            <>
-                                                {order.address.recipient_name}
-                                                <br />
-                                            </>
-                                        )}
-                                        {order.address.country} · {order.address.state} {order.address.city}
-                                        <br />
-                                        {order.address.detail_address}
-                                        <br />
-                                        {order.address.zip_code} · {order.address.phone}
-                                    </p>
-                                ) : (
-                                    t.noAddress
-                                )}
-                            </div>
+                            {order.status !== 'pending_payment' && (
+                                <div className="text-xs leading-relaxed text-white/55">
+                                    <p className="m-0 mb-1 text-white/80">{t.address}</p>
+                                    {order.address ? (
+                                        <p className="m-0 whitespace-pre-line break-words">
+                                            {order.address.recipient_name && (
+                                                <>
+                                                    {order.address.recipient_name}
+                                                    <br />
+                                                </>
+                                            )}
+                                            {order.address.country} · {order.address.state} {order.address.city}
+                                            <br />
+                                            {order.address.detail_address}
+                                            <br />
+                                            {order.address.zip_code} · {order.address.phone}
+                                        </p>
+                                    ) : (
+                                        t.noAddress
+                                    )}
+                                </div>
+                            )}
                             {order.figure_reviewed_by && (
                                 <p className="text-[10px] text-white/40">
                                     {t.reviewedBy}: {order.figure_reviewed_by}
@@ -448,6 +450,7 @@ function FigureOrderQueue({ current }: { current: LangData }) {
                                             <button
                                                 type="button"
                                                 className={`${button} bg-[#3c8527]`}
+                                                disabled={order.goods_status === 'awaiting_address'}
                                                 onClick={() => select(order, 'approve')}
                                             >
                                                 {t.approve}
