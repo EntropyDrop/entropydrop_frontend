@@ -13,7 +13,6 @@ const compiled = build({
         contents: `export * from './src/hooks/useCheckout';
                    export * from './src/hooks/usePaymentStatus';
                    export * from './src/components/CheckoutNotice';
-                   export * from './src/components/CreditUsageExample';
                    export { CreditsPage } from './src/pages/CreditsPage';
                    export { default as en } from './src/constants/locales/en';`,
         resolveDir: path.resolve(__dirname, '..'), loader: 'tsx',
@@ -55,7 +54,6 @@ async function fixture(options, check) {
             if (path === '/api/orders/payment/status') {
                 return options.status ? options.status() : ok({ payment_enabled: true });
             }
-            if (path === '/api/credits/usage-example') return ok(options.example);
             return options.reply(path, init);
         },
     };
@@ -75,7 +73,7 @@ async function fixture(options, check) {
             return require(name);
         },
     });
-    const { useCheckoutReturn, useCheckoutStart, usePaymentStatus, PaymentNotice, CheckoutNotice, CreditUsageExample, en } = module.exports;
+    const { useCheckoutReturn, useCheckoutStart, usePaymentStatus, PaymentNotice, CheckoutNotice, en } = module.exports;
     const product = options.product ?? 'credits';
     function CreditsScreen() {
         latest = { location: useLocation(), navigate: useNavigate() };
@@ -89,8 +87,7 @@ async function fixture(options, check) {
         latest = { payment, checkout, start, location: useLocation(), navigate: useNavigate() };
         return React.createElement(React.Fragment, null,
             React.createElement(PaymentNotice, { payment, message: en.checkout.paused, current: en }),
-            React.createElement(CheckoutNotice, { current: en, checkout, error: start.error, product }),
-            options.example && React.createElement(CreditUsageExample, { current: en, credits: options.credits ?? 50 }));
+            React.createElement(CheckoutNotice, { current: en, checkout, error: start.error, product }));
     }
     const render = () => root.render(React.createElement(React.StrictMode, null,
         React.createElement(MemoryRouter, { initialEntries: ['/' + product + (options.query ?? '?session_id=cs_1')] },
@@ -100,7 +97,7 @@ async function fixture(options, check) {
         await React.act(async () => render());
         await check({
             en, redirects, posts, calls, successes, current: () => latest, updates: () => updates,
-            text: () => document.body.textContent, render: () => React.act(async () => render()),
+            text: () => document.body.textContent,
             session: next => React.act(async () => { auth = next; render(); }),
         });
         for (const r of posts()) {
@@ -213,16 +210,34 @@ for (const [behavior, label] of [['inclusive', 'priceIncludesTax'], ['exclusive'
     });
 }
 
-test('Credit Packs keep one commercial rights reminder alongside the purchase policy and links', async () => {
+test('the top-up form omits generation and purchase notices and policy links', async () => {
     await fixture({ creditsPage: true, query: '?tab=topup' }, async e => {
         const form = document.querySelector('form[aria-labelledby="buy-credits-heading"]');
-        const { commercialRightsNotice, purchasePolicyNotice } = e.en.credits;
-        assert.equal(commercialRightsNotice, 'Buying Credits alone does not grant commercial rights.');
-        assert.equal(form.textContent.split(commercialRightsNotice).length, 2);
-        assert.ok(form.textContent.includes(purchasePolicyNotice));
-        assert.doesNotMatch(form.textContent, /Physical goods and print files are excluded/);
-        assert.ok(form.querySelector('a[href="/skin/tos"]'));
-        assert.ok(form.querySelector('a[href="/skin/refund-policy"]'));
+        const { privateGenerationNotice, commercialRightsNotice, purchasePolicyNotice } = e.en.credits;
+        for (const notice of [privateGenerationNotice, e.en.checkout.packDelivery, purchasePolicyNotice, commercialRightsNotice]) {
+            assert.ok(!form.textContent.includes(notice));
+        }
+        assert.equal(form.querySelector('a[href="/skin/tos"], a[href="/skin/refund-policy"]'), null);
+        assert.equal(e.posts().length, 0);
+    });
+});
+
+test('the top-up form shows the same Pro savings with a membership-specific action', async () => {
+    for (const [isPro, action] of [[false, 'ctaFree'], [true, 'ctaActive']]) {
+        await fixture({ creditsPage: true, query: '?tab=topup', profile: { is_pro: isPro } }, async e => {
+            const link = document.querySelector('form a[href="/pro"]');
+            assert.equal(link.previousElementSibling.textContent, 'Save up to 44.8% on Credits with Pro.');
+            assert.equal(link.textContent, e.en.credits.proUpsell[action]);
+        });
+    }
+});
+
+test('changing Credit Packs updates the price without fetching a generation estimate', async () => {
+    await fixture({ creditsPage: true, query: '?tab=topup' }, async e => {
+        assert.match(payButton().textContent, /\$5\.00 USD/);
+        await React.act(async () => document.querySelector('#credit-pack-50').click());
+        assert.match(payButton().textContent, /\$50\.00 USD/);
+        assert.ok(!e.calls.some(call => call.path === '/api/credits/usage-example'));
         assert.equal(e.posts().length, 0);
     });
 });
@@ -266,7 +281,7 @@ for (const level of ['pro-plus', 'pro-max']) {
 
 test('credits opens the ledger first and restores independent sections on Back and Forward', async () => {
     await fixture({
-        creditsPage: true, query: '?source=gift', example: { model: 'Demo', credits: 5 },
+        creditsPage: true, query: '?source=gift',
         reply: () => ok({ total: 0, items: [] }),
     }, async e => {
         const c = e.en.credits;
@@ -299,12 +314,12 @@ test('credits opens the ledger first and restores independent sections on Back a
 
 test('a guest can preview a linked pack and sign in without loading private history', async () => {
     await fixture({
-        creditsPage: true, query: '?tab=topup', guest: true, example: { model: 'Demo', credits: 5 },
+        creditsPage: true, query: '?tab=topup', guest: true,
     }, async e => {
         assert.equal(currentSection(), e.en.credits.tabTopUp);
         assert.ok(document.querySelector('#sign-in'));
         assert.equal(payButton().disabled, true);
-        assert.ok(e.text().includes(e.en.credits.privateGenerationNotice));
+        assert.ok(!e.text().includes(e.en.credits.privateGenerationNotice));
         await openSection('history');
         assert.ok(document.querySelector('#sign-in'));
         assert.ok(!e.calls.some(call => call.path.startsWith('/api/users/me/credits/history')));
@@ -317,7 +332,7 @@ test('a guest can preview a linked pack and sign in without loading private hist
 test('switching sections mid-confirmation keeps checkout locked and never replays the return', async () => {
     const receipt = deferred();
     await fixture({
-        creditsPage: true, query: '?session_id=cs_1&source=gift', example: { model: 'Demo', credits: 5 },
+        creditsPage: true, query: '?session_id=cs_1&source=gift',
         reply: path => path === '/api/credits/capture' ? receipt.promise : ok({ total: 0, items: [] }),
     }, async e => {
         await openSection('earn');
@@ -340,7 +355,7 @@ test('switching sections mid-confirmation keeps checkout locked and never replay
 test('leaving the pack form cancels a pending handoff to Stripe', async () => {
     const checkout = deferred();
     await fixture({
-        creditsPage: true, query: '?tab=topup', example: { model: 'Demo', credits: 5 },
+        creditsPage: true, query: '?tab=topup',
         reply: () => checkout.promise,
     }, async e => {
         await React.act(async () => payButton().click());
@@ -525,20 +540,6 @@ test('a failed session creation is not automatically retried and has a single lo
         assert.equal(document.querySelectorAll('[role=alert]').length, 1);
         assert.ok(e.text().includes(e.en.checkout.startFailed));
         assert.equal(e.redirects.length, 0);
-    });
-});
-
-test('the public example uses integer generations at the returned rate and updates on pack change', async () => {
-    await fixture({ query: '', example: { model: 'Test', credits: 1 } }, async e => {
-        assert.ok(e.text().includes('costs 1 Credit per generation'));
-    });
-    const opts = { query: '', example: { model: 'Test', credits: 3 } };
-    await fixture(opts, async e => {
-        assert.ok(e.text().includes('costs 3 Credits per generation'));
-        assert.ok(e.text().includes('16 times'));
-        opts.credits = 500;
-        await e.render();
-        assert.ok(e.text().includes('166 times'));
     });
 });
 

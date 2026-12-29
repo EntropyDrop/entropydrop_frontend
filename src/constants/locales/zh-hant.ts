@@ -1205,7 +1205,6 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
         savingsNote: '僅比較積分價值，未計入其他會員權益。計算時先扣除免費用戶每 {days} 天登入可領的 {freeCredits}，再按積分包單價換算差額。積分包以固定規格販售。',
         quoteUnavailable: '正在取得升級報價…',
         quoteFailed: '暫時無法確認升級價格。',
-        usageExample: '以圖片轉造型模型 {model} 為例，每次使用 {cost}，{credits} 積分可生成 {count} 次。',
         packDelivery: '確認付款後，積分會存入目前的帳戶。未使用的積分永久有效、不設到期日，隨帳戶存續保留。各模型用量不同，生成前會顯示實際用量。若確認因技術故障導致生成失敗，將退還本次使用的積分。',
         proDelivery: '首次開通 Pro 時，確認付款後發放首期額度。同級續期沿用原發放日期。',
     },
@@ -1324,8 +1323,7 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
         customAmountLegend: '選擇積分包',
         customAmountRangeError: '請選擇一個可用的積分包。',
         proUpsell: {
-            textFree: '比較 Pro 方案，了解每 31 天發放的額度與合資格作品的數位商用授權。',
-            textActive: '查看 Pro 手動續期的價格與額度發放安排。',
+            text: '開通 Pro，積分費用最高可省 {percent}。',
             ctaFree: '查看 Pro 會員',
             ctaActive: '續期 / 升級 Pro',
         },

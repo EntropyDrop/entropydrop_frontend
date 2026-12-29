@@ -1205,7 +1205,6 @@ This section governs your use of this website’s service. It does not replace s
         savingsNote: 'Savings reflect the value of Credits alone and exclude other Pro benefits. We subtract the {freeCredits} you can claim on Free by signing in every {days} days, then apply the price per Credit in fixed-size packs.',
         quoteUnavailable: 'Checking upgrade price…',
         quoteFailed: 'We couldn’t verify your upgrade price.',
-        usageExample: 'Image to skin with {model} costs {cost} per generation. With {credits} Credits you can run it {count} times.',
         packDelivery: 'Credits are added to this account after payment confirmation. Unused Credits do not expire and remain in this account while it stays active. Each model’s cost is shown before generation. A confirmed technical failure restores the Credits used.',
         proDelivery: 'Your first Pro grant arrives when payment is confirmed. Extending the same plan keeps your existing grant schedule.',
     },
@@ -1324,8 +1323,7 @@ This section governs your use of this website’s service. It does not replace s
         customAmountLegend: 'Choose a Credit Pack',
         customAmountRangeError: 'Please select one of the available Credit Packs.',
         proUpsell: {
-            textFree: 'Compare Pro plans with a credit grant every 31 days and digital commercial rights for eligible works.',
-            textActive: 'See prices and the grant schedule for a manual Pro extension.',
+            text: 'Save up to {percent} on Credits with Pro.',
             ctaFree: 'View Pro Membership',
             ctaActive: 'Extend / Upgrade Pro',
         },

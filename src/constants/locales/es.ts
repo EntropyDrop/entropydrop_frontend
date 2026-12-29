@@ -1205,7 +1205,6 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
         savingsNote: 'El cálculo solo incluye el valor de los créditos y excluye las demás ventajas de Pro. Restamos los {freeCredits} que puedes obtener al iniciar sesión cada {days} días con el plan gratuito y aplicamos el precio por crédito de los paquetes de tamaño fijo.',
         quoteUnavailable: 'Consultando el precio de la mejora…',
         quoteFailed: 'No se pudo verificar el precio de la mejora.',
-        usageExample: 'Con {model}, generar un aspecto a partir de una imagen cuesta {cost}. Con {credits} créditos puedes hacerlo {count} veces.',
         packDelivery: 'Los créditos se abonan en esta cuenta al confirmarse el pago. Los créditos no utilizados no caducan y se conservan mientras la cuenta permanezca activa. Verás el coste de cada modelo antes de generar. Si se confirma un fallo técnico, se restituyen los créditos consumidos.',
         proDelivery: 'Al contratar Pro por primera vez, recibes los créditos iniciales al confirmarse el pago. Si amplías el mismo plan, se conserva el calendario de abonos.',
     },
@@ -1324,8 +1323,7 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
         customAmountLegend: 'Elige un paquete de créditos',
         customAmountRangeError: 'Selecciona uno de los paquetes de créditos disponibles.',
         proUpsell: {
-            textFree: 'Compara planes Pro con créditos cada 31 días y derechos comerciales digitales para obras aptas.',
-            textActive: 'Consulta los precios de la renovación manual de Pro y el calendario de abonos.',
+            text: 'Ahorra hasta un {percent} en créditos con Pro.',
             ctaFree: 'Ver Membresía Pro',
             ctaActive: 'Extender / Mejorar Pro',
         },

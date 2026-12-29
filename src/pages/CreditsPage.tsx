@@ -2,7 +2,6 @@ import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { useCheckoutReturn, useCheckoutStart } from '../hooks/useCheckout'
 import { CheckoutNotice, PaymentNotice } from '../components/CheckoutNotice'
-import { CreditUsageExample } from '../components/CreditUsageExample'
 import { CREDIT_PACKS, CREDIT_RATE } from '../constants/products'
 import { useLatestRequest } from '../hooks/useLatestRequest'
 import { usePaymentStatus } from '../hooks/usePaymentStatus'
@@ -15,6 +14,7 @@ import { Icon } from '@iconify/react'
 import { getIntlLocale, type LangData } from '../constants/lang'
 import { DISCORD_INVITE_URL } from '../constants/community'
 import { apiFetch, apiResponseJson } from '../utils/api'
+import { getProUpsellText } from '../utils/proSavings'
 import { SEO } from '../components/SEO'
 import { NotificationActionLink } from '../components/NotificationActionLink'
 
@@ -289,11 +289,6 @@ export function CreditsPage({ current }: CreditsPageProps) {
                     </div>
 
                     <PaymentNotice current={current} payment={payment} message={c.paymentUnderMaintenance} />
-                    <p className="m-0 flex items-start gap-2 text-xs leading-relaxed text-white/85">
-                        <Icon icon="pixelarticons:lock" className="mt-0.5 shrink-0 text-[#a6df7a]" aria-hidden="true" />
-                        {c.privateGenerationNotice}
-                    </p>
-                    <CreditUsageExample current={current} credits={selectedPack * CREDIT_RATE} />
 
                     {/* Fixed Credit Packs */}
                     <div className="flex flex-col lg:flex-row lg:items-start gap-3 lg:gap-6">
@@ -388,7 +383,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border border-[#a6df7a]/30 bg-[#a6df7a]/[0.07] px-3 py-2.5">
                         <p className="m-0 text-xs leading-relaxed text-white/85 flex items-center gap-2">
                             <Icon icon="pixelarticons:crown" className="text-base text-[#a6df7a] shrink-0" aria-hidden="true" />
-                            <span>{user?.is_pro ? c.proUpsell.textActive : c.proUpsell.textFree}</span>
+                            <span>{getProUpsellText(current)}</span>
                         </p>
                         <Link
                             to="/pro"
@@ -399,20 +394,11 @@ export function CreditsPage({ current }: CreditsPageProps) {
                         </Link>
                     </div>
 
-                    <p className="m-0 pt-2.5 border-t border-white/10 text-xs leading-relaxed text-white/80">
-                        {payment.isPaymentEnabled && payment.digitalTax && (
-                            <span className="block mb-1">{payment.digitalTax === 'inclusive'
-                                ? current.checkout.priceIncludesTax : current.checkout.taxAtCheckout}</span>
-                        )}
-                        {c.purchasePolicyNotice} {c.commercialRightsNotice}{' '}
-                        <Link to="/skin/tos" className="underline hover:text-white">
-                            {current.terms.tos}
-                        </Link>{' '}
-                        ·{' '}
-                        <Link to="/skin/refund-policy" className="underline hover:text-white">
-                            {current.home.footer.links.refundPolicy}
-                        </Link>
-                    </p>
+                    {payment.isPaymentEnabled && payment.digitalTax && (
+                        <p className="m-0 pt-2.5 border-t border-white/10 text-xs leading-relaxed text-white/80">
+                            {payment.digitalTax === 'inclusive' ? current.checkout.priceIncludesTax : current.checkout.taxAtCheckout}
+                        </p>
+                    )}
                 </form>
             )}
 

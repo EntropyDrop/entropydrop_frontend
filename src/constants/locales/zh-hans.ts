@@ -1205,7 +1205,6 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         savingsNote: '仅比较积分价值，未计入其他会员权益。计算时先减去免费用户每 {days} 天登录可领的 {freeCredits}，再按积分包单价折算差额。积分包按固定档位出售。',
         quoteUnavailable: '正在获取升级报价…',
         quoteFailed: '暂时无法确认升级价格。',
-        usageExample: '以图片转皮肤模型 {model} 为例，每次消耗 {cost}，{credits} 积分可生成 {count} 次。',
         packDelivery: '确认付款后，积分计入当前账户，未使用的积分永久有效、不设到期日，随账户存续保留。不同模型用量不同，生成前会显示实际消耗。经确认因技术故障导致生成失败，将退回本次消耗的积分。',
         proDelivery: '首次开通 Pro 时，确认付款后发放首期额度。同档续期沿用原发放日期。',
     },
@@ -1324,8 +1323,7 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         customAmountLegend: '选择积分包',
         customAmountRangeError: '请选择一个可用的积分包。',
         proUpsell: {
-            textFree: '比较 Pro 方案，了解每 31 天发放的额度和合资格作品的数字商用许可。',
-            textActive: '查看 Pro 手动续期的价格和额度发放安排。',
+            text: '开通 Pro，积分费用最高可省 {percent}。',
             ctaFree: '查看 Pro 会员',
             ctaActive: '续期 / 升级 Pro',
         },

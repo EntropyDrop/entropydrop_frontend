@@ -1205,7 +1205,6 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
         savingsNote: 'Le calcul porte uniquement sur la valeur des crédits et exclut les autres avantages Pro. Nous déduisons les {freeCredits} que vous pouvez obtenir en vous connectant tous les {days} jours avec l’offre gratuite, puis appliquons le prix unitaire des packs vendus en quantités fixes.',
         quoteUnavailable: 'Vérification du prix du changement d’offre…',
         quoteFailed: 'Impossible de vérifier le prix du changement d’offre.',
-        usageExample: 'Avec {model}, créer un skin à partir d’une image coûte {cost}. Avec {credits} crédits, vous pouvez le faire {count} fois.',
         packDelivery: 'Les crédits sont ajoutés à ce compte dès la confirmation du paiement. Les crédits inutilisés n’expirent pas et restent sur ce compte tant qu’il demeure actif. Le coût de chaque modèle est indiqué avant la génération. En cas d’échec technique confirmé, les crédits utilisés sont restitués.',
         proDelivery: 'Pour une nouvelle offre Pro, le premier versement de crédits a lieu à la confirmation du paiement. Prolonger la même offre ne change pas le calendrier des versements.',
     },
@@ -1324,8 +1323,7 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
         customAmountLegend: 'Choisir un pack de crédits',
         customAmountRangeError: 'Veuillez sélectionner l’un des packs de crédits disponibles.',
         proUpsell: {
-            textFree: 'Comparez les offres Pro avec crédits tous les 31 jours et droits commerciaux numériques sur les créations admissibles.',
-            textActive: 'Consultez les tarifs du renouvellement manuel de Pro et le calendrier des versements.',
+            text: 'Avec Pro, économisez jusqu’à {percent} sur vos crédits.',
             ctaFree: 'Voir l’Adhésion Pro',
             ctaActive: 'Prolonger / Passer au niveau supérieur',
         },

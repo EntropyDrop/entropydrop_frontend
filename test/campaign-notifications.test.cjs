@@ -49,7 +49,6 @@ async function fixture(check, notifications = [], history = [], options = {}) {
                 data = { items: items.slice(offset, offset + 15), total: items.length };
             }
             else if (url.endsWith('/read')) data = { status: 'success' };
-            else if (url === '/api/credits/usage-example') data = { model: 'Demo', credits: 5 };
             else if (url === '/api/monitor/stats') data = { queue_stats: {}, workers: [], summary: {}, history: [], history_24h: [] };
             else if (url === '/api/monitor/model_prices') data = {};
             else if (url === '/api/monitor/backend-instances') data = { total_instances: 0, healthy_count: 0, instances: [] };

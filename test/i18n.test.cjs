@@ -17,7 +17,7 @@ const compiled = build({
             export { MemoryRouter } from 'react-router-dom';
             export * from './src/constants/lang';
             export { formatCreditAmount } from './src/utils/creditAmount';
-            export { getProPackSavings, getProSavingsNote } from './src/utils/proSavings';
+            export { getProPackSavings, getProSavingsNote, getProUpsellText } from './src/utils/proSavings';
             export { FREE_LOGIN_CREDITS, PRO_CYCLE_CREDITS, PRO_CYCLE_DAYS } from './src/constants/products';
             export { PRIVACY_POLICY_VERSION, TERMS_OF_SERVICE_VERSION } from './src/constants/figurePrintTerms';
             export { publicInfo } from './scripts/public-info';
@@ -430,6 +430,11 @@ test('all languages use the pack unit price for Pro grants above the Free sign-i
         const current = await m.loadLangData(lang);
         const locale = m.getIntlLocale(lang);
         const note = m.getProSavingsNote(current);
+        const upsell = m.getProUpsellText(current);
+        const maxPercent = (0.448).toLocaleString(locale, { style: 'percent', maximumFractionDigits: 1 });
+        assert.ok(upsell.includes(maxPercent), lang + ' ' + upsell);
+        assert.doesNotMatch(upsell, /\{\w+\}/, lang);
+        if (lang === 'zh-hans') assert.equal(upsell, '开通 Pro，积分费用最高可省 44.8%。');
         assert.ok(note.includes(current.pro.perks.free.totalCreditsValue), lang);
         assert.match(note, /31/, lang);
         if (lang === 'zh-hans') assert.match(note, /仅比较积分价值，未计入其他会员权益/);

@@ -1205,7 +1205,6 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         savingsNote: 'Der Vergleich berücksichtigt nur den Wert der Credits. Andere Pro-Vorteile bleiben außen vor. Wir ziehen die {freeCredits} ab, die du im Gratis-Tarif alle {days} Tage beim Anmelden erhältst. Für die Differenz gilt der Preis pro Credit in Paketen mit fester Größe.',
         quoteUnavailable: 'Upgrade-Preis wird geprüft…',
         quoteFailed: 'Der Upgrade-Preis konnte nicht bestätigt werden.',
-        usageExample: 'Mit {model} kostet die Umwandlung eines Bildes in einen Skin {cost}. Mit {credits} Credits können Sie den Vorgang {count}-mal ausführen.',
         packDelivery: 'Nach Zahlungsbestätigung werden die Credits diesem Konto gutgeschrieben. Ungenutzte Credits verfallen nicht und bleiben auf diesem Konto erhalten, solange es aktiv bleibt. Die Modellkosten siehst du vor der Generierung. Bei einem bestätigten technischen Fehler werden die verbrauchten Credits zurückgebucht.',
         proDelivery: 'Bei einer neuen Pro-Mitgliedschaft erhältst du die erste Gutschrift nach Zahlungsbestätigung. Verlängerst du denselben Tarif, bleiben die Gutschrifttermine bestehen.',
     },
@@ -1324,8 +1323,7 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         customAmountLegend: 'Credit-Paket wählen',
         customAmountRangeError: 'Bitte wählen Sie eines der verfügbaren Credit-Pakete aus.',
         proUpsell: {
-            textFree: 'Vergleiche Pro-Tarife mit Gutschrift alle 31 Tage und digitalen kommerziellen Rechten für berechtigte Werke.',
-            textActive: 'Sieh dir Preise und Gutschrifttermine für die manuelle Pro-Verlängerung an.',
+            text: 'Spare mit Pro bis zu {percent} bei Credits.',
             ctaFree: 'Pro-Mitgliedschaft ansehen',
             ctaActive: 'Pro verlängern / upgraden',
         },
