@@ -810,8 +810,12 @@ test('PetPage switches species cleanly, disposes WebGL viewport, preserves per-s
         assert.ok(lifecycleEvents.includes('mount:cat'), 'cat viewport should mount on switch');
         assert.equal(rootEl.querySelectorAll('[role="tab"]').length, 2);
 
-        checkControls(15);
+        checkControls(16);
         assert.equal(rootEl.querySelector('.pet-motion-strip button[value="auto"]').getAttribute('aria-pressed'), 'true');
+        await React.act(async () => rootEl.querySelector('.pet-motion-strip button[value="shake"]').click());
+        assert.equal(lifecycleEvents.at(-1), 'motion:cat:shake');
+        await React.act(async () => rootEl.querySelector('.pet-motion-strip button[value="wink"]').click());
+        assert.equal(lifecycleEvents.at(-1), 'expression:cat:wink');
 
         // Switching back to dog preserves the edits and undo history.
         const dogLink = rootEl.querySelector('a[href="/pet/dog"]');
@@ -903,7 +907,7 @@ test('Pet workshop keeps CSS strictly scoped and never imports standalone voxel_
     }
 });
 
-test('Photo to Pet shows only the two breed selectors and falls back to local front views without WebGL', async () => {
+test('Photo to Pet greets with a paw for both breeds and falls back to local front views without WebGL', async () => {
     const { en, dom } = await loadHelpers();
     const { outputFiles } = await build({
         entryPoints: [path.join(projectRoot, 'src/pages/petLibrary/PhotoExamples.tsx')],
@@ -911,9 +915,20 @@ test('Photo to Pet shows only the two breed selectors and falls back to local fr
     });
     const mod = { exports: {} };
     const shared = await petModules();
+    let webgl = false;
+    const greetings = [];
     for (const species of ['cat', 'dog']) {
         const id = '@entropydrop/voxel-pet/' + species;
-        shared[id] = { ...shared[id], createViewport: () => null };
+        shared[id] = { ...shared[id], createViewport(canvas) {
+            if (!webgl) return null;
+            canvas.getContext = () => null;
+            return {
+                toggleGrid() {}, setBackdrop() {}, update() {}, setCamera() {}, dispose() {},
+                setAnimation(mode, { rest, greeting }) {
+                    greetings.push([species, mode, rest, greeting.zone, greeting.expression]);
+                },
+            };
+        } };
     }
     vm.runInNewContext(outputFiles[0].text, {
         module: mod, exports: mod.exports,
@@ -945,6 +960,15 @@ test('Photo to Pet shows only the two breed selectors and falls back to local fr
             assert.equal(url, `/images/pet-examples/${breed}-front.webp`);
             assert.equal(readFileSync(path.join(projectRoot, 'public', url)).toString('ascii', 8, 12), 'WEBP');
         }
+
+        // Let the motion choose its own face on first load and after a breed switch.
+        webgl = true;
+        await React.act(() => root.render(React.createElement(mod.exports.PhotoExamples, { key: 'live', current: en })));
+        await React.act(() => host.querySelector('.pg-breeds button').click());
+        assert.deepEqual(greetings, [
+            ['cat', 'auto', 'sit', 'paw', undefined],
+            ['dog', 'auto', 'sit', 'paw', undefined],
+        ]);
     } finally {
         await React.act(() => root.unmount());
         global.window = previous.window;

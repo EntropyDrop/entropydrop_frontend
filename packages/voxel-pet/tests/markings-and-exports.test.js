@@ -213,7 +213,7 @@ test('package exports are completely DOM-free on import and expose all required 
   assert.equal(Object.keys(CAT_PRESETS).length, 12);
   assert.deepEqual(CAT_SHAPE_OPTIONS.map(group => group.key), ['face', 'head', 'cheeks', 'muzzle', 'ears', 'body', 'tail']);
   assert.deepEqual(CAT_COAT_OPTIONS.map(group => group.key), ['coat', 'accent', 'pattern', 'eyes', 'nose', 'accessory', 'accessoryColor']);
-  assert.equal(CAT_ANIMATION_OPTIONS.length, 16);
+  assert.equal(CAT_ANIMATION_OPTIONS.length, 17);
   assert.equal(typeof presetCat, 'function');
   assert.equal(typeof randomCat, 'function');
   assert.equal(typeof distinctColors, 'function');
@@ -532,12 +532,14 @@ test('GLB exporters produce valid glTF 2.0 binaries for marked dogs and cats', a
   const cat = presetCat('calico');
   const catGlb = await encodeCatGLB(cat);
   assert.ok(catGlb instanceof ArrayBuffer && catGlb.byteLength > 1000);
-  assert.equal(parseGlbJson(catGlb).animations.length, 15);
+  const catMotions = parseGlbJson(catGlb).animations.map(clip => clip.name);
+  assert.equal(catMotions.length, CAT_ANIMATION_OPTIONS.length - 1);
+  assert.ok(catMotions.includes('Shake') && catMotions.includes('Bat'));
 
   const catModel = buildCat(cat);
   try {
     const catModelGlb = await encodeCatGLB(catModel);
-    assert.equal(parseGlbJson(catModelGlb).animations.length, 15);
+    assert.deepEqual(parseGlbJson(catModelGlb).animations.map(clip => clip.name), catMotions);
   } finally {
     disposeCat(catModel);
   }

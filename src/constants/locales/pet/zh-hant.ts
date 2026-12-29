@@ -497,6 +497,7 @@ export default {
             groom: '洗臉',
             stretch: '伸懶腰',
             listen: '歪頭聽',
+            shake: '握手',
             bat: '抬爪輕拍',
             yawn: '打哈欠',
             roll: '翻肚打滾',

@@ -497,6 +497,7 @@ export default {
             groom: 'Putzen',
             stretch: 'Strecken',
             listen: 'Lauschen',
+            shake: 'Pfötchen geben',
             bat: 'Pfotenhieb',
             yawn: 'Gähnen',
             roll: 'Auf dem Rücken rollen',

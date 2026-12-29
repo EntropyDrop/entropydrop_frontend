@@ -177,7 +177,7 @@ function updateCamera(reset = false) {
 }
 
 // Both hosts send the same per-species save format. Only the dog has a dynamic rig.
-const felineMotion = { beg: 'listen', shake: 'bat', belly: 'roll', pant: 'yawn', eat: 'groom',
+const felineMotion = { beg: 'listen', belly: 'roll', pant: 'yawn', eat: 'groom',
   grab: 'stretch', sniff: 'listen', nuzzle: 'knead', jump: 'happy', fetch: 'run' };
 function setPet(species, config) {
   const cat = species === 'cat';
@@ -219,7 +219,7 @@ function setAnimation(name, options) {
   if (name !== 'sleep') zzzAccum = 0;
   physicsRig?.setInteraction({ facing: currentFacingDir });
   physicsRig?.setState(name, options);
-  catPlayer?.play(felineMotion[name] ?? name);
+  catPlayer?.play(felineMotion[name] ?? name, options);
 }
 
 function setFacing(dir) {

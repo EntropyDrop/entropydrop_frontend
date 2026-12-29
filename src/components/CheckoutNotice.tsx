@@ -68,6 +68,7 @@ export function CheckoutNotice({ current, checkout, error, product }: {
     }
 
     const message = error === 'login' ? current.common.authRequired
+        : error === 'pending' ? c.pending
         : error ? c.startFailed
         : phase === 'success' ? successText()
         : state.phase === 'review' ? {

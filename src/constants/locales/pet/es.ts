@@ -497,6 +497,7 @@ export default {
             groom: 'Asearse',
             stretch: 'Estirarse',
             listen: 'Escuchar atento',
+            shake: 'Dar la pata',
             bat: 'Zarpazo suave',
             yawn: 'Bostezar',
             roll: 'Rodar panza arriba',

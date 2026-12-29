@@ -95,14 +95,13 @@ for (const [kind, clips] of [['cat', cats], ['dog', dogs]]) {
     advance(.69);
     assert.equal(plays.length, 0);
     advance(.02);
-    const paw = kind === 'cat' ? 'bat' : 'shake';
-    assert.deepEqual(plays, [[paw, -1]]);
-    assert.equal(resolveAutoExpression(kind, reactions.motion), kind === 'cat' ? 'sparkle' : 'wink');
+    assert.deepEqual(plays, [['shake', -1]]);
+    assert.equal(resolveAutoExpression(kind, reactions.motion), 'wink');
     for (let i = 0; i < 35; i++) {
       reactions.touch(player, 'auto', 'head');
       reactions.point('tail');
       advance(.1);
-      assert.equal(reactions.motion, paw);
+      assert.equal(reactions.motion, 'shake');
     }
     advance(.11);
     assert.equal(reactions.motion, 'idle');
@@ -119,9 +118,9 @@ for (const [kind, clips] of [['cat', cats], ['dog', dogs]]) {
   test(kind + ' returns to the selected comparison pose after greeting or interruption', () => {
     const { player, reactions, advance } = setup(kind);
     reactions.reset(player, 'auto', 'sit');
-    reactions.touch(player, 'auto', kind === 'cat' ? 'nose' : 'paw');
-    assert.equal(reactions.motion, kind === 'cat' ? 'listen' : 'shake');
-    assert.equal(resolveAutoExpression(kind, reactions.motion), kind === 'cat' ? 'surprised' : 'wink');
+    reactions.touch(player, 'auto', 'paw');
+    assert.equal(reactions.motion, 'shake');
+    assert.equal(resolveAutoExpression(kind, reactions.motion), 'wink');
     assert.equal(reactions.resting, false);
     advance(3.7);
     assert.equal(reactions.motion, 'sit');

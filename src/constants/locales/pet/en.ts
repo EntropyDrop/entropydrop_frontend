@@ -497,6 +497,7 @@ export default {
             groom: 'Groom',
             stretch: 'Stretch',
             listen: 'Head Tilt',
+            shake: 'Shake Paw',
             bat: 'Paw Bat',
             yawn: 'Yawn',
             roll: 'Belly Roll',

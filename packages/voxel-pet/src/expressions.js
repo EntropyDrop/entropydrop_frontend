@@ -56,6 +56,7 @@ const CAT_AUTO_MAP = {
   groom: 'normal',
   stretch: 'normal',
   listen: 'surprised',
+  shake: 'wink',
   bat: 'sparkle',
   yawn: 'normal',
   roll: 'happy',

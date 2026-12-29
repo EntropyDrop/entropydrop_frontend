@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getIntlLocale, type LangData } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
-import { PASS_PRICING, PRO_CYCLE_DAYS, type DurationDays } from '../constants/products'
+import { PASS_PRICING, PRO_CYCLE_CREDITS, PRO_CYCLE_DAYS, type DurationDays } from '../constants/products'
 import { getProPackSavings, getProSavingsNote } from '../utils/proSavings'
 import { SEO } from '../components/SEO'
 
@@ -60,8 +60,10 @@ export function ProPage({ current }: ProPageProps) {
         payment.isPaymentEnabled && !checkout.blocked && !awaitingProfile,
         {
             onQuoteChanged: (message) => {
+                void refresh(true)
                 setQuoteRetry(v => v + 1)
-                setQuoteDrift({ auth: authSession, message: message || current.checkout.quoteFailed })
+                setQuoteDrift({ auth: authSession, message: current.lang === 'en' && message
+                    ? message : current.checkout.membershipChanged })
             },
         },
     )
@@ -124,6 +126,11 @@ export function ProPage({ current }: ProPageProps) {
             tier: tierKey,
             duration_days: selectedDurationByTier[tierKey],
             action,
+        }
+        if (action === 'purchase') {
+            const renewing = tierKey === 'pro_plus' ? isActiveProPlus : isActiveProMax
+            payload.expected_amount_cents = PASS_PRICING[tierKey][selectedDurationByTier[tierKey]] * 100
+            payload.expected_credits = renewing ? 0 : PRO_CYCLE_CREDITS[tierKey]
         }
         if (action === 'upgrade' && upgradeQuote?.eligible) {
             if (typeof upgradeQuote.amount_cents === 'number') {
@@ -584,6 +591,10 @@ export function ProPage({ current }: ProPageProps) {
             </p>
 
             <p className={`m-0 text-xs leading-relaxed text-white/80 ${current.fontClass}`}>
+                {payment.isPaymentEnabled && payment.digitalTax && (
+                    <span className="block mb-1">{payment.digitalTax === 'inclusive'
+                        ? current.checkout.priceIncludesTax : current.checkout.taxAtCheckout}</span>
+                )}
                 <Link to="/skin/tos" className="underline hover:text-white">
                     {current.terms.tos}
                 </Link>{' '}

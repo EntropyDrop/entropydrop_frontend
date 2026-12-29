@@ -12,12 +12,9 @@ import { callbacks, release } from './useThumbnails'
 const examples = {
     shiba: {
         photo: '/articles/images/dog_original.webp', design: designs.shiba, create: createDog,
-        greeting: { zone: 'paw' },
     },
     ragdoll: {
         photo: '/articles/images/cat_original.webp', design: designs.ragdoll, create: createCat,
-        // Listen to each side while keeping the blue irises and natural blink.
-        greeting: { zone: 'nose', expression: 'normal' },
     },
 } as const
 type Breed = keyof typeof examples
@@ -46,7 +43,7 @@ export function PhotoExamples({ current }: { current: LangData }) {
     useEffect(() => {
         const element = canvas.current
         if (!element) return
-        const { create, design, greeting } = examples[breed]
+        const { create, design } = examples[breed]
         let announced = false
         const handle: WorkshopHandle<PetConfigUnion> | null = create(element, {
             ...callbacks, initialAnimation: 'auto', wheelZoom: false, onGesture,
@@ -63,9 +60,8 @@ export function PhotoExamples({ current }: { current: LangData }) {
         handle.toggleGrid(false)
         handle.setBackdrop('light')
         handle.update(design)
-        // At eye level the Ragdoll's raised tail stays behind its head during the tilt.
-        handle.setCamera(.24, breed === 'ragdoll' ? .01 : .12, 1.04)
-        handle.setAnimation('auto', { rest: 'sit', greeting })
+        handle.setCamera(.24, .12, 1.04)
+        handle.setAnimation('auto', { rest: 'sit', greeting: { zone: 'paw' } })
 
         let visible = true
         let paused = false

@@ -16,7 +16,9 @@ function copyPose(node, pose) {
 // Swap the reaching arm and its baked support tracks in the private mixer.
 // Reflection across X changes translation X and rotation axes Y/Z. The
 // asymmetric tail keeps its fitted curl, and the painted mesh never flips.
-function rightPawBat(left) {
+const mirrored = new Map([['batR', 'bat'], ['shakeR', 'shake']]);
+
+function rightPawClip(left) {
   const clip = left.clone();
   for (const track of clip.tracks) {
     if (track.name.startsWith('Tail')) continue;
@@ -157,7 +159,7 @@ export function createCatPlayer(model) {
   function play(name, { immediate = false, time = 0, shakeSide = 1 } = {}) {
     // Grab is a pointer gesture, kept out of the button list and GLB clips.
     if (name !== 'grab' && !ANIMATION_OPTIONS.some(([id]) => id === name)) name = 'none';
-    if (name === 'bat' && shakeSide === -1) name = 'batR';
+    if (shakeSide === -1 && mirrored.has(name + 'R')) name += 'R';
     if (active === name && !unroll && !immediate) return;
     if (name === 'grab') {
       interrupted = { name:active, time:action?.time ?? 0 };
@@ -180,7 +182,7 @@ export function createCatPlayer(model) {
   }
 
   function clipFor(name) {
-    if (name === 'batR' && !cache.has(name)) cache.set(name, rightPawBat(clipFor('bat')));
+    if (mirrored.has(name) && !cache.has(name)) cache.set(name, rightPawClip(clipFor(mirrored.get(name))));
     if (!cache.has(name)) {
       // An interrupted roll still owns the mixer. Bake the queued action
       // from rest without disturbing the arc back to the floor.
@@ -226,7 +228,7 @@ export function createCatPlayer(model) {
   return {
     play, update, dispose,
     poseTimeline() {
-      const motion = active === 'batR' ? 'bat' : active;
+      const motion = mirrored.get(active) ?? active;
       if (!action) return { motion, time:0, duration:0 };
       // An interrupted roll is still showing its own arc, not the queued
       // action. On the first loop preserve the entrance blend as well.
@@ -235,7 +237,7 @@ export function createCatPlayer(model) {
       const first = !unroll && elapsed < period + lift;
       return {
         motion, time:first && lift ? Math.min(lift,elapsed) + action.time : action.time,
-        duration:period + (first ? lift : 0), shakeSide:active === 'batR' ? -1 : 1,
+        duration:period + (first ? lift : 0), shakeSide:mirrored.has(active) ? -1 : 1,
         blend:first ? duration : 0, reaching, start:packPose(parts.map(p => p.start)),
       };
     },
@@ -264,7 +266,7 @@ export function createCatPlayer(model) {
       return lead + period * Math.ceil((3.1 - lead) / period);
     },
     get framing() { return wash?.weight ? wash : null; },
-    get shakeSide() { return (unroll?.name ?? active) === 'batR' ? -1 : 1; },
+    get shakeSide() { return mirrored.has(unroll?.name ?? active) ? -1 : 1; },
     get time() { return action?.time ?? 0; },
   };
 }

@@ -22,11 +22,11 @@ const CAT = {
   stroke: { head: 'knead', ear: 'sleep', nose: 'yawn', paw: 'loaf', body: 'stretch', tail: 'sit' },
   touch: {
     head: ['knead', 'happy'], nose: ['listen'],
-    paw: ['bat'], body: ['roll', 'knead', 'stretch'], tail: ['stalk', 'bat'],
+    paw: ['shake'], body: ['roll', 'knead', 'stretch'], tail: ['stalk', 'bat'],
   },
   face: {
     happy: ['knead', 'roll'], grin: ['knead', 'happy'], sparkle: ['bat', 'happy'],
-    love: ['happy', 'knead'], wink: ['bat', 'sit'], teary: ['listen', 'loaf'],
+    love: ['happy', 'knead'], wink: ['shake', 'bat', 'sit'], teary: ['listen', 'loaf'],
     angry: ['stalk', 'bat'], dizzy: ['roll'], shy: ['loaf', 'sit'],
     surprised: ['listen'], sleepy: ['loaf', 'sleep'], smug: ['sit', 'stretch'],
   },

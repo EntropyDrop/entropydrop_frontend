@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 import { useSearchParams } from 'react-router-dom'
 import { apiFetch, apiResponseJson } from '../utils/api'
 import { extractApiErrorMessage } from '../utils/apiError'
+import { beginAttempt, finishAttempt } from '../utils/checkoutAttempts'
 import { confirmCheckout, isTrustedStripeUrl, type CheckoutResult, type Confirmation, type Product } from '../utils/checkout'
 
 type Attempt = { key: string; retry: number; outcome: Confirmation }
@@ -24,6 +25,8 @@ export function useCheckoutReturn(
     const [last, setLast] = useState<{ auth: string | null; state: ReturnState } | null>(null)
 
     const finish = useEffectEvent((state: ReturnState) => {
+        // Leaving Checkout doesn't expire its session. Only retire a confirmed attempt.
+        if (auth && id && product !== 'order' && state.phase === 'success') finishAttempt(product, auth, id)
         if (state.phase === 'success') {
             window.dispatchEvent(new Event('user-updated'))
             onSuccess?.(state.result)
@@ -86,7 +89,7 @@ export function useCheckoutReturn(
     }
 }
 
-type StartError = 'login' | 'failed'
+type StartError = 'login' | 'failed' | 'pending'
 
 export interface CheckoutStartOptions {
     onQuoteChanged?: (message: string) => void
@@ -136,8 +139,10 @@ export function useCheckoutStart(
         }, 20_000)
         try {
             const path = product === 'credits' ? '/api/credits/purchase' : '/api/orders/subscription/create'
+            const attempt = beginAttempt(product, auth, values)
             const response = await apiFetch(path, {
                 method: 'POST', auth: 'required', skipGlobalError: true, signal: controller.signal,
+                headers: { 'Idempotency-Key': attempt.key },
                 body: JSON.stringify({ ...values, return_url: window.location.origin + '/' + product }),
             })
             const data = await apiResponseJson(response).catch(() => null)
@@ -146,9 +151,21 @@ export function useCheckoutStart(
             const detailCode = detail && typeof detail === 'object' && !Array.isArray(detail)
                 ? (detail as { code?: unknown }).code
                 : undefined
-            if (response.status === 409 && (detailCode === 'quote_changed' || values.action === 'upgrade')) {
+            if (response.status === 409 && detailCode === 'checkout_pending') {
                 active.current = null
-                const message = extractApiErrorMessage(detail, '')
+                setState({ auth, busy: false, error: 'pending' })
+                return
+            }
+            if (response.status === 409 && (detailCode === 'checkout_closed' || detailCode === 'checkout_conflict')) {
+                attempt.discard()
+                active.current = null
+                setState({ auth, busy: false, error: 'failed' })
+                return
+            }
+            if (response.status === 409 && (detailCode === 'quote_changed' || values.action === 'upgrade')) {
+                attempt.discard()
+                active.current = null
+                const message = values.action === 'purchase' ? '' : extractApiErrorMessage(detail, '')
                 if (onQuoteChangedRef.current) {
                     setState({ auth, busy: false })
                     onQuoteChangedRef.current(message)
@@ -158,9 +175,11 @@ export function useCheckoutStart(
                 return
             }
             const url = isTrustedStripeUrl(data?.checkout_url)
-            if (!response.ok || !data?.session_id || !url) {
+            const confirmed = data?.checkout_status === 'complete' || data?.checkout_status === 'fulfilled'
+            if (!response.ok || typeof data?.session_id !== 'string' || !/^cs_[a-zA-Z0-9_-]{1,117}$/.test(data.session_id)
+                || (!url && !confirmed)) {
                 active.current = null
-                setState({ auth, busy: false, error: 'failed' })
+                setState({ auth, busy: false, error: data?.checkout_status === 'manual_review' ? 'pending' : 'failed' })
                 return
             }
             const expectedAmountCents = typeof values.expected_amount_cents === 'number' ? values.expected_amount_cents : null
@@ -176,8 +195,8 @@ export function useCheckoutStart(
                     ? data.immediate_bonus_credits
                     : null
             const quoteDrifted =
-                (expectedAmountCents !== null && returnedAmountCents !== null && returnedAmountCents !== expectedAmountCents)
-                || (expectedCredits !== null && returnedCredits !== null && returnedCredits !== expectedCredits)
+                (expectedAmountCents !== null && returnedAmountCents !== expectedAmountCents)
+                || (expectedCredits !== null && returnedCredits !== expectedCredits)
             if (quoteDrifted) {
                 active.current = null
                 if (onQuoteChangedRef.current) {
@@ -188,7 +207,12 @@ export function useCheckoutStart(
                 }
                 return
             }
-            window.location.assign(url)
+            attempt.remember(data.session_id)
+            if (confirmed) {
+                window.location.assign(`${window.location.origin}/${product}?session_id=${encodeURIComponent(data.session_id)}`)
+            } else if (url) {
+                window.location.assign(url)
+            }
         } catch {
             if (active.current !== controller) return
             active.current = null

@@ -6,8 +6,9 @@ import { AnimationMixer, MeshBasicMaterial, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const { species } = JSON.parse(await readFile('dist/manifest.json', 'utf8'))
-assert.deepEqual(Object.values(species).map(v => [v.presets.length, v.motions.length]), [[24,26],[12,15]])
+assert.deepEqual(Object.values(species).map(v => [v.presets.length, v.motions.length]), [[24,26],[12,16]])
 assert.ok(species.dog.motions.includes('hug'))
+assert.ok(species.cat.motions.includes('shake'))
 
 async function exportGlb(page, filename, kind) {
     const start = await page.evaluate(() => window.events.length)

@@ -41,6 +41,7 @@ const EXPECTED_CLIPS = [
   'groom',
   'stretch',
   'listen',
+  'shake',
   'bat',
   'yawn',
   'roll',
@@ -129,7 +130,7 @@ function resetAnimatedBones(model) {
   model.updateMatrixWorld(true);
 }
 
-test('ANIMATION_OPTIONS lists 15 animated clips plus none and every icon exists', () => {
+test('ANIMATION_OPTIONS lists the animated clips plus none and every icon exists', () => {
   assert.equal(ANIMATION_OPTIONS.length, EXPECTED_CLIPS.length + 1);
   const ids = ANIMATION_OPTIONS.map(([id]) => id);
   assert.deepEqual(ids, [...EXPECTED_CLIPS,'none']);
@@ -143,7 +144,7 @@ test('ANIMATION_OPTIONS lists 15 animated clips plus none and every icon exists'
   }
 });
 
-test('all 12 cat presets x all 15 clips validate, loop cleanly, stay above floor, and restore rest bounds', () => {
+test('all 12 cat presets x all clips validate, loop cleanly, stay above floor, and restore rest bounds', () => {
   const presetIds = Object.keys(PRESETS);
   assert.equal(presetIds.length, 12);
 
@@ -156,7 +157,7 @@ test('all 12 cat presets x all 15 clips validate, loop cleanly, stay above floor
       assert.ok(bounds(model).equals(restBounds), `${id}: buildCatAnimations mutated model`);
 
       const clipNames = Object.keys(clips);
-      assert.equal(clipNames.length, 15, `${id}: expected 15 clips`);
+      assert.equal(clipNames.length, EXPECTED_CLIPS.length, id);
       for (const expected of EXPECTED_CLIPS) {
         assert.ok(clips[expected], `${id}: missing clip "${expected}"`);
       }
@@ -225,7 +226,7 @@ test('all 12 cat presets x all 15 clips validate, loop cleanly, stay above floor
   }
 });
 
-test('custom tail styles and extreme body/leg slider combinations remain floor-safe across all 15 clips', () => {
+test('custom tail styles and extreme body/leg slider combinations remain floor-safe across all clips', () => {
   const extremes = [
     { ...presetCat('orange-tabby'), tail: 'bob', accessory: 'bandana' },
     { ...presetCat('british'), tail: 'curled-up', accessory: 'bell' },

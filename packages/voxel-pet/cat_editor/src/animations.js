@@ -16,6 +16,7 @@ export const ANIMATION_OPTIONS = [
   ['groom', '洗脸', 'anim-groom'],
   ['stretch', '伸懒腰', 'anim-stretch'],
   ['listen', '歪头听', 'anim-listen'],
+  ['shake', '握手', 'anim-shake'],
   ['bat', '抬爪轻拍', 'anim-bat'],
   ['yawn', '打哈欠', 'anim-yawn'],
   ['roll', '翻肚打滚', 'anim-roll'],
@@ -75,7 +76,7 @@ function bakeGround(model, clips) {
   }
 
   for (const clip of Object.values(clips)) {
-    const grounded = ['Sit','Groom','Knead','Sleep','Loaf','Stretch','Listen','Bat','Yawn','Roll','Walk'].includes(clip.name);
+    const grounded = ['Sit','Groom','Knead','Sleep','Loaf','Stretch','Listen','Shake','Bat','Yawn','Roll','Walk'].includes(clip.name);
     const trackIdx = clip.tracks.findIndex((t) => t.name === 'BodyRig.position');
     const track = trackIdx >= 0 ? clip.tracks[trackIdx] : null;
     const baseSteps = track ? track.times.length - 1 : 24;

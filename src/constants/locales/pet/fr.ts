@@ -497,6 +497,7 @@ export default {
             groom: 'Toilette',
             stretch: 'Étirement',
             listen: 'Aux aguets',
+            shake: 'Donner la patte',
             bat: 'Coup de patte',
             yawn: 'Bâillement',
             roll: 'Roulade ventrale',

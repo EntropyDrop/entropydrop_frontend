@@ -12,6 +12,9 @@ export interface OrderReceipt {
     isPhysical?: boolean
     stripeSessionId?: string | null
     stripePaymentIntentId?: string | null
+    stripeInvoiceId?: string | null
+    tax?: number
+    taxIncluded?: boolean
     items: { name: string; quantity: number; unitPrice: number; subtotal: number }[]
     itemsSubtotal?: number
     shipping?: number
@@ -99,6 +102,7 @@ export async function createOrderReceipt(receipt: OrderReceipt, current: LangDat
     detailsRow(labels.paymentMethod, 'Stripe')
     if (receipt.stripeSessionId) detailsRow(labels.stripeSession, receipt.stripeSessionId)
     if (receipt.stripePaymentIntentId) detailsRow(labels.stripePaymentIntent, receipt.stripePaymentIntentId)
+    if (receipt.stripeInvoiceId) detailsRow(current.checkout.paidInvoice, receipt.stripeInvoiceId)
     if (receipt.isPhysical && labels.ddpNote) detailsRow(labels.fulfillment, labels.ddpNote)
     y += 6
 
@@ -132,6 +136,7 @@ export async function createOrderReceipt(receipt: OrderReceipt, current: LangDat
     y += 3
     if (receipt.itemsSubtotal != null) totalRow(labels.itemsSubtotal, money(receipt.itemsSubtotal))
     if (receipt.shipping != null) totalRow(current.orders.shippingFee, money(receipt.shipping))
+    if (receipt.tax) totalRow(receipt.taxIncluded ? current.checkout.includedTax : current.checkout.taxAmount, money(receipt.tax))
     if (receipt.discount) totalRow(labels.discount, `-${money(receipt.discount)}`)
     y += 4
     pdf.setFontSize(13).setTextColor('#18241b')

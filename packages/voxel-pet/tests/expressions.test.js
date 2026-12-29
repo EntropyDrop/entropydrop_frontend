@@ -126,7 +126,7 @@ test('resolveAutoExpression maps all 26 dog animations (+ none)', () => {
   assert.equal(resolveAutoExpression('dog', 'unknown-anim'), 'normal');
 });
 
-test('resolveAutoExpression maps all 15 cat animations (+ none)', () => {
+test('resolveAutoExpression maps all cat animations (+ none)', () => {
   const expectedCat = {
     idle: 'normal',
     walk: 'normal',
@@ -136,6 +136,7 @@ test('resolveAutoExpression maps all 15 cat animations (+ none)', () => {
     groom: 'normal',
     stretch: 'normal',
     listen: 'surprised',
+    shake: 'wink',
     bat: 'sparkle',
     yawn: 'normal',
     roll: 'happy',
@@ -146,7 +147,7 @@ test('resolveAutoExpression maps all 15 cat animations (+ none)', () => {
     sit: 'smug',
   };
 
-  assert.equal(CAT_ANIMATIONS.length, 16);
+  assert.equal(CAT_ANIMATIONS.length, Object.keys(expectedCat).length);
   for (const [animId] of CAT_ANIMATIONS) {
     assert.ok(Object.hasOwn(expectedCat, animId), `missing cat mapping for ${animId}`);
     assert.equal(resolveAutoExpression('cat', animId), expectedCat[animId], `cat/${animId}`);

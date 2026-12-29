@@ -395,6 +395,8 @@ test('mobile Pro comparison keeps terms per plan and only starts checkout on exp
         assert.equal(env.apiCalls.length, 1);
         const { tier, action, duration_days } = JSON.parse(env.apiCalls[0].body);
         assert.deepEqual([tier, action, duration_days], ['pro_plus', 'purchase', 93]);
+        assert.equal(JSON.parse(env.apiCalls[0].body).expected_amount_cents, 2100);
+        assert.equal(JSON.parse(env.apiCalls[0].body).expected_credits, 100);
     } finally {
         await env.close();
     }

@@ -79,6 +79,33 @@ function yawn(model, { tempo, sitAlpha, sitDrop, sitHindTuck, tailScale }) {
   return finish();
 }
 
+function shake(model, { tempo, sitAlpha, sitDrop, sitHindTuck, tailScale }) {
+  // Keep a full cycle above the player's 3.1 s minimum after float32 rounding.
+  const { key, finish } = makeClip(model, 'Shake', Math.max(3.12, 3.2 / Math.sqrt(tempo)), 72);
+  const { legHeight, inset, forearm } = model.userData.rigMeta;
+  const short = THREE.MathUtils.smoothstep(3.6-legHeight, 0, 2.5);
+  const lowChin = Math.max(0, 3.5-model.getObjectByName('HeadRig').position.y);
+  const bob = u => Math.sin(3*tau*u) * (.85 + .15*Math.cos(tau*u));
+  key('BodyRig', () => ({ dx:-.23, dy:sitDrop, rx:-sitAlpha }), 36);
+  key('LegFR', () => ({ rx:sitAlpha }), 1);
+  for (const side of ['L','R']) key('LegB'+side, () => ({ rx:sitHindTuck }), 1);
+
+  // Cancel the seated pitch first. Keep the paw offered throughout the
+  // loop, swinging from the elbow with a softer, slightly delayed wrist.
+  key('LegFL', () => ({ rx:sitAlpha }), 1);
+  key('ShoulderL', () => ({ dy:Math.min(0, 2.15-inset), rx:-.43, rz:.17 }), 1);
+  key('ElbowL', u => ({ rx:-.99-.18*short - (.46-.24*short)/forearm*bob(u), rz:-.14 }));
+  key('WristL', u => ({ rx:.28+.07*bob(u-.04) }));
+  key('HeadRig', u => ({
+    dx:-.23, dy:.12+.8*short+lowChin, rx:sitAlpha-.04-.027*bob(u-.03),
+    ry:.09, rz:-.11+.04*Math.sin(tau*u),
+  }));
+  key('EarL', u => ({ rz:-.17*pulse(u,.26,.08) }));
+  key('EarR', u => ({ rz:.15*pulse(u,.77,.09) }));
+  key('TailRig', u => ({ rx:sitAlpha*.46, ry:.31*tailScale*Math.sin(tau*u) }));
+  return finish();
+}
+
 function bat(model, { tempo, sitAlpha, sitDrop, sitHindTuck, tailScale }) {
   const { key, keyPose, finish } = makeClip(model, 'Bat', 2.72 / Math.sqrt(tempo), 108);
   const watch = u => envelope(u,.016,.229,.36,.856);
@@ -198,7 +225,7 @@ function roll(model, { tempo }) {
   return finish();
 }
 
-const gestures = { stretch, listen, bat, yawn, roll };
+const gestures = { stretch, listen, shake, bat, yawn, roll };
 
 export function addGestures(model, clips, only, sit) {
   for (const [id, build] of Object.entries(gestures)) {

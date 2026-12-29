@@ -45,6 +45,8 @@ async function fixture(options, check) {
     const root = require('react-dom/client').createRoot(document.querySelector('#root'));
     const redirects = [], calls = [], successes = [];
     let auth = options.guest ? null : 'buyer', latest, updates = 0;
+    if (options.token) dom.window.localStorage.setItem('token', options.token);
+    for (const [key, value] of Object.entries(options.saved ?? {})) dom.window.sessionStorage.setItem(key, value);
     window.addEventListener('user-updated', () => { updates++; });
     const api = {
         apiResponseJson: r => r.json(),
@@ -60,7 +62,7 @@ async function fixture(options, check) {
     const module = { exports: {} };
     vm.runInNewContext(await compiled, {
         module, exports: module.exports, console, AbortController, URL, URLSearchParams, Event: window.Event,
-        setTimeout, clearTimeout, window: checkoutWindow(window, redirects),
+        setTimeout, clearTimeout, window: checkoutWindow(window, redirects), localStorage: window.localStorage, atob,
         require(name) {
             if (name === 'fixture-api') return api;
             if (name === '@iconify/react') return { Icon: () => null };
@@ -116,6 +118,100 @@ async function fixture(options, check) {
 const currentSection = () => document.querySelector('nav a[aria-current="page"]').textContent;
 const openSection = tab => React.act(async () => document.querySelector(`nav a[href*="tab=${tab}"]`).click());
 const payButton = () => document.querySelector('form button[type="submit"]');
+
+const buyerToken = 'test.' + Buffer.from(JSON.stringify({ sub: 'buyer' })).toString('base64url') + '.private';
+const attemptKey = call => call.headers['Idempotency-Key'];
+
+for (const product of ['credits', 'pro']) {
+    const values = product === 'credits' ? { amount: 5 } : { tier: 'pro_plus', duration_days: 31 };
+    test(`${product} keeps one attempt through a lost response, reload and paid replay`, async () => {
+        let saved, original;
+        await fixture({ product, token: buyerToken, query: '', reply: () => { throw new Error('connection lost'); } }, async e => {
+            await React.act(async () => e.current().start.begin(values));
+            original = attemptKey(e.posts()[0]);
+            assert.match(original, /^[a-f0-9-]{36}$/);
+            assert.equal(e.current().start.error, 'failed');
+            saved = { ...window.sessionStorage };
+            assert.ok(JSON.stringify(saved).includes(original));
+            assert.ok(!JSON.stringify(saved).includes(buyerToken));
+        });
+        await fixture({ product, token: buyerToken, query: '', saved, reply: () =>
+            ok({ checkout_status: 'fulfilled', session_id: 'cs_1' }) }, async e => {
+            await React.act(async () => e.current().start.begin(values));
+            assert.equal(attemptKey(e.posts()[0]), original);
+            assert.deepEqual(e.redirects, [`https://shop.test/${product}?session_id=cs_1`]);
+            saved = { ...window.sessionStorage };
+        });
+        await fixture({ product, token: buyerToken, saved, reply: () =>
+            ok(product === 'credits' ? { credits_awarded: 50, new_balance: 55, duplicate: true } : pro) }, async e => {
+            assert.equal(e.current().checkout.state.phase, 'success');
+            assert.equal(window.sessionStorage.length, 0);
+            await React.act(async () => e.current().start.begin(values));
+            assert.notEqual(attemptKey(e.posts()[1]), original);
+        });
+    });
+
+    test(`${product} retains in-progress attempts and replaces closed ones on the next click`, async () => {
+        const replies = ['checkout_pending', 'checkout_closed', 'checkout_pending'];
+        await fixture({ product, token: buyerToken, query: '', reply: () =>
+            Response.json({ detail: { code: replies.shift() } }, { status: 409 }) }, async e => {
+            await React.act(async () => e.current().start.begin(values));
+            assert.ok(e.text().includes(e.en.checkout.pending));
+            await React.act(async () => e.current().start.begin(values));
+            assert.equal(e.posts().length, 2);
+            assert.equal(attemptKey(e.posts()[0]), attemptKey(e.posts()[1]));
+            await React.act(async () => e.current().start.begin(values));
+            assert.notEqual(attemptKey(e.posts()[2]), attemptKey(e.posts()[0]));
+            assert.deepEqual(e.redirects, []);
+        });
+    });
+}
+
+test('changing quote or account cannot consume a prior attempt and opaque tokens stay out of storage', async () => {
+    await fixture({ query: '', reply: () => new Response('', { status: 503 }) }, async e => {
+        for (const amount of [5, 10, 5]) await React.act(async () => e.current().start.begin({ amount }));
+        await e.session('other-opaque-token');
+        await React.act(async () => e.current().start.begin({ amount: 5 }));
+        const [five, ten, retried, other] = e.posts().map(attemptKey);
+        assert.equal(five, retried);
+        assert.equal(new Set([five, ten, other]).size, 3);
+        assert.equal(window.sessionStorage.length, 0);
+    });
+});
+
+test('storage quota failure still reuses the same in-memory attempt', async () => {
+    await fixture({ token: buyerToken, query: '', reply: () => new Response('', { status: 503 }) }, async e => {
+        window.Storage.prototype.setItem = () => { throw new Error('quota exceeded'); };
+        for (let i = 0; i < 2; i++) await React.act(async () => e.current().start.begin({ amount: 5 }));
+        assert.equal(attemptKey(e.posts()[0]), attemptKey(e.posts()[1]));
+    });
+});
+
+test('leaving Stripe keeps the open checkout available on the next explicit click', async () => {
+    const reply = () => ok({ session_id: 'cs_open', checkout_url: 'https://checkout.stripe.com/c/pay/cs_open' });
+    let saved, key;
+    await fixture({ token: buyerToken, query: '', reply }, async e => {
+        await React.act(async () => e.current().start.begin({ amount: 5 }));
+        saved = { ...window.sessionStorage };
+        key = attemptKey(e.posts()[0]);
+        assert.ok(!JSON.stringify(saved).includes('checkout.stripe.com'));
+    });
+    await fixture({ token: buyerToken, query: '?checkout_cancelled=1', saved, reply }, async e => {
+        assert.equal(e.posts().length, 0);
+        await React.act(async () => e.current().start.begin({ amount: 5 }));
+        assert.equal(attemptKey(e.posts()[0]), key);
+    });
+});
+
+for (const [behavior, label] of [['inclusive', 'priceIncludesTax'], ['exclusive', 'taxAtCheckout']]) {
+    test(`Credit Packs disclose ${behavior} tax only for an enabled checkout`, async () => {
+        await fixture({ creditsPage: true, query: '?tab=topup', status: () =>
+            ok({ payment_enabled: true, digital_tax_behavior: behavior }) }, async e => {
+            assert.ok(e.text().includes(e.en.checkout[label]));
+            assert.equal(e.posts().length, 0);
+        });
+    });
+}
 
 test('Credit Packs keep one commercial rights reminder alongside the purchase policy and links', async () => {
     await fixture({ creditsPage: true, query: '?tab=topup' }, async e => {

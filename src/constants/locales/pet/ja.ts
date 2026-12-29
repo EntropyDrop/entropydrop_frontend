@@ -497,6 +497,7 @@ export default {
             groom: '毛づくろい',
             stretch: '伸び',
             listen: '耳すまし',
+            shake: 'お手',
             bat: '猫パンチ',
             yawn: 'あくび',
             roll: 'ごろごろ',

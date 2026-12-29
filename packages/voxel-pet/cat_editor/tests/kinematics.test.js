@@ -16,20 +16,22 @@ const extremes = [
   { ...presetCat('siamese'), legScale:155, bodyScale:145, accessory:'bandana' },
 ];
 
-test('bat can switch forepaws without moving the support paw off the floor or changing the default reach', () => {
+for (const motion of ['bat', 'shake']) test(motion + ' can switch forepaws without moving the support paw off the floor or changing the default reach', () => {
   for (const cat of [...cats, ...extremes]) {
     const model = buildCat(cat);
     const player = createCatPlayer(model);
-    const { duration } = buildCatAnimations(model, 'bat').bat;
+    const { duration } = buildCatAnimations(model, motion)[motion];
     const floor = createFloorProbe(model);
-    const left = createFloorProbe(model, model.getObjectByName('LegFL'));
-    const right = createFloorProbe(model, model.getObjectByName('LegFR'));
+    // A short cat's elbow can sit below its outstretched paw.
+    const part = motion === 'shake' ? 'Front leg ' : 'LegF';
+    const left = createFloorProbe(model, model.getObjectByName(part + 'L'));
+    const right = createFloorProbe(model, model.getObjectByName(part + 'R'));
     const pad = side => model.getObjectByName('Front leg ' + side).getWorldPosition(new Vector3());
-    const peak = duration * .402;
-    player.play('bat', { immediate: true, time: peak });
+    const peak = duration * (motion === 'shake' ? 1 / 12 : .402);
+    player.play(motion, { immediate: true, time: peak });
     const expected = pad('L');
     assert.ok(left() > .8 && right() < .01);
-    player.play('bat', { shakeSide: -1 });
+    player.play(motion, { shakeSide: -1 });
     for (let i = 0; i < 30; i++) {
       player.update(peak / 30);
       assert.ok(floor() >= -.001, cat.preset + ' paw switch');
@@ -38,11 +40,20 @@ test('bat can switch forepaws without moving the support paw off the floor or ch
     actual.x *= -1;
     assert.ok(actual.distanceTo(expected) < 1e-5, cat.preset + ' mirrored reach');
     assert.ok(right() > .8);
+    assert.equal(player.poseTimeline().motion, motion);
+    assert.equal(player.poseTimeline().shakeSide, -1);
+    let low = Infinity, high = -Infinity;
     for (let i = 0; i < 100; i++) {
       player.update(duration / 100);
       assert.ok(floor() >= -.001 && left(false) < .01, cat.preset + ' planted left forepaw');
+      if (motion === 'shake') {
+        const height = right(false);
+        low = Math.min(low, height);
+        high = Math.max(high, height);
+      }
     }
-    player.play('bat');
+    if (motion === 'shake') assert.ok(low > .4 && high - low > .3, cat.preset + ' keeps offering a moving paw');
+    player.play(motion);
     player.update(peak);
     assert.ok(pad('L').distanceTo(expected) < 1e-5 && right() < .01, cat.preset + ' original clip');
     player.dispose();

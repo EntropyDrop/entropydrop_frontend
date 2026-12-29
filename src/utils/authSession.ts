@@ -1,8 +1,7 @@
 import { readLocal } from './browserStorage'
 
-/** Stable across access-token refresh, different across account changes. */
-export function getAuthSessionKey(): string | null {
-    const token = readLocal('token');
+/** User ID only. The opaque-token fallback is never safe to persist as an ID. */
+export function getAuthSubject(token = readLocal('token')): string | null {
     if (!token) return null;
     try {
         const segment = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
@@ -11,7 +10,13 @@ export function getAuthSessionKey(): string | null {
     } catch {
         // Older opaque tokens still notify subscribers when changed.
     }
-    return token;
+    return null;
+}
+
+/** Stable across access-token refresh, different across account changes. */
+export function getAuthSessionKey(): string | null {
+    const token = readLocal('token');
+    return getAuthSubject(token) ?? (token || null);
 }
 
 export function subscribeAuthSession(listener: () => void): () => void {

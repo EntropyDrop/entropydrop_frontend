@@ -497,6 +497,7 @@ export default {
             groom: '그루밍',
             stretch: '기지개',
             listen: '귀 기울이기',
+            shake: '손 주기',
             bat: '냥냥펀치',
             yawn: '하품',
             roll: '배 뒤집기',

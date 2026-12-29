@@ -58,15 +58,15 @@ function rollSupport(model, mixer, clip, steps, floorProbe) {
 // The result uses ordinary glTF TRS tracks, with no solver in the render loop.
 export function bakeSupport(model, mixer, clip, steps, floorProbe) {
   if (clip.name === 'Roll') return rollSupport(model,mixer,clip,steps,floorProbe);
-  // The legs hold one seated pose for the whole wash. A round belly may
-  // already rest lower than the haunches, so seat the supporting feet there.
+  // A round belly may already rest lower than the haunches, so seat
+  // the three supporting feet there when the cat offers or licks a paw.
   const washing = clip.name === 'Groom';
-  const belly = washing ? floorProbe(model,model.getObjectByName('LoinRig')) : null;
+  const belly = washing || clip.name === 'Shake' ? floorProbe(model,model.getObjectByName('LoinRig')) : null;
   if (washing) steps = 1;
   const legHeight = model.userData.rigMeta.legHeight;
   const upright = ['Idle', 'Listen', 'Knead'].includes(clip.name);
   const stretching = clip.name === 'Stretch';
-  const seated = ['Sit', 'Groom', 'Bat', 'Yawn'].includes(clip.name);
+  const seated = ['Sit', 'Groom', 'Shake', 'Bat', 'Yawn'].includes(clip.name);
   if (!upright && !seated && !stretching && !['Loaf', 'Sleep'].includes(clip.name)) return;
 
   const body = model.getObjectByName('BodyRig');
@@ -75,7 +75,7 @@ export function bakeSupport(model, mixer, clip, steps, floorProbe) {
   const chin = stretching || clip.name === 'Knead' ? floorProbe(model, head) : null;
   const chest = floorProbe(model, model.getObjectByName('ChestRig'));
   const plume = model.userData.face === 'ragdoll' && model.userData.body === 'fluffy'
-    && model.userData.tail === 'fluffy' && (clip.name === 'Sit' || clip.name === 'Bat');
+    && model.userData.tail === 'fluffy' && ['Sit', 'Shake', 'Bat'].includes(clip.name);
   const tail = plume && model.getObjectByName('TailRig');
   const tailFloor = tail && floorProbe(model,tail);
   const tailPositions = [];
@@ -150,7 +150,7 @@ export function bakeSupport(model, mixer, clip, steps, floorProbe) {
     for (const [index, leg] of legs.entries()) {
       if (index === 0 && washing) continue;
       const { joint, positions, scales } = leg;
-      const liftOnly = index === 0 && clip.name === 'Bat';
+      const liftOnly = index === 0 && (clip.name === 'Bat' || clip.name === 'Shake');
       const gap = liftOnly ? Math.min(0, heights[index] - level) : heights[index] - level;
       if (upright && clip.name !== 'Knead') {
         // Breathing moves the ribs over the shoulder blades. The planted

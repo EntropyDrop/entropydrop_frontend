@@ -167,6 +167,8 @@ async function check(page, origin) {
         await pair('run', 'surprised')
         await expression.locator('button[value=auto]').click()
         await pair('run', 'happy')
+        await motion.locator('button[value=shake]').click()
+        await pair('shake', 'wink')
         await automatic.click()
         await pair('idle', 'normal')
         await page.emulateMedia({ reducedMotion: 'reduce' })

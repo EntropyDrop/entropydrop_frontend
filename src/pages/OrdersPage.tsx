@@ -284,13 +284,16 @@ export function OrdersPage({ current }: OrdersPageProps) {
             if (total == null || !Number.isFinite(total) || total <= 0) throw new Error('Invalid receipt amount')
             const { createOrderReceipt } = await import('../utils/orderReceipt')
             if (!ticket.isCurrent()) return
+            const verified = order.verified
+            const itemPrice = verified?.tax_behavior === 'exclusive'
+                ? (verified.total_cents - (verified.tax_cents ?? 0)) / 100 : total
             const items = isCredit
                 ? [
                       {
                           name: `${current.orders.creditPurchase} (${current.orders.purchasedCredits.replace('{credits}', String(order.credits))})`,
                           quantity: 1,
-                          unitPrice: total,
-                          subtotal: total,
+                          unitPrice: itemPrice,
+                          subtotal: itemPrice,
                       },
                   ]
                 : groupOrderItems(order.items ?? []).map(({ item, quantity, subtotal }) => ({
@@ -314,6 +317,9 @@ export function OrdersPage({ current }: OrdersPageProps) {
                     isPhysical,
                     stripeSessionId: order.stripe_checkout_session_id,
                     stripePaymentIntentId: order.stripe_payment_intent_id,
+                    stripeInvoiceId: verified?.stripe_invoice_id,
+                    tax: verified?.tax_cents ? verified.tax_cents / 100 : undefined,
+                    taxIncluded: verified?.tax_behavior === 'inclusive',
                     items,
                     itemsSubtotal: isPhysical ? order.price : undefined,
                     shipping: isPhysical ? order.shipping_fee : undefined,
@@ -812,6 +818,21 @@ export function OrdersPage({ current }: OrdersPageProps) {
                                             {order.verified && (
                                                 <div className="basis-full flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/80" role="status">
                                                     <span>{current.checkout.verifiedAt} · {formatDate(order.verified.checked_at, current.lang)}</span>
+                                                    {Boolean(order.verified.tax_cents) && (
+                                                        <span>{order.verified.tax_behavior === 'inclusive'
+                                                            ? current.checkout.includedTax : current.checkout.taxAmount} · ${((order.verified.tax_cents ?? 0) / 100).toFixed(2)} USD</span>
+                                                    )}
+                                                    {order.verified.stripe_invoice_id && (
+                                                        <span className="break-all">
+                                                            {order.verified.stripe_invoice_url
+                                                                ? <a href={order.verified.stripe_invoice_url} target="_blank"
+                                                                    rel="noopener noreferrer" className="underline text-emerald-200">
+                                                                    {current.checkout.paidInvoice}
+                                                                </a>
+                                                                : current.checkout.paidInvoice}
+                                                            {' · '}{order.verified.stripe_invoice_id}
+                                                        </span>
+                                                    )}
                                                     {order.verified.refunded_cents > 0 && (
                                                         <span>{current.checkout.refundedAmount} · ${(order.verified.refunded_cents / 100).toFixed(2)} USD</span>
                                                     )}

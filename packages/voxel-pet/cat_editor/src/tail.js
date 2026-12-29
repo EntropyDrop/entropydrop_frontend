@@ -16,6 +16,7 @@ const MOTION = {
   sleep:   [.032,.014,.105],
   stretch: [.25, .14, .26],
   listen:  [.27, .08, .46],
+  shake:   [.39, .15, .27],
   bat:     [.36, .19, .32],
   yawn:    [.24, .11, .20],
   roll:    [.17, .11, .16],
@@ -45,7 +46,7 @@ export function animateTail(model, id, clip, sitAlpha) {
   const resting = id === 'sleep' || id === 'loaf';
   const rolling = id === 'roll';
   const seated = plume && model.userData.face === 'ragdoll' && model.userData.body === 'fluffy'
-    && (id === 'sit' || id === 'bat');
+    && (id === 'sit' || id === 'shake' || id === 'bat');
   const wrap = resting && !!tip;
   const follow = short ? .11 : plume ? .37 : .29;
   const delay = Math.min(.25, (id === 'stalk' ? follow*.43 : follow) / clip.duration);

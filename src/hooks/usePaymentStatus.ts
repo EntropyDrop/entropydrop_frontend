@@ -4,6 +4,7 @@ import { apiFetch, apiResponseJson } from '../utils/api'
 type State = {
     status: 'checking' | 'available' | 'maintenance' | 'unavailable'
     figureOrdersEnabled: boolean
+    digitalTax?: 'inclusive' | 'exclusive'
 }
 
 const checking: State = { status: 'checking', figureOrdersEnabled: false }
@@ -43,6 +44,8 @@ export function usePaymentStatus() {
             setState({
                 status: data.payment_enabled ? 'available' : 'maintenance',
                 figureOrdersEnabled: data.figure_orders_enabled === true,
+                digitalTax: data.digital_tax_behavior === 'inclusive' || data.digital_tax_behavior === 'exclusive'
+                    ? data.digital_tax_behavior : undefined,
             })
         }).catch(() => {
             if (!controller.signal.aborted) setState({ status: 'unavailable', figureOrdersEnabled: false })

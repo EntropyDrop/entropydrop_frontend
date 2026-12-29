@@ -373,7 +373,7 @@ test('cat supports hold independently, with alternating paw presses and a real c
     const pillow = [...feet.slice(0,2),node('Forearm L'),node('Forearm R')];
     const face = ['Head','Muzzle','Cheek R','Cheek L'].map(node).filter(Boolean);
     let loaf = Infinity, sleep = -Infinity;
-    for (const state of ['idle','listen','knead','sit','groom','stretch','bat','yawn','loaf','sleep']) {
+    for (const state of ['idle','listen','knead','sit','groom','stretch','shake','bat','yawn','loaf','sleep']) {
       const clip = clips[state];
       mixer.clipAction(clip).play();
       const pins = [];
@@ -385,7 +385,7 @@ test('cat supports hold independently, with alternating paw presses and a real c
         const paws = feet.map(measure);
         const y = paws.map(bottom);
         const fore = state === 'knead' ? Math.min(y[0],y[1])
-          : ['bat','groom'].includes(state) ? y[1] : Math.max(y[0],y[1]);
+          : ['bat','shake','groom'].includes(state) ? y[1] : Math.max(y[0],y[1]);
         // A folded hind leg can rest on its haunch instead of its toes.
         const rear = haunches.map((part,j)=>Math.min(y[j+2],bottom(measure(part))));
         const support = Math.max(fore,...rear);
@@ -438,7 +438,7 @@ test('shortest cats keep the supporting foreleg attached and the muzzle off the 
         const box = bounds(part);
         return box.center.y - box.edges.reduce((n,e)=>n+Math.abs(e.y),0);
       };
-      for (const state of ['sit','groom','listen','yawn','bat','stretch']) {
+      for (const state of ['sit','groom','listen','yawn','shake','bat','stretch']) {
         const clip = buildCatAnimations(model,state)[state];
         mixer.clipAction(clip).play();
         for (let i=0;i<36;i++) {
@@ -446,7 +446,7 @@ test('shortest cats keep the supporting foreleg attached and the muzzle off the 
           model.updateMatrixWorld(true);
           const at = [state,legScale,bodyScale,i].join('/');
           assert(bottom('Muzzle') > .15,at+' nose on ground');
-          for (const side of ['bat','groom'].includes(state) ? ['R'] : ['L','R']) {
+          for (const side of ['bat','shake','groom'].includes(state) ? ['R'] : ['L','R']) {
             assert(bottom('Front leg '+side) < .035,at+' lifted forepaw');
             const upper = bounds('Upper arm '+side);
             assert(Math.min(...['Shoulders','Chest','Torso'].map(name=>gap(upper,bounds(name)))) < .01,
@@ -605,7 +605,7 @@ test('the Ragdoll plume rests beside the seated cat without lifting the planted 
   const unit = model.scale.y;
   const mixer = new AnimationMixer(model);
   const box = name => new Box3().setFromObject(model.getObjectByName(name),true);
-  for (const state of ['sit','bat']) {
+  for (const state of ['sit','shake','bat']) {
     const action = mixer.clipAction(buildCatAnimations(model,state)[state]).play();
     for (let i=0;i<48;i++) {
       mixer.setTime(action.getClip().duration*i/48);

@@ -384,6 +384,27 @@ function receiptButton(label) {
     return [...document.querySelectorAll('button')].find(b => b.textContent.startsWith(label));
 }
 
+for (const [behavior, tax, total] of [['exclusive', 50, 550], ['inclusive', 45, 500]]) {
+    test(`credit receipt shows ${behavior} tax once and preserves the verified Stripe invoice`, async () => fixture(async e => {
+        await e.click(receiptButton(e.en.orders.receipt.download));
+        assert.equal(e.receipts.length, 1);
+        const receipt = e.receipts[0].data;
+        assert.equal(receipt.total, total / 100);
+        assert.equal(receipt.items[0].unitPrice, 5);
+        assert.equal(receipt.items[0].subtotal, 5);
+        assert.equal(receipt.tax, tax / 100);
+        assert.equal(receipt.taxIncluded, behavior === 'inclusive');
+        assert.equal(receipt.stripeInvoiceId, 'in_sale');
+        assert.ok(document.body.textContent.includes('in_sale'));
+        const link = document.querySelector('a[href="https://invoice.stripe.com/i/test"]');
+        assert.equal(link.rel, 'noopener noreferrer');
+        assert.ok(!JSON.stringify(receipt).includes('invoice.stripe.com'));
+        assert.ok(document.body.textContent.includes(behavior === 'inclusive' ? e.en.checkout.includedTax : e.en.checkout.taxAmount));
+    }, { order: { ...creditOrder, total_price: total / 100 },
+        verified: { ...checked, tax_cents: tax, tax_behavior: behavior, total_cents: total,
+            stripe_invoice_id: 'in_sale', stripe_invoice_url: 'https://invoice.stripe.com/i/test' } }));
+}
+
 test('credit receipt and order history show the same verified partial refund and original amount', async () => fixture(async e => {
     await e.click(receiptButton(e.en.checkout.verify));
     assert.ok(document.body.textContent.includes(e.en.orders.partiallyRefunded));
@@ -436,6 +457,11 @@ for (const [label, fields] of [
     ['wrong order', { order_id: 'another' }], ['different total', { total_cents: 1000 }],
     ['wrong payment', { stripe_payment_intent_id: 'pi_other' }], ['inconsistent refund', { refunded_cents: 501 }],
     ['incomplete status', { status: 'paid' }],
+    ['negative tax', { tax_cents: -1, tax_behavior: 'exclusive' }],
+    ['unexplained tax', { tax_cents: 50, tax_behavior: 'disabled' }],
+    ['partial tax data', { tax_cents: 50 }],
+    ['untrusted invoice', { stripe_invoice_id: 'https://invalid.test' }],
+    ['untrusted invoice link', { stripe_invoice_id: 'in_sale', stripe_invoice_url: 'https://invoice.stripe.com.invalid/i/test' }],
 ]) {
     test(`${label} cannot replace an existing order or produce a receipt`, async () => fixture(async e => {
         await e.click(receiptButton(e.en.orders.receipt.download));
