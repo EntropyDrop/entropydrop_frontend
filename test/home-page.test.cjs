@@ -191,7 +191,7 @@ test('Home page and figure/public copy avoid MineFigure, third-party IP names, a
     assert.doesNotMatch(sitemapScript, /\/public\/(roadmap|financials|fixed-assets)/);
 });
 
-test('mobile home shows all four product destinations independently of the current slide', () => {
+function renderHomePage() {
     const { buildSync } = require('esbuild');
     const React = require('react');
     const { renderToStaticMarkup } = require('react-dom/server');
@@ -210,7 +210,21 @@ test('mobile home shows all four product destinations independently of the curre
     require('node:vm').runInNewContext(outputFiles[0].text, { require, module, URL, URLSearchParams });
     const { HomePage, current } = module.exports;
     const html = renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(HomePage, { current })));
-    const doc = JSDOM.fragment(html);
+    return { doc: JSDOM.fragment(html), current };
+}
+
+test('Home hero keeps side previews visible beyond the content column and fits the full image', () => {
+    const { doc } = renderHomePage();
+    const hero = doc.querySelector('#section-overview [data-slide-current]').closest('[aria-hidden="false"]');
+    const carousel = hero.parentElement.parentElement;
+    assert.ok(carousel.classList.contains('overflow-visible'));
+    const image = hero.querySelector('img');
+    assert.ok(image.classList.contains('object-contain'));
+    assert.doesNotMatch(image.className, /hover[^ ]*:scale-/);
+});
+
+test('mobile home shows all four product destinations independently of the current slide', () => {
+    const { doc, current } = renderHomePage();
     const links = [...doc.querySelectorAll('#section-overview > nav a')];
     assert.deepEqual(links.map(link => link.getAttribute('href')), ['/skin/', '/pet/discover', '/space/intro', '/figure/3dprint']);
     assert.deepEqual(links.map(link => link.textContent), ['skin', 'pet', 'space', 'figure'].map(key => current.nav[key]));

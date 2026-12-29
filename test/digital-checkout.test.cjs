@@ -121,6 +121,29 @@ const attemptKey = call => call.headers['Idempotency-Key'];
 
 for (const product of ['credits', 'pro']) {
     const values = product === 'credits' ? { amount: 5 } : { tier: 'pro_plus', duration_days: 31 };
+    test(`${product} can start Checkout after digital sales reopen while physical orders stay closed`, async () => {
+        let enabled = false;
+        const url = 'https://checkout.stripe.com/c/pay/cs_digital';
+        await fixture({
+            product, query: '',
+            status: () => ok({ payment_enabled: enabled, figure_orders_enabled: false }),
+            reply: () => ok({ session_id: 'cs_digital', checkout_url: url }),
+        }, async e => {
+            await React.act(async () => e.current().start.begin(values));
+            assert.equal(e.posts().length, 0);
+
+            enabled = true;
+            await React.act(async () => window.dispatchEvent(new window.CustomEvent('payment-status-updated', { detail: true })));
+            assert.equal(e.current().payment.isPaymentEnabled, true);
+            assert.equal(e.current().payment.isFigurePaymentEnabled, false);
+            await React.act(async () => e.current().start.begin(values));
+            assert.deepEqual(e.posts().map(r => r.path), [
+                product === 'credits' ? '/api/credits/purchase' : '/api/orders/subscription/create',
+            ]);
+            assert.deepEqual(e.redirects, [url]);
+        });
+    });
+
     test(`${product} keeps one attempt through a lost response, reload and paid replay`, async () => {
         let saved, original;
         await fixture({ product, token: buyerToken, query: '', reply: () => { throw new Error('connection lost'); } }, async e => {

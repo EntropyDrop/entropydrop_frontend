@@ -280,7 +280,7 @@ export function HomeHeroCarousel({ data, fontClass, petPhotoAction }: HomeHeroCa
     return (
         <div
             ref={carouselRef}
-            className={`relative w-full max-w-7xl mx-auto overflow-x-clip select-none group/carousel ${fontClass}`}
+            className={`relative w-full max-w-7xl mx-auto overflow-visible select-none ${fontClass}`}
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
             onTouchStart={handleTouchStart}
@@ -349,12 +349,7 @@ export function HomeHeroCarousel({ data, fontClass, petPhotoAction }: HomeHeroCa
                                     loading={isFar ? 'lazy' : 'eager'}
                                     fetchPriority={index === count ? 'high' : isFar ? 'low' : undefined}
                                     decoding="async"
-                                    className={`w-full h-full object-cover object-center ${
-                                        isCycleActive ? 'group-hover/carousel:scale-[1.015]' : ''
-                                    }`}
-                                    style={{
-                                        transition: enableTransition && !reducedMotion ? 'transform 700ms ease-out' : 'none'
-                                    }}
+                                    className="w-full h-full object-contain bg-[#0d0d0f]"
                                 />
                             </div>
 
