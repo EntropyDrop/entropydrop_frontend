@@ -177,8 +177,9 @@ for (const isPro of [false, true]) {
             assert.equal(env.trigger().getAttribute('aria-expanded'), 'false');
             if (!isPro) {
                 const generate = [...env.node.querySelectorAll('button')].find(button =>
-                    button.textContent.includes(env.current.generate.btnStart));
+                    button.textContent.includes(env.current.generate.btnGeneratePublic));
                 assert.ok(generate, 'Free user can select the unrestricted option');
+                assert.equal(generate.disabled, true, 'A reference image is required');
             }
             assert.ok(env.requests.filter(url => url.pathname.endsWith('/queue_status'))
                 .every(url => url.searchParams.get('model_version') === model && !url.searchParams.has('pricing_tier')));
@@ -379,9 +380,7 @@ for (const isPublic of [true, false]) {
             assert.equal(env.node.textContent.includes(env.current.generate.licenseProUpgradeHint), false);
             assert.ok(env.node.textContent.includes(isPublic ? env.current.mcmodal.publicNonCommercialSummary : env.current.generate.licenseSourceSummary));
             assert.equal(env.node.querySelector('select'), null);
-            const generate = [...env.node.querySelectorAll('button')].find(button => button.textContent.includes(env.current.generate.btnStart));
-            await checkPublicationChoice(env, generate, isPublic);
-            assert.equal(generate.disabled, false);
+            const generate = checkGenerationAction(env, isPublic);
             await env.click(generate);
             assert.equal(env.writes.length, 1);
             assert.ok(env.writes[0].get('file'));
@@ -405,13 +404,10 @@ for (const [isPro, isPublic] of [[false, true], [true, true], [true, false]]) {
             });
             assert.equal(env.node.querySelector('input[value="private"]').checked, isPro);
             if (isPro && isPublic) await env.click(env.node.querySelector('input[value="public"]'));
-            const generate = [...env.node.querySelectorAll('button')].find(button => button.textContent.includes(env.current.generate.btnStart));
-            await checkPublicationChoice(env, generate, isPublic);
-            assert.equal(generate.disabled, false);
+            const generate = checkGenerationAction(env, isPublic);
             await env.click(generate);
             assert.equal(env.writes.length, 1);
             assert.equal(env.writes[0].get('mode'), 'aigc_text_to_skin');
-            if (isPublic) assert.equal(env.node.querySelector('input[name="public_license_consent"]').checked, false);
             assert.equal(env.writes[0].get('is_public'), String(isPublic));
             assert.equal(env.writes[0].get('public_license_consent'), String(isPublic));
             assert.equal(env.writes[0].has('source_rights'), false);
@@ -420,7 +416,7 @@ for (const [isPro, isPublic] of [[false, true], [true, true], [true, false]]) {
     });
 }
 
-async function checkPublicationChoice(env, generate, isPublic) {
+function checkGenerationAction(env, isPublic) {
     const help = env.node.querySelector('[role="radiogroup"] button[popovertarget]');
     assert.equal(help.type, 'button');
     assert.equal(help.disabled, false);
@@ -432,25 +428,17 @@ async function checkPublicationChoice(env, generate, isPublic) {
     for (const field of env.node.querySelectorAll('input[type="file"], textarea')) {
         assert.equal(field.getAttribute('aria-describedby'), isPublic ? scope.id : null);
     }
-    const consent = env.node.querySelector('input[name="public_license_consent"]');
-    if (!isPublic) {
-        assert.equal(consent, null);
-        assert.equal(env.node.textContent.includes(env.current.generate.publicConsent), false);
-        return;
-    }
-    assert.match(consent.closest('label').textContent, /CC BY-NC 4\.0/);
-    assert.match(consent.closest('label').textContent, /allow EntropyDrop.*public reference image for model training/);
     assert.match(scope.textContent, /public reference images for model training/);
-    assert.equal(consent.getAttribute('aria-describedby'), scope.id);
-    assert.equal(consent.required, true);
-    assert.equal(consent.checked, false);
-    assert.equal(generate.disabled, true);
-    await env.click(generate);
-    assert.equal(env.writes.length, 0);
-    await env.click(consent);
+    assert.equal(env.node.querySelector('input[type="checkbox"]'), null);
+    const label = isPublic ? env.current.generate.btnGeneratePublic : env.current.generate.btnStart;
+    const generate = [...env.node.querySelectorAll('button')].find(button => button.textContent.includes(label));
+    assert.ok(generate, label);
+    assert.equal(generate.getAttribute('aria-describedby'), isPublic ? scope.id : null);
+    assert.equal(generate.disabled, false);
+    return generate;
 }
 
-test('a public grant is discarded after changing a prompt, switching visibility or leaving the mode', async () => {
+test('changing the prompt, visibility or mode updates the action without a checkbox', async () => {
     const env = await mount(true, { enableText: true });
     try {
         const button = text => [...env.node.querySelectorAll('button')].find(b => b.textContent.includes(text));
@@ -458,35 +446,40 @@ test('a public grant is discarded after changing a prompt, switching visibility 
         const field = env.node.querySelector('textarea');
         await fillGenerationField(env, field, 'first');
         await env.click(env.node.querySelector('input[value="public"]'));
-        const generate = button(env.current.generate.btnStart);
-        await checkPublicationChoice(env, generate, true);
+        checkGenerationAction(env, true);
+        await fillGenerationField(env, field, '   ');
+        assert.equal(button(env.current.generate.btnGeneratePublic).disabled, true);
         await fillGenerationField(env, field, 'second');
-        await fillGenerationField(env, field, 'first');
-        await checkPublicationChoice(env, generate, true);
+        checkGenerationAction(env, true);
         await env.click(env.node.querySelector('input[value="private"]'));
-        await checkPublicationChoice(env, generate, false);
+        checkGenerationAction(env, false);
         await env.click(env.node.querySelector('input[value="public"]'));
-        await checkPublicationChoice(env, generate, true);
+        checkGenerationAction(env, true);
         await env.click(button(env.current.generate.modeImageToSkin));
-        assert.equal(env.node.querySelector('input[name="public_license_consent"]'), null);
+        assert.equal(env.node.querySelector('input[value="private"]').checked, true);
+        assert.ok(button(env.current.generate.btnStart));
+        await env.click(env.node.querySelector('input[value="public"]'));
+        assert.equal(button(env.current.generate.btnGeneratePublic).disabled, true);
         assert.equal(env.writes.length, 0);
     } finally { await env.close(); }
 });
 
-test('replacing a reference, even with an identically named file, invalidates public consent', async () => {
+test('a free user can replace a reference and publish in one click', async () => {
     const env = await mount(false);
     try {
         await env.click(env.trigger());
         await env.click([...env.node.querySelectorAll('button')].find(b => b.textContent.includes('ALL USERS')));
         const file = env.node.querySelector('input[type="file"]');
-        const generate = [...env.node.querySelectorAll('button')].find(b => b.textContent.includes(env.current.generate.btnStart));
+        let generate;
         for (const content of ['first', 'second']) {
             Object.defineProperty(file, 'files', { configurable: true, value: [new File([content], 'same.png', { type: 'image/png' })] });
             await React.act(() => file.dispatchEvent(new env.window.Event('change', { bubbles: true })));
-            await checkPublicationChoice(env, generate, true);
+            generate = checkGenerationAction(env, true);
+            assert.equal(env.writes.length, 0);
         }
         await env.click(generate);
         assert.equal(env.writes.length, 1);
+        assert.equal(env.writes[0].get('is_public'), 'true');
         assert.equal(env.writes[0].get('public_license_consent'), 'true');
     } finally { await env.close(); }
 });
@@ -502,8 +495,7 @@ for (const parentPrivate of [true, false]) {
             assert.ok(radios.every(input => input.disabled));
             assert.equal(radios.find(input => input.checked).value, parentPrivate ? 'private' : 'public');
             await fillGenerationField(env, env.node.querySelector('textarea'), 'blue hat');
-            const generate = [...env.node.querySelectorAll('button')].find(b => b.textContent.includes(env.current.generate.btnStart));
-            await checkPublicationChoice(env, generate, !parentPrivate);
+            const generate = checkGenerationAction(env, !parentPrivate);
             await env.click(generate);
             assert.equal(env.writes.length, 1);
             assert.equal(env.writes[0].get('parent'), 'old');

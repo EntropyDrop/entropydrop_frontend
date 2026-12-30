@@ -11,8 +11,7 @@ import { Icon } from '@iconify/react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import type { LangData } from '../constants/lang'
 import { GenerationQueueNotice } from '../components/GenerationQueueNotice'
-import { GenerationVisibility, PublicationConsent } from '../components/GenerationVisibility'
-import { usePublicationConsent } from '../hooks/usePublicationConsent'
+import { GenerationVisibility } from '../components/GenerationVisibility'
 import { GenerationSignIn } from './GenerationSignIn'
 import { SEO } from '../components/SEO'
 import { Skin2D } from '../components/utils'
@@ -273,11 +272,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const isModelLoading = modelVersion === 'unknown' || !modelVersion || generationCreditCost === null
     const shouldSubscribePro = !isModelLoading && !isCurrentModeDisabled && !isPro
         && (modelProStates[modelVersion] || isPrivate)
-    const needsConsent = visibilityReady && !isPrivate && inputsReady && !isGenerating
-        && !shouldSubscribePro && !isCurrentModeDisabled && !isModelLoading
-    const consent = usePublicationConsent(needsConsent
-        ? { scope: JSON.stringify([licensePolicy.key, genMode, modelVersion]), file: imageFile, prompt } : null)
-    const canGenerate = visibilityReady && (isPrivate ? isPro : consent.checked)
+    const canGenerate = visibilityReady && (isPrivate ? isPro : inputsReady)
     const fetchModels = async (signal: AbortSignal) => {
         try {
             const response = await apiFetch('/api/models', { signal })
@@ -602,7 +597,6 @@ export function GeneratePage({ current }: GeneratePageProps) {
         const newSeed = seed ?? Math.floor(Math.random() * max_seed)
 
         setIsGenerating(true)
-        consent.onChange(false)
 
         try {
             const formData = new FormData()
@@ -614,7 +608,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
             }
             formData.append('mode', genMode)
             formData.append('is_public', String(!isPrivate))
-            formData.append('public_license_consent', String(consent.checked))
+            formData.append('public_license_consent', String(!isPrivate))
             if (sourceId) {
                 formData.append('parent', sourceId)
             }
@@ -1291,13 +1285,12 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                 {queueStatus && <GenerationQueueNotice current={current} isPro={isPro}
                                     count={queueStatus.queued_count} estimatedMinutes={2 * (queueStatus.queued_count + 1)} />}
 
-                                {needsConsent && <PublicationConsent {...consent} label={current.generate.publicConsent}
-                                    describedBy={visibilityHelpId} />}
                                 {isPrivate && hasLocalReference && <p className="m-0 text-xs leading-relaxed text-white/80">
                                     {current.skinLicense.referenceConsent}
                                 </p>}
 
                                 <button type="button"
+                                    aria-describedby={!isPrivate && !shouldSubscribePro ? visibilityHelpId : undefined}
                                     disabled={
                                         isGenerating || reference.pending || (Boolean(sourceId) && !imageFile) ||
                                         isModelLoading ||
@@ -1355,7 +1348,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                             <span className="flex items-center gap-0.5 text-white font-mono">
                                                 {generationCreditCost !== null ? generationCreditCost : '...'} <Icon icon="pixelarticons:zap" className="text-white" />
                                             </span>
-                                            <span>{current.generate.btnStart}</span>
+                                            <span>{isPrivate ? current.generate.btnStart : current.generate.btnGeneratePublic}</span>
                                         </span>
                                     )}
                                 </button>

@@ -476,11 +476,12 @@ over a new source declaration. Manual edits inherit the owner's existing grant,
 including after Pro expires; other users receive only the source's public license.
 Collections link existing records and never recalculate rights or change visibility.
 
-Skin generation has no source-category selector. The public generation checkbox
-confirms publication, sharing the skin under CC BY-NC 4.0 and allowing EntropyDrop
-to use any public reference image for model training. The skin license does not
-cover the reference image. Public generation sends `public_license_consent=true`.
-Private generation has no publication checkbox and sends false.
+Skin generation has no source-category selector or separate publication checkbox.
+Clicking **Generate & publish** confirms public sharing under CC BY-NC 4.0 and
+allows EntropyDrop to use public reference images for model training. The visibility
+help explains which inputs become public. The skin license does not cover the
+reference image. Public generation sends `public_license_consent=true`.
+Private generation sends `public_license_consent=false`.
 Local reference images default to source permissions on the backend, without an
 original-work declaration or a commercial upgrade. The preview uses the same rule.
 Manual public saves send it after confirmation. Independent uploads send the legacy `license_consent`
