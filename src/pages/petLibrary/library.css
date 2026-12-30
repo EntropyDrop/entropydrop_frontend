@@ -292,8 +292,9 @@
 }
 .vp-motion .pet-action-rows .pet-motion-row { padding: .25rem .4rem; gap: .4rem; }
 .vp-motion .pet-motion-row:first-child { border: 0; }
-.vp-motion .pet-motion-strip { padding-block: 0; }
-.vp-motion .pet-motion-strip .pet-tool-btn { min-block-size: 2.8rem; gap: .15rem; }
+/* The shared action bar stylesheet may load after the detail skeleton. */
+.vp-motion .pet-action-rows .pet-motion-strip { padding-block: 0; }
+.vp-motion .pet-action-rows .pet-motion-strip .pet-tool-btn { min-block-size: 2.8rem; gap: .15rem; }
 .vp-motion .pet-scroll-buttons button:disabled { opacity: .4; cursor: default; }
 .vp-stage .vp-install-codex { display: none; }
 @container pet-stage (width >= 32rem) {
