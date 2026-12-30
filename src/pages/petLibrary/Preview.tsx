@@ -42,13 +42,14 @@ function restoreView(handle: WorkshopHandle<PetConfigUnion>) {
     } catch { removeLocal(viewKey) }
 }
 
-export function LivePet({ design, current, children, action, topLeftTool, paper, busy, initialPose, onConfirm }: {
+export function LivePet({ design, current, children, action, topLeftTool, paper, print = false, busy, initialPose, onConfirm }: {
     design: Pick<CloudPet, 'name' | 'species' | 'config'>
     current: LangData
     children?: ReactNode
     action?: ReactNode
     topLeftTool?: ReactNode
     paper?: PaperSource
+    print?: boolean
     busy?: boolean
     initialPose?: FrozenPose
     onConfirm?: (pose: FrozenPose) => void
@@ -61,6 +62,7 @@ export function LivePet({ design, current, children, action, topLeftTool, paper,
     const help = useId()
     const confirmationId = useId()
     const trigger = useRef<HTMLButtonElement>(null)
+    const [printing, setPrinting] = useState(print)
     const canvas = useRef<HTMLCanvasElement>(null)
     const { onGesture, feedback } = usePetFeedback()
     const viewport = useRef<WorkshopHandle<PetConfigUnion> | null>(null)
@@ -124,18 +126,20 @@ export function LivePet({ design, current, children, action, topLeftTool, paper,
         const snapshot = handle.freezePose()
         if (snapshot) setPose(snapshot)
     }
-    function confirm() {
+    function confirm(toPrint = printing) {
         const snapshot = viewport.current?.freezePose()
         if (!snapshot || !paper) return
         if (onConfirm) onConfirm(snapshot)
-        else navigate('/figure/origami/pet', { state: { paper: { source: paper, pose: snapshot } } })
+        else navigate(toPrint ? '/figure/3dprint/pet' : '/figure/origami/pet', { state: { paper: { source: paper, pose: snapshot } } })
     }
-    function openPaper() {
+    function openPose(button: HTMLButtonElement, toPrint: boolean) {
+        trigger.current = button
+        setPrinting(toPrint)
         // Only the dedicated pose editor needs a timeline. In the main
         // preview, the popover owns the pause, including light dismissal.
         if (initialPose) return freeze()
         if ('popover' in HTMLElement.prototype || !viewport.current?.freezePose()) return
-        if (window.confirm(t.prompt)) confirm()
+        if (window.confirm(toPrint ? current.petPrint.prompt : t.prompt)) confirm(toPrint)
         else viewport.current.resumePose()
     }
     const motionLabel = pose && (labels[pose.motion] || labels[motion] || pose.motion)
@@ -177,7 +181,7 @@ export function LivePet({ design, current, children, action, topLeftTool, paper,
                 }}>
                     <Icon icon="pixelarticons:play" aria-hidden="true" />{t.resume}
                 </button>
-                <button className="vp-btn vp-main vp-confirm-pose" type="button" disabled={busy} onClick={confirm}>
+                <button className="vp-btn vp-main vp-confirm-pose" type="button" disabled={busy} onClick={() => confirm()}>
                     <Icon icon="pixelarticons:check" aria-hidden="true" />{t.confirm}
                 </button>
             </div> : <div className="vp-stage-controls">
@@ -189,21 +193,27 @@ export function LivePet({ design, current, children, action, topLeftTool, paper,
                         activeExpression={expression} onSelectAnimation={play} onSelectExpression={express} />
                 </div>
                 <div className="vp-stage-actions">
-                    {paper && <button ref={trigger} type="button" className="vp-btn vp-paper" disabled={busy}
-                        popoverTarget={initialPose ? undefined : confirmationId} onClick={openPaper}>
-                        <Icon icon="pixelarticons:scissors" aria-hidden="true" />{current.figureOrigami.title}
-                    </button>}
+                    {paper && <div className="vp-make">
+                        {(!initialPose || !print) && <button type="button" className="vp-btn vp-paper" disabled={busy}
+                            popoverTarget={initialPose ? undefined : confirmationId} onClick={e => openPose(e.currentTarget, false)}>
+                            <Icon icon="pixelarticons:scissors" aria-hidden="true" />{current.figureOrigami.title}
+                        </button>}
+                        {(!initialPose || print) && <button type="button" className="vp-btn vp-paper vp-print" disabled={busy}
+                            popoverTarget={initialPose ? undefined : confirmationId} onClick={e => openPose(e.currentTarget, true)}>
+                            <Icon icon="pixelarticons:box" aria-hidden="true" />{current.figurePrint.title}
+                        </button>}
+                    </div>}
                     {paper && !initialPose && <div className="vp-paper-confirm" id={confirmationId}
                         popover="auto" role="dialog" aria-labelledby={confirmationId + '-label'}
                         onBeforeToggle={event => {
                             if (event.newState === 'closed') viewport.current?.resumePose()
                             else if (!viewport.current?.freezePose()) event.preventDefault()
                         }}>
-                        <p id={confirmationId + '-label'}>{t.prompt}</p>
+                        <p id={confirmationId + '-label'}>{printing ? current.petPrint.prompt : t.prompt}</p>
                         <div>
                             <button type="button" className="vp-btn" popoverTarget={confirmationId} popoverTargetAction="hide"
                                 onClick={() => trigger.current?.focus({ preventScroll: true })}>{current.modal.cancel}</button>
-                            <button type="button" className="vp-btn vp-main vp-confirm-pose" disabled={busy} onClick={confirm}>
+                            <button type="button" className="vp-btn vp-main vp-confirm-pose" disabled={busy} onClick={() => confirm()}>
                                 {current.modal.confirm}
                             </button>
                         </div>

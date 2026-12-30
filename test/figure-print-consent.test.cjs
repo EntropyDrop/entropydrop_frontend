@@ -300,7 +300,8 @@ test('an empty page offers browser PNG import alongside collections, Discover an
         assert.equal(env.button(env.current.figurePrint.commission), undefined);
         assert.equal(env.node.querySelector('select:not(#footer-language-select)'), null);
         assert.equal(downloadButtons(env.node).length, 0);
-        assert.equal(Array.from(env.node.querySelectorAll('a')).filter(link => !link.closest('footer')).length, 3);
+        assert.equal(env.node.querySelector('a[href="/figure/3dprint/pet"]').textContent, env.current.petPaper.pet);
+        assert.equal(Array.from(env.node.querySelectorAll('a')).filter(link => !link.closest('footer')).length, 4);
         assert.ok(env.node.querySelector('a[href="/skin/refund-policy"]'));
         assert.ok(env.node.querySelector('footer'));
         assert.equal(env.node.querySelector('header'), null);

@@ -5,7 +5,6 @@ import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { Icon } from '@iconify/react'
 import { useCallback, useState, useEffect, useLayoutEffect, useRef } from 'react'
-import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import type { SkinModalItem } from '../types/log'
@@ -14,7 +13,7 @@ import { DerivedSkinDiffButton } from './SkinDiffDialog'
 import { ContentReportModal } from './ContentReportModal'
 import { MCModalPreview } from './MCModalPreview'
 import { PreviewLicenseCard } from './PreviewLicenseCard'
-import { SkinPreviewStars } from './SkinPreviewStars'
+import { SkinModalFrame } from './mcmodal/Frame'
 import { MCModalDropdown } from './MCModalDropdown'
 import { Skin2DImg } from './Skin2DImg'
 import { SkinAvatarImage } from './SkinAvatarImage'
@@ -26,7 +25,6 @@ import { drawNormalizedSkinToCanvas } from '../utils/skin64'
 import { useLatestRequest } from '../hooks/useLatestRequest'
 import { formatDate } from '../utils/date'
 import { GoogleSignInButton } from './GoogleSignInButton'
-import { LoadingSpinner } from './LoadingPlaceholder'
 import { createFigureSource, figureOrigamiPath, figurePrintPath } from '../pages/figure/print/figureSource'
 import { getPrintModelForPreviewMode } from '../pages/figure/print/figureModels'
 import { getOrigamiModelForPreviewMode } from '../pages/figure/origami/origamiModels'
@@ -855,11 +853,6 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
         }
     }
 
-    const closeModal = useCallback(() => {
-        close();
-    }, [close])
-
-
     const handleItemSelect = async (logId: string) => {
         if (!logId) return;
         if (logId !== item.id) {
@@ -965,712 +958,613 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
         };
     };
 
-    const modalContent = (
-        <div className="fixed top-[64px] sm:top-0 inset-x-0 bottom-0 sm:inset-0 z-[99999] pointer-events-auto flex items-center justify-center bg-black/60" onClick={closeModal}>
-
-            <AnimatePresence>
-                {showShareToast && (
-                    <motion.div
-                        key="share-toast"
-                        initial={{ opacity: 0, y: -20, scale: 0.9 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: -20, scale: 0.9 }}
-                        transition={{ duration: 0.2 }}
-                        className="fixed top-24 left-1/2 -translate-x-1/2 z-[200] bg-[#1a1a1a] border border-[#4ea632]/50 text-[#4ea632] px-4 py-2 font-pixel-hans text-xs shadow-[0_4px_20px_rgba(78,166,50,0.2)]"
-                        onClick={e => e.stopPropagation()}
-                    >
-                        <div className="flex items-center gap-2">
-                            <Icon icon="pixelarticons:check" className="text-sm" />
-                            {current.mcmodal.linkCopied}
-                        </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-            <AnimatePresence>
-                {item && (
-                    <motion.div
-                        initial={{ scale: 0.8, opacity: 0.1, y: 20 }}
-                        animate={{ scale: 1, opacity: 1, y: 0 }}
-                        exit={{ scale: 0.9, opacity: 0.1 }}
-                        transition={{ duration: 0.2, ease: "easeInOut" }}
-                        className={`pointer-events-auto flex items-center justify-center sm:p-4 w-full h-full lg:h-auto [@media(max-height:850px)]:lg:h-full transition-[max-width] duration-300 ${showSidebar ? 'max-w-[1280px]' : 'max-w-[1020px]'}`}
-                        onClick={closeModal}
-                    >
-                        <div
-                            className="bg-[#121212] sm:border-2 border-white/10 w-full h-full sm:h-auto sm:w-fit flex flex-col lg:flex-row text-white shadow-[0_0_100px_rgba(0,0,0,0.8)] relative overflow-y-auto lg:overflow-hidden max-h-screen lg:max-h-[90vh] lg:h-[760px] [@media(max-height:850px)]:lg:h-full [@media(max-height:850px)]:lg:max-h-full"
-                            onClick={(e) => e.stopPropagation()}
+    return (
+        <SkinModalFrame
+            current={current} closeModal={close} embedded={embedded} showSidebar={showSidebar}
+            error={failedId ? current.common.requestFailed : isNotFound ? current.mcmodal.notFound : undefined}
+            retry={failedId ? () => void loadDetails(failedId) : undefined}
+            sidebar={
+                <AnimatePresence>
+                    {showSidebar && (
+                        <MCModalSidebar
+                            sidebarType={sidebarType}
+                            item={item}
+                            parentItem={parentItem}
+                            collections={collections}
+                            expandedCols={expandedCols}
+                            itemsByCol={itemsByCol}
+                            isLoadingNav={isLoadingNav}
+                            toggleCollection={toggleCollection}
+                            handleItemSelect={handleItemSelect}
+                            renderDiff={isLoggedIn && !isLoadingDetails ? (before, after) => (
+                                <DerivedSkinDiffButton key={item.id} before={before} after={after} current={current} compact />
+                            ) : undefined}
+                            onClose={() => setSidebarType(null)}
+                            colPage={colPage}
+                            colTotalPages={colTotalPages}
+                            onLoadMore={() => fetchCollections(colPage + 1)}
+                            itemsPageByCol={itemsPageByCol}
+                            itemsTotalPagesByCol={itemsTotalPagesByCol}
+                            loadingColItems={loadingColItems}
+                            onLoadMoreItems={(colId: string) => fetchCollectionItems(colId, (itemsPageByCol[colId] || 1) + 1)}
+                            current={current}
+                        />
+                    )}
+                </AnimatePresence>
+            }
+        >
+            {isLoadingDetails ? null : <>
+                <AnimatePresence>
+                    {showShareToast && (
+                        <motion.div
+                            key="share-toast"
+                            initial={{ opacity: 0, y: -20, scale: 0.9 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: -20, scale: 0.9 }}
+                            transition={{ duration: 0.2 }}
+                            className="fixed top-24 left-1/2 -translate-x-1/2 z-[200] bg-[#1a1a1a] border border-[#4ea632]/50 text-[#4ea632] px-4 py-2 font-pixel-hans text-xs shadow-[0_4px_20px_rgba(78,166,50,0.2)]"
+                            onClick={e => e.stopPropagation()}
                         >
-                            <button
-                                onClick={closeModal}
-                                className="absolute top-3 right-3 z-50 w-8 h-8 flex lg:hidden items-center justify-center text-white/60 hover:text-white transition-all cursor-pointer bg-black/40 hover:bg-black/60 active:translate-y-0.5 border border-white/10 hover:border-white/20 backdrop-blur-sm"
-                                title="Close"
-                                aria-label="Close"
-                            >
-                                <Icon icon="pixelarticons:close" className="text-lg" />
-                            </button>
-                            {isNotFound || failedId ? (
-                                <div className="w-[400px] h-[300px] flex flex-col p-4 text-center bg-[#121212] text-white mx-auto">
-                                    <div className="w-full hidden lg:flex justify-end">
-                                        <button
-                                            onClick={closeModal}
-                                            className="w-8 h-8 flex items-center justify-center text-white/60 hover:text-white transition-all cursor-pointer bg-black/40 hover:bg-black/60 active:translate-y-0.5 border border-white/10 hover:border-white/20 backdrop-blur-sm"
-                                            title="Close"
-                                            aria-label="Close"
-                                        >
-                                            <Icon icon="pixelarticons:close" className="text-lg" />
-                                        </button>
-                                    </div>
-                                    <div className="flex-1 flex flex-col items-center justify-center gap-3 p-4">
-                                        <Icon icon="pixelarticons:warning-box" className="text-4xl text-red-500/80" />
-                                        <p role="alert" className="font-pixel-hans text-sm text-white/90">{failedId ? current.common.requestFailed : current.mcmodal.notFound}</p>
-                                        {failedId && <button type="button" className="underline cursor-pointer"
-                                            onClick={() => void loadDetails(failedId)}>{current.figurePrint.retry}</button>}
+                            <div className="flex items-center gap-2">
+                                <Icon icon="pixelarticons:check" className="text-sm" />
+                                {current.mcmodal.linkCopied}
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+                <div className={showSidebar ? 'hidden lg:block lg:h-full' : 'block lg:h-full'}>
+                    <MCModalPreview
+                        textureUrl={textureUrl}
+                        mode={mode}
+                        action={action}
+                        modelType={modelType}
+                        setMode={setMode}
+                        setAction={setAction}
+                        fbxUrl={fbxUrl}
+                        setFbxUrl={setFbxUrl}
+                        convertModel={convertModel}
+                        showModelTempNotice={showModelTempNotice}
+                        onEdit={onEdit ? () => onEdit(textureUrl, item.id, item.is_public === true, item.name || '') : undefined}
+                        onReport={item.id ? handleReport : undefined}
+                        printHref={printHref}
+                        origamiHref={origamiHref}
+                        downloadFilename={item.id ? `skin_${item.id.toString().substring(0, 8)}.png` : 'skin.png'}
+                        current={current}
+                    />
+                </div>
+                <div className={`w-full lg:w-[360px] flex-shrink-0 flex flex-col bg-[#121212] relative h-auto lg:h-full border-t lg:border-t-0 lg:border-l border-white/10 ${showSidebar ? 'hidden lg:flex' : 'flex'}`}>
+                    <div className="absolute bottom-0 right-0 w-64 h-64 bg-gradient-to-tl from-[#38598b]/5 to-transparent pointer-events-none" />
+
+                    {/* Header Info */}
+                    <div className="flex justify-between items-center px-4 pt-3 pb-1 lg:pr-16 lg:min-h-12">
+                        <div className="flex items-center gap-3">
+                            {isLoggedIn && (
+                                <>
+                                    <span className="px-2 py-0.5 bg-[#4ea632]/20 text-[#4ea632] text-[10px] font-pixel-hans border border-[#4ea632]/30">
+                                        {!item.id ? 'UPLOADED' : (item.mode === 'aigc_text_to_skin' || String(item.mode) === 'text') ? 'TEXT TO SKIN' : (item.mode === 'aigc_image_to_skin' || String(item.mode) === 'image') ? 'IMAGE TO SKIN' : item.mode?.replace('aigc_', '').replaceAll('_', ' ').toUpperCase()}
+                                    </span>
+
+                                    <span className={`px-3 py-1 rounded-full text-[10px] font-pixel-hans flex items-center gap-2 border ${item.is_public ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' : 'bg-orange-500/10 text-orange-400 border-orange-500/20'}`}>
+                                        <Icon icon={item.is_public ? "pixelarticons:earth" : "pixelarticons:lock"} />
+                                        {item.is_public ? "PUBLIC" : "PRIVATE"}
+                                    </span>
+                                </>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Scrollable Content */}
+                    <div className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar px-4 pb-20 lg:pb-3 flex flex-col gap-2 min-h-0">
+
+                        {/* Flow Display */}
+                        {isLoggedIn && <div className="bg-white/5 border border-white/10 p-2.5 w-full flex flex-col gap-2">
+                            {renderEditableName('Name', item.name || '')}
+
+                            {(!item.id || item.mode === 'human_edit' || item.mode === 'human_upload') ? (
+                                <div className="flex flex-col gap-2">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest flex-shrink-0 w-[60px]">Skin</div>
+                                        <div className="flex flex-col gap-1 flex-shrink-0">
+                                            <div className="w-[160px] h-[160px] bg-black/40 border border-white/10 overflow-hidden relative">
+                                                <Skin2DImg
+                                                    src={textureUrl}
+                                                    {...RAW_SKIN_PREVIEW}
+                                                    alt={`${current.headSymmetry.faces.front} / ${current.headSymmetry.faces.back}`}
+                                                    className="w-full h-full object-contain"
+                                                />
+                                            </div>
+                                            {isAuthor && onAiEdit && (
+                                                <button
+                                                    onClick={async () => {
+                                                        try {
+                                                            const canvas = await Skin2D(textureUrl, RAW_SKIN_PREVIEW);
+                                                            handleEditImage(canvas.toDataURL());
+                                                        } catch (e) {
+                                                            console.error("Failed to render 2D image for edit", e);
+                                                        }
+                                                    }}
+                                                    className="bg-[#3c8527] hover:bg-[#4ea632] text-white px-2 py-1 border border-black cursor-pointer shadow-md flex items-center justify-center gap-1 active:translate-y-0.5 w-[160px] transition-colors"
+                                                    title="AI Edit"
+                                                >
+                                                    <Icon icon="pixelarticons:robot" className="text-[11px]" />
+                                                    <span className="text-[9px] font-pixel-hans">AI Edit</span>
+                                                </button>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
-                            ) : (
-                                <>
-                                    {/* Found In / Derived */}
-                                    <AnimatePresence>
-                                        {showSidebar && (
-                                            <MCModalSidebar
-                                                sidebarType={sidebarType}
-                                                item={item}
-                                                parentItem={parentItem}
-                                                collections={collections}
-                                                expandedCols={expandedCols}
-                                                itemsByCol={itemsByCol}
-                                                isLoadingNav={isLoadingNav}
-                                                toggleCollection={toggleCollection}
-                                                handleItemSelect={handleItemSelect}
-                                                renderDiff={isLoggedIn && !isLoadingDetails ? (before, after) => (
-                                                    <DerivedSkinDiffButton key={item.id} before={before} after={after} current={current} compact />
-                                                ) : undefined}
-                                                onClose={() => setSidebarType(null)}
-                                                colPage={colPage}
-                                                colTotalPages={colTotalPages}
-                                                onLoadMore={() => fetchCollections(colPage + 1)}
-                                                itemsPageByCol={itemsPageByCol}
-                                                itemsTotalPagesByCol={itemsTotalPagesByCol}
-                                                loadingColItems={loadingColItems}
-                                                onLoadMoreItems={(colId: string) => fetchCollectionItems(colId, (itemsPageByCol[colId] || 1) + 1)}
-                                                current={current}
-                                            />
-                                        )}
-                                    </AnimatePresence>
-                                    {/* Decorative Corner */}
-                                    <div className="absolute top-0 left-0 w-24 h-24 bg-gradient-to-br from-[#4ea632]/20 to-transparent pointer-events-none" />
-
-                                    {/* Left: 3D Preview Section */}
-                                    <div className={showSidebar ? 'hidden lg:block lg:h-full' : 'block lg:h-full'}>
-                                        {isLoadingDetails ? (
-                                            <MCModalPreviewPlaceholder />
-                                        ) : (
-                                            <MCModalPreview
-                                                textureUrl={textureUrl}
-                                                mode={mode}
-                                                action={action}
-                                                modelType={modelType}
-                                                setMode={setMode}
-                                                setAction={setAction}
-                                                fbxUrl={fbxUrl}
-                                                setFbxUrl={setFbxUrl}
-                                                convertModel={convertModel}
-                                                showModelTempNotice={showModelTempNotice}
-                                                onEdit={onEdit ? () => onEdit(textureUrl, item.id, item.is_public === true, item.name || '') : undefined}
-                                                onReport={item.id ? handleReport : undefined}
-                                                printHref={printHref}
-                                                origamiHref={origamiHref}
-                                                downloadFilename={item.id ? `skin_${item.id.toString().substring(0, 8)}.png` : 'skin.png'}
-                                                current={current}
-                                            />
-                                        )}
-                                    </div>
-
-
-                                    {/* Right: Info Section */}
-                                    {isLoadingDetails ? (
-                                        <div className="w-full lg:w-[360px] flex-shrink-0 p-4 flex flex-col bg-[#121212] lg:h-full">
-                                            <div className="hidden lg:flex justify-end items-center pb-2">
-                                                <button
-                                                    onClick={closeModal}
-                                                    className="w-8 h-8 flex items-center justify-center text-white/60 hover:text-white transition-all cursor-pointer bg-black/40 hover:bg-black/60 active:translate-y-0.5 border border-white/10 hover:border-white/20 backdrop-blur-sm shrink-0"
-                                                    title="Close"
-                                                    aria-label="Close"
-                                                >
-                                                    <Icon icon="pixelarticons:close" className="text-lg" />
-                                                </button>
-                                            </div>
-                                            <div className="flex-1 flex items-center justify-center">
-                                                <LoadingSpinner className="w-8 h-8 border-4" />
-                                            </div>
+                            ) : (item.mode === 'aigc_text_to_skin') ? (
+                                <div className="flex flex-col gap-2">
+                                    {item.prompt && (
+                                        <div>
+                                            <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest mb-1">Prompt</div>
+                                            <p className="text-white/90 font-pixel-hans text-xs leading-snug break-words whitespace-pre-wrap italic">"{item.prompt}"</p>
                                         </div>
-                                    ) : (
-                                        <div className={`w-full lg:w-[360px] flex-shrink-0 flex flex-col bg-[#121212] relative h-auto lg:h-full border-t lg:border-t-0 lg:border-l border-white/10 ${showSidebar ? 'hidden lg:flex' : 'flex'}`}>
-                                            <div className="absolute bottom-0 right-0 w-64 h-64 bg-gradient-to-tl from-[#38598b]/5 to-transparent pointer-events-none" />
-
-                                            {/* Header Info */}
-                                            <div className="flex justify-between items-center px-4 pt-3 pb-1">
-                                                <div className="flex items-center gap-3">
-                                                    {isLoggedIn && (
-                                                        <>
-                                                            <span className="px-2 py-0.5 bg-[#4ea632]/20 text-[#4ea632] text-[10px] font-pixel-hans border border-[#4ea632]/30">
-                                                                {!item.id ? 'UPLOADED' : (item.mode === 'aigc_text_to_skin' || String(item.mode) === 'text') ? 'TEXT TO SKIN' : (item.mode === 'aigc_image_to_skin' || String(item.mode) === 'image') ? 'IMAGE TO SKIN' : item.mode?.replace('aigc_', '').replaceAll('_', ' ').toUpperCase()}
-                                                            </span>
-
-                                                            <span className={`px-3 py-1 rounded-full text-[10px] font-pixel-hans flex items-center gap-2 border ${item.is_public ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' : 'bg-orange-500/10 text-orange-400 border-orange-500/20'}`}>
-                                                                <Icon icon={item.is_public ? "pixelarticons:earth" : "pixelarticons:lock"} />
-                                                                {item.is_public ? "PUBLIC" : "PRIVATE"}
-                                                            </span>
-                                                        </>
-                                                    )}
+                                    )}
+                                    {item.edited_image_url && (
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest flex-shrink-0 w-[60px]">Intermediate</div>
+                                            <div className="flex flex-col gap-1 flex-shrink-0">
+                                                <div className="w-[160px] h-[160px] bg-black/40 border border-white/10 overflow-hidden relative">
+                                                    <img
+                                                        src={item.edited_image_url}
+                                                        className="w-full h-full object-contain"
+                                                        style={{ imageRendering: 'pixelated' }}
+                                                        alt="Intermediate"
+                                                    />
                                                 </div>
-
-                                                <button
-                                                    onClick={closeModal}
-                                                    className="w-8 h-8 hidden lg:flex items-center justify-center text-white/60 hover:text-white transition-all cursor-pointer bg-black/40 hover:bg-black/60 active:translate-y-0.5 border border-white/10 hover:border-white/20 backdrop-blur-sm shrink-0 ml-2"
-                                                    title="Close"
-                                                    aria-label="Close"
-                                                >
-                                                    <Icon icon="pixelarticons:close" className="text-lg" />
-                                                </button>
-                                            </div>
-
-                                            {/* Scrollable Content */}
-                                            <div className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar px-4 pb-20 lg:pb-3 flex flex-col gap-2 min-h-0">
-
-                                                {/* Flow Display */}
-                                                {isLoggedIn && <div className="bg-white/5 border border-white/10 p-2.5 w-full flex flex-col gap-2">
-                                                    {renderEditableName('Name', item.name || '')}
-
-                                                    {(!item.id || item.mode === 'human_edit' || item.mode === 'human_upload') ? (
-                                                        <div className="flex flex-col gap-2">
-                                                            <div className="flex items-start justify-between gap-3">
-                                                                <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest flex-shrink-0 w-[60px]">Skin</div>
-                                                                <div className="flex flex-col gap-1 flex-shrink-0">
-                                                                    <div className="w-[160px] h-[160px] bg-black/40 border border-white/10 overflow-hidden relative">
-                                                                        <Skin2DImg
-                                                                            src={textureUrl}
-                                                                            {...RAW_SKIN_PREVIEW}
-                                                                            alt={`${current.headSymmetry.faces.front} / ${current.headSymmetry.faces.back}`}
-                                                                            className="w-full h-full object-contain"
-                                                                        />
-                                                                    </div>
-                                                                    {isAuthor && onAiEdit && (
-                                                                        <button
-                                                                            onClick={async () => {
-                                                                                try {
-                                                                                    const canvas = await Skin2D(textureUrl, RAW_SKIN_PREVIEW);
-                                                                                    handleEditImage(canvas.toDataURL());
-                                                                                } catch (e) {
-                                                                                    console.error("Failed to render 2D image for edit", e);
-                                                                                }
-                                                                            }}
-                                                                            className="bg-[#3c8527] hover:bg-[#4ea632] text-white px-2 py-1 border border-black cursor-pointer shadow-md flex items-center justify-center gap-1 active:translate-y-0.5 w-[160px] transition-colors"
-                                                                            title="AI Edit"
-                                                                        >
-                                                                            <Icon icon="pixelarticons:robot" className="text-[11px]" />
-                                                                            <span className="text-[9px] font-pixel-hans">AI Edit</span>
-                                                                        </button>
-                                                                    )}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    ) : (item.mode === 'aigc_text_to_skin') ? (
-                                                        <div className="flex flex-col gap-2">
-                                                            {item.prompt && (
-                                                                <div>
-                                                                    <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest mb-1">Prompt</div>
-                                                                    <p className="text-white/90 font-pixel-hans text-xs leading-snug break-words whitespace-pre-wrap italic">"{item.prompt}"</p>
-                                                                </div>
-                                                            )}
-                                                            {item.edited_image_url && (
-                                                                <div className="flex items-start justify-between gap-3">
-                                                                    <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest flex-shrink-0 w-[60px]">Intermediate</div>
-                                                                    <div className="flex flex-col gap-1 flex-shrink-0">
-                                                                        <div className="w-[160px] h-[160px] bg-black/40 border border-white/10 overflow-hidden relative">
-                                                                            <img
-                                                                                src={item.edited_image_url}
-                                                                                className="w-full h-full object-contain"
-                                                                                style={{ imageRendering: 'pixelated' }}
-                                                                                alt="Intermediate"
-                                                                            />
-                                                                        </div>
-                                                                        {isAuthor && onAiEdit && (
-                                                                            <button
-                                                                                onClick={() => handleEditImage(item.edited_image_url)}
-                                                                                className="bg-[#3c8527] hover:bg-[#4ea632] text-white px-2 py-1 border border-black cursor-pointer shadow-md flex items-center justify-center gap-1 active:translate-y-0.5 w-[160px] transition-colors"
-                                                                                title="AI Edit"
-                                                                            >
-                                                                                <Icon icon="pixelarticons:robot" className="text-[11px]" />
-                                                                                <span className="text-[9px] font-pixel-hans">AI Edit</span>
-                                                                            </button>
-                                                                        )}
-                                                                    </div>
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    ) : (item.mode === 'aigc_image_to_skin') ? (
-                                                        <div className="flex flex-col gap-2">
-                                                            {item.source && (
-                                                                <div className="flex items-start justify-between gap-3">
-                                                                    <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest flex-shrink-0 w-[60px]">Source</div>
-                                                                    <div className="flex flex-col gap-1 flex-shrink-0">
-                                                                        <div className="w-[160px] h-[160px] bg-black/40 border border-white/10 overflow-hidden relative">
-                                                                            <img
-                                                                                src={item.source}
-                                                                                className="w-full h-full object-contain"
-                                                                                style={{ imageRendering: 'pixelated' }}
-                                                                                alt="Source"
-                                                                            />
-                                                                        </div>
-                                                                        {isAuthor && onAiEdit && (
-                                                                            <button
-                                                                                onClick={() => handleEditImage(item.source)}
-                                                                                className="bg-[#3c8527] hover:bg-[#4ea632] text-white px-2 py-1 border border-black cursor-pointer shadow-md flex items-center justify-center gap-1 active:translate-y-0.5 w-[160px] transition-colors"
-                                                                                title="AI Edit"
-                                                                            >
-                                                                                <Icon icon="pixelarticons:robot" className="text-[11px]" />
-                                                                                <span className="text-[9px] font-pixel-hans">AI Edit</span>
-                                                                            </button>
-                                                                        )}
-                                                                    </div>
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    ) : (
-                                                        <div className="flex flex-col gap-2">
-                                                            {item.source && (
-                                                                <div className="flex items-start justify-between gap-3">
-                                                                    <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest flex-shrink-0 w-[60px]">Source</div>
-                                                                    <div className="flex flex-col gap-1 flex-shrink-0">
-                                                                        <div className="w-[160px] h-[160px] bg-black/40 border border-white/10 overflow-hidden relative">
-                                                                            <img
-                                                                                src={item.source}
-                                                                                className="w-full h-full object-contain"
-                                                                                style={{ imageRendering: 'pixelated' }}
-                                                                                alt="Source"
-                                                                            />
-                                                                        </div>
-                                                                    </div>
-                                                                </div>
-                                                            )}
-                                                            {item.prompt && (
-                                                                <div>
-                                                                    <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest mb-1">Prompt</div>
-                                                                    <p className="text-white/90 font-pixel-hans text-xs leading-snug break-words whitespace-pre-wrap italic">"{item.prompt}"</p>
-                                                                </div>
-                                                            )}
-                                                            {item.edited_image_url && (
-                                                                <div className="flex items-start justify-between gap-3">
-                                                                    <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest flex-shrink-0 w-[60px]">Intermediate</div>
-                                                                    <div className="flex flex-col gap-1 flex-shrink-0">
-                                                                        <div className="w-[160px] h-[160px] bg-black/40 border border-white/10 overflow-hidden relative">
-                                                                            <img
-                                                                                src={item.edited_image_url}
-                                                                                className="w-full h-full object-contain"
-                                                                                style={{ imageRendering: 'pixelated' }}
-                                                                                alt="Intermediate"
-                                                                            />
-                                                                        </div>
-                                                                        {isAuthor && onAiEdit && (
-                                                                            <button
-                                                                                onClick={() => handleEditImage(item.edited_image_url)}
-                                                                                className="bg-[#3c8527] hover:bg-[#4ea632] text-white px-2 py-1 border border-black cursor-pointer shadow-md flex items-center justify-center gap-1 active:translate-y-0.5 w-[160px] transition-colors"
-                                                                                title="AI Edit"
-                                                                            >
-                                                                                <Icon icon="pixelarticons:robot" className="text-[11px]" />
-                                                                                <span className="text-[9px] font-pixel-hans">AI Edit</span>
-                                                                            </button>
-                                                                        )}
-                                                                    </div>
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                                }
-
-                                                {isLoggedIn ? (
-                                                    <>
-                                                        {item.id && (
-                                                            <div className="flex flex-col gap-2">
-                                                                <AuthorCard creator={item.creator} />
-
-                                                                {/* Derived From (if exists) */}
-                                                                {parentItem && parentItem.id === item.parent && (
-                                                                    <div className="flex items-center gap-2 p-2 border bg-white/5 border-white/10">
-                                                                        <button type="button" onClick={() => handleItemSelect(parentItem.id)}
-                                                                            className="min-w-0 flex-1 flex items-center gap-2 text-left cursor-pointer group">
-                                                                            <span className="w-8 h-8 bg-[#222] flex items-center justify-center border border-white/10 overflow-hidden group-hover:border-[#4ea632]/40 transition-colors shrink-0">
-                                                                                {parentItem.result ? (
-                                                                                    <Skin2DImg src={parentItem.result} className="w-full h-full object-contain" />
-                                                                                ) : (
-                                                                                    <Icon icon="pixelarticons:git-branch" className="text-lg text-white/40" />
-                                                                                )}
-                                                                            </span>
-                                                                            <span className="min-w-0 flex-1 flex flex-col font-pixel-hans">
-                                                                                <span className="text-white/65 text-[9px] uppercase tracking-widest mb-0.5">{current.mcmodal.derivedFrom}</span>
-                                                                                <span className="text-sm text-white/90 group-hover:text-[#84c96b] transition-colors truncate">{parentItem.name || parentItem.id}</span>
-                                                                                {parentItem.creator?.username && (
-                                                                                    <span className="text-white/60 text-[10px] mt-0.5 truncate">by {parentItem.creator.username}</span>
-                                                                                )}
-                                                                            </span>
-                                                                        </button>
-                                                                        <DerivedSkinDiffButton before={parentItem} after={item} current={current} />
-                                                                    </div>
-                                                                )}
-
-                                                                {isParentDeleted && (
-                                                                    <div className="flex items-center gap-2 p-2 border bg-red-500/5 border-red-500/20 text-red-500">
-                                                                        <div className="w-8 h-8 bg-[#222] flex items-center justify-center border border-white/10 overflow-hidden shrink-0">
-                                                                            <Icon icon="pixelarticons:warning-box" className="text-lg text-red-400" />
-                                                                        </div>
-                                                                        <div className="min-w-0 flex-1">
-                                                                            <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest mb-0.5">{current.mcmodal.derivedFrom}</div>
-                                                                            <div className="text-xs font-pixel-hans">{current.mcmodal.originalSkinDeleted}</div>
-                                                                        </div>
-                                                                    </div>
-                                                                )}
-
-                                                                {/* Found In & Derived: 2-Column Side-by-Side Grid */}
-                                                                <div className="grid grid-cols-2 gap-2">
-                                                                    {/* Containing Collections Card */}
-                                                                    <button type="button"
-                                                                        onClick={() => toggleSidebar('containing')}
-                                                                        aria-expanded={sidebarType === 'containing'}
-                                                                        className={`flex items-center text-left gap-2 p-2 border cursor-pointer transition-all group min-w-0 ${sidebarType === 'containing' ? 'bg-[#4ea632]/5 border-[#4ea632]/30' : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20'}`}
-                                                                    >
-                                                                        <span className="w-7 h-7 bg-[#222] flex items-center justify-center border border-white/10 overflow-hidden group-hover:border-[#4ea632]/40 transition-colors shrink-0">
-                                                                            <Icon icon="pixelarticons:folder" className="text-base text-white/40 group-hover:text-[#4ea632] transition-colors" />
-                                                                        </span>
-                                                                        <span className="min-w-0 flex-1 flex flex-col">
-                                                                            <span className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest mb-0.5 truncate">Found In</span>
-                                                                            <span className="text-xs font-pixel-hans text-white/90 group-hover:text-[#4ea632] transition-colors truncate">{current.mcmodal.relatedCollections}</span>
-                                                                        </span>
-                                                                        {relatedCollectionsCount !== null && (
-                                                                            <span className="text-[10px] text-white/40 font-pixel-hans group-hover:text-[#4ea632] transition-colors shrink-0">
-                                                                                {relatedCollectionsCount}
-                                                                            </span>
-                                                                        )}
-                                                                    </button>
-
-                                                                    {/* Derived Card */}
-                                                                    <button type="button"
-                                                                        onClick={() => toggleSidebar('derived')}
-                                                                        aria-expanded={sidebarType === 'derived'}
-                                                                        className={`flex items-center text-left gap-2 p-2 border cursor-pointer transition-all group min-w-0 ${sidebarType === 'derived' ? 'bg-[#4ea632]/5 border-[#4ea632]/30' : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20'}`}
-                                                                    >
-                                                                        <span className="w-7 h-7 bg-[#222] flex items-center justify-center border border-white/10 overflow-hidden group-hover:border-[#4ea632]/40 transition-colors shrink-0">
-                                                                            <Icon icon="pixelarticons:git-merge" className="text-base text-white/40 group-hover:text-[#4ea632] transition-colors" />
-                                                                        </span>
-                                                                        <span className="min-w-0 flex-1 flex flex-col">
-                                                                            <span className="text-white/60 text-[9px] font-pixel-hans uppercase tracking-widest mb-0.5 truncate">Derived</span>
-                                                                            <span className="text-xs font-pixel-hans text-white/90 group-hover:text-[#84c96b] transition-colors truncate">{current.mcmodal.allDerived}</span>
-                                                                        </span>
-                                                                        {derivedCount !== null && (
-                                                                            <span className="text-[10px] text-white/40 font-pixel-hans group-hover:text-[#4ea632] transition-colors shrink-0">
-                                                                                {derivedCount}
-                                                                            </span>
-                                                                        )}
-                                                                    </button>
-                                                                </div>
-                                                            </div>
-                                                        )}
-
-                                                        <div className="w-full border-t border-dashed border-white/10 pt-1.5 flex flex-col gap-1">
-                                                            {item.model_version && (
-                                                                <div className="flex justify-between items-center text-white/30 text-[9px] font-pixel-hans">
-                                                                    <div className="flex items-center gap-1 shrink-0">
-                                                                        <Icon icon="pixelarticons:sliders" className="text-[10px] text-white/20" />
-                                                                        <span className="uppercase tracking-widest text-white/40">Model</span>
-                                                                    </div>
-                                                                    <div className="text-purple-400 font-mono truncate max-w-[200px] text-right">{item.model_version.toUpperCase()}</div>
-                                                                </div>
-                                                            )}
-                                                            {item.seed !== undefined && item.seed !== null && (
-                                                                <div className="flex justify-between items-center text-white/30 text-[9px] font-pixel-hans">
-                                                                    <div className="flex items-center gap-1 shrink-0">
-                                                                        <Icon icon="pixelarticons:sliders" className="text-[10px] text-white/20" />
-                                                                        <span className="uppercase tracking-widest text-white/40">Seed</span>
-                                                                    </div>
-                                                                    <div className="text-white/40 font-mono text-right">{item.seed}</div>
-                                                                </div>
-                                                            )}
-                                                            {item.guidance !== undefined && item.guidance !== null && (
-                                                                <div className="flex justify-between items-center text-white/30 text-[9px] font-pixel-hans">
-                                                                    <div className="flex items-center gap-1 shrink-0">
-                                                                        <Icon icon="pixelarticons:sliders" className="text-[10px] text-white/20" />
-                                                                        <span className="uppercase tracking-widest text-white/40">Guidance</span>
-                                                                    </div>
-                                                                    <div className="text-white/40 font-mono text-right">{item.guidance}</div>
-                                                                </div>
-                                                            )}
-                                                            {item.n_step !== undefined && item.n_step !== null && (
-                                                                <div className="flex justify-between items-center text-white/30 text-[9px] font-pixel-hans">
-                                                                    <div className="flex items-center gap-1 shrink-0">
-                                                                        <Icon icon="pixelarticons:sliders" className="text-[10px] text-white/20" />
-                                                                        <span className="uppercase tracking-widest text-white/40">Steps</span>
-                                                                    </div>
-                                                                    <div className="text-white/40 font-mono text-right">{item.n_step}</div>
-                                                                </div>
-                                                            )}
-                                                            {item.id && (
-                                                                <div className="flex justify-between items-center text-white/30 text-[9px] font-pixel-hans">
-                                                                    <div className="flex items-center gap-1 shrink-0">
-                                                                        <Icon icon="pixelarticons:sliders" className="text-[10px] text-white/20" />
-                                                                        <span className="uppercase tracking-widest text-white/40">ID</span>
-                                                                    </div>
-                                                                    <div className="text-white/40 font-mono select-all truncate max-w-[200px] text-right" title={item.id}>{item.id.toString()}</div>
-                                                                </div>
-                                                            )}
-                                                            {item.timestamp && (
-                                                                <div className="flex justify-between items-center text-white/30 text-[9px] font-pixel-hans">
-                                                                    <div className="flex items-center gap-1 shrink-0">
-                                                                        <Icon icon="pixelarticons:clock" className="text-[10px] text-white/20" />
-                                                                        <span className="uppercase tracking-widest text-white/40">Created</span>
-                                                                    </div>
-                                                                    <div className="text-white/40 font-mono text-right">{formatDate(item.timestamp, current.lang)}</div>
-                                                                </div>
-                                                            )}
-
-                                                            {item.id && item.license && item.is_public && (
-                                                                <PreviewLicenseCard
-                                                                    key={`${item.id}:${authSession}`}
-                                                                    current={current}
-                                                                    license={item.license}
-                                                                    isOwner={isOwner}
-                                                                />
-                                                            )}
-
-                                                            <div className="flex flex-col gap-1 mt-1.5">
-                                                                <div
-                                                                    className="group/set-character relative"
-                                                                    tabIndex={canSetMinecraftSkin ? undefined : 0}
-                                                                    aria-disabled={canSetMinecraftSkin ? undefined : true}
-                                                                    aria-describedby={canSetMinecraftSkin ? undefined : 'set-character-requirement'}
-                                                                >
-                                                                    <button
-                                                                        type="button"
-                                                                        disabled={!canSetMinecraftSkin || isSettingSkin}
-                                                                        onClick={handleSetMinecraftSkin}
-                                                                        className={`w-full py-2 border text-xs font-bold font-pixel-hans transition-all flex items-center justify-center gap-2 ${canSetMinecraftSkin
-                                                                            ? 'bg-[#4ea632]/20 hover:bg-[#4ea632]/30 active:bg-[#4ea632]/40 border-[#4ea632]/40 hover:border-[#4ea632]/60 text-[#4ea632] cursor-pointer disabled:opacity-50 disabled:cursor-wait'
-                                                                            : 'bg-white/[0.03] border-white/10 text-white/25 cursor-not-allowed'
-                                                                            }`}
-                                                                    >
-                                                                        {isSettingSkin ? (
-                                                                            <>
-                                                                                <Icon icon="pixelarticons:reload" className="text-sm shrink-0 animate-spin" />
-                                                                                <span>{current.mcmodal.settingMyCharacter}</span>
-                                                                            </>
-                                                                        ) : skinSuccess ? (
-                                                                            <>
-                                                                                <Icon icon="pixelarticons:check" className="text-sm shrink-0" />
-                                                                                <span>{current.mcmodal.setMyCharacterSuccess}</span>
-                                                                            </>
-                                                                        ) : (
-                                                                            <>
-                                                                                <Icon icon="pixelarticons:user animate-pulse" className="text-sm shrink-0" />
-                                                                                <span>{current.mcmodal.setMyCharacter}</span>
-                                                                            </>
-                                                                        )}
-                                                                    </button>
-
-                                                                    {!canSetMinecraftSkin && (
-                                                                        <div
-                                                                            id="set-character-requirement"
-                                                                            role="tooltip"
-                                                                            className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 w-max max-w-[220px] -translate-x-1/2 border border-white/15 bg-zinc-950/95 px-3 py-2 text-center text-[10px] leading-relaxed text-white/70 opacity-0 shadow-xl transition-opacity group-hover/set-character:opacity-100 group-focus-within/set-character:opacity-100"
-                                                                        >
-                                                                            {current.mcmodal.setMyCharacterRequirement}
-                                                                            <span className="absolute left-1/2 top-full h-2 w-2 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-white/15 bg-zinc-950" />
-                                                                        </div>
-                                                                    )}
-                                                                </div>
-                                                                {skinError && (
-                                                                    <span className="text-[10px] text-red-400 font-pixel-hans leading-tight block text-center">
-                                                                        {skinError}
-                                                                    </span>
-                                                                )}
-                                                            </div>
-
-                                                            {item.id && item.mode && item.mode.startsWith('aigc_') && item.is_public === true && !hasUserFeedback && (
-                                                                <div className="p-3 bg-white/5 border border-white/10 flex flex-col gap-2 mt-1">
-                                                                    <div className="text-white/40 text-[10px] font-pixel-hans uppercase tracking-widest">
-                                                                        {current.mcmodal.feedbackTitle}
-                                                                    </div>
-
-                                                                    <div className="grid grid-cols-2 gap-2">
-                                                                        <button
-                                                                            onClick={() => handleQualityFeedback(true)}
-                                                                            className="flex items-center justify-center gap-1.5 py-1.5 bg-green-500/10 hover:bg-green-500/20 text-green-400 border border-green-500/20 text-xs font-pixel-hans cursor-pointer transition-colors active:translate-y-0.5"
-                                                                        >
-                                                                            <Icon icon="pixelarticons:check" className="text-[12px]" />
-                                                                            <span>{current.mcmodal.feedbackGood}</span>
-                                                                        </button>
-                                                                        <button
-                                                                            onClick={() => handleQualityFeedback(false)}
-                                                                            className="flex items-center justify-center gap-1.5 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 text-xs font-pixel-hans cursor-pointer transition-colors active:translate-y-0.5"
-                                                                        >
-                                                                            <Icon icon="pixelarticons:close" className="text-[12px]" />
-                                                                            <span>{current.mcmodal.feedbackBad}</span>
-                                                                        </button>
-                                                                    </div>
-
-                                                                    <div className="text-xs font-pixel-hans text-white/40 leading-relaxed border-t border-white/5 pt-2 mt-1">
-                                                                        <span>{current.mcmodal.discordPrompt}</span>
-                                                                        <a
-                                                                            href={DISCORD_INVITE_URL}
-                                                                            target="_blank"
-                                                                            rel="noreferrer"
-                                                                            className="text-[#5865F2] hover:underline inline-flex items-center gap-0.5 shrink-0"
-                                                                        >
-                                                                            <Icon icon="pixelarticons:message-text" className="text-xs" />
-                                                                            <span>{current.mcmodal.discordLinkText}</span>
-                                                                        </a>
-                                                                    </div>
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    </>
-                                                ) : (
-                                                    <div className="flex-1 flex flex-col items-center justify-center p-6 text-center gap-4">
-                                                        <Icon icon="pixelarticons:lock" className="text-5xl text-white/10 animate-pulse" />
-                                                        <p className="font-pixel-hans text-xs text-white/50 leading-relaxed">
-                                                            {current.mcmodal.loginToSeeMore}
-                                                        </p>
-                                                        <GoogleSignInButton
-                                                            onSuccess={handleGoogleSuccess}
-                                                            onError={() => console.error('Google login error')}
-                                                            locale={getGoogleSignInLocale(current.lang)}
-                                                        />
-                                                    </div>
-                                                )}
-                                            </div> {/* Scrollable Content End */}
-
-                                            {/* Actions */}
-                                            <div className={`flex flex-col gap-2 p-4 pt-1 sticky bottom-0 bg-[#121212] lg:relative z-20 border-t border-white/10 lg:border-t-0 shadow-[0_-10px_20px_rgba(0,0,0,0.5)] lg:shadow-none ${(!isLoggedIn || !item.id) ? 'hidden lg:flex' : ''}`}>
-                                                {/* Collection Dropdown */}
-                                                <AnimatePresence>
-                                                    {isDropdownOpen && (
-                                                        <MCModalDropdown
-                                                            myCollections={myCollections}
-                                                            mySelectedIds={mySelectedIds}
-                                                            activeTab={activeTab}
-                                                            isLoadingMyCollections={isLoadingMyCollections || !membership?.ready}
-                                                            loadFailed={collectionListFailed || membership?.ready === false}
-                                                            onRetry={() => {
-                                                                if (collectionListFailed) void fetchMyCollections(1);
-                                                                if (membership?.ready === false) setMembershipRetry(value => value + 1);
-                                                            }}
-                                                            isSavingMyCollections={isSavingMyCollections}
-                                                            newCollectionName={newCollectionName}
-                                                            setNewCollectionName={setNewCollectionName}
-                                                            setActiveTab={setActiveTab}
-                                                            handleToggleMyCollection={handleToggleMyCollection}
-                                                            handleCreateCollection={handleCreateCollection}
-                                                            handleSaveMyCollection={handleSaveMyCollection}
-                                                            isItemPublic={item?.is_public === true}
-                                                            hasMore={myColPage < myColTotalPages}
-                                                            onLoadMore={() => fetchMyCollections(myColPage + 1)}
-                                                            current={current}
-                                                        />
-                                                    )}
-                                                </AnimatePresence>
-
-                                                {isLoggedIn && (
-                                                    <div className="flex gap-2">
-                                                        {item.id && item.is_public === true && (
-                                                            <button
-                                                                onClick={handleLike}
-                                                                className={`flex-1 px-4 py-2 border-b-4 font-pixel-hans text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:border-b-0 active:translate-y-1 group relative overflow-hidden ${isLiked
-                                                                    ? 'bg-red-500 hover:bg-red-600 text-white border-red-700 shadow-[0_4px_12px_rgba(239,68,68,0.2)]'
-                                                                    : 'bg-[#1a1a1a] text-red-500 hover:bg-[#222222] border-white/10'
-                                                                    }`}
-                                                            >
-                                                                <motion.div
-                                                                    key={isLiked ? 'liked' : 'unliked'}
-                                                                    initial={{ scale: 0.8 }}
-                                                                    animate={{ scale: [0.8, 1.3, 1] }}
-                                                                    transition={{ type: "spring", stiffness: 400, damping: 10 }}
-                                                                    className="flex items-center"
-                                                                >
-                                                                    <Icon icon="pixelarticons:heart" className="text-xl" />
-                                                                </motion.div>
-                                                                <span className={`text-[13px] font-pixel-hans ${isLiked ? 'text-white' : 'text-red-500'}`}>{likesCount}</span>
-                                                            </button>
-                                                        )}
-
-                                                        {item.id && (
-                                                            <button
-                                                                onClick={() => {
-                                                                    setIsReportOpen(false);
-                                                                    setIsDropdownOpen(prev => !prev);
-                                                                }}
-                                                                className={`flex-1 px-4 py-2 border-b-4 font-pixel-hans text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:border-b-0 active:translate-y-1 ${isFavorited || isDropdownOpen
-                                                                    ? 'bg-yellow-500 hover:bg-yellow-600 text-white border-yellow-700'
-                                                                    : 'bg-[#1a1a1a] text-yellow-500 hover:bg-[#222222] border-white/10'
-                                                                    }`}
-                                                                title={current.mcmodal.favorite}
-                                                            >
-                                                                <Icon icon={isFavorited ? "pixelarticons:bookmark" : "pixelarticons:bookmark"} className="text-lg" />
-                                                            </button>
-                                                        )}
-                                                        {item.id && item.is_public === true && (
-                                                            <button
-                                                                onClick={handleShare}
-                                                                className="flex-1 px-4 py-2 border-b-4 font-pixel-hans text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:border-b-0 active:translate-y-1 bg-[#1a1a1a] text-[#4ea632] hover:bg-[#222222] border-white/10"
-                                                                title={current.mcmodal.share}
-                                                            >
-                                                                <Icon icon="pixelarticons:forward" className="text-lg" />
-                                                            </button>
-                                                        )}
-
-
-                                                    </div>
+                                                {isAuthor && onAiEdit && (
+                                                    <button
+                                                        onClick={() => handleEditImage(item.edited_image_url)}
+                                                        className="bg-[#3c8527] hover:bg-[#4ea632] text-white px-2 py-1 border border-black cursor-pointer shadow-md flex items-center justify-center gap-1 active:translate-y-0.5 w-[160px] transition-colors"
+                                                        title="AI Edit"
+                                                    >
+                                                        <Icon icon="pixelarticons:robot" className="text-[11px]" />
+                                                        <span className="text-[9px] font-pixel-hans">AI Edit</span>
+                                                    </button>
                                                 )}
                                             </div>
                                         </div>
                                     )}
-
-
-                                </>
+                                </div>
+                            ) : (item.mode === 'aigc_image_to_skin') ? (
+                                <div className="flex flex-col gap-2">
+                                    {item.source && (
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest flex-shrink-0 w-[60px]">Source</div>
+                                            <div className="flex flex-col gap-1 flex-shrink-0">
+                                                <div className="w-[160px] h-[160px] bg-black/40 border border-white/10 overflow-hidden relative">
+                                                    <img
+                                                        src={item.source}
+                                                        className="w-full h-full object-contain"
+                                                        style={{ imageRendering: 'pixelated' }}
+                                                        alt="Source"
+                                                    />
+                                                </div>
+                                                {isAuthor && onAiEdit && (
+                                                    <button
+                                                        onClick={() => handleEditImage(item.source)}
+                                                        className="bg-[#3c8527] hover:bg-[#4ea632] text-white px-2 py-1 border border-black cursor-pointer shadow-md flex items-center justify-center gap-1 active:translate-y-0.5 w-[160px] transition-colors"
+                                                        title="AI Edit"
+                                                    >
+                                                        <Icon icon="pixelarticons:robot" className="text-[11px]" />
+                                                        <span className="text-[9px] font-pixel-hans">AI Edit</span>
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            ) : (
+                                <div className="flex flex-col gap-2">
+                                    {item.source && (
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest flex-shrink-0 w-[60px]">Source</div>
+                                            <div className="flex flex-col gap-1 flex-shrink-0">
+                                                <div className="w-[160px] h-[160px] bg-black/40 border border-white/10 overflow-hidden relative">
+                                                    <img
+                                                        src={item.source}
+                                                        className="w-full h-full object-contain"
+                                                        style={{ imageRendering: 'pixelated' }}
+                                                        alt="Source"
+                                                    />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    )}
+                                    {item.prompt && (
+                                        <div>
+                                            <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest mb-1">Prompt</div>
+                                            <p className="text-white/90 font-pixel-hans text-xs leading-snug break-words whitespace-pre-wrap italic">"{item.prompt}"</p>
+                                        </div>
+                                    )}
+                                    {item.edited_image_url && (
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest flex-shrink-0 w-[60px]">Intermediate</div>
+                                            <div className="flex flex-col gap-1 flex-shrink-0">
+                                                <div className="w-[160px] h-[160px] bg-black/40 border border-white/10 overflow-hidden relative">
+                                                    <img
+                                                        src={item.edited_image_url}
+                                                        className="w-full h-full object-contain"
+                                                        style={{ imageRendering: 'pixelated' }}
+                                                        alt="Intermediate"
+                                                    />
+                                                </div>
+                                                {isAuthor && onAiEdit && (
+                                                    <button
+                                                        onClick={() => handleEditImage(item.edited_image_url)}
+                                                        className="bg-[#3c8527] hover:bg-[#4ea632] text-white px-2 py-1 border border-black cursor-pointer shadow-md flex items-center justify-center gap-1 active:translate-y-0.5 w-[160px] transition-colors"
+                                                        title="AI Edit"
+                                                    >
+                                                        <Icon icon="pixelarticons:robot" className="text-[11px]" />
+                                                        <span className="text-[9px] font-pixel-hans">AI Edit</span>
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
                             )}
-
-
                         </div>
-                    </motion.div>
+                        }
+
+                        {isLoggedIn ? (
+                            <>
+                                {item.id && (
+                                    <div className="flex flex-col gap-2">
+                                        <AuthorCard creator={item.creator} />
+
+                                        {/* Derived From (if exists) */}
+                                        {parentItem && parentItem.id === item.parent && (
+                                            <div className="flex items-center gap-2 p-2 border bg-white/5 border-white/10">
+                                                <button type="button" onClick={() => handleItemSelect(parentItem.id)}
+                                                    className="min-w-0 flex-1 flex items-center gap-2 text-left cursor-pointer group">
+                                                    <span className="w-8 h-8 bg-[#222] flex items-center justify-center border border-white/10 overflow-hidden group-hover:border-[#4ea632]/40 transition-colors shrink-0">
+                                                        {parentItem.result ? (
+                                                            <Skin2DImg src={parentItem.result} className="w-full h-full object-contain" />
+                                                        ) : (
+                                                            <Icon icon="pixelarticons:git-branch" className="text-lg text-white/40" />
+                                                        )}
+                                                    </span>
+                                                    <span className="min-w-0 flex-1 flex flex-col font-pixel-hans">
+                                                        <span className="text-white/65 text-[9px] uppercase tracking-widest mb-0.5">{current.mcmodal.derivedFrom}</span>
+                                                        <span className="text-sm text-white/90 group-hover:text-[#84c96b] transition-colors truncate">{parentItem.name || parentItem.id}</span>
+                                                        {parentItem.creator?.username && (
+                                                            <span className="text-white/60 text-[10px] mt-0.5 truncate">by {parentItem.creator.username}</span>
+                                                        )}
+                                                    </span>
+                                                </button>
+                                                <DerivedSkinDiffButton before={parentItem} after={item} current={current} />
+                                            </div>
+                                        )}
+
+                                        {isParentDeleted && (
+                                            <div className="flex items-center gap-2 p-2 border bg-red-500/5 border-red-500/20 text-red-500">
+                                                <div className="w-8 h-8 bg-[#222] flex items-center justify-center border border-white/10 overflow-hidden shrink-0">
+                                                    <Icon icon="pixelarticons:warning-box" className="text-lg text-red-400" />
+                                                </div>
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest mb-0.5">{current.mcmodal.derivedFrom}</div>
+                                                    <div className="text-xs font-pixel-hans">{current.mcmodal.originalSkinDeleted}</div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Found In & Derived: 2-Column Side-by-Side Grid */}
+                                        <div className="grid grid-cols-2 gap-2">
+                                            {/* Containing Collections Card */}
+                                            <button type="button"
+                                                onClick={() => toggleSidebar('containing')}
+                                                aria-expanded={sidebarType === 'containing'}
+                                                className={`flex items-center text-left gap-2 p-2 border cursor-pointer transition-all group min-w-0 ${sidebarType === 'containing' ? 'bg-[#4ea632]/5 border-[#4ea632]/30' : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20'}`}
+                                            >
+                                                <span className="w-7 h-7 bg-[#222] flex items-center justify-center border border-white/10 overflow-hidden group-hover:border-[#4ea632]/40 transition-colors shrink-0">
+                                                    <Icon icon="pixelarticons:folder" className="text-base text-white/40 group-hover:text-[#4ea632] transition-colors" />
+                                                </span>
+                                                <span className="min-w-0 flex-1 flex flex-col">
+                                                    <span className="text-white/30 text-[9px] font-pixel-hans uppercase tracking-widest mb-0.5 truncate">Found In</span>
+                                                    <span className="text-xs font-pixel-hans text-white/90 group-hover:text-[#4ea632] transition-colors truncate">{current.mcmodal.relatedCollections}</span>
+                                                </span>
+                                                {relatedCollectionsCount !== null && (
+                                                    <span className="text-[10px] text-white/40 font-pixel-hans group-hover:text-[#4ea632] transition-colors shrink-0">
+                                                        {relatedCollectionsCount}
+                                                    </span>
+                                                )}
+                                            </button>
+
+                                            {/* Derived Card */}
+                                            <button type="button"
+                                                onClick={() => toggleSidebar('derived')}
+                                                aria-expanded={sidebarType === 'derived'}
+                                                className={`flex items-center text-left gap-2 p-2 border cursor-pointer transition-all group min-w-0 ${sidebarType === 'derived' ? 'bg-[#4ea632]/5 border-[#4ea632]/30' : 'bg-white/5 border-white/10 hover:bg-white/10 hover:border-white/20'}`}
+                                            >
+                                                <span className="w-7 h-7 bg-[#222] flex items-center justify-center border border-white/10 overflow-hidden group-hover:border-[#4ea632]/40 transition-colors shrink-0">
+                                                    <Icon icon="pixelarticons:git-merge" className="text-base text-white/40 group-hover:text-[#4ea632] transition-colors" />
+                                                </span>
+                                                <span className="min-w-0 flex-1 flex flex-col">
+                                                    <span className="text-white/60 text-[9px] font-pixel-hans uppercase tracking-widest mb-0.5 truncate">Derived</span>
+                                                    <span className="text-xs font-pixel-hans text-white/90 group-hover:text-[#84c96b] transition-colors truncate">{current.mcmodal.allDerived}</span>
+                                                </span>
+                                                {derivedCount !== null && (
+                                                    <span className="text-[10px] text-white/40 font-pixel-hans group-hover:text-[#4ea632] transition-colors shrink-0">
+                                                        {derivedCount}
+                                                    </span>
+                                                )}
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div className="w-full border-t border-dashed border-white/10 pt-1.5 flex flex-col gap-1">
+                                    {item.model_version && (
+                                        <div className="flex justify-between items-center text-white/30 text-[9px] font-pixel-hans">
+                                            <div className="flex items-center gap-1 shrink-0">
+                                                <Icon icon="pixelarticons:sliders" className="text-[10px] text-white/20" />
+                                                <span className="uppercase tracking-widest text-white/40">Model</span>
+                                            </div>
+                                            <div className="text-purple-400 font-mono truncate max-w-[200px] text-right">{item.model_version.toUpperCase()}</div>
+                                        </div>
+                                    )}
+                                    {item.seed !== undefined && item.seed !== null && (
+                                        <div className="flex justify-between items-center text-white/30 text-[9px] font-pixel-hans">
+                                            <div className="flex items-center gap-1 shrink-0">
+                                                <Icon icon="pixelarticons:sliders" className="text-[10px] text-white/20" />
+                                                <span className="uppercase tracking-widest text-white/40">Seed</span>
+                                            </div>
+                                            <div className="text-white/40 font-mono text-right">{item.seed}</div>
+                                        </div>
+                                    )}
+                                    {item.guidance !== undefined && item.guidance !== null && (
+                                        <div className="flex justify-between items-center text-white/30 text-[9px] font-pixel-hans">
+                                            <div className="flex items-center gap-1 shrink-0">
+                                                <Icon icon="pixelarticons:sliders" className="text-[10px] text-white/20" />
+                                                <span className="uppercase tracking-widest text-white/40">Guidance</span>
+                                            </div>
+                                            <div className="text-white/40 font-mono text-right">{item.guidance}</div>
+                                        </div>
+                                    )}
+                                    {item.n_step !== undefined && item.n_step !== null && (
+                                        <div className="flex justify-between items-center text-white/30 text-[9px] font-pixel-hans">
+                                            <div className="flex items-center gap-1 shrink-0">
+                                                <Icon icon="pixelarticons:sliders" className="text-[10px] text-white/20" />
+                                                <span className="uppercase tracking-widest text-white/40">Steps</span>
+                                            </div>
+                                            <div className="text-white/40 font-mono text-right">{item.n_step}</div>
+                                        </div>
+                                    )}
+                                    {item.id && (
+                                        <div className="flex justify-between items-center text-white/30 text-[9px] font-pixel-hans">
+                                            <div className="flex items-center gap-1 shrink-0">
+                                                <Icon icon="pixelarticons:sliders" className="text-[10px] text-white/20" />
+                                                <span className="uppercase tracking-widest text-white/40">ID</span>
+                                            </div>
+                                            <div className="text-white/40 font-mono select-all truncate max-w-[200px] text-right" title={item.id}>{item.id.toString()}</div>
+                                        </div>
+                                    )}
+                                    {item.timestamp && (
+                                        <div className="flex justify-between items-center text-white/30 text-[9px] font-pixel-hans">
+                                            <div className="flex items-center gap-1 shrink-0">
+                                                <Icon icon="pixelarticons:clock" className="text-[10px] text-white/20" />
+                                                <span className="uppercase tracking-widest text-white/40">Created</span>
+                                            </div>
+                                            <div className="text-white/40 font-mono text-right">{formatDate(item.timestamp, current.lang)}</div>
+                                        </div>
+                                    )}
+
+                                    {item.id && item.license && item.is_public && (
+                                        <PreviewLicenseCard
+                                            key={`${item.id}:${authSession}`}
+                                            current={current}
+                                            license={item.license}
+                                            isOwner={isOwner}
+                                        />
+                                    )}
+
+                                    <div className="flex flex-col gap-1 mt-1.5">
+                                        <div
+                                            className="group/set-character relative"
+                                            tabIndex={canSetMinecraftSkin ? undefined : 0}
+                                            aria-disabled={canSetMinecraftSkin ? undefined : true}
+                                            aria-describedby={canSetMinecraftSkin ? undefined : 'set-character-requirement'}
+                                        >
+                                            <button
+                                                type="button"
+                                                disabled={!canSetMinecraftSkin || isSettingSkin}
+                                                onClick={handleSetMinecraftSkin}
+                                                className={`w-full py-2 border text-xs font-bold font-pixel-hans transition-all flex items-center justify-center gap-2 ${canSetMinecraftSkin
+                                                    ? 'bg-[#4ea632]/20 hover:bg-[#4ea632]/30 active:bg-[#4ea632]/40 border-[#4ea632]/40 hover:border-[#4ea632]/60 text-[#4ea632] cursor-pointer disabled:opacity-50 disabled:cursor-wait'
+                                                    : 'bg-white/[0.03] border-white/10 text-white/25 cursor-not-allowed'
+                                                    }`}
+                                            >
+                                                {isSettingSkin ? (
+                                                    <>
+                                                        <Icon icon="pixelarticons:reload" className="text-sm shrink-0 animate-spin" />
+                                                        <span>{current.mcmodal.settingMyCharacter}</span>
+                                                    </>
+                                                ) : skinSuccess ? (
+                                                    <>
+                                                        <Icon icon="pixelarticons:check" className="text-sm shrink-0" />
+                                                        <span>{current.mcmodal.setMyCharacterSuccess}</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <Icon icon="pixelarticons:user animate-pulse" className="text-sm shrink-0" />
+                                                        <span>{current.mcmodal.setMyCharacter}</span>
+                                                    </>
+                                                )}
+                                            </button>
+
+                                            {!canSetMinecraftSkin && (
+                                                <div
+                                                    id="set-character-requirement"
+                                                    role="tooltip"
+                                                    className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 w-max max-w-[220px] -translate-x-1/2 border border-white/15 bg-zinc-950/95 px-3 py-2 text-center text-[10px] leading-relaxed text-white/70 opacity-0 shadow-xl transition-opacity group-hover/set-character:opacity-100 group-focus-within/set-character:opacity-100"
+                                                >
+                                                    {current.mcmodal.setMyCharacterRequirement}
+                                                    <span className="absolute left-1/2 top-full h-2 w-2 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-white/15 bg-zinc-950" />
+                                                </div>
+                                            )}
+                                        </div>
+                                        {skinError && (
+                                            <span className="text-[10px] text-red-400 font-pixel-hans leading-tight block text-center">
+                                                {skinError}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    {item.id && item.mode && item.mode.startsWith('aigc_') && item.is_public === true && !hasUserFeedback && (
+                                        <div className="p-3 bg-white/5 border border-white/10 flex flex-col gap-2 mt-1">
+                                            <div className="text-white/40 text-[10px] font-pixel-hans uppercase tracking-widest">
+                                                {current.mcmodal.feedbackTitle}
+                                            </div>
+
+                                            <div className="grid grid-cols-2 gap-2">
+                                                <button
+                                                    onClick={() => handleQualityFeedback(true)}
+                                                    className="flex items-center justify-center gap-1.5 py-1.5 bg-green-500/10 hover:bg-green-500/20 text-green-400 border border-green-500/20 text-xs font-pixel-hans cursor-pointer transition-colors active:translate-y-0.5"
+                                                >
+                                                    <Icon icon="pixelarticons:check" className="text-[12px]" />
+                                                    <span>{current.mcmodal.feedbackGood}</span>
+                                                </button>
+                                                <button
+                                                    onClick={() => handleQualityFeedback(false)}
+                                                    className="flex items-center justify-center gap-1.5 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 text-xs font-pixel-hans cursor-pointer transition-colors active:translate-y-0.5"
+                                                >
+                                                    <Icon icon="pixelarticons:close" className="text-[12px]" />
+                                                    <span>{current.mcmodal.feedbackBad}</span>
+                                                </button>
+                                            </div>
+
+                                            <div className="text-xs font-pixel-hans text-white/40 leading-relaxed border-t border-white/5 pt-2 mt-1">
+                                                <span>{current.mcmodal.discordPrompt}</span>
+                                                <a
+                                                    href={DISCORD_INVITE_URL}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="text-[#5865F2] hover:underline inline-flex items-center gap-0.5 shrink-0"
+                                                >
+                                                    <Icon icon="pixelarticons:message-text" className="text-xs" />
+                                                    <span>{current.mcmodal.discordLinkText}</span>
+                                                </a>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </>
+                        ) : (
+                            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center gap-4">
+                                <Icon icon="pixelarticons:lock" className="text-5xl text-white/10 animate-pulse" />
+                                <p className="font-pixel-hans text-xs text-white/50 leading-relaxed">
+                                    {current.mcmodal.loginToSeeMore}
+                                </p>
+                                <GoogleSignInButton
+                                    onSuccess={handleGoogleSuccess}
+                                    onError={() => console.error('Google login error')}
+                                    locale={getGoogleSignInLocale(current.lang)}
+                                />
+                            </div>
+                        )}
+                    </div> {/* Scrollable Content End */}
+
+                    {/* Actions */}
+                    <div className={`flex flex-col gap-2 p-4 pt-1 sticky bottom-0 bg-[#121212] lg:relative z-20 border-t border-white/10 lg:border-t-0 shadow-[0_-10px_20px_rgba(0,0,0,0.5)] lg:shadow-none ${(!isLoggedIn || !item.id) ? 'hidden lg:flex' : ''}`}>
+                        {/* Collection Dropdown */}
+                        <AnimatePresence>
+                            {isDropdownOpen && (
+                                <MCModalDropdown
+                                    myCollections={myCollections}
+                                    mySelectedIds={mySelectedIds}
+                                    activeTab={activeTab}
+                                    isLoadingMyCollections={isLoadingMyCollections || !membership?.ready}
+                                    loadFailed={collectionListFailed || membership?.ready === false}
+                                    onRetry={() => {
+                                        if (collectionListFailed) void fetchMyCollections(1);
+                                        if (membership?.ready === false) setMembershipRetry(value => value + 1);
+                                    }}
+                                    isSavingMyCollections={isSavingMyCollections}
+                                    newCollectionName={newCollectionName}
+                                    setNewCollectionName={setNewCollectionName}
+                                    setActiveTab={setActiveTab}
+                                    handleToggleMyCollection={handleToggleMyCollection}
+                                    handleCreateCollection={handleCreateCollection}
+                                    handleSaveMyCollection={handleSaveMyCollection}
+                                    isItemPublic={item?.is_public === true}
+                                    hasMore={myColPage < myColTotalPages}
+                                    onLoadMore={() => fetchMyCollections(myColPage + 1)}
+                                    current={current}
+                                />
+                            )}
+                        </AnimatePresence>
+
+                        {isLoggedIn && (
+                            <div className="flex gap-2">
+                                {item.id && item.is_public === true && (
+                                    <button
+                                        onClick={handleLike}
+                                        className={`flex-1 px-4 py-2 border-b-4 font-pixel-hans text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:border-b-0 active:translate-y-1 group relative overflow-hidden ${isLiked
+                                            ? 'bg-red-500 hover:bg-red-600 text-white border-red-700 shadow-[0_4px_12px_rgba(239,68,68,0.2)]'
+                                            : 'bg-[#1a1a1a] text-red-500 hover:bg-[#222222] border-white/10'
+                                            }`}
+                                    >
+                                        <motion.div
+                                            key={isLiked ? 'liked' : 'unliked'}
+                                            initial={{ scale: 0.8 }}
+                                            animate={{ scale: [0.8, 1.3, 1] }}
+                                            transition={{ type: "spring", stiffness: 400, damping: 10 }}
+                                            className="flex items-center"
+                                        >
+                                            <Icon icon="pixelarticons:heart" className="text-xl" />
+                                        </motion.div>
+                                        <span className={`text-[13px] font-pixel-hans ${isLiked ? 'text-white' : 'text-red-500'}`}>{likesCount}</span>
+                                    </button>
+                                )}
+
+                                {item.id && (
+                                    <button
+                                        onClick={() => {
+                                            setIsReportOpen(false);
+                                            setIsDropdownOpen(prev => !prev);
+                                        }}
+                                        className={`flex-1 px-4 py-2 border-b-4 font-pixel-hans text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:border-b-0 active:translate-y-1 ${isFavorited || isDropdownOpen
+                                            ? 'bg-yellow-500 hover:bg-yellow-600 text-white border-yellow-700'
+                                            : 'bg-[#1a1a1a] text-yellow-500 hover:bg-[#222222] border-white/10'
+                                            }`}
+                                        title={current.mcmodal.favorite}
+                                    >
+                                        <Icon icon={isFavorited ? "pixelarticons:bookmark" : "pixelarticons:bookmark"} className="text-lg" />
+                                    </button>
+                                )}
+                                {item.id && item.is_public === true && (
+                                    <button
+                                        onClick={handleShare}
+                                        className="flex-1 px-4 py-2 border-b-4 font-pixel-hans text-sm transition-all flex items-center justify-center gap-2 cursor-pointer active:border-b-0 active:translate-y-1 bg-[#1a1a1a] text-[#4ea632] hover:bg-[#222222] border-white/10"
+                                        title={current.mcmodal.share}
+                                    >
+                                        <Icon icon="pixelarticons:forward" className="text-lg" />
+                                    </button>
+                                )}
+
+
+                            </div>
+                        )}
+                    </div>
+                </div>
+                {isReportOpen && item.id && (
+                    <ContentReportModal
+                        current={current}
+                        target={{
+                            kind: 'skin',
+                            id: String(item.id),
+                            name: item.name || undefined,
+                            url: typeof window !== 'undefined'
+                                ? `${window.location.origin}/skin/?id=${encodeURIComponent(String(item.id))}`
+                                : `/skin/?id=${encodeURIComponent(String(item.id))}`,
+                        }}
+                        reporter={currentUser ? { id: currentUser.id, username: currentUser.username } : null}
+                        onClose={() => setIsReportOpen(false)}
+                    />
                 )}
-            </AnimatePresence>
-
-            {isReportOpen && item.id && (
-                <ContentReportModal
-                    current={current}
-                    target={{
-                        kind: 'skin',
-                        id: String(item.id),
-                        name: item.name || undefined,
-                        url: typeof window !== 'undefined'
-                            ? `${window.location.origin}/skin/?id=${encodeURIComponent(String(item.id))}`
-                            : `/skin/?id=${encodeURIComponent(String(item.id))}`,
-                    }}
-                    reporter={currentUser ? { id: currentUser.id, username: currentUser.username } : null}
-                    onClose={() => setIsReportOpen(false)}
-                />
-            )}
-
-        </div>
-    );
-
-    if (embedded) return modalContent;
-    return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : null;
-}
-
-function MCModalPreviewPlaceholder() {
-    return (
-        <div className="skin-preview-background w-full aspect-square lg:aspect-auto lg:w-[600px] h-full lg:h-full relative overflow-hidden flex-shrink-0 border-b lg:border-b-0 lg:border-r border-white/10 flex items-center justify-center">
-            <SkinPreviewStars />
-            <LoadingSpinner className="w-8 h-8 border-4" />
-        </div>
-    );
+            </>}
+        </SkinModalFrame>
+    )
 }

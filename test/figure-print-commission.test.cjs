@@ -13,7 +13,7 @@ const { createRoot } = require('react-dom/client');
 
 const compiled = build({
     stdin: { contents: `export * from './src/pages/figure/print/FigureCommissionDialog'; export { FIGURE_MODELS } from './src/pages/figure/print/figureModels'; export { default as en } from './src/constants/locales/en';`, resolveDir: path.resolve(__dirname, '..'), loader: 'tsx' },
-    bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic', supported: { 'dynamic-import': false },
+    loader: { '.css': 'empty' }, bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic', supported: { 'dynamic-import': false },
     external: ['react', 'react/jsx-runtime', 'react-dom', 'react-router-dom', '@iconify/react'],
     plugins: [{ name: 'commission-boundaries', setup(build) {
         build.onResolve({ filter: /\/components\/GoogleSignInButton$|(?:\/utils|\.)\/(api|authClient|authSession)$|\/hooks\/useAuthSession$/ }, args => ({ path: args.path, external: true }));
@@ -34,7 +34,7 @@ async function withDialog(options, check) {
     const listeners = new Set();
     const server = { stock: [{ model_type: 'Cute DIY Kit', price: 30, shipping_fee: 10, stock: 300, available: true, kit_specifications: kitSpecifications }], status: 200, postStatus: 200, pendingPost: null, pendingLoad: null, ...options.server };
     const module = { exports: {} };
-    vm.runInNewContext(await compiled, { module, exports: module.exports, console, AbortController, URL, URLSearchParams, document, window: checkoutWindow(dom.window, redirects), localStorage: dom.window.localStorage, Event: dom.window.Event,
+    vm.runInNewContext(await compiled, { module, exports: module.exports, console, AbortController, URL, URLSearchParams, requestAnimationFrame: () => 1, cancelAnimationFrame() {}, document, window: checkoutWindow(dom.window, redirects), localStorage: dom.window.localStorage, Event: dom.window.Event,
         require(name) {
             if (name.endsWith('/utils/authClient')) return { waitForAuthReady: async () => {} };
             if (name.endsWith('/utils/authSession')) return { getAuthSessionKey: () => session };
@@ -71,7 +71,7 @@ async function withDialog(options, check) {
     const button = text => Array.from(document.querySelectorAll('button')).find(element => element.textContent === text || element.getAttribute('aria-label') === text);
     const click = element => React.act(async () => { assert.ok(element); element.click(); });
     try {
-        await React.act(async () => root.render(React.createElement(FigureCommissionDialog, { current: en, source, model: FIGURE_MODELS[0], onClose: () => { closed++; } })));
+        await React.act(async () => root.render(React.createElement(FigureCommissionDialog, { current: en, source, output: { stickerUrl: 'blob:fixture' }, model: FIGURE_MODELS[0], onClose: () => { closed++; } })));
         await check({ server, requests, navigated, button, click, en, redirects, events, closed: () => closed,
             submit: () => button(en.figurePrint.commissionOrder.checkout),
             buyNow: () => Array.from(document.querySelectorAll('button')).find(el => el.textContent === en.figurePrint.commissionOrder.buying || el.textContent.startsWith(en.figurePrint.commissionOrder.buyNow)),
@@ -93,9 +93,15 @@ test('commissioning explains delivery via Stripe, shows DDP & 14+ badges, and cr
     await withDialog({}, async env => {
         const t = env.en.figurePrint.commissionOrder;
         assert.ok(document.body.textContent.includes('$30.00 USD'));
+        assert.ok(document.querySelector('dialog.kit-page[open]'));
+        assert.equal(document.querySelectorAll('.kit-steps figure').length, 3);
+        assert.equal(document.querySelector('.kit-sheet img').src, 'blob:fixture');
+        assert.equal(document.querySelector('.kit-specs').open, false);
         assert.ok(document.body.textContent.includes(t.ddpBadge));
         assert.ok(document.body.textContent.includes(t.collectibleBadge));
         assert.ok(document.body.textContent.includes(t.shippingAtCheckout));
+        assert.ok(document.body.textContent.includes(t.policyNote));
+        assert.equal(document.body.textContent.includes(t.disclaimer), false);
         assert.equal(document.querySelector('input, textarea'), null);
         assert.equal(document.body.textContent.includes('PayPal'), false);
         assert.equal(document.body.textContent.includes('Creator'), false);
@@ -146,7 +152,7 @@ test('guests see sign-in and cannot retrieve addresses or create orders', async 
     });
 });
 
-test('guest Google sign-in posts { token } to /api/auth/google, stores access_token, dispatches auth-token-updated, and closes the drawer', async () => {
+test('guest Google sign-in posts { token } to /api/auth/google, stores access_token, dispatches auth-token-updated, and closes the purchase page', async () => {
     await withDialog({ guest: true, googleCredential: 'google-id-token-xyz' }, async env => {
         let authEvents = 0;
         window.addEventListener('auth-token-updated', () => { authEvents++; });
@@ -164,7 +170,7 @@ for (const [label, opts] of [
     ['backend rejects token', { guest: true, server: { authStatus: 400 } }],
     ['response omits access_token', { guest: true, server: { authBody: {} } }],
     ['Google widget reports error', { guest: true, googleError: true }],
-]) test(`failed guest Google sign-in (${label}) keeps the drawer open and shows loginFailed`, async () => {
+]) test(`failed guest Google sign-in (${label}) keeps the purchase page open and shows loginFailed`, async () => {
     await withDialog(opts, async env => {
         await env.click(env.button('Google sign in'));
         assert.equal(window.localStorage.getItem('token'), null);
@@ -173,7 +179,7 @@ for (const [label, opts] of [
     });
 });
 
-test('failed order creation keeps the drawer open without navigating or claiming success', async () => {
+test('failed order creation keeps the purchase page open without navigating or claiming success', async () => {
     await withDialog({ server: { postStatus: 500 } }, async env => {
         await env.click(env.submit());
         assert.equal(env.navigated.length, 0);

@@ -10,19 +10,22 @@ import { apiFetch, apiResponseJson } from '../../../utils/api'
 import { extractApiErrorMessage } from '../../../utils/apiError'
 import { getAuthSessionKey } from '../../../utils/authSession'
 import { waitForAuthReady } from '../../../utils/authClient'
+import { KitCraft } from './KitCraft'
+import type { FigureOutput } from './figureEngine'
 import type { FigureSkinSource } from './figureSource'
 import type { FigureModel } from './figureModels'
 import type { KitSpecifications } from './kitSpecifications'
 import { KitSpecificationsDetails } from './KitSpecificationsDetails'
 import { figureDiscountAmount, type FigureOffer } from '../../../hooks/useFigureOffer'
 import { FigureDiscountBadge } from '../../../components/FigureDiscountBadge'
+import './commission.css'
 
 const GoogleSignInButton = lazy(() => import('../../../components/GoogleSignInButton').then(m => ({ default: m.GoogleSignInButton })))
 const buttonClass = 'border border-white/20 px-4 py-2 text-xs hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer'
 const checkoutButtonClass = 'min-h-13 border border-white/20 px-4 py-3 text-sm font-medium hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer'
 
 interface Stock extends FigureOffer { available: boolean; shipping_fee: number; stock?: number; kit_specifications?: KitSpecifications | null }
-interface Props { current: LangData; source: FigureSkinSource; model: FigureModel & { orderModelType: string }; onClose: () => void }
+interface Props { current: LangData; output: FigureOutput; source: FigureSkinSource; model: FigureModel & { orderModelType: string }; onClose: () => void }
 
 export function FigureCommissionDialog(props: Props) {
     const session = useAuthSession()
@@ -33,7 +36,7 @@ export function FigureCommissionDialog(props: Props) {
     return <CommissionSession {...props} session={session} />
 }
 
-function CommissionSession({ current, source, model, onClose, session }: Props & { session: string | null }) {
+function CommissionSession({ current, source, model, output, onClose, session }: Props & { session: string | null }) {
     const t = current.figurePrint.commissionOrder
     const payment = usePaymentStatus()
     const isPaymentUnderMaintenance = !payment.isFigurePaymentEnabled
@@ -195,71 +198,104 @@ function CommissionSession({ current, source, model, onClose, session }: Props &
         finally { submitting.current = false; if (!controller.signal.aborted) setSaving(false) }
     }
 
-    return createPortal(<dialog ref={dialog} aria-labelledby="commission-title" onWheel={event => event.stopPropagation()} onCancel={event => { event.preventDefault(); if (!busy) onClose() }} className={`fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-full max-w-md overflow-hidden overscroll-contain border-l border-white/15 bg-[#131713] p-0 text-white shadow-2xl backdrop:bg-black/50 ${current.fontClass}`}>
-        <div className="flex h-full min-h-0 flex-col">
-            <header className="flex shrink-0 items-center justify-between gap-4 border-b border-white/10 px-6 py-4">
-                <h2 id="commission-title" className="m-0 text-xl">{t.title}</h2>
-                <button type="button" disabled={busy} onClick={onClose} className={`${buttonClass} shrink-0`}>{current.modal.cancel}</button>
+    const craft = current.kitCraft
+    return createPortal(<dialog ref={dialog} aria-labelledby="commission-title" onWheel={event => event.stopPropagation()}
+        onCancel={event => { event.preventDefault(); if (!busy) onClose() }} className={`kit-page ${current.fontClass}`}>
+        <div className="kit-layout">
+            <header>
+                <div className="kit-width">
+                    <strong><Icon icon="pixelarticons:box" aria-hidden="true" />{t.title}</strong>
+                    <button type="button" disabled={busy} onClick={onClose} className={buttonClass}>
+                        <Icon icon="pixelarticons:close" aria-hidden="true" />{current.modal.cancel}
+                    </button>
+                </div>
             </header>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 space-y-5">
-                <div>
-                    <h3 className="m-0 mb-2 text-lg">{source.name || current.figurePrint.unnamedSkin}</h3>
-                    <p className="m-0 text-xs text-white/50">{current.figurePrint.publisher}: {source.publisher || current.figurePrint.unknownPublisher}</p>
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                        <span className="inline-flex items-center gap-1 border border-[#84c96b]/35 bg-[#84c96b]/12 px-2 py-0.5 text-[11px] text-[#a6df7a]">{t.ddpBadge}</span>
-                        <span className="inline-flex items-center gap-1 border border-amber-400/35 bg-amber-400/10 px-2 py-0.5 text-[11px] text-amber-200">{t.collectibleBadge}</span>
-                    </div>
-                </div>
-                {loading ? <p role="status" className="text-sm">{t.loading}</p> : <>
-                    {stock && <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{t.price}</span><span className="inline-flex items-center gap-2">
-                        {globalBps > 0 ? <><del className="text-white/45">${unitPrice.toFixed(2)}</del><strong>${discountedUnitPrice.toFixed(2)} USD</strong><FigureDiscountBadge current={current} bps={globalBps} /></> : <strong>${unitPrice.toFixed(2)} USD</strong>}
-                    </span></div>}
-                    {!available && !error && <p role="status" className="text-sm text-amber-200">{stock?.available && !stock.kit_specifications ? t.specificationsUnavailable : t.unavailable}</p>}
-                </>}
-                <div className="flex items-center justify-between gap-4 text-sm">
-                    <label htmlFor="figure-kit-quantity">{t.quantity}</label>
-                    <select id="figure-kit-quantity" value={quantity} disabled={loading || busy || !stock?.available} onChange={event => setQuantity(Number(event.target.value))} className="border border-white/20 bg-[#131713] px-3 py-2 text-white disabled:opacity-40">
-                        {Array.from({ length: Math.max(maxQuantity, quantity, 1) }, (_, i) => i + 1).map(value => <option key={value} value={value} disabled={value > maxQuantity}>{value}</option>)}
-                    </select>
-                </div>
-                {stock?.kit_specifications && <section className="border border-white/10 p-4"><KitSpecificationsDetails specifications={stock.kit_specifications} skinId={source.id} current={current} /></section>}
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                    <dt className="text-white/50">{t.shipping}</dt><dd className="m-0 text-right">{shippingFee !== undefined ? t.shippingPerOrder.replace('{amount}', shippingFee.toFixed(2)) : '—'}</dd>
-                    {globalDiscount > 0 && <><dt>{current.figureDiscount.discount}</dt><dd className="m-0 text-right text-[#a6df7a]">−${globalDiscount.toFixed(2)} USD</dd></>}
-                    {stock && <><dt>{t.total}</dt><dd className="m-0 text-right"><strong>{`$${totalPrice.toFixed(2)} USD`}</strong></dd></>}
-                    <dt className="text-white/50">{t.production}</dt><dd className="m-0 text-right">{t.productionTime}</dd>
-                    <dt className="text-white/50">{t.delivery}</dt><dd className="m-0 text-right">{t.deliveryTime}</dd>
-                </dl>
-                <p className="m-0 text-xs text-white/50">{t.policyNote} <a href="/skin/refund-policy" target="_blank" rel="noopener noreferrer" className="underline hover:text-white">{t.policyLink}</a></p>
-                <p className="m-0 text-xs text-white/40">{t.disclaimer}</p>
-            </div>
-            <footer className="flex shrink-0 flex-col gap-4 border-t border-white/10 px-6 py-5">
-                {!session ? <div className="space-y-3"><p className="text-sm">{t.signIn}</p><p className="text-xs text-white/50">{current.figurePrint.loginForCommission}</p>{loggingIn ? <p role="status">{current.figurePrint.loggingIn}</p> : <Suspense fallback={<p>{current.figurePrint.loggingIn}</p>}><GoogleSignInButton onSuccess={login} onError={() => setError(t.loginFailed)} locale={getGoogleSignInLocale(current.lang)} configErrorText={current.user.googleSignInUnavailable} loadingText={current.user.googleSignInLoading} /></Suspense>}</div> : <>
-                    {isPaymentUnderMaintenance && (
-                        <div className="flex items-center gap-2 border border-amber-500/30 bg-amber-500/10 p-3 text-amber-300 text-xs">
-                            <Icon icon="pixelarticons:alert" className="text-base shrink-0 text-amber-400" />
-                            <span>{payment.status === 'checking' ? current.checkout.checking
-                                : payment.status === 'unavailable' ? current.checkout.unavailable : current.checkout.figuresPaused}</span>
-                            {payment.status === 'unavailable' && <button type="button" className="cursor-pointer underline" onClick={payment.retry}>{current.figurePrint.retry}</button>}
+            <div className="kit-scroll custom-scrollbar">
+                <div className="kit-width">
+                    <section className="kit-hero">
+                        <div>
+                            <div className="kit-model">{model.name} · DIY</div>
+                            <h2 id="commission-title">{craft.title}</h2>
+                            <p>{craft.intro}</p>
+                            <div className="kit-badges"><span>{t.ddpBadge}</span><span>{t.collectibleBadge}</span></div>
                         </div>
-                    )}
-                    <div className="grid grid-cols-2 gap-3">
-                        <button type="button" disabled={loading || busy || !available || isPaymentUnderMaintenance} onClick={order} className={checkoutButtonClass}>{saving ? t.submitting : t.checkout}</button>
-                        <button type="button" disabled={loading || busy || !available || isPaymentUnderMaintenance} onClick={buyNow} className={`${checkoutButtonClass} ${isPaymentUnderMaintenance ? 'bg-white/10 text-white/30 cursor-not-allowed border-white/10' : 'bg-[#3c8527] hover:bg-[#4ea632]'}`}>
-                            {isProcessing
-                                ? t.buying
-                                : isPaymentUnderMaintenance
-                                    ? current.common.paymentUnderMaintenanceBtn
-                                    : stock
-                                        ? `${t.buyNow} · $${totalPrice.toFixed(2)} USD`
-                                        : t.buyNow}
-                        </button>
+                        <figure>
+                            <img src="/images/figure_duo_showcase.webp" alt={craft.examples} width={1024} height={768} fetchPriority="high" />
+                            <figcaption>{craft.examples}</figcaption>
+                        </figure>
+                    </section>
+                    <div className="kit-source">
+                        <div>
+                            <span>{current.figurePrint.source}</span>
+                            <strong dir="auto">{source.name || current.figurePrint.unnamedSkin}</strong>
+                            <span>{current.figurePrint.publisher} · {source.publisher || current.figurePrint.unknownPublisher}</span>
+                        </div>
+                        {loading ? <span role="status">{t.loading}</span> : stock && <div>
+                            <span>{t.price}</span>
+                            {globalBps > 0 && <del>${unitPrice.toFixed(2)}</del>}
+                            <strong>${discountedUnitPrice.toFixed(2)} USD</strong>
+                            {globalBps > 0 && <FigureDiscountBadge current={current} bps={globalBps} />}
+                        </div>}
                     </div>
-                    {payment.isFigurePaymentEnabled && (
-                        <p className="m-0 text-xs leading-relaxed text-white/70">{t.shippingAtCheckout}</p>
-                    )}
-                </>}
-                {error && <div role="alert" className="space-y-3 text-xs text-red-200"><p>{error}</p><button type="button" disabled={busy} onClick={() => { setError(''); setRetry(value => value + 1) }} className={buttonClass}>{current.figurePrint.retry}</button></div>}
+                    <KitCraft current={current} output={output} />
+                    {stock?.kit_specifications && <details className="kit-specs">
+                        <summary>{current.orders.kitDetails}</summary>
+                        <KitSpecificationsDetails specifications={stock.kit_specifications} skinId={source.id} current={current} />
+                    </details>}
+                    <section className="kit-summary">
+                        <dl>
+                            <dt>{t.production}</dt><dd>{t.productionTime}</dd>
+                            <dt>{t.delivery}</dt><dd>{t.deliveryTime}</dd>
+                            <dt>{t.shipping}</dt><dd>{shippingFee !== undefined ? t.shippingPerOrder.replace('{amount}', shippingFee.toFixed(2)) : '—'}</dd>
+                            {globalDiscount > 0 && <><dt>{current.figureDiscount.discount}</dt><dd className="text-[#a6df7a]">−${globalDiscount.toFixed(2)} USD</dd></>}
+                            {stock && <><dt>{t.total}</dt><dd><strong>{`$${totalPrice.toFixed(2)} USD`}</strong></dd></>}
+                        </dl>
+                        <div>
+                            {payment.isFigurePaymentEnabled && <p>{t.shippingAtCheckout}</p>}
+                            <p>{t.policyNote} <a href="/skin/refund-policy" target="_blank" rel="noopener noreferrer">{t.policyLink}</a></p>
+                        </div>
+                    </section>
+                </div>
+            </div>
+            <footer>
+                <div className="kit-width">
+                    {!loading && !available && !error && <p role="status" className="text-sm text-amber-200">{stock?.available && !stock.kit_specifications ? t.specificationsUnavailable : t.unavailable}</p>}
+                    <div className="kit-checkout">
+                        <label htmlFor="figure-kit-quantity">{t.quantity}
+                            <select id="figure-kit-quantity" value={quantity} disabled={loading || busy || !stock?.available} onChange={event => setQuantity(Number(event.target.value))}>
+                                {Array.from({ length: Math.max(maxQuantity, quantity, 1) }, (_, i) => i + 1).map(value => <option key={value} value={value} disabled={value > maxQuantity}>{value}</option>)}
+                            </select>
+                        </label>
+                        <span className="kit-shipping">{t.shipping} · {shippingFee !== undefined ? `$${shippingFee.toFixed(2)}` : '—'}</span>
+                        {!session ? <div className="kit-login"><p className="text-sm">{t.signIn}</p><p className="text-xs text-white/50">{current.figurePrint.loginForCommission}</p>{loggingIn ? <p role="status">{current.figurePrint.loggingIn}</p> : <Suspense fallback={<p>{current.figurePrint.loggingIn}</p>}><GoogleSignInButton onSuccess={login} onError={() => setError(t.loginFailed)} locale={getGoogleSignInLocale(current.lang)} configErrorText={current.user.googleSignInUnavailable} loadingText={current.user.googleSignInLoading} /></Suspense>}</div> : <>
+                            {isPaymentUnderMaintenance && (
+                                <div className="flex items-center gap-2 border border-amber-500/30 bg-amber-500/10 p-3 text-amber-300 text-xs">
+                                    <Icon icon="pixelarticons:alert" className="text-base shrink-0 text-amber-400" />
+                                    <span>{payment.status === 'checking' ? current.checkout.checking
+                                        : payment.status === 'unavailable' ? current.checkout.unavailable : current.checkout.figuresPaused}</span>
+                                    {payment.status === 'unavailable' && <button type="button" className="cursor-pointer underline" onClick={payment.retry}>{current.figurePrint.retry}</button>}
+                                </div>
+                            )}
+                            <div className="kit-buttons">
+                                <button type="button" disabled={loading || busy || !available || isPaymentUnderMaintenance} onClick={order} className={checkoutButtonClass}>{saving ? t.submitting : t.checkout}</button>
+                                <button type="button" disabled={loading || busy || !available || isPaymentUnderMaintenance} onClick={buyNow} className={`${checkoutButtonClass} ${isPaymentUnderMaintenance ? 'bg-white/10 text-white/30 cursor-not-allowed border-white/10' : 'bg-[#3c8527] hover:bg-[#4ea632]'}`}>
+                                    {isProcessing
+                                        ? t.buying
+                                        : isPaymentUnderMaintenance
+                                            ? current.common.paymentUnderMaintenanceBtn
+                                            : stock
+                                                ? `${t.buyNow} · $${totalPrice.toFixed(2)} USD`
+                                                : t.buyNow}
+                                </button>
+                            </div>
+                        </>}
+                    </div>
+                    {error && <div role="alert" className="space-y-3 text-xs text-red-200">
+                        <p>{error}</p>
+                        <button type="button" disabled={busy} onClick={() => { setError(''); setRetry(value => value + 1) }}
+                            className={buttonClass}>{current.figurePrint.retry}</button>
+                    </div>}
+                </div>
             </footer>
         </div>
     </dialog>, document.body)

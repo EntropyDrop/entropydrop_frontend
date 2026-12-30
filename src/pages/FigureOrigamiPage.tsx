@@ -33,7 +33,7 @@ import { FigureCommissionComingSoon } from './figure/FigureCommissionComingSoon'
 import { LocalSkinImportError, readLocalSkinPng, type LocalSkinImportFailure } from './figure/localSkinImport'
 import { FigureSkinStart } from './figure/FigureSkinStart'
 import { SkinPngImportControl } from './figure/SkinPngImportControl'
-import { OrigamiTabs } from './figure/OrigamiTabs'
+import { FigureTabs } from './figure/FigureTabs'
 
 const HeadSymmetryModal = lazy(() => import('./figure/HeadSymmetryModal').then(m => ({ default: m.HeadSymmetryModal })))
 
@@ -344,7 +344,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
             <PageContainer outerClassName="max-h-dvh" className={current.fontClass}>
                 <SEO title={t.title} description={t.description} />
                 <div className="flex min-h-full shrink-0 flex-col gap-6">
-                    <OrigamiTabs current={current} />
+                    <FigureTabs current={current} />
                     <p role={linkedSource.error ? 'alert' : 'status'} className="text-sm text-white/65">
                         {linkedSource.error === 'unavailable'
                             ? printT.sharedSourceUnavailable
@@ -393,7 +393,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                 <Icon icon="pixelarticons:scissors" className="text-[#71bc56] text-2xl" />
                                 <h2 className="text-xl sm:text-2xl m-0">{t.title}</h2>
                             </div>
-                            <OrigamiTabs current={current} />
+                            <FigureTabs current={current} />
                             <div className="flex flex-wrap items-center gap-3 max-w-full">
                                 <label className="flex items-center gap-2 text-xs text-white/60 max-w-full">
                                     <span className="shrink-0">{printT.modelType}</span>

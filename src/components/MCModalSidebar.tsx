@@ -60,7 +60,7 @@ export function MCModalSidebar({
             transition={{ duration: 0.3, ease: "easeInOut" }}
             className="h-full lg:h-[720px] [@media(max-height:850px)]:lg:h-full border-b lg:border-b-0 lg:border-r border-white/10 bg-[#0a0a0a] flex flex-col overflow-hidden shrink-0"
         >
-            <div className="p-4 border-b border-white/5 flex justify-between items-center bg-black/20">
+            <div className="p-4 pr-16 lg:pr-4 border-b border-white/5 flex justify-between items-center bg-black/20">
                 <div className="flex items-center gap-2 min-w-0">
                     <Icon icon={sidebarType === 'derived' ? "pixelarticons:git-merge" : "pixelarticons:folder"} className="text-base text-[#4ea632] shrink-0" />
                     <span className="font-pixel-hans text-[11px] text-white/90 truncate">
@@ -74,7 +74,12 @@ export function MCModalSidebar({
 
             <div className="flex-1 overflow-y-auto custom-scrollbar p-2">
                 {isLoadingNav && collections.length === 0 ? (
-                    <div className="text-center text-white/30 text-[10px] font-pixel-hans py-4">{current.mcmodal?.loading || '加载中...'}</div>
+                    <div aria-busy="true" className="space-y-3 p-2">
+                        <progress className="sr-only" aria-label={current.mcmodal.loading} />
+                        <div className="skeleton-shimmer h-6 w-4/5" />
+                        <div className="skeleton-shimmer h-6 w-2/3" />
+                        <div className="skeleton-shimmer h-6 w-3/4" />
+                    </div>
                 ) : (
                     <div className="flex flex-col gap-1">
                         {sidebarType === 'derived' && parentItem && parentItem.id === item.parent && (
@@ -126,7 +131,7 @@ export function MCModalSidebar({
                                             className="overflow-hidden pl-5 flex flex-col gap-0.5 mt-0.5"
                                         >
                                             {!itemsByCol[col.id] ? (
-                                                <div className="text-[10px] text-white/20 font-pixel-hans p-1.5">{current.mcmodal?.loading || '加载中...'}</div>
+                                                <div className="skeleton-shimmer h-6 w-3/4" aria-busy="true" />
                                             ) : itemsByCol[col.id].length === 0 ? (
                                                 <div className="text-[10px] text-white/20 font-pixel-hans p-1.5">{current.mcmodal?.noPublicItems || '无公开项目'}</div>
                                             ) : (

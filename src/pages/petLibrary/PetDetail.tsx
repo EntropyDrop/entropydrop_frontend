@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '@iconify/react'
+import { DetailsGhost, PreviewGhost } from '../../components/DetailSkeleton'
 import { ContentReportModal } from '../../components/ContentReportModal'
 import { PreviewLicenseCard } from '../../components/PreviewLicenseCard'
 import { LicenseRights } from '../../components/SkinLicenseNotice'
@@ -22,18 +23,11 @@ interface Props {
     ownerId?: string
     session: string | null
     close: (refresh?: boolean) => void
+    unavailable?: ReactNode
 }
 
-export function PetDetail({ current, id, ownerId, close, session, unavailable }: Props & { unavailable?: ReactNode }) {
-    const valid = /^[A-Za-z0-9]{16}$/.test(id)
-    const { data, error, reload } = usePetResource<CloudPet>(valid ? '/' + id : null)
-    // The owner may have deleted a pet in another tab since history loaded.
-    if (unavailable && error?.message === 'pet_unavailable') return unavailable
-    const title = error ? explain(error, current) : !valid || data ? current.petLibrary.unavailable : current.common.pageLoading
-    if (!data || (ownerId && data.creator_id !== ownerId)) return <Dialog current={current} title={title} close={() => close()}>
-        {error && <button type="button" className="vp-btn" onClick={reload}>{current.collection.retry}</button>}
-    </Dialog>
-    return <Details current={current} initial={data} close={close} session={session} />
+export function PetDetail(props: Props) {
+    return <Details key={JSON.stringify([props.id, props.ownerId, props.session])} {...props} />
 }
 
 export function PetId({ id }: { id: string }) {
@@ -78,7 +72,8 @@ function ReferenceImage({ id, current }: Pick<Props, 'id' | 'current'>) {
     }}>{title} · {current.collection.retry}</button>
     return <>
         <button type="button" className="vp-reference" disabled={!url} aria-haspopup="dialog" onClick={() => setExpanded(true)}>
-            {url && <img src={url} alt="" onError={() => setFailed(true)} />}
+            {url ? <img src={url} alt="" onError={() => setFailed(true)} />
+                : <span className="skeleton-shimmer size-[4.5rem]" aria-hidden="true" />}
             <span>{title}</span>
             <Icon icon="pixelarticons:search" aria-hidden="true" />
         </button>
@@ -89,19 +84,45 @@ function ReferenceImage({ id, current }: Pick<Props, 'id' | 'current'>) {
 }
 
 type Action = 'rename' | 'delete' | 'codex' | 'report'
-function Details({ current, initial, session, close }: Omit<Props, 'id'> & { initial: CloudPet }) {
+function Details({ current, id, ownerId, close, session, unavailable }: Props) {
+    const valid = /^[A-Za-z0-9]{16}$/.test(id)
+    const { data: initial, error: requestError, reload } = usePetResource<CloudPet>(valid ? '/' + id : null)
     const t = current.petLibrary
     const c = current.collection
     const { user, refresh } = useCurrentUser()
     const pro = user?.is_pro === true
-    const [pet, setPet] = useState(initial)
-    const [name, setName] = useState(pet.name)
+    const [changedPet, setPet] = useState<CloudPet>()
+    const [name, setName] = useState('')
     const [task, setTask] = useState<Action>()
     const renameButton = useRef<HTMLButtonElement>(null)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
     const [notice, setNotice] = useState('')
     const [link, setLink] = useState('')
+    useEffect(() => {
+        if (!notice) return
+        const timer = window.setTimeout(() => setNotice(''), 3000)
+        return () => window.clearTimeout(timer)
+    }, [notice])
+
+    // The owner may have deleted a pet in another tab since history loaded.
+    if (unavailable && requestError?.message === 'pet_unavailable') return unavailable
+    const pet = changedPet ?? initial
+    if (!pet || pet.id !== id || (ownerId && pet.creator_id !== ownerId)) {
+        const failure = requestError ? explain(requestError, current) : !valid || pet ? t.unavailable : ''
+        // Keep the same native dialog (including focus and light dismissal) through retry and success.
+        return <>
+            <Dialog current={current} title={failure || current.mcmodal.loading} close={() => close()}
+                preview={failure ? <div className="vp-stage skin-preview-background items-center justify-items-center col-span-full row-span-full">
+                    <div className="p-6 text-center">
+                        <p role="alert">{failure}</p>
+                        {requestError && <button type="button" className="vp-btn" onClick={reload}>{c.retry}</button>}
+                    </div>
+                </div> : <PreviewGhost pet />}>
+                {!failure && <div className="vp-detail-info overflow-hidden"><DetailsGhost label={current.mcmodal.loading} /></div>}
+            </Dialog>
+        </>
+    }
     const dirty = pet !== initial
     const canEdit = pet.is_mine && (pet.is_public || pro)
     const remix = !pet.is_mine && canRemix(pet)
@@ -109,13 +130,7 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
     const photo = pet.source_type === 'image-to-pet'
     const done = () => close(dirty || !!error)
 
-    useEffect(() => {
-        if (!notice) return
-        const timer = window.setTimeout(() => setNotice(''), 3000)
-        return () => window.clearTimeout(timer)
-    }, [notice])
-
-    function choose(action?: Action) {
+    const choose = (action?: Action) => {
         setTask(action)
         if (task === 'rename' && !action) requestAnimationFrame(() => renameButton.current?.focus())
         setError('')
@@ -123,7 +138,7 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
         setLink('')
         setName(pet.name)
     }
-    async function act(action: 'rename' | 'delete' | 'like' | 'primary') {
+    const act = async (action: 'rename' | 'delete' | 'like' | 'primary') => {
         if (busy || (action === 'rename' && !canRename)) return
         setBusy(true)
         setError('')
@@ -153,7 +168,7 @@ function Details({ current, initial, session, close }: Omit<Props, 'id'> & { ini
         }
         finally { setBusy(false) }
     }
-    async function share() {
+    const share = async () => {
         setLink('')
         setNotice('')
         const url = new URL('/pet/discover', location.origin)

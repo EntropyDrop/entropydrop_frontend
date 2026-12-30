@@ -17,13 +17,14 @@ function isReducedMotionPreferred(): boolean {
         && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, partLabels, assemblyLabels, onError }: {
+export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, partLabels, assemblyLabels, onError, covered = false }: {
     parts: FigurePart[]
     isSlim: boolean
     modelType?: PrintModelType
     partLabels: Record<PrintPartId, string>
     assemblyLabels: LangData['figurePrint']['assembly']
     onError: () => void
+    covered?: boolean
 }) {
     const { heightCm, cuteMode } = getPrintModelProfile(modelType)
     const assemblyDemoInputId = useId()
@@ -32,6 +33,12 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
     const applyAssemblyDemo = useRef<(active: boolean) => void>(() => {})
     const [assemblyDemoActive, setAssemblyDemoActive] = useState(true)
     const assemblyDemoActiveRef = useRef(true)
+    const coveredRef = useRef(covered)
+    const recheckVisibility = useRef<() => void>(null)
+    useEffect(() => {
+        coveredRef.current = covered
+        recheckVisibility.current?.()
+    }, [covered])
     const [selected, setSelected] = useState<{ parts: FigurePart[]; item: AssemblyItem } | null>(null)
     const selectedItem = selected?.parts === parts ? selected.item : null
 
@@ -292,11 +299,11 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
             lastFrameMs = null
         }
 
-        const isDocumentHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
+        const isPreviewHidden = () => coveredRef.current || document.visibilityState === 'hidden'
 
         const tick = (nowMs: number) => {
             rafId = null
-            if (contextIsLost || !assemblyDemoActiveRef.current || isDocumentHidden()) {
+            if (contextIsLost || !assemblyDemoActiveRef.current || isPreviewHidden()) {
                 lastFrameMs = null
                 return
             }
@@ -317,7 +324,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
             if (resetElapsed) elapsedMs = 0
             applyDemoFrame(elapsedMs, reducedMotion)
             draw()
-            if (!contextIsLost && !isDocumentHidden()) {
+            if (!contextIsLost && !isPreviewHidden()) {
                 rafId = window.requestAnimationFrame(tick)
             }
         }
@@ -343,13 +350,14 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
 
         const handleVisibilityChange = () => {
             if (contextIsLost || !assemblyDemoActiveRef.current) return
-            if (isDocumentHidden()) {
+            if (isPreviewHidden()) {
                 cancelLoop()
             } else if (rafId === null) {
                 lastFrameMs = null
                 rafId = window.requestAnimationFrame(tick)
             }
         }
+        recheckVisibility.current = handleVisibilityChange
         document.addEventListener('visibilitychange', handleVisibilityChange)
 
         const mql = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -443,6 +451,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
         return () => {
             cancelLoop()
             applyAssemblyDemo.current = () => {}
+            recheckVisibility.current = null
             document.removeEventListener('visibilitychange', handleVisibilityChange)
             mql?.removeEventListener?.('change', handleMotionChange)
             observer.disconnect()

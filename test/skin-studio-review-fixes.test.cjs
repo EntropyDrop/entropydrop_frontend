@@ -1159,7 +1159,7 @@ test('FE-STU-5 & FE-STU-23: GeneratePage shows Pro CTA before unavailable licens
         format: 'cjs',
         jsx: 'automatic',
         supported: { 'dynamic-import': false },
-        external: ['react', 'react/jsx-runtime', 'react-router-dom', 'gen-visuals'],
+        external: ['react', 'react/jsx-runtime', 'react-dom', 'react-router-dom', 'gen-visuals'],
         define: { 'import.meta.env.VITE_API_BASE_URL': JSON.stringify('https://api.example.test') },
         plugins: [{
             name: 'gen-visuals',

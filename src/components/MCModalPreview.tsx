@@ -9,6 +9,7 @@ import type { TOUCH } from 'three'
 import type { OrbitControls as OrbitControlsInstance } from 'three-stdlib'
 import { MinecraftCharacter } from './MC'
 import { SkinPreviewStars } from './SkinPreviewStars'
+import { ModelGhost } from './DetailSkeleton'
 import { useCanvasContextHandlers } from '../hooks/useCanvasContextHandlers'
 
 interface MCModalPreviewProps {
@@ -262,12 +263,19 @@ function applyControlsDistance(controls: ViewReadableControls | null | undefined
     return true;
 }
 
+// Commit alongside the textured character, not when the empty canvas mounts.
+function TextureReady({ textureUrl, onReady }: { textureUrl: string, onReady: (url: string) => void }) {
+    useEffect(() => { onReady(textureUrl) }, [textureUrl, onReady])
+    return null
+}
+
 // Sidebar, download and dropdown updates should not reconcile the Three scene.
-const PreviewScene = memo(function PreviewScene({ textureUrl, mode, action, fbxUrl, containerRef, onError, onRecover }:
+const PreviewScene = memo(function PreviewScene({ textureUrl, mode, action, fbxUrl, containerRef, onError, onRecover, onReady }:
     Pick<MCModalPreviewProps, 'textureUrl' | 'mode' | 'action' | 'fbxUrl'> & {
         containerRef: RefObject<HTMLDivElement | null>;
         onError: () => void;
         onRecover: () => void;
+        onReady: (url: string) => void;
     }) {
     const visible = useSyncExternalStore(subscribeVisibility, isDocumentVisible, () => true);
     const animated = action !== 'idle' || mode === 'cute';
@@ -468,6 +476,7 @@ const PreviewScene = memo(function PreviewScene({ textureUrl, mode, action, fbxU
                             <MinecraftCharacter textureUrl={textureUrl} mode={mode} action={action} fbxUrl={fbxUrl} />
                         </group>
                     </Stage>
+                    <TextureReady textureUrl={textureUrl} onReady={onReady} />
                 </Suspense>
             </PreviewErrorBoundary>
             <OrbitControls
@@ -506,6 +515,7 @@ export function MCModalPreview({
     setFbxUrl,
 }: MCModalPreviewProps) {
     const [isFbxDropdownOpen, setIsFbxDropdownOpen] = useState(false);
+    const [readyTexture, setReadyTexture] = useState<string>()
     const [previewFailed, setPreviewFailed] = useState(false);
     const [localModelTempNotice, setLocalModelTempNotice] = useState(false);
     const isModelTempNoticeVisible = showModelTempNotice ?? localModelTempNotice;
@@ -573,7 +583,8 @@ export function MCModalPreview({
             className="skin-preview-background w-full aspect-square lg:aspect-auto lg:w-[600px] h-full lg:h-full relative overflow-hidden flex-shrink-0 border-b lg:border-b-0 lg:border-r border-white/10 touch-none select-none"
         >
             <SkinPreviewStars />
-            <PreviewScene textureUrl={textureUrl} mode={mode} action={action} fbxUrl={fbxUrl} containerRef={previewContainerRef} onError={handlePreviewError} onRecover={handlePreviewRecover} />
+            <PreviewScene textureUrl={textureUrl} mode={mode} action={action} fbxUrl={fbxUrl} containerRef={previewContainerRef} onError={handlePreviewError} onRecover={handlePreviewRecover} onReady={setReadyTexture} />
+            {!previewFailed && readyTexture !== textureUrl && <ModelGhost />}
 
             {previewFailed && (
                 <div className={`absolute inset-0 pointer-events-none flex items-center justify-center p-6 text-center ${current.fontClass}`}>

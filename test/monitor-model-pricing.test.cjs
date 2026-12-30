@@ -109,7 +109,7 @@ async function withMonitor(audits, check, reviews = [], options = {}) {
     }
 }
 
-test('Monitor combines generation totals, filters before paging and keeps pet receipts read-only', async () => {
+test('Monitor combines totals, filters before paging and preserves read-only receipts on older APIs', async () => {
     const queries = [];
     const skin = { kind: 'skin', id: 'same-id', mode: 'aigc_image_to_skin', status: 'pending' };
     const pet = {
@@ -130,7 +130,7 @@ test('Monitor combines generation totals, filters before paging and keeps pet re
         assert.match(rows[1].textContent, /5 credits refunded.*not_a_single_pet.*1m 2s/);
         const click = label => React.act(() => [...panel.querySelectorAll('button')]
             .find(b => b.textContent.startsWith(label)).click());
-        await click('not_a_single_pet');
+        await click('Could not identify a single pet');
         const details = node.ownerDocument;
         assert.ok(details.body.textContent.includes(current.pet.fromPhoto.notPet));
         assert.equal(details.querySelector('pre').textContent, 'not_a_single_pet');
@@ -160,6 +160,61 @@ test('Monitor combines generation totals, filters before paging and keeps pet re
             return Response.json({
                 counts, page, total_count: kind === 'all' ? 11 : counts[kind], total_pages: kind === 'all' ? 2 : 1,
                 items: [skin, pet].filter(task => kind === 'all' || task.kind === kind),
+            });
+        },
+    });
+});
+
+test('Monitor explains pet failures and confirms single and snapshot-scoped clears independently of skin deletion', async () => {
+    const snapshot_time = '2026-01-01T01:02:03.123456+00:00';
+    const writes = [];
+    const pet = {
+        kind: 'pet', mode: 'image_to_pet', status: 'failed', error_msg: 'pet_model_unavailable',
+        credits_charged: 5, credits_refunded: true, can_clear_pet_failure: true,
+        created_at: '2026-01-01T00:00:00Z', finished_at: '2026-01-01T00:01:02Z',
+    };
+    const items = [
+        { ...pet, id: 'first' }, { ...pet, id: 'second' },
+        { ...pet, id: 'unpaid', credits_refunded: false, can_clear_pet_failure: false },
+        { ...pet, id: 'busy', status: 'processing', credits_refunded: false, can_clear_pet_failure: false, error_msg: null },
+    ];
+    await withMonitor([], async ({ node, requests }) => {
+        const panel = node.querySelector('#tasks');
+        const click = label => React.act(() => [...node.querySelectorAll('button')]
+            .find(b => b.textContent.startsWith(label)).click());
+        const clearOne = () => React.act(() => panel.querySelector('[aria-label="Clear pet failure first"]').click());
+        assert.match(panel.textContent, /Pet model unavailable.*pet_model_unavailable/);
+        assert.match(panel.textContent, /Check refund.*Read only/);
+        assert.equal(panel.querySelectorAll('[aria-label^="Clear pet failure "]').length, 2);
+        await clearOne();
+        assert.match(node.querySelector('dialog[open]').textContent, /Clear pet failure first/);
+        await click('Cancel');
+        assert.equal(writes.length, 0);
+        await clearOne();
+        await click('Clear from Monitor');
+        assert.deepEqual(writes, [{ job_id: 'first' }]);
+        assert.doesNotMatch(panel.textContent, /first/);
+        await click('Pets');
+        assert.doesNotMatch(panel.textContent, /Clear failed skin tasks/);
+        await click('Clear pet failures (1)');
+        await click('Clear from Monitor');
+        assert.deepEqual(writes, [{ job_id: 'first' }, { through: snapshot_time }]);
+        assert.doesNotMatch(panel.textContent, /Clear pet failures|second/);
+        assert.match(panel.textContent, /Check refund.*Read only/);
+        assert.ok(!requests.some(request => request.method === 'DELETE'));
+    }, [], {
+        onRequest(url, init) {
+            if (url === '/api/monitor/pet-failures/clear') {
+                assert.equal(init.auth, 'required');
+                assert.equal(init.method, 'POST');
+                writes.push(JSON.parse(init.body));
+                items.shift();
+                return Response.json({ cleared_count: 1 });
+            }
+            if (url.startsWith('/api/monitor/unfinished?')) return Response.json({
+                snapshot_time, items, counts: { skin: 0, pet: items.length },
+                page: 1, total_pages: 1, total_count: items.length,
+                clearable_pet_failures: items.filter(item => item.can_clear_pet_failure).length,
             });
         },
     });

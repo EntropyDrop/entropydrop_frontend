@@ -1,7 +1,7 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
-import { LoadingPlaceholder } from './LoadingPlaceholder'
+import { MCModal } from '../pages/LazyMCModal'
 import { CanvasImage } from './CanvasImage'
 import { fetchDiscoveryItems } from '../utils/discovery'
 import { Skin2D } from '../utils/skinPreview'
@@ -9,7 +9,6 @@ import type { LangData } from '../constants/lang'
 import type { GenerationLogItem, GenerationLogItemBrief } from '../types/log'
 import './HomeSkinWaterfall.css'
 
-const MCModal = lazy(() => import('./MCModal').then(module => ({ default: module.MCModal })))
 const columnCount = 9
 const cardsPerColumn = 10
 const stageStyle = { '--column-count': columnCount, '--cards-per-column': cardsPerColumn } as CSSProperties
@@ -188,17 +187,15 @@ export function HomeSkinWaterfall({ current }: { current: LangData }) {
                     if (event.target === event.currentTarget) event.currentTarget.close()
                 }}
             >
-                {selected && <Suspense fallback={<LoadingPlaceholder current={current} />}>
-                    <MCModal
-                        embedded
-                        item={selected}
-                        textureUrl={selected.result}
-                        current={current}
-                        closeModal={() => dialogRef.current?.close()}
-                        onEdit={(textureUrl, passedLogId, isPublic, name) => navigate('/skin/edit', { state: { textureUrl, passedLogId, isPublic, name } })}
-                        onAiEdit={(sourceImage, sourceId, isPublic) => navigate('/skin/generate', { state: { sourceImage, sourceId, mode: 'aigc_image_edit_to_skin', isPublic } })}
-                    />
-                </Suspense>}
+                {selected && <MCModal
+                    embedded
+                    item={selected}
+                    textureUrl={selected.result}
+                    current={current}
+                    closeModal={() => dialogRef.current?.close()}
+                    onEdit={(textureUrl, passedLogId, isPublic, name) => navigate('/skin/edit', { state: { textureUrl, passedLogId, isPublic, name } })}
+                    onAiEdit={(sourceImage, sourceId, isPublic) => navigate('/skin/generate', { state: { sourceImage, sourceId, mode: 'aigc_image_edit_to_skin', isPublic } })}
+                />}
             </dialog>
         </section>
     )

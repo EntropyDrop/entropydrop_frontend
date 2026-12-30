@@ -1,11 +1,14 @@
-import { Component, lazy, Suspense, type ComponentType } from 'react'
+import { Component, lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 import type { LangData } from '../constants/lang'
 import { ConfirmModal } from './ConfirmModal'
 
 type PreviewProps = { current: LangData } & ({ onClose: () => void } | { closeModal: () => void })
 
 /** Keep the underlying page mounted while a preview loads or fails. */
-export function lazyPreview<P extends PreviewProps>(load: () => Promise<ComponentType<P>>) {
+export function lazyPreview<P extends PreviewProps>(
+    load: () => Promise<ComponentType<P>>,
+    fallback?: (props: P, retry?: () => void) => ReactNode,
+) {
     const createPreview = () => lazy(async () => {
         try {
             return { default: await load() }
@@ -29,7 +32,8 @@ export function lazyPreview<P extends PreviewProps>(load: () => Promise<Componen
             const { current } = props
             const onClose = 'closeModal' in props ? props.closeModal : props.onClose
             const { failed, Preview } = this.state
-            const notice = (
+            const retry = failed ? () => this.setState({ failed: false, Preview: shared }) : undefined
+            const notice = fallback ? fallback(props, retry) : (
                 <ConfirmModal
                     isOpen
                     current={current}
@@ -37,7 +41,7 @@ export function lazyPreview<P extends PreviewProps>(load: () => Promise<Componen
                     message={failed ? current.mcmodal.previewUnavailable : current.mcmodal.loading}
                     onClose={onClose}
                     confirmText={failed ? current.figurePrint.retry : current.modal.cancel}
-                    onConfirm={failed ? () => this.setState({ failed: false, Preview: shared }) : undefined}
+                    onConfirm={retry}
                 />
             )
             if (failed) return notice

@@ -17,7 +17,7 @@ test('MCModal: owner skin name edit button is always visible and not hidden by o
 test('z-index hierarchy: UserMenu is above MCModal, and MCModal is above Navbar', () => {
     const layoutCode = fs.readFileSync(path.resolve(__dirname, '../src/components/Layout.tsx'), 'utf8');
     const userMenuCode = fs.readFileSync(path.resolve(__dirname, '../src/components/UserMenu.tsx'), 'utf8');
-    const mcModalCode = fs.readFileSync(path.resolve(__dirname, '../src/components/MCModal.tsx'), 'utf8');
+    const mcModalCode = fs.readFileSync(path.resolve(__dirname, '../src/components/mcmodal/Frame.tsx'), 'utf8');
 
     // Extract MCModal z-index
     const mcModalZMatch = mcModalCode.match(/fixed top-\[64px\][^"]*?z-\[(\d+)\]/);

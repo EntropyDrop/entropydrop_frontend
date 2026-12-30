@@ -56,13 +56,32 @@ function paintDetails(base: Block, face: PaperFace, details: Block[], expression
     return { width, height, pixels }
 }
 
-export function captureParts(model: VoxelModel, pose?: FrozenPose) {
+function visibleBlocks(model: VoxelModel) {
     const blocks: Block[] = []
     model.updateMatrixWorld(true)
     model.traverse(node => {
         const block = node as Block
         if (block.isMesh && block.geometry.type === 'BoxGeometry' && block.visible && block.material.map) blocks.push(block)
     })
+    return blocks
+}
+
+// Keep the original transforms (including shear) and protruding nose, lip and
+// fur. Only the paper-thin facial details belong on the surface of the head.
+export function capturePrintBlocks(model: VoxelModel, pose: FrozenPose) {
+    const blocks = visibleBlocks(model)
+    const detail = /^(Eyelid|Eye glint|Mouth throat)/
+    return blocks.filter(block => !detail.test(block.name)).map(block => {
+        const faces = textures(block)
+        if (block.name === 'Head') {
+            faces[4] = paintDetails(block, faces[4], blocks.filter(b => detail.test(b.name)), getFrozenFace(model, pose))
+        }
+        return { matrix: block.matrixWorld.toArray(), faces }
+    })
+}
+
+export function captureParts(model: VoxelModel, pose?: FrozenPose) {
+    const blocks = visibleBlocks(model)
     const parts: PaperPart[] = []
     const faceParts = new Set<PaperPart>()
     for (const mesh of blocks) {

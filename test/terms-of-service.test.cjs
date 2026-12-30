@@ -143,7 +143,7 @@ test('supported delivery destinations and shipping details are handled by Stripe
 });
 
 for (const [lang, pick] of [['en', m => m.en], ['zh', m => m.zh]]) {
-    test(`${lang}: the not-an-official-Minecraft-product disclaimer is shown wherever the service and its products are presented`, async () => {
+    test(`${lang}: the Minecraft disclaimer appears in the footer and policies but is omitted from physical checkout`, async () => {
         const m = await compiled; const current = pick(m);
         const disclaimer = lang === 'en' ? /NOT AN OFFICIAL MINECRAFT PRODUCT\. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT\./ : /非官方 Minecraft 产品，未获 Mojang 或 Microsoft 批准，亦与其无关联。/;
         const section = (title) => current.termsOfService.sections.find(item => title.test(item.title)).content;
@@ -155,7 +155,7 @@ for (const [lang, pick] of [['en', m => m.en], ['zh', m => m.zh]]) {
         const read = file => fs.readFileSync(path.join(root, file), 'utf8');
         assert.match(read('src/components/Footer.tsx'), /data\.disclaimer/);
         assert.doesNotMatch(read('src/pages/PublicPage.tsx') + JSON.stringify(current.public_page.introduction), /disclaimer|MINECRAFT|Minecraft|Mojang/);
-        assert.match(read('src/pages/figure/print/FigureCommissionDialog.tsx'), /t\.disclaimer/);
+        assert.doesNotMatch(read('src/pages/figure/print/FigureCommissionDialog.tsx'), /t\.disclaimer/);
     });
 
     test(`${lang}: creator referrals are retired and ToS specifies Wyoming governing law, Sheridan venue, and USD liability cap`, async () => {

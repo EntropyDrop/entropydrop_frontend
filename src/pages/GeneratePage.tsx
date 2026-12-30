@@ -18,7 +18,7 @@ import { SEO } from '../components/SEO'
 import { Skin2D } from '../components/utils'
 import { LoadingSpinner } from '../components/LoadingPlaceholder'
 import { motion, AnimatePresence } from 'framer-motion'
-import { lazyPreview } from '../components/lazyPreview'
+import { MCModal } from './LazyMCModal'
 import { ConfirmModal } from '../components/ConfirmModal'
 import type { GenerationLogItem } from '../types/log'
 import { showError } from '../utils/alert'
@@ -27,7 +27,6 @@ import { encodeGenerationImage, MAX_GENERATION_IMAGE_BYTES } from '../utils/gene
 import { formatDate } from '../utils/date'
 import { generationModelLabel, generationModelParams, preferredGenerationModel, resolveGenerationModel, type GenerationModelOption } from '../utils/generationModels'
 
-const MCModal = lazyPreview(() => import('../components/MCModal').then(m => m.MCModal))
 
 interface GeneratePageProps {
     current: LangData

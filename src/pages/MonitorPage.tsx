@@ -15,7 +15,8 @@ import { type LangData } from '../constants/lang'
 import { apiFetch } from '../utils/api'
 import { extractApiErrorMessage } from '../utils/apiError'
 import { getNotificationActionUrl } from '../utils/notificationAction'
-import { petPhotoError } from './petLibrary/photoReceipt'
+import { ConfirmModal } from '../components/ConfirmModal'
+import { monitorPetFailure, petFailureGuidance } from './monitorPetFailure'
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Legend, LineChart, Line
@@ -160,6 +161,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
     finished_at: string | null;
     credits_charged: number;
     credits_refunded: boolean;
+    can_clear_pet_failure?: boolean;
     user_id: string | null;
     user_email: string | null;
     user_username: string | null;
@@ -168,6 +170,8 @@ export function MonitorPage({ current }: MonitorPageProps) {
   interface UnfinishedData {
     items: UnfinishedLogItem[];
     counts?: { skin: number; pet: number };
+    clearable_pet_failures?: number;
+    snapshot_time?: string;
     total_count: number;
     page: number;
     page_size: number;
@@ -179,10 +183,12 @@ export function MonitorPage({ current }: MonitorPageProps) {
   const [loadingUnfinished, setLoadingUnfinished] = useState(true)
   const [unfinishedError, setUnfinishedError] = useState(false)
   const taskCounts = unfinishedData?.counts
+  const petBatch = unfinishedData?.snapshot_time && unfinishedData.clearable_pet_failures
+    ? { through: unfinishedData.snapshot_time, count: unfinishedData.clearable_pet_failures } : null
   const showPets = stats?.pet_queue_available != null || Boolean(taskCounts?.pet) || taskKind !== 'all'
   const [page, setPage] = useState(1)
   const [now, setNow] = useState(new Date())
-  const [selectedError, setSelectedError] = useState<Pick<UnfinishedLogItem, 'kind' | 'error_msg'> | null>(null)
+  const [selectedError, setSelectedError] = useState<UnfinishedLogItem | null>(null)
   const selectedErrorMsg = selectedError?.error_msg
   const [copied, setCopied] = useState(false)
 
@@ -190,6 +196,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [purgeIdInput, setPurgeIdInput] = useState('')
   const [showDeleteAllFailedModal, setShowDeleteAllFailedModal] = useState(false)
+  const [petFailureTarget, setPetFailureTarget] = useState<{ job_id: string } | { through: string; count: number } | null>(null)
   const [deleteMessage, setDeleteMessage] = useState<{ type: 'success' | 'error', text: string } | null>(null)
   const [actionLoading, setActionLoading] = useState(false)
 
@@ -289,6 +296,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
   const instanceRequests = useLatestRequest()
   const historyRequests = useLatestRequest()
   const unfinishedRequests = useLatestRequest()
+  const petClearRequests = useLatestRequest()
   const auditRequests = useLatestRequest()
   const modeRequests = useLatestRequest()
   const priceRequests = useLatestRequest()
@@ -334,6 +342,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
     setDeleteMessage(null)
     setDeletingId(null)
     setShowDeleteAllFailedModal(false)
+    setPetFailureTarget(null)
     setSelectedError(null)
     setShowGiftConfirmation(false)
     setShowGiftProConfirmation(false)
@@ -343,11 +352,12 @@ export function MonitorPage({ current }: MonitorPageProps) {
       instanceRequests.cancel()
       historyRequests.cancel()
       unfinishedRequests.cancel()
+      petClearRequests.cancel()
       auditRequests.cancel()
       modeRequests.cancel()
       priceRequests.cancel()
     }
-  }, [authSession, isAdmin, statsRequests, instanceRequests, historyRequests, unfinishedRequests, auditRequests, modeRequests, priceRequests])
+  }, [authSession, isAdmin, statsRequests, instanceRequests, historyRequests, unfinishedRequests, petClearRequests, auditRequests, modeRequests, priceRequests])
 
   const fetchStats = useCallback(async () => {
     if (!canPoll) return
@@ -1035,6 +1045,38 @@ export function MonitorPage({ current }: MonitorPageProps) {
     }
   }
 
+  const clearPetFailures = async () => {
+    if (!canPoll || !petFailureTarget) return
+    const ticket = petClearRequests.begin()
+    const single = 'job_id' in petFailureTarget
+    try {
+      const response = await apiFetch('/api/monitor/pet-failures/clear', {
+        method: 'POST', auth: 'required', skipGlobalError: true, signal: ticket.signal,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(single ? petFailureTarget : { through: petFailureTarget.through }),
+      })
+      if (!ticket.isCurrent() || handleAuthFailure(response.status)) return
+      if (!response.ok) throw new Error()
+      const { cleared_count: count } = await response.json()
+      if (!ticket.isCurrent()) return
+      if (!Number.isSafeInteger(count) || count < 0) throw new Error()
+      setDeleteMessage({
+        type: 'success',
+        text: count === 0 ? (isZh ? '当前已无可清除的宠物异常。' : 'No matching pet failures remain.')
+          : isZh ? `已从监控列表清除 ${count} 条宠物异常，生成回执和积分记录已保留。`
+            : `Cleared ${count} pet ${count === 1 ? 'failure' : 'failures'} from Monitor. Receipts and credit records are preserved.`,
+      })
+      void fetchUnfinished(single ? page : 1)
+    } catch {
+      if (ticket.isCurrent()) setDeleteMessage({
+        type: 'error',
+        text: isZh ? '清除宠物异常失败，请刷新后重试。' : 'Could not clear pet failures. Refresh and try again.',
+      })
+    } finally {
+      if (ticket.isCurrent()) setPetFailureTarget(null)
+    }
+  }
+
   const calculateElapsedTime = (log: UnfinishedLogItem) => {
     if (!log.created_at || (log.status === 'failed' && !log.finished_at)) return '—'
     const created = new Date(log.created_at).getTime()
@@ -1697,7 +1739,17 @@ export function MonitorPage({ current }: MonitorPageProps) {
               </div>
             )}
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {taskKind !== 'skin' && petBatch && (
+                <button
+                  type="button"
+                  onClick={() => setPetFailureTarget(petBatch)}
+                  className="px-3 h-8 flex items-center justify-center gap-2 bg-amber-500/10 border border-amber-500/30 text-amber-300 hover:text-white hover:bg-amber-500/20 text-xs font-mono font-bold cursor-pointer"
+                >
+                  <Icon icon="pixelarticons:check" />
+                  {isZh ? '清除宠物异常' : 'Clear pet failures'} ({petBatch.count})
+                </button>
+              )}
               {taskKind !== 'pet' && taskCounts?.skin !== 0 && (
                 <button
                   onClick={() => setShowDeleteAllFailedModal(true)}
@@ -1807,13 +1859,19 @@ export function MonitorPage({ current }: MonitorPageProps) {
                           {log.error_msg ? (
                             <button
                               type="button"
-                              onClick={() => setSelectedError({ kind: log.kind, error_msg: log.error_msg })}
-                              className="min-h-6 max-w-full text-red-400 hover:text-red-300 cursor-pointer flex items-center gap-1 group/err text-[11px] select-none"
-                              title={log.kind === 'pet' ? petPhotoError(current, log.error_msg)
-                                : isZh ? '点击查看完整错误信息' : 'Click to view full error details'}
+                              onClick={() => setSelectedError(log)}
+                              className="min-h-6 max-w-full text-red-400 hover:text-red-300 cursor-pointer flex items-center gap-1 group/err text-[11px] text-left select-none"
+                              title={isZh ? '点击查看完整错误信息' : 'Click to view full error details'}
                             >
                               <Icon icon="pixelarticons:warning-box" className="text-xs shrink-0 text-red-500/80" />
-                              <span className="truncate border-b border-dashed border-red-500/30 group-hover/err:border-red-400/60 font-mono">{log.error_msg}</span>
+                              {log.kind === 'pet' ? (
+                                <span className="flex flex-col gap-0.5">
+                                  <span className="text-red-300">{monitorPetFailure(current, log.error_msg)}</span>
+                                  <span className="text-white/65 break-all">{log.error_msg}</span>
+                                </span>
+                              ) : (
+                                <span className="truncate border-b border-dashed border-red-500/30 group-hover/err:border-red-400/60 font-mono">{log.error_msg}</span>
+                              )}
                             </button>
                           ) : (
                             <span className="text-white/20">-</span>
@@ -1841,7 +1899,21 @@ export function MonitorPage({ current }: MonitorPageProps) {
                         </td>
                         <td className="py-3 pr-2 text-right">
                           {log.kind === 'pet' ? (
-                            <span className="text-white/60 text-[11px]">{isZh ? '只读' : 'Read only'}</span>
+                            log.can_clear_pet_failure ? (
+                              <button
+                                type="button"
+                                onClick={() => setPetFailureTarget({ job_id: log.id })}
+                                aria-label={`${isZh ? '清除宠物异常' : 'Clear pet failure'} ${log.id}`}
+                                className="px-2 h-7 text-xs text-amber-300 border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 hover:text-white cursor-pointer"
+                              >
+                                {isZh ? '清除' : 'Clear'}
+                              </button>
+                            ) : (
+                              <span className="text-white/60 text-[11px]">
+                                {log.status === 'failed' && log.credits_charged > 0 && !log.credits_refunded
+                                  ? (isZh ? '待核对退款' : 'Check refund') : (isZh ? '只读' : 'Read only')}
+                              </span>
+                            )
                           ) : (
                             <button
                               onClick={() => setDeletingId(log.id)}
@@ -2938,6 +3010,23 @@ export function MonitorPage({ current }: MonitorPageProps) {
         document.body
       )}
 
+      {petFailureTarget && (
+        <ConfirmModal
+          current={current}
+          isOpen
+          type="warning"
+          title={'job_id' in petFailureTarget
+            ? (isZh ? `清除宠物异常 ${petFailureTarget.job_id}？` : `Clear pet failure ${petFailureTarget.job_id}?`)
+            : (isZh ? `清除 ${petFailureTarget.count} 条宠物异常？` : `Clear ${petFailureTarget.count} pet ${petFailureTarget.count === 1 ? 'failure' : 'failures'}?`)}
+          message={isZh
+            ? '只从监控列表移除已退款或未扣费的失败项。保留生成回执、积分记录和历史统计。运行中的任务和皮肤任务不受影响。'
+            : 'Only refunded or uncharged failures leave Monitor. Receipts, credit records, history, active jobs and skin tasks stay intact.'}
+          confirmText={isZh ? '确认清除' : 'Clear from Monitor'}
+          onClose={() => setPetFailureTarget(null)}
+          onConfirm={clearPetFailures}
+        />
+      )}
+
       {showDeleteAllFailedModal && createPortal(
         <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/80 backdrop-blur-sm pointer-events-auto">
           <div className="w-full max-w-md bg-[#0a0a0a]/90 border border-red-500/30 p-6 flex flex-col gap-6 animate-in zoom-in-95 duration-200 shadow-2xl">
@@ -3013,10 +3102,14 @@ export function MonitorPage({ current }: MonitorPageProps) {
             {/* Modal Content */}
             <div className="flex-1 overflow-y-auto custom-scrollbar px-6 py-2 flex flex-col gap-4">
               {selectedError.kind === 'pet' && (
-                <p className="text-sm leading-relaxed text-white/85">{petPhotoError(current, selectedErrorMsg)}</p>
+                <div className="flex flex-col gap-2 text-sm text-white/85">
+                  <strong>{monitorPetFailure(current, selectedErrorMsg)}</strong>
+                  <span className="font-mono text-xs text-white/65">{selectedError.id} · {selectedError.created_at && new Date(selectedError.created_at).toLocaleString()}</span>
+                  <p>{petFailureGuidance(current, selectedErrorMsg)}</p>
+                </div>
               )}
               <div className="text-[11px] text-white/40 uppercase font-mono tracking-wider font-bold">
-                {isZh ? '错误跟踪日志 / Stack Trace:' : 'Error Trace:'}
+                {selectedError.kind === 'pet' ? (isZh ? '错误代码' : 'Error code') : (isZh ? '错误跟踪日志 / Stack Trace:' : 'Error Trace:')}
               </div>
               <pre className="bg-black/60 border border-white/10 p-4 rounded font-mono text-[11px] text-red-400/90 leading-relaxed overflow-x-auto whitespace-pre-wrap break-all max-h-[50vh] custom-scrollbar">
                 {selectedErrorMsg}
@@ -3036,7 +3129,8 @@ export function MonitorPage({ current }: MonitorPageProps) {
                 className="px-4 py-2 bg-white/5 border border-white/10 text-white/80 hover:bg-white/10 hover:text-white text-xs font-mono font-bold uppercase transition-all cursor-pointer active:scale-95 flex items-center gap-1.5"
               >
                 <Icon icon={copied ? "pixelarticons:check" : "pixelarticons:copy"} className={copied ? "text-green-400" : ""} />
-                {copied ? (isZh ? '已复制' : 'COPIED') : (isZh ? '复制日志' : 'COPY LOG')}
+                {copied ? (isZh ? '已复制' : 'COPIED') : selectedError.kind === 'pet'
+                  ? (isZh ? '复制错误代码' : 'COPY CODE') : (isZh ? '复制日志' : 'COPY LOG')}
               </button>
               <button
                 onClick={() => setSelectedError(null)}

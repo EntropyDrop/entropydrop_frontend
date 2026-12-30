@@ -392,6 +392,28 @@ export default {
             "longConnector": "Articulation longue"
         }
     },
+    kitCraft: {
+        title: "Votre skin en trois dimensions",
+        intro: "Nous imprimons les pièces blanches et découpons les autocollants sur mesure. À vous de les poser, de monter la figurine et de choisir sa pose.",
+        process: "La fabrication du kit",
+        relief: "Impression en relief",
+        reliefBody: "Les pixels de la couche extérieure sculptent les pièces blanches. De profil, une mèche de cheveux ou une visière se détache.",
+        cutting: "Découpe sur mesure",
+        cuttingBody: "Nous déplions chaque face du skin et prédécoupons les autocollants. Alignez les angles sur la pièce et lissez en partant d’un bord.",
+        joints: "Montage des articulations",
+        jointsBody: "Insérez les raccords aux épaules, aux hanches et au cou. Fixez les membres et la tête, puis choisissez une pose.",
+        examples: "Exemples de montage",
+    },
+    petPrint: {
+        title: "Impression 3D de votre animal",
+        prompt: "Utiliser cette pose pour l’impression 3D ?",
+        empty: "Ouvrez l’aperçu, choisissez un mouvement et une expression, puis sélectionnez Impression 3D pour confirmer la pose.",
+        height: "Hauteur",
+        download: "Exporter l’OBJ en couleur",
+        hint: "Les couleurs RVB sont enregistrées par sommet. Importez en millimètres avec les couleurs des sommets activées et vérifiez les supports avant le tranchage.",
+        separate: "Cette pose comporte des pièces séparées. Ajustez la pose ou vérifiez les raccords avant le tranchage.",
+        generating: "Création du modèle en couleur…",
+    },
     petPaper: {
         title: 'Origami animalier',
         pet: 'Animal',

@@ -5,7 +5,7 @@ import { Footer } from '../../components/Footer'
 import { SEO } from '../../components/SEO'
 import type { LangData } from '../../constants/lang'
 import type { LocalSkinImportFailure } from './localSkinImport'
-import { OrigamiTabs } from './OrigamiTabs'
+import { FigureTabs } from './FigureTabs'
 import { SkinPngImportControl } from './SkinPngImportControl'
 
 interface Props {
@@ -63,7 +63,8 @@ export function FigureSkinStart({ current, mode, importFailure, onFileSelected }
                             <Icon icon={origami ? 'pixelarticons:scissors' : 'pixelarticons:box'} aria-hidden="true" className="text-[#a6df7a] shrink-0" />
                             {page.title}
                         </h1>
-                        {origami ? <OrigamiTabs current={current} /> : (
+                        <FigureTabs current={current} print={!origami} />
+                        {!origami && (
                             <span className="px-2 py-1 text-xs border border-amber-500/35 bg-amber-500/10 text-amber-200">
                                 {print.commissionOrder.collectibleBadge}
                             </span>

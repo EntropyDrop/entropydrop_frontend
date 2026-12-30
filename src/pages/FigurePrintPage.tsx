@@ -22,6 +22,7 @@ import { FigureCommissionComingSoon } from './figure/FigureCommissionComingSoon'
 import { analyzeHeadSymmetryFromSource, type HeadSymmetryReport } from './figure/headSymmetry'
 import { HeadSymmetryWarning } from './figure/HeadSymmetryWarning'
 import { LocalSkinImportError, readLocalSkinPng, type LocalSkinImportFailure } from './figure/localSkinImport'
+import { FigureTabs } from './figure/FigureTabs'
 import { FigureSkinStart } from './figure/FigureSkinStart'
 import { SkinPngImportControl } from './figure/SkinPngImportControl'
 
@@ -164,6 +165,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
 
     const hasVerifiedSource = production.active || Boolean(source)
     const canDownload = !!output && !busy && hasVerifiedSource
+    const showCommission = canCommission && !!commissionSource && commissionSource === source && canDownload
     const closeDownload = useCallback(() => setPendingDownload(null), [])
     const onPreviewError = useCallback(() => setPreviewFailed(true), [])
     const closeCommission = useCallback(() => setCommissionSource(null), [])
@@ -331,6 +333,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                         <div className="flex items-center gap-3"><Icon icon="pixelarticons:box" className="text-[#71bc56] text-2xl" /><h1 className="text-xl sm:text-2xl m-0">{t.title}</h1></div>
+                        {!production.active && <FigureTabs current={current} print />}
                         <div className="flex flex-wrap items-center gap-3">
                             <label className="flex items-center gap-2 text-xs text-white/60">{t.modelType}<span className="relative inline-flex"><select aria-label={t.modelType} value={printModelType} disabled={production.active} onChange={event => {
                                 const selected = FIGURE_MODELS.find(item => item.id === event.target.value)
@@ -474,7 +477,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                         </div>
                     </div>
                     <div className="relative flex-1 min-h-[320px] lg:min-h-[240px] bg-[radial-gradient(ellipse_at_center,#263323_0%,#111711_75%)]">
-                        {output ? <><FigurePreview modelType={output.modelType} parts={output.parts} isSlim={output.isSlim} assemblyLabels={t.assembly} partLabels={t.parts} onError={onPreviewError} />{previewFailed && <p className="absolute inset-x-4 bottom-3 text-xs bg-black/70 p-3">{hasVerifiedSource ? t.previewFailed : t.previewFailedNoDownload}</p>}</> : <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center text-white/35"><Icon icon="pixelarticons:box" className={`text-5xl ${busy ? 'animate-pulse' : ''}`} /><p className="text-sm m-0">{busy ? t.generating : t.empty}</p></div>}
+                        {output ? <><FigurePreview covered={showCommission} modelType={output.modelType} parts={output.parts} isSlim={output.isSlim} assemblyLabels={t.assembly} partLabels={t.parts} onError={onPreviewError} />{previewFailed && <p className="absolute inset-x-4 bottom-3 text-xs bg-black/70 p-3">{hasVerifiedSource ? t.previewFailed : t.previewFailedNoDownload}</p>}</> : <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center text-white/35"><Icon icon="pixelarticons:box" className={`text-5xl ${busy ? 'animate-pulse' : ''}`} /><p className="text-sm m-0">{busy ? t.generating : t.empty}</p></div>}
                         {!production.active && <Link to="/skin/edit" state={{ textureUrl, name, passedLogId: source?.id, isPublic: source?.isPublic }} className={`${buttonClass} absolute left-3 top-3 z-10 !py-1.5 !bg-black/50`}><Icon icon="pixelarticons:edit" />{current.nav.edit}</Link>}
                     </div>
                     {output && <div className="p-3 border-t border-white/10"><div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{output.parts.map(part => <button type="button" key={part.id} disabled={!canDownload} aria-describedby={!hasVerifiedSource ? downloadLicenseNoticeId : undefined} title={!hasVerifiedSource ? t.localPreviewDownloadNotice : undefined} onClick={() => requestDownload({ kind: 'part', id: part.id })} className={`${buttonClass} !px-2`} aria-label={`${partLabel(part.id)} STL`}><Icon icon="pixelarticons:download" className="shrink-0" /><span>{partLabel(part.id)}<span className="block text-[9px] text-white/35 mt-0.5">STL</span></span></button>)}</div></div>}
@@ -492,7 +495,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
             <Footer current={current} />
         </div>
         {hasVerifiedSource && pendingDownload && pendingDownload.output === output && !busy && <FigureDownloadDialog current={current} onClose={closeDownload} onDownload={completeDownload} />}
-        {canCommission && model.orderModelType && commissionSource && commissionSource === source && canDownload && <Suspense fallback={null}><FigureCommissionDialog key={model.id} current={current} source={commissionSource} model={{ ...model, orderModelType: model.orderModelType }} onClose={closeCommission} /></Suspense>}
+        {showCommission && model.orderModelType && commissionSource && output && <Suspense fallback={null}><FigureCommissionDialog key={model.id} current={current} output={output} source={commissionSource} model={{ ...model, orderModelType: model.orderModelType }} onClose={closeCommission} /></Suspense>}
         {showHeadSymmetryModal && headSymmetry && (
             <Suspense fallback={null}>
                 <HeadSymmetryModal

@@ -14,7 +14,7 @@ import { type LangData } from '../constants/lang'
 import { SEO } from '../components/SEO'
 import { Skin2DImg } from '../components/Skin2DImg'
 import { AnimatePresence, motion } from 'framer-motion'
-import { lazyPreview } from '../components/lazyPreview'
+import { MCModal } from './LazyMCModal'
 import { showError } from '../utils/alert'
 import { LoadingPlaceholder } from '../components/LoadingPlaceholder'
 import { apiFetch, apiJson, apiResponseJson } from '../utils/api'
@@ -24,7 +24,6 @@ import { CollectionUploadPicker } from '../components/CollectionUploadPicker'
 import { SkinAvatarImage } from '../components/SkinAvatarImage'
 import { GenerationSignIn } from './GenerationSignIn'
 
-const MCModal = lazyPreview(() => import('../components/MCModal').then(m => m.MCModal))
 
 const UPLOAD_LICENSE_DISMISSED_KEY = 'collection_upload_license_dismissed'
 const DELETE_SKIN_PERMANENT_DISMISSED_KEY = 'collection_delete_skin_permanent_dismissed'

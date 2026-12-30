@@ -88,7 +88,7 @@ try {
         })
         try {
             await page.goto(origin + '/pet/discover?view=' + pet.id)
-            const freeze = page.locator('.vp-paper')
+            const freeze = page.locator('.vp-paper:not(.vp-print)')
             const install = page.locator('.vp-install-codex')
             await freeze.waitFor()
             await page.evaluate(() => document.fonts.ready)

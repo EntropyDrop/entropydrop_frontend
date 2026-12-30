@@ -392,6 +392,28 @@ export default {
             "longConnector": "Long joint"
         }
     },
+    kitCraft: {
+        title: "Your skin, in three dimensions",
+        intro: "We print the white parts and cut stickers to fit your skin. You apply the colors, put the pieces together and choose a pose.",
+        process: "How your kit takes shape",
+        relief: "Print the relief",
+        reliefBody: "Pixels on the outer layer give the white parts their contours. Look from the side to see a hat brim or a lock of hair stand out.",
+        cutting: "Cut to the outline",
+        cuttingBody: "We unfold your skin face by face and pre-cut the stickers. Match the corners on each part and smooth the sticker down from one edge.",
+        joints: "Fit the joints",
+        jointsBody: "Insert the connectors at the shoulders, hips and neck. Attach the limbs and head, then pose your figure.",
+        examples: "Assembled examples",
+    },
+    petPrint: {
+        title: "Pet 3D printing",
+        prompt: "Use this pose for 3D printing?",
+        empty: "Open a pet preview, choose a motion and expression, then select 3D Printing to confirm a pose.",
+        height: "Model height",
+        download: "Export color OBJ",
+        hint: "The OBJ stores RGB on each vertex. Import in millimeters with vertex colors enabled and check supports before slicing.",
+        separate: "This pose has separate pieces. Adjust the pose or check the joins before slicing.",
+        generating: "Building your color model…",
+    },
     petPaper: {
         title: 'Pet origami',
         pet: 'Pet',

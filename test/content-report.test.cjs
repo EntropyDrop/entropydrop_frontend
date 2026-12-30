@@ -601,3 +601,63 @@ test('ContentReportModal fallback light-dismiss closes only when pointer press a
         await env.close();
     }
 });
+
+for (const kind of ['skin', 'pet']) {
+    test(`${kind} details keep one dismissible preview through pending, failure, retry and resolution`, async () => {
+        const id = 'Detail0123456789';
+        const requests = [];
+        const endpoint = (kind === 'skin' ? '/api/logs/' : '/api/pets/') + id;
+        const env = await setupEnv({
+            fetchHandler: async (url, init) => {
+                if (url.pathname !== endpoint) return json({});
+                const task = Promise.withResolvers();
+                requests.push({ ...task, signal: init.signal });
+                return task.promise;
+            },
+        });
+        let closed = 0;
+        const close = () => { closed++; };
+        const selector = kind === 'skin' ? '[role="dialog"]' : 'dialog.vp-detail[open]';
+        const render = () => env.render(kind === 'skin'
+            ? React.createElement(env.MCModal, { current: env.en, item: { id, result: '' }, textureUrl: '', closeModal: close })
+            : React.createElement(env.PetDetail, { current: env.en, id, session: null, close }));
+        try {
+            await render();
+            const dialog = env.document.querySelector(selector);
+            assert.ok(dialog);
+            const dismiss = dialog.querySelector('button');
+            assert.ok(!dismiss.disabled);
+            assert.ok(dialog.querySelector('.skin-preview-background .skeleton-shimmer'));
+            assert.ok(dialog.querySelector('[aria-busy=true] progress'));
+            assert.equal(env.document.querySelector('[data-testid=spinner]'), null);
+            assert.equal(env.document.querySelector('canvas'), null);
+            await React.act(async () => { requests[0].resolve(json({}, 503)); });
+            assert.ok(dialog.querySelector('[role=alert]'));
+            const retry = [...dialog.querySelectorAll('button')].find(b => b.textContent.includes(env.en.collection.retry));
+            assert.ok(retry);
+            await React.act(async () => { retry.click(); });
+            assert.ok(dialog.querySelector('.skin-preview-background .skeleton-shimmer'));
+            const item = {
+                id, name: 'Mochi', species: 'dog', is_public: true, is_mine: false,
+                creator_id: 'a', creator: kind === 'pet' ? 'Alice' : { id: 'a', username: 'Alice' },
+                updated_at: '2026-12-28T00:00:00Z', config: {}, source_type: 'human-edited',
+                license: { code: 'cc-by-nc-4.0', public_license: 'cc-by-nc-4.0' },
+                result: 'https://cdn.example.test/skin.png',
+            };
+            await React.act(async () => { requests[1].resolve(json(item)); });
+            assert.equal(env.document.querySelector(selector), dialog);
+            assert.equal(dialog.querySelector('[aria-busy=true] progress'), null);
+            assert.ok(dialog.querySelector(kind === 'skin' ? '[data-testid=canvas]' : 'canvas'));
+            await React.act(async () => { dismiss.click(); });
+            assert.equal(closed, 1);
+            await env.render(null);
+            await render();
+            await React.act(async () => { env.document.querySelector(selector).querySelector('button').click(); });
+            assert.equal(closed, 2);
+            await env.render(null);
+            assert.equal(requests[2].signal.aborted, true);
+            await React.act(async () => { requests[2].resolve(json(item)); });
+            assert.equal(env.document.querySelector(selector), null);
+        } finally { await env.close(); }
+    });
+}

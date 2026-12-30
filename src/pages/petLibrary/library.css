@@ -204,7 +204,7 @@
   pointer-events: none;
 }
 .vp-stage-controls > * { pointer-events: auto; }
-.vp-stage-actions { display: grid; gap: .4rem; flex: none; }
+.vp-stage-actions { display: grid; gap: .4rem; flex: none; max-inline-size: 50%; }
 .vp-stage-actions:empty { display: none; }
 .vp-stage .vp-paper { color: #ceefba; border-color: #88ba70; background: #182515eb; }
 .vp-stage .vp-paper:hover:not(:disabled) { background: #2c4c24; }
@@ -272,7 +272,8 @@
   .vp-stage[data-frozen=true] canvas { inset-block-start: 0; height: calc(100% - 6.25rem); }
 }
 @container pet-stage (width < 32rem) {
-  .vp-stage-actions { position: absolute; inset: auto 0 calc(100% + .45rem) auto; }
+  .vp-stage-actions { position: absolute; inset: auto 0 calc(100% + .45rem) auto; max-inline-size: 100%; }
+  .vp-stage[data-frozen=false]:has(.vp-make) canvas { height: calc(100% - 1.75rem); }
   .vp-stage .vp-paper { padding-inline: .65rem; font-size: .8rem; }
 }
 
@@ -530,4 +531,10 @@
   .vp-detail :is(.vp-close, .vp-rename, .vp-delete), .vp-stage :is(.vp-view-tools button, .vp-btn, .vp-edit) {
     min-inline-size: 44px; min-block-size: 44px;
   }
+}
+
+.vp-make { display: flex; gap: .4rem; min-inline-size: 0; }
+.vp-make .vp-btn { flex: 1 1 auto; white-space: normal; overflow-wrap: anywhere; min-inline-size: 0; padding-inline: .6rem; min-block-size: 2.65rem; }
+@container pet-stage (width < 32rem) {
+  .vp-make .vp-btn { font-size: .76rem; }
 }

@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { DiscoveryBackground } from '../components/DiscoveryBackground'
-import { LoadingPlaceholder } from '../components/LoadingPlaceholder'
+import { MCModal } from './LazyMCModal'
 import { SEO } from '../components/SEO'
 import type { GenerationLogItemBrief } from '../types/log'
 import { useDiscoverySelection, type ResultPosition } from './discovery/useDiscoverySelection'
@@ -11,7 +11,6 @@ import { DiscoveryListView } from './discovery/DiscoveryListView'
 import type { LangData } from '../constants/lang'
 
 const DiscoverySearch = lazy(() => import('../components/DiscoverySearch').then(module => ({ default: module.DiscoverySearch })))
-const MCModal = lazy(() => import('../components/MCModal').then(module => ({ default: module.MCModal })))
 
 export function DiscoveryPage({ current }: { current: LangData }) {
     const navigate = useNavigate()
@@ -41,11 +40,9 @@ export function DiscoveryPage({ current }: { current: LangData }) {
             </div>
         </> : <DiscoveryListView current={current} search={search} selectedItem={selected} onSelect={openSkin}
             initialPosition={origin?.position} onView3D={() => setView('3d')} />}
-        {selected && <Suspense fallback={<LoadingPlaceholder current={current} />}>
-            <MCModal item={selected} textureUrl={selected.result} current={current} closeModal={closeModal}
-                onEdit={(textureUrl, passedLogId, isPublic, name) => navigate('/skin/edit', { state: { textureUrl, passedLogId, isPublic, name } })}
-                onAiEdit={(sourceImage, sourceId, isPublic) => navigate('/skin/generate', { state: { sourceImage, sourceId, mode: 'aigc_image_edit_to_skin', isPublic } })}
-                onItemSelect={id => select({ id, result: '', is_public: true, prompt: '' })} />
-        </Suspense>}
+        {selected && <MCModal item={selected} textureUrl={selected.result} current={current} closeModal={closeModal}
+            onEdit={(textureUrl, passedLogId, isPublic, name) => navigate('/skin/edit', { state: { textureUrl, passedLogId, isPublic, name } })}
+            onAiEdit={(sourceImage, sourceId, isPublic) => navigate('/skin/generate', { state: { sourceImage, sourceId, mode: 'aigc_image_edit_to_skin', isPublic } })}
+            onItemSelect={id => select({ id, result: '', is_public: true, prompt: '' })} />}
     </>
 }

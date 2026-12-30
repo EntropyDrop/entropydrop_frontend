@@ -29,7 +29,7 @@ const LedgerPage = lazy(() => import('./pages/LedgerPage').then(m => ({ default:
 const DiscoveryPage = lazy(() => import('./pages/DiscoveryPage').then(m => ({ default: m.DiscoveryPage })))
 const FigurePrintPage = lazy(() => import('./pages/FigurePrintPage').then(m => ({ default: m.FigurePrintPage })))
 const FigureOrigamiPage = lazy(() => import('./pages/FigureOrigamiPage').then(m => ({ default: m.FigureOrigamiPage })))
-const PetOrigamiPage = lazy(() => import('./pages/PetOrigamiPage'))
+const PetFigurePage = lazy(() => import('./pages/PetFigurePage'))
 const FigurePrintTermsPage = lazy(() => import('./pages/FigurePrintTermsPage').then(m => ({ default: m.FigurePrintTermsPage })))
 const FigureManagePage = lazy(() => import('./pages/FigureManagePage').then(m => ({ default: m.FigureManagePage })))
 const FigurePage = lazy(() => import('./pages/FigurePage').then(m => ({ default: m.FigurePage })))
@@ -39,6 +39,7 @@ const SpaceLoginPage = lazy(() => import('./pages/SpaceLoginPage').then(m => ({ 
 const SpacePage = lazy(() => import('./pages/SpacePage').then(m => ({ default: m.SpacePage })))
 const PetPage = lazy(() => import('./pages/PetPage').then(m => ({ default: m.PetPage })))
 const PetLibraryPage = lazy(() => import('./pages/PetLibraryPage'))
+const PendingPetDetail = lazy(() => import('./pages/petLibrary/PendingDetail'))
 const PetAppsPage = lazy(() => import('./pages/PetAppsPage'))
 const PetGeneratePage = PET_PHOTO_ENABLED ? lazy(() => import('./pages/PetGeneratePage')) : null
 const TerrainLabPage = import.meta.env.DEV
@@ -64,8 +65,12 @@ class RouteErrorBoundary extends Component<{ current: LangData, children: ReactN
 
 const getStoredIsAuto = () => readLocal('isAuto') !== 'false'
 
-function isDiscoveryPath(pathname: string) {
-  return pathname === '/' || matchPath('/skin/', pathname) !== null
+function isPetDetailLink({ pathname, search }: Pick<Location, 'pathname' | 'search'>) {
+  return matchPath('/pet/:userId', pathname) !== null && !!new URLSearchParams(search).get('view')
+}
+
+function usesInlineLoading(location: Pick<Location, 'pathname' | 'search'>) {
+  return location.pathname === '/' || matchPath('/skin/', location.pathname) !== null || isPetDetailLink(location)
 }
 
 function FigureRedirect() {
@@ -116,6 +121,7 @@ function RouteTransition({ children, current, showLoadingSkeleton = true }: {
   current: LangData,
   showLoadingSkeleton?: boolean
 }) {
+  const location = useLocation()
   const [isRouteReady, setIsRouteReady] = useState(false)
   const [showSkeleton, setShowSkeleton] = useState(false)
   const markRouteReady = useCallback(() => setIsRouteReady(true), [])
@@ -128,7 +134,9 @@ function RouteTransition({ children, current, showLoadingSkeleton = true }: {
 
   return (
     <RouteErrorBoundary current={current}>
-      <Suspense fallback={null}>
+      <Suspense fallback={isPetDetailLink(location)
+        ? <Suspense fallback={null}><PendingPetDetail current={current} /></Suspense>
+        : null}>
         <RouteReadySignal onReady={markRouteReady}>
           {children}
         </RouteReadySignal>
@@ -157,7 +165,7 @@ function AppContent({ currentLangData: preferredLangData, lang, setLang, isAuto,
   }, [currentLangData.lang])
 
   const routes = (
-    <RouteTransition key={petRouteKey(location.pathname)} current={currentLangData} showLoadingSkeleton={!isDiscoveryPath(location.pathname)}>
+    <RouteTransition key={petRouteKey(location.pathname)} current={currentLangData} showLoadingSkeleton={!usesInlineLoading(location)}>
       <Routes>
         <Route path="/" element={<HomePage current={currentLangData} />} />
         <Route path="/home" element={<Navigate to="/" replace />} />
@@ -197,7 +205,8 @@ function AppContent({ currentLangData: preferredLangData, lang, setLang, isAuto,
         <Route path="/figure" element={<FigureRedirect />} />
         <Route path="/figure/3dprint" element={<FigurePrintPage current={currentLangData} />} />
         <Route path="/figure/origami" element={<FigureOrigamiPage current={currentLangData} />} />
-        <Route path="/figure/origami/pet" element={<PetOrigamiPage current={currentLangData} />} />
+        <Route path="/figure/3dprint/pet" element={<PetFigurePage current={currentLangData} print />} />
+        <Route path="/figure/origami/pet" element={<PetFigurePage current={currentLangData} />} />
         <Route path={FIGURE_PRINT_TERMS.legacyPath} element={<FigurePrintTermsPage />} />
         <Route path="/figure/manage" element={<FigureManagePage current={currentLangData} />} />
         <Route path="/figure/:category" element={<FigurePage current={currentLangData} />} />
@@ -258,7 +267,7 @@ function App() {
   }, [lang])
 
   if (!currentLangData) {
-    return isDiscoveryPath(window.location.pathname) ? null : <LoadingPlaceholder />
+    return usesInlineLoading(window.location) ? null : <LoadingPlaceholder />
   }
 
   const handleSetIsAuto = (auto: boolean) => {

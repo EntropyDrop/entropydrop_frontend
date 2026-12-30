@@ -392,6 +392,28 @@ export default {
             "longConnector": "Articulación larga"
         }
     },
+    kitCraft: {
+        title: "Tu skin en tres dimensiones",
+        intro: "Imprimimos las piezas blancas y cortamos las pegatinas a medida. Tú pegas los colores, montas la figura y eliges la pose.",
+        process: "Cómo hacemos tu kit",
+        relief: "Impresión en relieve",
+        reliefBody: "Los píxeles de la capa exterior dan forma a las piezas blancas. De perfil se ve cómo sobresalen la visera o el pelo.",
+        cutting: "Corte a medida",
+        cuttingBody: "Desplegamos cada cara de tu skin y precortamos las pegatinas. Alinea las esquinas de cada pieza y pega desde un borde.",
+        joints: "Montaje de las articulaciones",
+        jointsBody: "Inserta los conectores en hombros, caderas y cuello. Coloca las extremidades y la cabeza y elige una pose.",
+        examples: "Ejemplos de montaje",
+    },
+    petPrint: {
+        title: "Impresión 3D de mascotas",
+        prompt: "¿Usar esta pose para imprimir en 3D?",
+        empty: "Abre la vista previa de una mascota, elige un movimiento y una expresión y pulsa Impresión 3D para confirmar la pose.",
+        height: "Altura",
+        download: "Exportar OBJ en color",
+        hint: "El OBJ guarda el color RGB de cada vértice. Importa en milímetros con colores de vértice y revisa los soportes antes de laminar.",
+        separate: "Esta pose tiene piezas separadas. Ajusta la pose o revisa las uniones antes de laminar.",
+        generating: "Creando el modelo en color…",
+    },
     petPaper: {
         title: 'Origami de mascotas',
         pet: 'Mascota',

@@ -16,6 +16,7 @@ import { FirstPets, Thumbnail } from './petLibrary/Preview'
 import { useThumbnails } from './petLibrary/useThumbnails'
 import { CreatorLink, PetDetail, LikeButton } from './petLibrary/PetDetail'
 import { sharePetLink } from './petLibrary/share'
+import PendingDetail from './petLibrary/PendingDetail'
 import './petLibrary/library.css'
 
 type Props = { current: LangData, mine?: boolean }
@@ -53,6 +54,7 @@ export default function PetLibraryPage({ current, mine: mineAlias }: Props) {
     }
     // Resolve the signed-in viewer before deciding whether to show management controls.
     if ((mineAlias || userId) && session && isLoading) {
+        if (new URLSearchParams(search).get('view')) return <PendingDetail current={current} />
         return <PageContainer><p role="status">{current.common.pageLoading}</p></PageContainer>
     }
     const mine = mineAlias || (!!userId && userId === user?.id)

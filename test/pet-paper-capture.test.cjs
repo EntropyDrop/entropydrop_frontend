@@ -36,7 +36,8 @@ const bundle = buildSync({
         contents: `
             export * as dog from '@entropydrop/voxel-pet/dog'
             export * as cat from '@entropydrop/voxel-pet/cat'
-            export { captureParts } from './src/pages/figure/petPaper/capture'
+            export { buildPetMesh, coloredObj } from './src/pages/figure/petPrint/mesh'
+            export { captureParts, capturePrintBlocks } from './src/pages/figure/petPaper/capture'
             export { layoutSheets } from './src/pages/figure/petPaper/nets'
             export { applyFrozenPose, createExpressionOverlay } from '@entropydrop/voxel-pet/workshop'
             export { createPoseController } from './packages/voxel-pet/src/frozen-pose.js'
@@ -152,7 +153,7 @@ function checkSheets({ parts }, label) {
     return head.center[1]
 }
 
-function frozen({ api, build, preset, dispose, sample }, motion, frames) {
+function frozen({ api, build, preset, dispose, sample }, motion, frames, capture = captureParts) {
     const live = build(preset(sample))
     const restored = build(preset(sample))
     const controller = createPoseController(live, api.createPlayer)
@@ -169,7 +170,7 @@ function frozen({ api, build, preset, dispose, sample }, motion, frames) {
         controller.freeze(player, overlay, motion)
         const pose = JSON.parse(JSON.stringify(controller.current))
         assert.ok(applyFrozenPose(restored, pose))
-        return captureParts(restored, pose)
+        return capture(restored, pose)
     } finally {
         controller.dispose()
         overlay.dispose()
@@ -229,4 +230,61 @@ if (process.env.PET_PAPER_SWEEP) {
             }
         })
     }
+}
+
+test('3D printing preserves frozen poses and atlas colors in a single Z-up OBJ', async () => {
+    const { capturePrintBlocks, buildPetMesh, coloredObj } = mod.exports
+    const wasm = await (await import('manifold-3d')).default()
+    wasm.setup()
+    for (const kind of species) {
+        const outputs = new Set()
+        for (const motion of ['sit', 'sleep', 'happy']) {
+            const blocks = frozen(kind, motion, 45, capturePrintBlocks)
+            const mesh = buildPetMesh(wasm, blocks)
+            assert.equal(mesh.shells, 1, kind.sample + " " + motion)
+            const palette = new Set(blocks.flatMap(block => block.faces.flatMap(face => face.pixels.map(pixel => parseInt(pixel.slice(1), 16)))))
+            assert.ok(new Set(mesh.colors).size > 10 && mesh.colors.every(c => palette.has(c)))
+            const obj = coloredObj(mesh, 75, 'Creator · CC BY-NC 4.0\no Injection')
+            outputs.add(obj)
+            assert.doesNotMatch(obj, /mtllib|usemtl|\no Injection/)
+            assert.match(obj, /CC BY-NC 4.0/)
+            const vertices = [], edges = new Map()
+            for (const line of obj.split('\n')) {
+                if (line.startsWith('v ')) {
+                    const values = line.split(' ').slice(1).map(Number)
+                    assert.equal(values.length, 6)
+                    assert.ok(values.every(Number.isFinite))
+                    assert.ok(values.slice(3).every(n => n >= 0 && n <= 1))
+                    vertices.push(values)
+                }
+                if (!line.startsWith('f ')) continue
+                const corners = line.split(' ').slice(1).map(id => vertices[id - 1])
+                for (let i = 0; i < 3; i++) {
+                    const a = corners[i].slice(0, 3).join()
+                    const b = corners[(i + 1) % 3].slice(0, 3).join()
+                    const key = [a, b].sort().join('/')
+                    edges.set(key, (edges.get(key) ?? 0) + (a < b ? 1 : -1))
+                }
+            }
+            assert.ok(edges.size > 0 && [...edges.values()].every(x => x === 0), 'closed oriented surface across RGB seams')
+            const heights = vertices.map(v => v[2])
+            assert.equal(Math.min(...heights), 0)
+            assert.ok(Math.abs(Math.max(...heights) - 75) < 0.001)
+        }
+        assert.equal(outputs.size, 3)
+    }
+})
+
+if (process.env.PET_PRINT_SWEEP) {
+    test('every cat and dog preset produces a connected solid across resting and animated poses', async () => {
+        const { capturePrintBlocks, buildPetMesh } = mod.exports
+        const wasm = await (await import('manifold-3d')).default()
+        wasm.setup()
+        for (const kind of species) for (const sample of Object.keys(kind.api.PRESETS)) {
+            for (const motion of ['none', 'sit', 'sleep', 'happy']) {
+                const blocks = frozen({ ...kind, sample }, motion, 45, capturePrintBlocks)
+                assert.equal(buildPetMesh(wasm, blocks).shells, 1, sample + ' ' + motion)
+            }
+        }
+    })
 }

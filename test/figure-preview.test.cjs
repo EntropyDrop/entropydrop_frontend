@@ -79,11 +79,12 @@ test('assembly animation checkbox defaults on, applies stickers before assemblin
     const parts = [{ id: 'head', meshes: [{ geometry }], position: [0, 0, 0], cutters: [] }];
     const root = createRoot(document.getElementById('root'));
     try {
-        await React.act(async () => root.render(React.createElement(module.exports.FigurePreview, {
+        const preview = React.createElement(module.exports.FigurePreview, {
             parts, isSlim: false, modelType: 'cute10',
             partLabels: { head: 'Head' }, assemblyLabels: { toggle: 'Assembly animation', hint: 'Animate stickers & assembly', legend: 'Connections', neck: 'Neck', hips: 'Hips', shoulders: 'Shoulders', tubes: 'Tubes', parts: {} },
             onError: () => assert.fail('preview failed'),
-        })));
+        });
+        await React.act(async () => root.render(preview));
         assert.equal(document.querySelector('[role=switch]'), null, 'voxel mode switch is removed');
         assert.deepEqual(Array.from(document.querySelectorAll('button'), b => b.textContent), []);
         const checkbox = document.querySelector('input[type="checkbox"][name="assemblyDemo"]');
@@ -93,6 +94,11 @@ test('assembly animation checkbox defaults on, applies stickers before assemblin
         assert.ok(label && label.textContent.includes('Assembly animation'), 'checkbox has accessible label');
         assert.ok(rafCallbacks.size > 0, 'assembly animation RAF loop starts automatically');
 
+        await React.act(async () => root.render(React.cloneElement(preview, { covered: true })));
+        assert.equal(rafCallbacks.size, 0, 'full-page checkout pauses the hidden animation');
+        await React.act(async () => root.render(preview));
+        assert.equal(renderers.length, 1, 'closing checkout reuses the same renderer');
+        assert.ok(rafCallbacks.size > 0, 'closing checkout resumes animation');
         const renderer = renderers[0];
         assert.equal(renderer.shadowMap.type, THREE.PCFShadowMap);
         const world = renderer.scene.children[0];

@@ -392,6 +392,28 @@ export default {
             "longConnector": "Langes Gelenk"
         }
     },
+    kitCraft: {
+        title: "Dein Skin als 3D-Figur",
+        intro: "Wir drucken die weißen Teile und schneiden passende Aufkleber zu. Du klebst sie auf, baust die Figur zusammen und wählst die Pose.",
+        process: "So entsteht dein Bausatz",
+        relief: "Relief drucken",
+        reliefBody: "Die Pixel der äußeren Schicht formen die weißen Teile. Von der Seite erkennst du, wie sich Hutkrempe oder Haarsträhnen abheben.",
+        cutting: "Konturen schneiden",
+        cuttingBody: "Wir klappen jede Fläche deines Skins auf und schneiden die Aufkleber vor. Richte die Ecken aus und streiche sie von einer Kante aus glatt.",
+        joints: "Gelenke einsetzen",
+        jointsBody: "Setze die Verbinder an Schultern, Hüften und Hals ein. Befestige Arme, Beine und Kopf und bringe die Figur in Pose.",
+        examples: "Montagebeispiele",
+    },
+    petPrint: {
+        title: "3D-Druck für Haustiere",
+        prompt: "Diese Pose für den 3D-Druck verwenden?",
+        empty: "Öffne die Vorschau, wähle Bewegung und Ausdruck und bestätige die Pose mit 3D-Druck.",
+        height: "Modellhöhe",
+        download: "Farbige OBJ exportieren",
+        hint: "Die OBJ speichert RGB pro Eckpunkt. Importiere sie in Millimetern mit aktivierten Vertexfarben und prüfe vor dem Slicen die Stützen.",
+        separate: "Bei dieser Pose sind Teile getrennt. Ändere die Pose oder prüfe die Verbindungen vor dem Slicen.",
+        generating: "Farbmodell wird erstellt…",
+    },
     petPaper: {
         title: 'Tier-Origami',
         pet: 'Tier',

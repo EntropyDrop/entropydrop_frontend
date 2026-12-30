@@ -1,0 +1,17 @@
+.pet-print-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  block-size: clamp(18rem, 53dvh, 44rem);
+  background: radial-gradient(#ffffff22 1px, transparent 1px) center / 16px 16px, radial-gradient(ellipse, #2d3c32, #121815 80%);
+}
+.pet-print-stage canvas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; touch-action: none; }
+.pet-print-stage > button { position: absolute; inset: .8rem auto auto .8rem; }
+.pet-print-stage [role=alert] { text-align: center; display: grid; gap: 1rem; }
+.pet-print select { margin-inline-start: .7rem; padding: .6rem; background: #1e251e; border: 1px solid #ffffff35; }
+.pet-print .pp-row .vp-btn { padding-inline: 1.25rem; min-block-size: 2.8rem; }
+.pet-print .pp-tools .pet-print-warning { color: #ffda91; }
+@container paper (width < 28rem) {
+  .pet-print .pp-row > * { inline-size: 100%; }
+  .pet-print .pp-row label { display: flex; justify-content: space-between; align-items: center; }
+}
