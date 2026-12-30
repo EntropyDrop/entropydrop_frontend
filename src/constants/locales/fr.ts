@@ -77,7 +77,6 @@ export default {
         editPublic: "Les modifications sont publiées dès l’enregistrement. Chaque copie occupe une place supplémentaire.",
         visibilityLocked: "Une fois l’animal créé, vous ne pourrez plus modifier sa visibilité.",
         photoVisibility: "Si l’animal est public, tout le monde peut voir l’image de référence traitée. S’il est privé, vous seul pouvez la voir. EntropyDrop peut utiliser les créations d’animaux publiques et leurs images de référence publiques pour entraîner ses modèles. Les animaux et images privés sont exclus.",
-        publicPhotoConsent: "En publiant, vous confirmez pouvoir partager l’animal et son image de référence dans « Découvrir » et autorisez EntropyDrop à utiliser les deux pour entraîner ses modèles. La licence CC BY-NC 4.0 couvre uniquement le modèle de l’animal.",
         privateExpired: "Cet animal reste privé. Renouvelez Pro pour continuer à le modifier.",
         photoUnavailable: "Ce modèle issu d’une photo est indisponible. Connectez-vous au compte qui l’a créé et réessayez.",
         remix: "Remixer",

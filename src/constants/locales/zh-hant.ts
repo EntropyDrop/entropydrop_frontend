@@ -77,7 +77,6 @@ export default {
         editPublic: "儲存後，修改會立即公開。另存副本會多佔一個名額。",
         visibilityLocked: "寵物建立後無法變更可見性。",
         photoVisibility: "選擇公開時，任何人都能查看處理後的參考圖。選擇私密時，僅限本人查看。EntropyDrop 可能用公開寵物造型及其公開參考圖訓練模型。私密寵物及其參考圖不用於訓練。",
-        publicPhotoConsent: "點選即確認你有權並同意在「探索」公開寵物和參考圖，並授權 EntropyDrop 將兩者用於模型訓練。CC BY-NC 4.0 僅適用於寵物造型。",
         privateExpired: "這隻寵物仍為私人狀態，續訂 Pro 後可繼續編輯。",
         photoUnavailable: "無法讀取這次照片生成的紀錄，請使用生成時的帳號登入後重試。",
         remix: "二次創作",

@@ -77,7 +77,6 @@ export default {
         editPublic: "Saving updates the public pet immediately. Each copy uses a separate slot.",
         visibilityLocked: "You can’t change visibility after creating a pet.",
         photoVisibility: "Anyone can view the processed reference image for a public pet. Only you can view it for a private pet. EntropyDrop may train models on public pet designs and their public reference images. Private pets and images are excluded.",
-        publicPhotoConsent: "By publishing, you confirm you may share the pet and its reference image in Discover and allow EntropyDrop to use both for model training. CC BY-NC 4.0 covers only the pet design.",
         privateExpired: "This pet stays private. Renew Pro to keep editing it.",
         photoUnavailable: "This photo design is unavailable. Sign in with the account that created it and try again.",
         remix: "Remix",

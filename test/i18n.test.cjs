@@ -327,11 +327,11 @@ test('public training disclosures reach both generation flows, workshop, credits
         const skinTerms = termsOfService.sections.find(s => s.title.startsWith('7. ')).content;
         const privacy = privacyPolicy.sections.find(s => s.title.startsWith('5. ')).content;
         for (const message of [generate.publicConsent, generate.visibilityHelp,
-            petLibrary.publishNotice, petLibrary.publicPhotoConsent, petLibrary.photoVisibility,
+            petLibrary.publishNotice, petLibrary.photoVisibility,
             skinLicense.referenceConsent, credits.privateGenerationNotice, petPrivacy, petTerms, skinTerms, privacy]) {
             assert.match(message, training[lang], lang + ' ' + message);
         }
-        for (const grant of [generate.publicConsent, petLibrary.publishNotice, petLibrary.publicPhotoConsent]) {
+        for (const grant of [generate.publicConsent, petLibrary.publishNotice]) {
             assert.match(grant, /EntropyDrop/, lang);
             assert.match(grant, /CC BY-NC 4\.0/, lang);
         }

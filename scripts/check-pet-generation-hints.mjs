@@ -163,22 +163,29 @@ try {
         await generator.locator('input[type=file]').setInputFiles({
             name: 'fixture.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64'),
         })
-        await generator.locator('a[href="/skin/tos#pets"]').waitFor()
+        await generator.locator('.pg-drop img').waitFor()
         await checkPhotoDisclosure()
         const publish = button('Generate & publish · 5 credits')
         const generate = button('Generate 1 pet · 5 credits')
-        const notice = generator.locator('#pet-photo-policy')
-        const publicNotice = /pet and its reference image in Discover.*both for model training.*CC BY-NC 4\.0 covers only the pet design/
-        assert.equal(await generator.locator('.pg-submit').getAttribute('aria-describedby'), 'pet-photo-policy')
+        async function checkUploadNotice(isPrivate) {
+            assert.equal(await generator.locator('a[href="/skin/tos#pets"], a[href="/skin/privacy#pets"]').count(), 0)
+            assert.doesNotMatch(await generator.innerText(), /By publishing, you confirm/)
+            assert.equal(await generator.locator('.pg-submit').getAttribute('aria-describedby'),
+                isPrivate ? 'pet-photo-private' : 'pet-photo-scope')
+            const notice = generator.locator('#pet-photo-private')
+            if (isPrivate) assert.match(await notice.innerText(), /Private reference images are excluded from model training/)
+            else assert.equal(await notice.count(), 0)
+        }
+        await checkUploadNotice(pro)
         // A submit without the generation button must not grant publishing permission.
         await generator.locator('form').evaluate(form => form.requestSubmit())
         if (!pro) {
-            assert.match(await notice.innerText(), publicNotice)
             assert.ok(await publish.isEnabled())
             await generator.locator('input[type=file]').setInputFiles({
                 name: 'fixture.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64'),
             })
-            await notice.waitFor()
+            await generator.locator('.pg-drop img').waitFor()
+            await checkUploadNotice(false)
             assert.ok(await publish.isEnabled())
             assert.equal(submissions, 0)
             await publish.tap()
@@ -212,10 +219,9 @@ try {
             await text('Public').click()
             assert.ok(await publish.isEnabled())
             assert.equal(await generator.getByRole('checkbox').count(), 0)
-            assert.match(await notice.innerText(), publicNotice)
+            await checkUploadNotice(false)
             await text('Private').click()
-            assert.doesNotMatch(await notice.innerText(), publicNotice)
-            assert.match(await notice.innerText(), /Private reference images are excluded from model training/)
+            await checkUploadNotice(true)
             assert.equal(submissions, 0)
             await generate.press('Enter')
             const preview = generator.locator('.pg-preview')

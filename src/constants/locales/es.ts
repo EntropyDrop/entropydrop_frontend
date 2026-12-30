@@ -77,7 +77,6 @@ export default {
         editPublic: "Los cambios se publican al guardar. Cada copia ocupa una plaza más.",
         visibilityLocked: "No podrás cambiar la visibilidad después de crear la mascota.",
         photoVisibility: "Si la mascota es pública, cualquiera puede ver la imagen de referencia procesada. Si es privada, solo tú puedes verla. EntropyDrop puede usar los diseños públicos de mascotas y sus imágenes de referencia públicas para entrenar modelos. Las mascotas e imágenes privadas quedan excluidas.",
-        publicPhotoConsent: "Al publicar, confirmas que puedes mostrar la mascota y su imagen de referencia en «Descubrir» y autorizas a EntropyDrop a usar ambas para entrenar modelos. CC BY-NC 4.0 solo se aplica al diseño de la mascota.",
         privateExpired: "Tu mascota sigue siendo privada. Renueva Pro para seguir editándola.",
         photoUnavailable: "No se puede acceder a este diseño. Inicia sesión con la cuenta que lo creó e inténtalo de nuevo.",
         remix: "Remezclar",

@@ -77,7 +77,6 @@ export default {
         editPublic: "Änderungen sind nach dem Speichern sofort öffentlich. Jede Kopie belegt einen weiteren Platz.",
         visibilityLocked: "Nach dem Erstellen kannst du die Sichtbarkeit des Tiers nicht mehr ändern.",
         photoVisibility: "Bei einem öffentlichen Tier können alle das bearbeitete Referenzbild sehen. Bei einem privaten Tier siehst nur du es. EntropyDrop kann öffentliche Tierdesigns und ihre öffentlichen Referenzbilder für das Modelltraining nutzen. Private Tiere und Bilder sind ausgenommen.",
-        publicPhotoConsent: "Mit der Veröffentlichung bestätigst du, dass du das Tier und sein Referenzbild unter „Entdecken“ zeigen darfst. Du erlaubst EntropyDrop, beides für das Modelltraining zu nutzen. CC BY-NC 4.0 gilt nur für das Design des Tiers.",
         privateExpired: "Dieses Tier bleibt privat. Verlängere Pro, um es weiter zu bearbeiten.",
         photoUnavailable: "Dieser Fotoentwurf ist nicht verfügbar. Melde dich mit dem Konto an, das ihn erstellt hat, und versuche es erneut.",
         remix: "Neu gestalten",

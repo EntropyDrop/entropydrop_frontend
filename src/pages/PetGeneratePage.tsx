@@ -14,7 +14,6 @@ import { GenerationSignIn } from './GenerationSignIn'
 import { petRequest, usePetResource } from './petLibrary/api'
 import { Dialog } from './petLibrary/Dialog'
 import { PetDetail, PetId } from './petLibrary/PetDetail'
-import { PetPolicyNotice } from './petLibrary/PetPolicyNotice'
 import type { PhotoRecord } from './petLibrary/photoReceipt'
 import { PhotoExamples } from './petLibrary/PhotoExamples'
 import { FirstPets, LivePet, Thumbnail } from './petLibrary/Preview'
@@ -119,6 +118,8 @@ function Generator({ current, session }: { current: LangData, session: string | 
     const busy = !!job.requestId || !!job.phase
     const { isPro, isPrivate } = job.visibility
     const publish = !!job.userId && !isPrivate
+    const submitDescription = job.photo && job.userId && !job.requestId
+        ? (isPrivate ? 'pet-photo-private' : 'pet-photo-scope') : undefined
 
     function select(file?: File) {
         if (!session || busy || !file) return
@@ -176,8 +177,9 @@ function Generator({ current, session }: { current: LangData, session: string | 
                             <GeneratedLicenseCard current={current} isPublic={!isPrivate} isPro={isPro} hasParent={false}
                                 code={isPro ? 'entropydrop-commercial-1.0' : 'cc-by-nc-4.0'} onUpgrade={() => navigate('/pro')} />
                             <PetQueuePreview key={String(isPro)} current={current} isPro={isPro} />
-                            {job.photo && <PetPolicyNotice current={current} messageId="pet-photo-policy"
-                                message={publish ? current.petLibrary.publicPhotoConsent : current.skinLicense.referenceConsent} />}
+                            {job.photo && isPrivate && <div id="pet-photo-private" className="text-xs leading-relaxed text-white/75">
+                                {current.skinLicense.referenceConsent}
+                            </div>}
                         </>}
                     </>}
                     {!result && !job.requestId && job.retryProfile && <button type="button" className="vp-btn" onClick={job.retryProfile}>
@@ -187,7 +189,7 @@ function Generator({ current, session }: { current: LangData, session: string | 
                         ? <button className="vp-btn" type="button" onClick={job.retry}>{current.collection.retry}</button>
                         : !result && <button className="vp-btn vp-main pg-submit" type="submit"
                             name="action" value={publish ? 'publish' : 'generate'}
-                            aria-describedby={job.photo && job.userId && !job.requestId ? 'pet-photo-policy' : undefined}
+                            aria-describedby={submitDescription}
                             disabled={!job.canGenerate}>
                             <Icon icon={busy ? 'pixelarticons:clock' : 'pixelarticons:zap'} aria-hidden="true" />
                             {busy ? current.generate.btnGenerating : publish ? t.generatePublic : t.generate}

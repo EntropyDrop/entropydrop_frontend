@@ -193,7 +193,8 @@ try {
             await visibility.getByText('Private', { exact: true }).click()
         }
         assert.ok(await generate.isEnabled())
-        assert.equal(await generator.locator('a[href="/skin/tos#pets"], a[href="/skin/privacy#pets"]').count(), 2)
+        assert.equal(await generator.locator('a[href="/skin/tos#pets"], a[href="/skin/privacy#pets"]').count(), 0)
+        assert.doesNotMatch(await generator.innerText(), /By publishing, you confirm/)
         assert.equal(await generator.getByRole('checkbox').count(), 0)
         assert.equal(await generator.getByText('Source of this work').count(), 0)
         await visibility.getByRole('button', { name: 'Visibility · View details' }).click()
