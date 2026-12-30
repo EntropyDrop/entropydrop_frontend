@@ -31,7 +31,12 @@ The short and long ball connectors follow Minefigure revision
 curved stem with 0.45 mm root fillets. The short and long centreline radii
 are 4.90 mm and 9.75 mm respectively. A 0.60 mm trim on one ball leaves two
 coplanar printing pads separated by the spring slot. The 145° ball axes,
-socket dimensions and sticker cutouts are unchanged.
+socket diameters and sticker cutouts are unchanged.
+
+The neck keeps the long connector and Ø7.8 mm bores. All presets use a
+10.2 mm head socket and a 9.3 mm torso socket, measured from the nominal
+outer-layer planes. Where the skin has no outer layer, the usable depth
+decreases by the missing layer's thickness. The trimmed end goes into the head.
 
 The React integration is in `src/pages/figure/print`. It exposes `CUTE-10cm`
 (default), `STD-10cm` and `STD-13cm` with the 0.5 alpha threshold and

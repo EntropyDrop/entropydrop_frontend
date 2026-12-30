@@ -1189,6 +1189,52 @@ for (const slim of [false, true]) test(`STD-10cm defaults build 12 split-limb pa
     }
 });
 
+// Probe the exported STL in millimetres, from the actual opening to the floor
+// and from the axis to the wall just inside the opening.
+function checkPrintedBore(mesh, label, surface, inward, depth) {
+    const axial = new THREE.Raycaster(surface.clone().addScaledVector(inward, -1), inward);
+    const radial = new THREE.Raycaster(surface.clone().add(inward), new THREE.Vector3(1, 0, 0));
+    const measuredDepth = axial.intersectObject(mesh)[0]?.distance - 1;
+    const diameter = radial.intersectObject(mesh)[0]?.distance * 2;
+    assert.ok(Math.abs(measuredDepth - depth) < 1e-4, `${label} depth: ${measuredDepth} ≠ ${depth} mm`);
+    assert.ok(Math.abs(diameter - 7.8) < 1e-4, `${label} diameter: ${diameter} ≠ 7.8 mm`);
+}
+
+for (const modelType of ['cute7', ...engine.FIGURE_MODELS.map(model => model.id)]) test(`${modelType} neck STL depths follow the outer-layer planes with and without decor`, async () => {
+    const { STLLoader } = await import('three/examples/jsm/loaders/STLLoader.js');
+    const { cuteMode, modelScale } = engine.getPrintModelProfile(modelType);
+    const { holeDepths } = engine.normalizeAssemblySettings({}, cuteMode, modelScale);
+    assert.equal(holeDepths.headBottom, 10.2);
+    assert.equal(holeDepths.torsoTop, 9.3);
+    const pixels = new Float32Array(64 * 64 * 4).fill(1);
+    for (const decor of [false, true]) {
+        const { results } = await engine.buildFigure(pixels, 64, {
+            parts: { head: true, torso: true }, decor, cuteMode, modelScale,
+        });
+        const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+        try {
+            const unit = engine.MODEL_MM_PER_UNIT * modelScale;
+            for (const [id, edge, sign, nominal, layer] of [
+                ['head', 'min', 1, 10.2, 0.5],
+                ['torso', 'max', -1, 9.3, 0.25 * (cuteMode ? 0.85 : 1)],
+            ]) {
+                const part = results.find(entry => entry.id === id);
+                const geometry = new STLLoader().parse(await engine.exportPartStl(part).arrayBuffer());
+                try {
+                    geometry.rotateX(Math.PI / 2);
+                    geometry.computeBoundingBox();
+                    const mouth = new THREE.Vector3(0, 0, geometry.boundingBox[edge].z);
+                    checkPrintedBore(new THREE.Mesh(geometry, material), `${id} decor=${decor}`, mouth,
+                        new THREE.Vector3(0, 0, sign), nominal - (decor ? 0 : layer * unit));
+                } finally { geometry.dispose(); }
+            }
+        } finally {
+            material.dispose();
+            engine.disposeParts(results);
+        }
+    }
+});
+
 for (const slim of [false, true]) test(`STD-13cm STL preserves physical bores and split clearances (${slim ? 'slim' : 'classic'})`, async () => {
     const { STLLoader } = await import('three/examples/jsm/loaders/STLLoader.js');
     const source = engine.createCanvas(64, 64);
@@ -1205,18 +1251,13 @@ for (const slim of [false, true]) test(`STD-13cm STL preserves physical bores an
     const near = (a, b, label) => assert.ok(Math.abs(a - b) < 1e-4, `${label}: ${a} ≠ ${b} mm`);
     const bounds = id => meshes.get(id).geometry.boundingBox;
     const center = (id, edge) => bounds(id).getCenter(new THREE.Vector3()).setZ(bounds(id)[edge].z);
-    // Read the millimetres that reach the slicer. Shoot into the socket for its
-    // floor and sideways from just inside its mouth for its unscaled diameter.
     function bore(id, surface, direction, depth) {
         const inward = new THREE.Vector3(...direction);
         const index = sockets.findIndex(({ item, anchor, normal }) => item.key === id && normal.dot(inward) < -0.999
             && anchor.clone().add(item.assembled).multiplyScalar(mm).distanceTo(surface) < 1e-4);
         assert.ok(index >= 0, id + ' animation anchor matches the STL socket');
         sockets.splice(index, 1);
-        const axial = new THREE.Raycaster(surface.clone().addScaledVector(inward, -1), inward);
-        const radial = new THREE.Raycaster(surface.clone().add(inward), new THREE.Vector3(1, 0, 0));
-        near(axial.intersectObject(meshes.get(id))[0]?.distance - 1, depth, id + ' depth');
-        near(radial.intersectObject(meshes.get(id))[0]?.distance * 2, 7.8, id + ' diameter');
+        checkPrintedBore(meshes.get(id), id, surface, inward, depth);
     }
     try {
         assert.equal(output.isSlim, slim);
@@ -1232,8 +1273,8 @@ for (const slim of [false, true]) test(`STD-13cm STL preserves physical bores an
         near(bounds('head').max.x - bounds('head').min.x, 27.1 * 1.3, 'head with decor');
         const torso = bounds('torso');
         near(torso.max.z - torso.min.z, 12.5 * 1.3 * mm, 'torso');
-        bore('head', center('head', 'min'), [0, 0, 1], 15.8);
-        bore('torso', center('torso', 'max'), [0, 0, -1], 9);
+        bore('head', center('head', 'min'), [0, 0, 1], 10.2);
+        bore('torso', center('torso', 'max'), [0, 0, -1], 9.3);
         for (const [side, sign, edge, inner] of [['left', 1, 'max', 'min'], ['right', -1, 'min', 'max']]) {
             const arm = side + 'ArmUpper';
             bore('torso', new THREE.Vector3(0, torso[edge].y, torso.max.z - 9.1), [0, -sign, 0], 7.5);

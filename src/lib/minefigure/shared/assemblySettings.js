@@ -7,8 +7,8 @@ export const PART_PIXELS_PER_UNIT = 50;
 export const PART_PIXELS_PER_MM = PART_PIXELS_PER_UNIT / MODEL_MM_PER_UNIT;
 
 export const ASSEMBLY_HOLES = [
-  { id: 'headBottom', label: '头底 · 颈孔', face: '0/1', diameterMm: DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, depthMm: 15.8 },
-  { id: 'torsoTop', label: '躯干顶部 · 颈孔', face: '1/0', diameterMm: DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, depthMm: 9 },
+  { id: 'headBottom', label: '头底 · 颈孔', face: '0/1', diameterMm: DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, depthMm: 10.2 },
+  { id: 'torsoTop', label: '躯干顶部 · 颈孔', face: '1/0', diameterMm: DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, depthMm: 9.3 },
   { id: 'torsoLeftArm', label: '躯干左侧 · 手臂孔', face: '1/4', diameterMm: DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, cuteDiameterMm: 4.1, cute10DiameterMm: 7.8, depthMm: 7.5, cuteDepthMm: 4, cute10DepthMm: 7 },
   { id: 'torsoRightArm', label: '躯干右侧 · 手臂孔', face: '1/5', diameterMm: DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, cuteDiameterMm: 4.1, cute10DiameterMm: 7.8, depthMm: 7.5, cuteDepthMm: 4, cute10DepthMm: 7 },
   { id: 'torsoLeftLeg', label: '躯干底部 · 左腿孔', face: '1/1', diameterMm: DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, depthMm: 8.1 },
