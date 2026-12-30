@@ -196,6 +196,8 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
         assert.deepEqual(errors, [], `Schema/placeholder errors in ${lang}:\n${errors.slice(0, 20).join('\n')}`);
 
         assert.equal(loaded.address, undefined, lang);
+        assert.doesNotMatch(loaded.figurePrint.emptyPricingSpecs,
+            /工具|ツール|조립 도구|assembly tools|Montagewerkzeug|herramientas de ensamblaje|outils de montage|инструменты для сборки/i, lang);
         const commission = loaded.figurePrint.commissionOrder;
         assert.match(commission.shippingAtCheckout, /Stripe/, lang);
         assert.match(commission.ddpBadge, /DDP/, lang);

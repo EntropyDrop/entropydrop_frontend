@@ -21,16 +21,6 @@
       "name": "Short joint",
       "quantity": 4,
       "description": "Two shoulder joints and two hip joints."
-    },
-    {
-      "name": "Tweezers",
-      "quantity": 1,
-      "description": "For sticker application."
-    },
-    {
-      "name": "Flat-head screwdriver",
-      "quantity": 1,
-      "description": "For sticker application."
     }
   ],
   "assembly_note": "Assembly and sticker application are not included. Assemble the parts and apply the stickers yourself."

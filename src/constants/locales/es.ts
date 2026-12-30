@@ -284,7 +284,7 @@ export default {
             source: 'Skin',
         },
         emptyPricingTitle: 'Kit DIY articulado CUTE-10cm',
-        emptyPricingSpecs: 'Piezas blancas impresas en 3D + 2 hojas de pegatinas precortadas (resistentes a salpicaduras ligeras) + herramientas de ensamblaje · Unos 2 días de producción. El plazo de envío depende del destino.',
+        emptyPricingSpecs: 'Piezas blancas impresas en 3D + 2 hojas de pegatinas precortadas (1 de repuesto, resistentes a salpicaduras ligeras) · Unos 2 días de producción. El plazo de envío depende del destino.',
         commissionOrder: {
             shippingAtCheckout: 'Elige un destino disponible en Stripe Checkout e introduce el nombre del destinatario, la dirección de envío y un teléfono de contacto.',
             ddpBadge: 'Envío desde Shanghái, China · DDP (aranceles de importación incluidos)',

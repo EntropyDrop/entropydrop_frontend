@@ -284,7 +284,7 @@ export default {
             source: 'スキン',
         },
         emptyPricingTitle: 'CUTE-10cm 可動式 DIY キット',
-        emptyPricingSpecs: '白色 3Dプリントパーツ + カット済みデカールシート 2 枚（簡易防滴）+ 組み立てツール・製作約 2 日、配送日数はお届け先により異なります',
+        emptyPricingSpecs: '白色の3Dプリントパーツ＋カット済みデカールシート2枚（予備1枚を含む、簡易防滴）・製作約2日、配送日数はお届け先により異なります',
         commissionOrder: {
             shippingAtCheckout: 'Stripe の決済画面で配送先の国・地域を選び、受取人の氏名、住所、連絡先の電話番号を入力してください。',
             ddpBadge: '中国・上海より発送・DDP（輸入関税込み）',

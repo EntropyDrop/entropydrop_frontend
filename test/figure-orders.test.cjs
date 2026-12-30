@@ -306,7 +306,11 @@ test('order kit details display purchased dimensions and materials per kit', asy
     assert.ok(detail.textContent.includes(kitSpecifications.product_name));
     assert.ok(detail.textContent.includes(kitSpecifications.dimensions));
     assert.ok(detail.textContent.includes('skin-a'));
+    assert.equal(detail.querySelectorAll('li').length, 4);
+    assert.ok(detail.textContent.includes('Pre-cut translucent sticker sheet (light splash-resistant) ×2'));
+    assert.ok(detail.textContent.includes('Includes 1 spare sheet.'));
     assert.ok(detail.textContent.includes('White 3D printed body parts ×6'));
+    assert.ok(detail.textContent.includes('Long joint ×1'));
     assert.ok(detail.textContent.includes('Short joint ×4'));
     assert.equal(detail.textContent.includes('PTFE'), false);
     assert.equal(detail.textContent.includes(e.en.orders.currentKitSpecifications), false);

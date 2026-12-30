@@ -284,7 +284,7 @@ export default {
             source: 'Skin',
         },
         emptyPricingTitle: 'Kit DIY articulé CUTE-10cm',
-        emptyPricingSpecs: 'Pièces blanches imprimées en 3D + 2 planches d’autocollants prédécoupés (résistants aux légères éclaboussures) + outils de montage · Environ 2 jours de fabrication. Le délai de livraison varie selon la destination.',
+        emptyPricingSpecs: 'Pièces blanches imprimées en 3D + 2 planches d’autocollants prédécoupés (dont 1 de rechange, résistants aux légères éclaboussures) · Environ 2 jours de fabrication. Le délai de livraison varie selon la destination.',
         commissionOrder: {
             shippingAtCheckout: 'Choisissez une destination desservie dans Stripe Checkout, puis indiquez le nom du destinataire, l’adresse de livraison et un numéro de téléphone.',
             ddpBadge: 'Expédition depuis Shanghai, Chine · DDP (droits d’importation inclus)',

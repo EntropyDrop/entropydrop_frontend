@@ -284,7 +284,7 @@ export default {
             source: '皮肤',
         },
         emptyPricingTitle: 'CUTE-10cm 可动手办 DIY 套件',
-        emptyPricingSpecs: '3D 打印白模部件 + 2 份预切贴纸（防轻微泼溅，含 1 份备用）+ 辅助工具 · 约 2 天制作，运输时间因目的地而异',
+        emptyPricingSpecs: '3D 打印白模部件 + 2 张预切贴纸（防轻微泼溅，含 1 张备用）· 约 2 天制作，运输时间因目的地而异',
         commissionOrder: {
             shippingAtCheckout: '请在 Stripe 结账页选择支持的配送目的地，填写收件人姓名、收货地址和联系电话。',
             ddpBadge: '中国上海发货 · DDP 包税直邮（含进口关税）',

@@ -284,7 +284,7 @@ export default {
             source: '스킨',
         },
         emptyPricingTitle: 'CUTE-10cm 관절 가동 DIY 키트',
-        emptyPricingSpecs: '화이트 3D 프린팅 파츠 + 사전 재단 데칼 시트 2장(생활 방수) + 조립 도구 · 제작 약 2일, 배송 기간은 목적지에 따라 다릅니다.',
+        emptyPricingSpecs: '흰색 3D 프린팅 부품 + 미리 재단된 데칼 시트 2장(여분 1장 포함, 가벼운 물 튐 방지) · 제작 약 2일, 배송 기간은 목적지에 따라 다릅니다.',
         commissionOrder: {
             shippingAtCheckout: 'Stripe 결제 페이지에서 배송 가능한 국가 또는 지역을 선택하고 수령인 이름, 배송 주소, 전화번호를 입력해 주세요.',
             ddpBadge: '중국 상하이 발송 · DDP (수입 관세 포함)',

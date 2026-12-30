@@ -284,7 +284,7 @@ export default {
             source: '皮膚',
         },
         emptyPricingTitle: 'CUTE-10cm 可動公仔 DIY 套件',
-        emptyPricingSpecs: '3D 列印白模部件 + 2 份預切貼紙（防輕微潑濺，含 1 份備用）+ 輔助工具 · 約 2 天製作，運送時間因目的地而異',
+        emptyPricingSpecs: '3D 列印白模部件 + 2 張預切貼紙（防輕微潑濺，含 1 張備用）· 約 2 天製作，運送時間因目的地而異',
         commissionOrder: {
             shippingAtCheckout: '請在 Stripe 結帳頁選擇支援的配送目的地，填寫收件人姓名、收件地址和聯絡電話。',
             ddpBadge: '中國上海出貨 · DDP 包稅直郵（含進口關稅）',

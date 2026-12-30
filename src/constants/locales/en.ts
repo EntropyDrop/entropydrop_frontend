@@ -284,7 +284,7 @@ export default {
             source: 'Skin',
         },
         emptyPricingTitle: 'CUTE-10cm Articulated DIY Kit',
-        emptyPricingSpecs: 'White 3D-printed parts + 2 pre-cut decal sheets (light splash-resistant) + assembly tools · About 2 days to make. Transit time varies by destination.',
+        emptyPricingSpecs: 'White 3D-printed parts + 2 pre-cut decal sheets (1 spare, resistant to light splashes) · About 2 days to make. Transit time varies by destination.',
         commissionOrder: {
             shippingAtCheckout: 'Choose a supported destination in Stripe Checkout, then enter the recipient’s name, shipping address and phone number.',
             ddpBadge: 'Ships from Shanghai, China · DDP (import duties included)',

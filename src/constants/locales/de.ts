@@ -284,7 +284,7 @@ export default {
             source: 'Skin',
         },
         emptyPricingTitle: 'CUTE-10cm Beweglicher DIY-Bausatz',
-        emptyPricingSpecs: 'Weiße 3D-gedruckte Teile + 2 vorgestanzte Stickerbögen (leicht spritzwassergeschützt) + Montagewerkzeug · Herstellung ca. 2 Tage. Die Versanddauer hängt vom Lieferziel ab.',
+        emptyPricingSpecs: 'Weiße 3D-gedruckte Teile + 2 vorgestanzte Stickerbögen (davon 1 als Reserve, leicht spritzwassergeschützt) · Herstellung ca. 2 Tage. Die Versanddauer hängt vom Lieferziel ab.',
         commissionOrder: {
             shippingAtCheckout: 'Wählen Sie in Stripe Checkout ein verfügbares Lieferziel aus und geben Sie den Empfängernamen, die Lieferadresse und eine Telefonnummer an.',
             ddpBadge: 'Versand aus Shanghai, China · DDP (Einfuhrabgaben inbegriffen)',
