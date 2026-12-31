@@ -296,6 +296,100 @@
 .vp-motion .pet-action-rows .pet-motion-strip { padding-block: 0; }
 .vp-motion .pet-action-rows .pet-motion-strip .pet-tool-btn { min-block-size: 2.8rem; gap: .15rem; }
 .vp-motion .pet-scroll-buttons button:disabled { opacity: .4; cursor: default; }
+
+/* Pet details keep both choices visible alongside a single column of actions. */
+@container pet-stage (width >= 32rem) {
+  .vp-detail .vp-stage-actions {
+    align-self: stretch;
+    grid-auto-rows: 1fr;
+    gap: .5rem;
+    max-inline-size: 36%;
+  }
+  .vp-detail .vp-make {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    gap: inherit;
+  }
+}
+.vp-detail .vp-motion {
+  --pet-surface: #121513ed;
+  --pet-border: #ffffff20;
+}
+.vp-detail .vp-motion .pet-motion-row { padding: .5rem; gap: .5rem; }
+.vp-detail .vp-motion .pet-motion-caption {
+  align-self: stretch;
+  align-content: center;
+  padding-inline-end: .5rem;
+  border-inline-end: 1px solid var(--pet-border);
+  color: #edf1ed;
+  font-size: .8125rem;
+}
+.vp-detail .vp-motion .pet-scroll-buttons button {
+  inline-size: 2.125rem;
+  block-size: 1.875rem;
+  background: #ffffff0b;
+  border-color: transparent;
+}
+.vp-detail .vp-motion .pet-scroll-buttons button svg { font-size: 1.25rem; }
+.vp-detail .vp-motion .pet-motion-strip {
+  container: pet-options / inline-size;
+  --option-gap: .25rem;
+  gap: var(--option-gap);
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.vp-detail .vp-motion .pet-motion-strip::-webkit-scrollbar { display: none; }
+/* Snap to whole tiles. Longer translations get one fewer column per page. */
+.vp-detail .vp-motion:is(:lang(de), :lang(es), :lang(fr), :lang(ru)) { --wide-labels: 1; }
+.vp-detail .vp-motion .pet-motion-strip .pet-tool-btn {
+  --columns: calc(var(--page-size, 3) - var(--wide-labels, 0));
+  display: grid;
+  grid-template-rows: auto 1fr;
+  justify-items: center;
+  flex-basis: calc((100% + var(--option-gap)) / var(--columns) - var(--option-gap));
+  min-inline-size: 44px;
+  min-block-size: 3.5rem;
+  padding: .375rem .125rem .25rem;
+  gap: .125rem;
+  font-size: .8125rem;
+  white-space: normal;
+  text-wrap: balance;
+  hyphens: auto;
+  border: 0;
+  background: transparent;
+  color: #c9d0cb;
+}
+@container pet-options (width >= 15rem) {
+  .vp-detail .pet-tool-btn { --page-size: 4; }
+}
+@container pet-options (width >= 22rem) {
+  .vp-detail .pet-tool-btn { --page-size: 5; }
+}
+@container pet-options (width >= 26rem) {
+  .vp-detail .pet-tool-btn { --page-size: 6; }
+}
+.vp-detail .vp-motion .pet-motion-strip .pet-svg-icon { inline-size: 1.5rem; block-size: 1.5rem; }
+.vp-detail .vp-motion .pet-motion-strip .pet-tool-btn[aria-pressed=true] {
+  background: #8ad75f20;
+  color: #b3ef96;
+  box-shadow: inset 0 -2px var(--pet-accent-bright);
+}
+@media (pointer: coarse) {
+  .vp-detail .vp-motion .pet-scroll-buttons button { min-inline-size: 44px; min-block-size: 44px; }
+}
+@container pet-stage (width < 32rem) {
+  .vp-detail .vp-motion .pet-motion-row { padding: .125rem .375rem; gap: .375rem; }
+  .vp-detail .vp-motion .pet-motion-caption { padding-inline-end: .25rem; font-size: .75rem; gap: 0; }
+  .vp-detail .vp-motion .pet-scroll-buttons { gap: 0; margin-block-start: -.25rem; }
+  .vp-detail .vp-motion .pet-scroll-buttons button { background: transparent; }
+  .vp-detail .vp-motion .pet-motion-strip .pet-svg-icon { inline-size: 1.375rem; block-size: 1.375rem; }
+  .vp-detail .vp-motion .pet-motion-strip .pet-tool-btn {
+    min-block-size: 3.375rem;
+    padding-block: .25rem .1875rem;
+    font-size: .75rem;
+  }
+}
 .vp-stage .vp-install-codex { display: none; }
 @container pet-stage (width >= 32rem) {
   .vp-stage .vp-install-codex {

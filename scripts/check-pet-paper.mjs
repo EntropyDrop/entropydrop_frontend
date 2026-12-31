@@ -92,28 +92,41 @@ try {
             const install = page.locator('.vp-install-codex')
             await freeze.waitFor()
             await page.evaluate(() => document.fonts.ready)
+            const controls = page.locator('.vp-motion')
+            const strips = controls.locator('.pet-motion-strip[role=toolbar]')
+            async function checkPickerLayout() {
+                assert.ok(await strips.evaluateAll(rows => rows.length === 2 && rows.every(row => {
+                    const { left, right } = row.getBoundingClientRect()
+                    const visible = [...row.querySelectorAll('button')].map(button => button.getBoundingClientRect())
+                        .filter(b => b.right > left + 1 && b.left < right - 1)
+                    return visible.length >= 3 && visible.every(b => b.left >= left - 1 && b.right <= right + 1)
+                })), 'Motion and expression rows show complete options at both edges')
+                if (mobile) assert.ok(await controls.locator('button').evaluateAll(buttons =>
+                    buttons.every(b => b.offsetWidth >= 44 && b.offsetHeight >= 44)), 'Touch targets include paging arrows')
+            }
+            await checkPickerLayout()
             await snap('detail')
             if (!mobile) {
                 const paper = await freeze.boundingBox(), codex = await install.boundingBox()
                 assert.ok(paper.y + paper.height <= codex.y && Math.abs(paper.x - codex.x) < 1)
             } else {
                 await page.setViewportSize({ width: 844, height: 390 })
+                await checkPickerLayout()
                 assert.ok(await page.locator('.vp-stage canvas').evaluate(canvas => canvas.clientHeight >= 220))
                 await snap('landscape')
                 for (const width of [320, 375]) {
                     await page.setViewportSize({ width, height: viewport.height })
+                    await checkPickerLayout()
                     assert.ok(await freeze.evaluate(el => {
                         const rect = el.getBoundingClientRect()
                         return el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2))
                     }))
                 }
             }
-            const controls = page.locator('.vp-motion')
             assert.ok(await controls.evaluate(el => {
                 const canvas = el.closest('.vp-stage').querySelector('canvas').getBoundingClientRect()
                 return canvas.height > 0 && canvas.bottom <= el.getBoundingClientRect().top + 1
             }), 'Both toolbars fit below the preview canvas')
-            const strips = controls.locator('.pet-motion-strip[role=toolbar]')
             const motion = strips.first(), expression = strips.last()
             const choices = async (action, face) => assert.deepEqual(await strips.evaluateAll(rows =>
                 rows.map(row => [...row.querySelectorAll('button[aria-pressed=true]')].map(b => b.value))),
