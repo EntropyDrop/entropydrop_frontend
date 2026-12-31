@@ -48,7 +48,7 @@ export async function apiFetch(path: string, options: ApiRequestOptions = {}): P
         if (options.auth !== 'none' && !sessionControl && expectedSession !== getAuthSessionKey()) {
             throw new DOMException('Session changed', 'AbortError')
         }
-        if (!isReadOnly && response.ok) invalidateApiQueries()
+        if (!isReadOnly && response.ok && path !== '/api/users/me/activity') invalidateApiQueries()
         return trackResponse(response, options)
     }
     const expectedSession = getAuthSessionKey()

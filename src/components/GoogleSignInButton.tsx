@@ -1,3 +1,4 @@
+import { track, trackOnce } from '../utils/analytics'
 import { useState, useEffect } from 'react'
 import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google'
 import { apiFetch } from '../utils/api'
@@ -58,11 +59,11 @@ export function GoogleSignInButton({
     if (!clientId) return <span role="status" className={className}>{loadingText}</span>
 
     return (
-        <GoogleOAuthProvider clientId={clientId} locale={locale} onScriptLoadError={onError}>
+        <GoogleOAuthProvider clientId={clientId} locale={locale} onScriptLoadError={() => { trackOnce('resource_failed', 'google', { reason: 'google' }); onError() }}>
             <div className={className} title={iconLabel}>
                 <GoogleLogin
                     onSuccess={onSuccess}
-                    onError={onError}
+                    onError={() => { track('login_failed', { reason: 'google' }); onError() }}
                     useOneTap={false}
                     type={iconLabel ? 'icon' : 'standard'}
                     shape="square"

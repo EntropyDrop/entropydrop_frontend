@@ -1,3 +1,5 @@
+import { track } from '../utils/analytics'
+import { useAnalyticsExposure } from '../hooks/useAnalyticsExposure'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { useCheckoutReturn, useCheckoutStart } from '../hooks/useCheckout'
@@ -117,6 +119,9 @@ export function CreditsPage({ current }: CreditsPageProps) {
         checkout.dismiss()
         return start.begin({ amount: selectedPack })
     }
+
+    const packs = useRef<HTMLFieldSetElement>(null)
+    useAnalyticsExposure(activeTab === 'topup' ? 'credits' : undefined, () => track('pricing_view', { product: 'credits' }), packs)
 
     const currentBalance = user?.credits ?? '—'
     const proPlan = user?.is_pro ? current.pro.perks[user.pro_level === 'pro-max' ? 'pro_max' : 'pro_plus'] : null
@@ -292,7 +297,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
 
                     {/* Fixed Credit Packs */}
                     <div className="flex flex-col lg:flex-row lg:items-start gap-3 lg:gap-6">
-                        <fieldset disabled={isProcessing} className="m-0 p-0 border-0 min-w-0 flex-1">
+                        <fieldset ref={packs} disabled={isProcessing} className="m-0 p-0 border-0 min-w-0 flex-1">
                             <legend className="sr-only">{c.customAmountLegend}</legend>
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                 {CREDIT_PACKS.map((d) => {
@@ -316,6 +321,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                                 checked={active}
                                                 onChange={() => {
                                                     checkout.dismiss()
+                                                    track('credits_pack_select', { pack: d })
                                                     setSelectedPack(d)
                                                 }}
                                                 className="sr-only"

@@ -1,3 +1,6 @@
+import { trackOnce } from '../utils/analytics'
+import { useAnalyticsExposure } from '../hooks/useAnalyticsExposure'
+import { petProGate } from './petLibrary/metrics'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
@@ -72,7 +75,7 @@ function PetQueuePreview({ current, isPro }: { current: LangData, isPro: boolean
         void refresh()
         return () => { controller.abort(); window.clearTimeout(timer) }
     }, [])
-    return queue && <GenerationQueueNotice current={current} isPro={isPro}
+    return queue && <GenerationQueueNotice current={current} isPro={isPro} onUpgrade={() => petProGate('priority')}
         count={queue.queued_count} estimatedMinutes={queue.estimated_minutes} />
 }
 
@@ -84,6 +87,8 @@ export default function PetGeneratePage({ current }: { current: LangData }) {
 function Generator({ current, session }: { current: LangData, session: string | null }) {
     const t = current.pet.fromPhoto
     const navigate = useNavigate()
+    useAnalyticsExposure(session ? undefined : 'guest', () => trackOnce('pet_login_gate', 'generation'))
+    const [shown, setShown] = useState<string>()
     const [result, setResult] = useState<GeneratedPet>()
     const [selected, setSelected] = useState<RecentPet>()
     const [dragging, setDragging] = useState(false)
@@ -98,6 +103,14 @@ function Generator({ current, session }: { current: LangData, session: string | 
     // An explicit null in the newer record means the pet has been removed.
     const currentRecord = recent.find(item => item.id === result?.id)
     const savedPetId = currentRecord?.savedPetId === undefined ? result?.savedPetId : currentRecord.savedPetId
+
+    useAnalyticsExposure(selected || shown !== result?.id ? undefined : shown, () => {
+        if (!result) return
+        trackOnce('pet_result_view', result.id, {
+            species: result.species, breed: result.config.preset, mode: 'photo',
+            ...(result.wait ? { wait: result.wait } : {}),
+        })
+    }, resultHeading)
 
     function closeDetail(refresh = false) {
         setSelected(undefined)
@@ -171,11 +184,11 @@ function Generator({ current, session }: { current: LangData, session: string | 
                     </div>}
                     {job.error && <p role="alert">{job.error}</p>}
                     {!result && !job.requestId && <>
-                        <GenerationVisibility current={current} {...job.visibility} helpId="pet-photo-scope"
+                        <GenerationVisibility current={current} {...job.visibility} onUpgrade={() => petProGate('private')} helpId="pet-photo-scope"
                             helpText={`${current.petLibrary.photoVisibility} ${current.petLibrary.visibilityLocked}`} />
                         {job.userId && <>
                             <GeneratedLicenseCard current={current} isPublic={!isPrivate} isPro={isPro} hasParent={false}
-                                code={isPro ? 'entropydrop-commercial-1.0' : 'cc-by-nc-4.0'} onUpgrade={() => navigate('/pro')} />
+                                code={isPro ? 'entropydrop-commercial-1.0' : 'cc-by-nc-4.0'} onUpgrade={() => { petProGate('commercial'); void navigate('/pro') }} />
                             <PetQueuePreview key={String(isPro)} current={current} isPro={isPro} />
                             {job.photo && isPrivate && <div id="pet-photo-private" className="text-xs leading-relaxed text-white/75">
                                 {current.skinLicense.referenceConsent}
@@ -208,11 +221,11 @@ function Generator({ current, session }: { current: LangData, session: string | 
                                 <PetId id={savedPetId} />
                             </div>}
                         </div>
-                        {result ? <LivePet key={result.id} current={current} paper={{ kind: 'photo', id: result.id }}
+                        {result ? <LivePet key={result.id} current={current} onReady={() => setShown(result.id)} paper={{ kind: 'photo', id: result.id }}
                             design={{ ...result, name: current.pet.species[result.species] }} />
                             : <div className="pg-wait">
                                 {typeof job.phase === 'object'
-                                    ? <GenerationQueueNotice current={current} isPro={isPro} count={job.phase.ahead}
+                                    ? <GenerationQueueNotice current={current} isPro={isPro} onUpgrade={() => petProGate('priority')} count={job.phase.ahead}
                                         positionLabel={job.phase.ahead ? t.ahead.replace('{count}', String(job.phase.ahead)) : t.waiting} />
                                     : <div role="status" className="flex flex-col items-center gap-3">
                                         <Icon icon="pixelarticons:reload" className="text-[2.6rem] text-[#a6df7a] motion-safe:animate-spin" aria-hidden="true" />

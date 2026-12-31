@@ -1,3 +1,4 @@
+import { track } from '../utils/analytics'
 import { readLocal, removeLocal } from '../utils/browserStorage'
 import { useEffect, useState } from 'react'
 import { Icon } from '@iconify/react'
@@ -121,9 +122,11 @@ export function SpaceLoginPage({ current }: SpaceLoginPageProps) {
       const data = await response.json().catch(() => null)
       if (!isSpaceTokenValid(data?.access_token)) throw new Error('Invalid login response')
       localStorage.setItem('token', data.access_token)
+      if (data.user?.is_admin === false) track('login_success')
       window.dispatchEvent(new Event('auth-token-updated'))
       setHandoffSession(getAuthSessionKey())
     } catch {
+      track('login_failed', { reason: 'request' })
       setError('Login failed. Please try again.')
     } finally {
       setChecking(false)

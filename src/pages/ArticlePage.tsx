@@ -1,3 +1,6 @@
+import { useRef } from 'react'
+import { useAnalyticsExposure } from '../hooks/useAnalyticsExposure'
+import { track } from '../utils/analytics'
 import { PageContainer } from '../components/PageContainer';
 import { Footer } from '../components/Footer';
 import { useState, useEffect, lazy, Suspense } from 'react'
@@ -34,6 +37,12 @@ function isMarkdownResponse(response: Response): boolean {
     const mime = rawType.split(';')[0].trim()
     if (!mime) return true
     return mime === 'text/markdown' || mime === 'text/x-markdown' || mime === 'text/plain'
+}
+
+function EndOfArticle({ slug }: { slug: string }) {
+    const marker = useRef<HTMLSpanElement>(null)
+    useAnalyticsExposure(slug, () => track('blog_read'), marker)
+    return <span ref={marker} className="block h-px" aria-hidden="true" />
 }
 
 interface ArticlePageProps {
@@ -144,6 +153,7 @@ export function ArticlePage({ current }: ArticlePageProps) {
                 <article lang={articleLangAttr} className={`prose prose-invert max-w-none ${current.fontClass}`}>
                     <Suspense fallback={<div className={`text-white/40 text-sm ${current.fontClass}`}>{ui.loading}</div>}>
                         <ArticleMarkdown content={content} allowRawHtml />
+                        {articleInfo && <EndOfArticle slug={articleInfo.id} />}
                     </Suspense>
                 </article>
             )}

@@ -1,3 +1,4 @@
+import { track } from '../../utils/analytics'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '@iconify/react'
 import type { LangData } from '../../constants/lang'
@@ -24,6 +25,7 @@ function SpacePetLaunch({ current, id, world }: {
             const nonce = crypto.randomUUID()
             const appearance = offlineAppearance(choice, getAuthSessionKey(), id, nonce)
             sessionStorage.setItem('space.offline.pet.v1', JSON.stringify(appearance))
+            track('space_launch', { mode: 'offline', world, source: 'pet' })
             location.assign(spaceOfflineWorldLaunchUrl(world) + '#pet=' + nonce)
         } catch (reason) {
             if (!controller.signal.aborted) setError(explain(reason, current))

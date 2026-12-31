@@ -1,3 +1,4 @@
+import { track } from '../utils/analytics'
 import { useEffect, useId, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Icon } from '@iconify/react'
@@ -231,6 +232,7 @@ export function SpacePage({ current }: SpacePageProps) {
                     underMaintenance={SPACE_LAUNCH_UNDER_MAINTENANCE}
                     onPauseChange={setWorldCarouselPaused}
                     onSelect={world => {
+                        track('space_world_select', { world })
                         setSelectedWorld(world)
                         setAgentCopyMessage('')
                     }}
@@ -264,6 +266,7 @@ export function SpacePage({ current }: SpacePageProps) {
                     <div className="flex flex-wrap items-center gap-3 max-w-[560px]">
                         <a
                             href={offlineSpaceLaunchUrl}
+                            onClick={() => track('space_launch', { mode: 'offline', world: selectedWorld })}
                             className={`inline-flex min-h-11 items-center justify-center gap-2 border border-emerald-400/45 bg-emerald-950/60 px-4 py-2 text-xs sm:text-sm font-bold text-emerald-200 hover:bg-emerald-900/70 transition-colors no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${fontClass}`}
                         >
                             <Icon icon="pixelarticons:play" className="text-base shrink-0" aria-hidden="true" />
@@ -606,6 +609,7 @@ export function SpacePage({ current }: SpacePageProps) {
                             <>
                                 <a
                                     href={offlineSpaceLaunchUrl}
+                                    onClick={() => track('space_launch', { mode: 'offline', world: selectedWorld })}
                                     className={`group inline-flex min-h-12 items-center justify-center gap-2.5 border-2 border-black bg-[#3c8527] px-7 py-3 text-base font-bold text-white shadow-[4px_4px_0_rgba(0,0,0,0.55)] transition-all hover:bg-[#4ea632] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${fontClass}`}
                                 >
                                     <Icon icon="pixelarticons:play" className="text-xl" aria-hidden="true" />
@@ -627,6 +631,7 @@ export function SpacePage({ current }: SpacePageProps) {
                             <>
                                 <a
                                     href={getSpaceLaunchUrl()}
+                                    onClick={() => track('space_launch', { mode: 'online', world: selectedWorld })}
                                     className={`group inline-flex min-h-12 items-center justify-center gap-2.5 border-2 border-black bg-[#3c8527] px-7 py-3 text-base font-bold text-white shadow-[4px_4px_0_rgba(0,0,0,0.55)] transition-all hover:bg-[#4ea632] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${fontClass}`}
                                 >
                                     <Icon icon="pixelarticons:play" className="text-xl" aria-hidden="true" />
@@ -635,6 +640,7 @@ export function SpacePage({ current }: SpacePageProps) {
                                 </a>
                                 <a
                                     href={offlineSpaceLaunchUrl}
+                                    onClick={() => track('space_launch', { mode: 'offline', world: selectedWorld })}
                                     className={`inline-flex min-h-12 items-center justify-center gap-2 border-2 border-emerald-400/45 bg-emerald-950/60 px-5 py-3 text-sm font-bold text-emerald-200 hover:bg-emerald-900/70 transition-colors no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] ${fontClass}`}
                                 >
                                     <Icon icon="pixelarticons:device-laptop" className="text-base shrink-0" aria-hidden="true" />

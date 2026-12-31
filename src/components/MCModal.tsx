@@ -3,6 +3,9 @@ import { DISCORD_INVITE_URL } from '../constants/community'
 import { useSkinDetails } from './mcmodal/useSkinDetails'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuthSession } from '../hooks/useAuthSession'
+import { useAnalyticsExposure } from '../hooks/useAnalyticsExposure'
+import { track, trackOnce } from '../utils/analytics'
+import { elapsedSubmission, type SkinSubmission } from '../utils/skinAnalytics'
 import { Icon } from '@iconify/react'
 import { useCallback, useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -52,6 +55,8 @@ export interface CollectionItem {
 }
 
 export interface MCModalProps {
+    analyticsSource?: 'discovery_3d' | 'discovery_list' | 'collection' | 'history' | 'home' | 'other'
+    submission?: SkinSubmission
     textureUrl: string
     item: SkinModalItem
     closeModal: () => void
@@ -92,12 +97,23 @@ function AuthorCard({ creator }: { creator: SkinModalItem['creator'] }) {
     )
 }
 
-export function MCModal({ item: initialItem, closeModal: close, textureUrl: initialTextureUrl, onEdit, onAiEdit, current, onItemSelect, embedded }: MCModalProps) {
+export function MCModal({ item: initialItem, closeModal: close, textureUrl: initialTextureUrl, onEdit, onAiEdit, current, onItemSelect, embedded,
+    analyticsSource, submission }: MCModalProps) {
     const { failedId, item, setItem, textureUrl, setTextureUrl, isLoadingDetails, parentItem, isParentDeleted, isNotFound,
         derivedCount, relatedCollectionsCount, setRelatedCollectionsCount, loadDetails } = useSkinDetails(initialItem, initialTextureUrl);
+    // Navigating to a parent/derived skin inside the same modal must not count
+    // as using the newly generated result.
+    const task = item.id === initialItem.id ? submission : undefined
+    const source = task ? 'generated' : analyticsSource ?? 'other'
+    useAnalyticsExposure(!isLoadingDetails && !failedId && !isNotFound && textureUrl ? item.id : undefined,
+        () => track('skin_detail', { source }))
+    const recordUse = (action: 'download' | 'edit' | 'collect') => {
+        if (task) trackOnce('skin_use', item.id, { source, action })
+    }
     const handleEditImage = (src?: string) => {
         close();
         if (onAiEdit && src) {
+            track('skin_remix', { source })
             onAiEdit(src, item.id, item.is_public === true);
         }
     };
@@ -187,7 +203,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [myCollections, setMyCollections] = useState<Collection[]>([]);
     const [mySelectedIds, setMySelectedIds] = useState<string[]>([]);
-    const [membership, setMembership] = useState<{ ready: boolean; isCurrent: () => boolean } | null>(null);
+    const [membership, setMembership] = useState<{ ready: boolean; isCurrent: () => boolean; original?: Set<string> } | null>(null);
     const [membershipRetry, setMembershipRetry] = useState(0);
     const [collectionListFailed, setCollectionListFailed] = useState(false);
     const [isLoadingMyCollections, setIsLoadingMyCollections] = useState(false);
@@ -667,7 +683,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                     return;
                 }
                 setMySelectedIds(statusData.map(String));
-                setMembership({ ready: true, isCurrent: ticket.isCurrent });
+                setMembership({ ready: true, isCurrent: ticket.isCurrent, original: new Set<string>(statusData) });
             } catch (err) {
                 if (ticket.isCurrent()) {
                     setMembership({ ready: false, isCurrent: ticket.isCurrent });
@@ -718,6 +734,10 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
             });
             if (!membership?.isCurrent() || itemIdRef.current !== targetId) return;
             if (res.ok) {
+                if (membership.original && selectedSnapshot.some(id => !membership.original?.has(id))) {
+                    track('skin_collect', { source })
+                    recordUse('collect')
+                }
                 setIsDropdownOpen(false);
                 setIsFavorited(selectedSnapshot.length > 0);
 
@@ -844,11 +864,14 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
             if (res.ok) {
                 const data = await apiResponseJson(res)
                 localStorage.setItem('token', data.access_token)
+                if (data.user?.is_admin === false) track('login_success')
                 location.reload()
             } else {
+                track('login_failed', { reason: 'request' })
                 console.error('Login failed')
             }
         } catch (err) {
+            track('login_failed', { reason: 'request' })
             console.error(err)
         }
     }
@@ -874,6 +897,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
             if (response.ok && itemIdRef.current === targetId) {
                 const data = await apiResponseJson(response).catch(() => null);
                 if (data && itemIdRef.current === targetId) {
+                    if (data.action === 'liked') track('skin_like', { source })
                     setIsLiked(data.action === 'liked');
                     setLikesCount(data.likes_count);
                 }
@@ -897,12 +921,14 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                     text: item.name || item.prompt || 'Check out this voxel skin on EntropyDrop!',
                     url: shareUrl,
                 });
+                track('skin_share', { source })
             } catch (err) {
                 console.log('Share failed', err);
             }
         } else {
             try {
                 await navigator.clipboard.writeText(shareUrl);
+                track('skin_share', { source })
                 setShowShareToast(true);
                 setTimeout(() => setShowShareToast(false), 2000);
             } catch (err) {
@@ -922,10 +948,11 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
             setHasFeedback(true);
             setFeedbackType(isSuccess ? 'good' : 'bad');
 
-            await apiFetch(`/api/logs/${item.id}/feedback`, {
+            const response = await apiFetch(`/api/logs/${item.id}/feedback`, {
                 method: 'POST',
                 body: JSON.stringify({ is_good: isSuccess })
             });
+            if (response.ok) track('skin_feedback', { source, rating: isSuccess ? 'good' : 'bad' })
         } catch (err) {
             console.error('Failed to submit feedback', err);
         }
@@ -1024,7 +1051,17 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                         setFbxUrl={setFbxUrl}
                         convertModel={convertModel}
                         showModelTempNotice={showModelTempNotice}
-                        onEdit={onEdit ? () => onEdit(textureUrl, item.id, item.is_public === true, item.name || '') : undefined}
+                        onVisible={task ? () => trackOnce('skin_result_view', item.id, elapsedSubmission(task)) : undefined}
+                        onPreviewFailed={() => track('skin_preview_failed', { source })}
+                        onDownload={() => {
+                            track('skin_download', { source })
+                            recordUse('download')
+                        }}
+                        onEdit={onEdit ? () => {
+                            track('skin_edit', { source })
+                            recordUse('edit')
+                            onEdit(textureUrl, item.id, item.is_public === true, item.name || '')
+                        } : undefined}
                         onReport={item.id ? handleReport : undefined}
                         printHref={printHref}
                         origamiHref={origamiHref}

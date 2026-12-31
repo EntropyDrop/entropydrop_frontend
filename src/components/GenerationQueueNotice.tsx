@@ -8,9 +8,10 @@ type Props = {
     count: number
     estimatedMinutes?: number | null
     positionLabel?: string
+    onUpgrade?: () => void
 }
 
-export function GenerationQueueNotice({ current, isPro, count, estimatedMinutes, positionLabel }: Props) {
+export function GenerationQueueNotice({ current, isPro, count, estimatedMinutes, positionLabel, onUpgrade }: Props) {
     const navigate = useNavigate()
     if (!Number.isSafeInteger(count) || count < 0 || (!count && !positionLabel)) return null
     const t = current.generate
@@ -32,7 +33,7 @@ export function GenerationQueueNotice({ current, isPro, count, estimatedMinutes,
         {isPro ? <div className="pt-1.5 border-t border-amber-500/20 flex items-center gap-1.5 text-[10px] text-[#a6df7a]">
             <Icon icon="pixelarticons:crown" className="text-xs shrink-0 text-yellow-400" />
             <span>{t.queueProActiveHint}</span>
-        </div> : <button type="button" onClick={() => navigate('/pro')}
+        </div> : <button type="button" onClick={() => { onUpgrade?.(); void navigate('/pro') }}
             className="pt-1.5 border-t border-amber-500/20 flex items-center justify-between gap-2 text-left text-[10px] text-yellow-400 hover:text-yellow-300 cursor-pointer transition-colors group">
             <span className="flex items-center gap-1.5 min-w-0">
                 <Icon icon="pixelarticons:crown" className="text-xs shrink-0 group-hover:scale-110 transition-transform text-yellow-400" />

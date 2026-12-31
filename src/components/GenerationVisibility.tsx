@@ -2,12 +2,13 @@ import { Icon } from '@iconify/react'
 import { useNavigate } from 'react-router-dom'
 import type { LangData } from '../constants/lang'
 
-export function GenerationVisibility({ current, isPrivate, isPro, disabled, onChange, helpId, helpText }: {
+export function GenerationVisibility({ current, isPrivate, isPro, disabled, onChange, onUpgrade, helpId, helpText }: {
     current: LangData
     isPrivate: boolean
     isPro: boolean
     disabled?: boolean
     onChange: (value: boolean) => void
+    onUpgrade?: () => void
     helpId: string
     helpText: string
 }) {
@@ -44,7 +45,7 @@ export function GenerationVisibility({ current, isPrivate, isPro, disabled, onCh
         {option(false)}
         <div className="flex flex-wrap items-center gap-2">
             {option(true)}
-            {!isPro && <button type="button" onClick={() => void navigate('/pro')} className="flex cursor-pointer items-center gap-1.5 border border-yellow-400/20 bg-yellow-400/10 px-2 py-1 text-[10px] font-bold text-yellow-400 hover:bg-yellow-400/20">
+            {!isPro && <button type="button" onClick={() => { onUpgrade?.(); void navigate('/pro') }} className="flex cursor-pointer items-center gap-1.5 border border-yellow-400/20 bg-yellow-400/10 px-2 py-1 text-[10px] font-bold text-yellow-400 hover:bg-yellow-400/20">
                 <Icon icon="pixelarticons:crown" className="shrink-0 text-xs" aria-hidden="true" />
                 {t.privateTip}
             </button>}

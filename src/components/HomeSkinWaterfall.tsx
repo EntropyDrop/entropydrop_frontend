@@ -187,7 +187,7 @@ export function HomeSkinWaterfall({ current }: { current: LangData }) {
                     if (event.target === event.currentTarget) event.currentTarget.close()
                 }}
             >
-                {selected && <MCModal
+                {selected && <MCModal analyticsSource="home"
                     embedded
                     item={selected}
                     textureUrl={selected.result}

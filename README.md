@@ -336,6 +336,8 @@ Releases skip unchanged fonts, images and bundles, including Space offline.
 HTML is refreshed after the assets are available. Keep the full TTF in
 `public/fonts/` for PDF receipts.
 
+See [Product analytics](docs/analytics.md) for funnel definitions, privacy controls, and reporting limits.
+
 ### PWA installation
 
 `public/manifest.webmanifest` identifies EntropyDrop as one app on the current

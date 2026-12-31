@@ -1,3 +1,5 @@
+import { track } from '../utils/analytics'
+import { useAnalyticsExposure } from '../hooks/useAnalyticsExposure'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { useCheckoutReturn, useCheckoutStart } from '../hooks/useCheckout'
@@ -7,7 +9,7 @@ import { usePaymentStatus } from '../hooks/usePaymentStatus'
 import { PageContainer } from '../components/PageContainer'
 import { Footer } from '../components/Footer'
 import { Icon } from '@iconify/react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { getIntlLocale, type LangData } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
@@ -80,6 +82,11 @@ export function ProPage({ current }: ProPageProps) {
 
     const [tierChoice, setTierChoice] = useState<TierKey | null>(null)
     const selectedTier = tierChoice ?? (isActiveProMax ? 'pro_max' : 'pro_plus')
+
+    const plans = useRef<HTMLDivElement>(null)
+    const returning = new URLSearchParams(window.location.search)
+    useAnalyticsExposure(!returning.has('session_id') && !returning.has('checkout_cancelled') && checkout.state.phase === 'idle' ? 'pro' : undefined,
+        () => track('pricing_view', { product: 'pro' }), plans)
 
     const quoteKey = isActiveProPlus && authSession
         ? JSON.stringify([authSession, userProfile?.pro_expires_at, quoteRetry]) : null
@@ -298,7 +305,10 @@ export function ProPage({ current }: ProPageProps) {
                                 <input type="radio" name="pro-plan" value={key}
                                     aria-labelledby={`plan-title-${key}`} aria-describedby={`plan-price-${key} plan-credits-${key} plan-private-${key}`}
                                     aria-controls={`plan-details-${key}`}
-                                    checked={key === selectedTier} onChange={() => setTierChoice(key)}
+                                    checked={key === selectedTier} onChange={() => {
+                                        track('pro_plan_select', { tier: key, days: key === 'free' ? undefined : selectedDurationByTier[key] })
+                                        setTierChoice(key)
+                                    }}
                                     className="size-3.5 shrink-0 cursor-pointer accent-[#a6df7a]" />
                                 <span id={`plan-title-${key}`}>{perks.title}</span>
                             </span>
@@ -320,7 +330,7 @@ export function ProPage({ current }: ProPageProps) {
                 </div>
             </fieldset>
 
-            <div className="grid shrink-0 grid-cols-1 gap-6 lg:mt-2 lg:grid-cols-3">
+            <div ref={plans} className="grid shrink-0 grid-cols-1 gap-6 lg:mt-2 lg:grid-cols-3">
                 {tiers.map((tier) => {
                     const isProratedUpgrade = tier.key === 'pro_max' && isActiveProPlus && Boolean(upgradeQuote?.eligible)
                     const isFreeFallbackUpgrade =
@@ -436,12 +446,13 @@ export function ProPage({ current }: ProPageProps) {
                                                 aria-pressed={active}
                                                 disabled={isProcessing}
                                                 type="button"
-                                                onClick={() =>
+                                                onClick={() => {
+                                                    track('pro_plan_select', { tier: paidTierKey, days: opt.days })
                                                     setSelectedDurationByTier((prev) => ({
                                                         ...prev,
                                                         [paidTierKey]: opt.days,
                                                     }))
-                                                }
+                                                }}
                                                 className={`min-w-0 min-h-12 [overflow-wrap:anywhere] px-0.5 py-1.5 border text-center transition-colors cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
                                                     active
                                                         ? paidTierKey === 'pro_plus'

@@ -109,7 +109,7 @@ function Project({ current, draft, project, pose, name, credit, print }: Props &
         try { return makeModel(project, pose, print) }
         catch { return null }
     }, [project, pose, print])
-    const props = { current, name, credit, pose }
+    const props = { current, name, credit, pose, species: project.species }
     return <>
         <Suspense fallback={<p role="status">{current.common.pageLoading}</p>}>
             {Array.isArray(model) ? <PetPrintDesk {...props} blocks={model} initialHeight={state?.height} edit={height => setEditing({ height })} />

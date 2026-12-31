@@ -1,3 +1,4 @@
+import { track } from '../utils/analytics'
 import { formatCreditAmount } from '../utils/creditAmount'
 import { useLatestRequest } from '../hooks/useLatestRequest'
 import { useVisiblePolling } from '../hooks/useVisiblePolling'
@@ -198,12 +199,15 @@ export function UserMenu({ current, compactSignIn }: UserMenuProps) {
             if (res.ok) {
                 const data = await apiResponseJson(res)
                 localStorage.setItem('token', data.access_token)
+                if (data.user?.is_admin === false) track('login_success')
                 window.dispatchEvent(new Event('auth-token-updated'))
                 setUser(data.user)
             } else {
+                track('login_failed', { reason: 'request' })
                 console.error('Login failed')
             }
         } catch (err) {
+            track('login_failed', { reason: 'request' })
             console.error(err)
         }
     }

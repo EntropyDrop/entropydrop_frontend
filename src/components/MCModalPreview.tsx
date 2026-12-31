@@ -11,6 +11,7 @@ import { MinecraftCharacter } from './MC'
 import { SkinPreviewStars } from './SkinPreviewStars'
 import { ModelGhost } from './DetailSkeleton'
 import { useCanvasContextHandlers } from '../hooks/useCanvasContextHandlers'
+import { useAnalyticsExposure } from '../hooks/useAnalyticsExposure'
 
 interface MCModalPreviewProps {
     textureUrl: string;
@@ -22,6 +23,9 @@ interface MCModalPreviewProps {
     convertModel: (target: 'steve' | 'alex') => void;
     showModelTempNotice?: boolean;
     onEdit?: () => void;
+    onVisible?: () => void;
+    onPreviewFailed?: () => void;
+    onDownload?: () => void;
     onReport?: () => void;
     printHref?: string;
     origamiHref?: string;
@@ -506,6 +510,9 @@ export function MCModalPreview({
     convertModel,
     showModelTempNotice,
     onEdit,
+    onVisible,
+    onPreviewFailed,
+    onDownload,
     onReport,
     printHref,
     origamiHref,
@@ -529,6 +536,10 @@ export function MCModalPreview({
     const handlePreviewError = useCallback(() => setPreviewFailed(true), []);
     const handlePreviewRecover = useCallback(() => setPreviewFailed(false), []);
     const previewContainerRef = useRef<HTMLDivElement>(null);
+    useAnalyticsExposure(onVisible && !previewFailed && readyTexture === textureUrl ? textureUrl : undefined,
+        () => onVisible?.(), previewContainerRef)
+    useAnalyticsExposure(onPreviewFailed && previewFailed ? textureUrl : undefined,
+        () => onPreviewFailed?.(), previewContainerRef)
     const fbxDropdownRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -575,6 +586,7 @@ export function MCModalPreview({
             link.target = '_blank';
             link.click();
         }
+        onDownload?.()
     };
 
     return (

@@ -1,3 +1,4 @@
+import { trackPetExport } from './metrics'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from '@iconify/react'
 import type { LangData } from '../../constants/lang'
@@ -178,7 +179,10 @@ function ExportSession({ pet, current, close, atlas, phase, setPhase }: Props & 
     }, [link, t.codexExpired])
 
     function checkExpiry(event: React.MouseEvent) {
-        if (link && Date.now() < link.expires) return true
+        if (link && Date.now() < link.expires) {
+            trackPetExport(pet.species, 'codex_install')
+            return true
+        }
         event.preventDefault()
         setLink(undefined)
         setError(t.codexExpired)
@@ -206,6 +210,7 @@ function ExportSession({ pet, current, close, atlas, phase, setPhase }: Props & 
                 save.download = filename
                 save.href = url
                 save.click()
+                trackPetExport(pet.species, 'codex_zip')
             }
         } catch (reason) {
             if (signal.aborted) return
@@ -235,7 +240,8 @@ function ExportSession({ pet, current, close, atlas, phase, setPhase }: Props & 
                 </a> : endpoint && <button type="button" disabled={!atlas} className="vp-btn vp-main" onClick={() => void prepare('upload')}>
                     <Icon icon="pixelarticons:link" aria-hidden="true" />{t.codexStart}
                 </button>}
-                {archive ? <a className="vp-btn" href={archive} download={filename}>{downloadLabel}</a>
+                {archive ? <a className="vp-btn" href={archive} download={filename}
+                    onClick={() => trackPetExport(pet.species, 'codex_zip')}>{downloadLabel}</a>
                     : <button type="button" className="vp-btn" disabled={!atlas}
                         onClick={() => void prepare('download')}>{downloadLabel}</button>}
             </>}

@@ -1,3 +1,4 @@
+import { track } from '../utils/analytics'
 import { Icon } from '@iconify/react'
 import { Link } from 'react-router-dom'
 import { DiscordUpdatesLink } from '../components/DiscordUpdatesLink'
@@ -40,7 +41,7 @@ export default function PetAppsPage({ current }: { current: LangData }) {
                 <footer>
                     {id === 'codex' ? <Link to="/pet/discover">
                         {t.codexChoose}<Icon icon="pixelarticons:arrow-right" aria-hidden="true" />
-                    </Link> : installUrl ? <a href={installUrl}>
+                    </Link> : installUrl ? <a href={installUrl} onClick={() => track('pet_app_download', { platform: id })}>
                         <Icon icon="pixelarticons:download" aria-hidden="true" />
                         {t.install}<span className="sr-only"> {name}</span>
                     </a> : <span>

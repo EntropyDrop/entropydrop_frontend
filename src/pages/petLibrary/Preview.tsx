@@ -1,3 +1,4 @@
+import { track } from '../../utils/analytics'
 import { Link, useNavigate } from 'react-router-dom'
 import { speciesPath } from '../../utils/petRoute'
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -42,7 +43,7 @@ function restoreView(handle: WorkshopHandle<PetConfigUnion>) {
     } catch { removeLocal(viewKey) }
 }
 
-export function LivePet({ design, current, children, action, topLeftTool, paper, print = false, busy, initialPose, onConfirm }: {
+export function LivePet({ design, current, children, action, topLeftTool, paper, print = false, busy, initialPose, onConfirm, onReady }: {
     design: Pick<CloudPet, 'name' | 'species' | 'config'>
     current: LangData
     children?: ReactNode
@@ -53,6 +54,7 @@ export function LivePet({ design, current, children, action, topLeftTool, paper,
     busy?: boolean
     initialPose?: FrozenPose
     onConfirm?: (pose: FrozenPose) => void
+    onReady?: () => void
 }) {
     const { species, config } = design
     const navigate = useNavigate()
@@ -69,6 +71,7 @@ export function LivePet({ design, current, children, action, topLeftTool, paper,
     const [motion, setMotion] = useState(initialPose?.motion ?? 'auto')
     const [expression, setExpression] = useState<ExpressionId>(() =>
         EXPRESSION_OPTIONS.find(([id]) => id === initialPose?.face.mode)?.[0] ?? 'auto')
+    const reportReady = useEffectEvent(() => onReady?.())
     const initialPlayback = useEffectEvent(() => ({ motion, expression }))
     const [failed, setFailed] = useState(false)
     const engine = species === 'dog' ? dog : cat
@@ -100,7 +103,10 @@ export function LivePet({ design, current, children, action, topLeftTool, paper,
             handle.update(config)
             if (initialPose) {
                 if (!handle.restorePose(initialPose)) setFailed(true)
-            } else restoreView(handle)
+            } else {
+                restoreView(handle)
+                reportReady()
+            }
             window.addEventListener('pagehide', rememberView)
         })
         return () => {
@@ -111,11 +117,16 @@ export function LivePet({ design, current, children, action, topLeftTool, paper,
             viewport.current = null
         }
     }, [engine, config, onGesture, initialPose])
+    useEffect(() => {
+        if (failed) track('pet_preview_failed', { species, source: 'preview' })
+    }, [failed, species])
     function play(id: string) {
+        track('pet_motion', { species, motion: id, source: 'preview' })
         setMotion(id)
         viewport.current?.setAnimation(id)
     }
     function express(id: ExpressionId) {
+        track('pet_expression', { species, expression: id, source: 'preview' })
         setExpression(id)
         viewport.current?.setExpression(id)
     }

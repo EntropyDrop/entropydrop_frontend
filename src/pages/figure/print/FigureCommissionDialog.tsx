@@ -1,3 +1,4 @@
+import { track } from '../../../utils/analytics'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
@@ -176,10 +177,15 @@ function CommissionSession({ current, source, model, output, onClose, session }:
             if (controller.signal.aborted || session !== getAuthSessionKey()) return
             if (typeof data.access_token !== 'string' || !data.access_token) throw new Error(t.loginFailed)
             localStorage.setItem('token', data.access_token)
+            if (data.user?.is_admin === false) track('login_success')
             window.dispatchEvent(new Event('auth-token-updated'))
             onClose()
-        } catch { if (!controller.signal.aborted) setError(t.loginFailed) }
-        finally { if (!controller.signal.aborted) setLoggingIn(false) }
+        } catch {
+            if (!controller.signal.aborted) {
+                track('login_failed', { reason: 'request' })
+                setError(t.loginFailed)
+            }
+        } finally { if (!controller.signal.aborted) setLoggingIn(false) }
     }
 
     async function order() {

@@ -1,0 +1,10 @@
+[
+  {"name":"01 · 首页访客到皮肤生成","steps":["/","/skin/generate","login_success","skin_generate_accepted","skin_result_view"]},
+  {"name":"02 · 首页访客到宠物生成","steps":["/","/pet/generate","login_success","pet_generate","pet_result_view"]},
+  {"name":"03 · 图片生成皮肤到使用","steps":["skin_upload","skin_generate_accepted","skin_result_view","skin_use"]},
+  {"name":"04 · 全部皮肤生成到使用","steps":["skin_generate_submit","skin_generate_accepted","skin_result_view","skin_use"]},
+  {"name":"05 · 照片生成宠物到使用","steps":["pet_upload","pet_generate","pet_result_view","pet_use"]},
+  {"name":"06 · 积分不足到付款确认","steps":["credits_insufficient","pricing_view","checkout_start","checkout_confirmed"]},
+  {"name":"07 · 查看价格到付款确认","steps":["pricing_view","checkout_start","checkout_confirmed"]},
+  {"name":"08 · Space 启动到游玩五分钟","steps":["/space/intro","space_launch","space_ready","space_play_5m"]}
+]

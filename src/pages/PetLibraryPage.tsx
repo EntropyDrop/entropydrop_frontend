@@ -1,3 +1,4 @@
+import { track } from '../utils/analytics'
 import { useEffect, useEffectEvent, useState } from 'react'
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { Icon } from '@iconify/react'
@@ -132,6 +133,7 @@ function Library({ current, mine, session, ownerId, viewer }: Props & {
         setNotice('')
         try {
             const vote = await petRequest<Pick<CloudPet, 'liked' | 'likes'>>('/' + pet.id + '/like', 'PUT', { liked: !pet.liked })
+            if (vote.liked && !pet.liked) track('pet_like', { species: pet.species, breed: pet.config.preset })
             if (scope === 'liked' || order === 'popular') reload()
             else update(list => ({ ...list, items: list.items.map(item => item.id === pet.id ? { ...item, ...vote } : item) }))
         } catch (reason) { setNotice(explain(reason, current)) }

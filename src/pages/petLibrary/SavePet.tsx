@@ -1,3 +1,4 @@
+import { track } from '../../utils/analytics'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
@@ -49,6 +50,13 @@ export function SavePet({ current, species, config, source, updating = false, cl
                     : job ? { photo_job_id: job.id } : {}
                 await petRequest('', 'POST', { ...design, species, is_public: copy ? !pro : isPublic, ...provenance })
             }
+            const props = {
+                species, breed: config.preset,
+                visibility: (copy ? !pro : isPublic) ? 'public' : 'private',
+                mode: job || source?.source_type === 'image-to-pet' ? 'photo' : 'manual',
+            }
+            track('pet_save', props)
+            if (source && !updating) track('pet_remix', props)
             void navigate(petLibraryPath(user.id), { replace: !!source })
         } catch (reason) {
             setError(explain(reason, current))

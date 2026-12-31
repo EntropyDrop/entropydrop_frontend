@@ -26,6 +26,7 @@ interface PetViewportStageProps {
     expressionOptions: ReadonlyArray<ExpressionOptionTuple>
     getIconMarkup: (symbol: string) => string
     viewportRef: RefObject<WorkshopHandle<PetConfigUnion> | null>
+    onRenderError: () => void
     onCycleBackdrop: () => void
     onToggleGrid: () => void
     onToggleTrueScale: () => void
@@ -51,6 +52,7 @@ export function PetViewportStage({
     expressionOptions,
     getIconMarkup,
     viewportRef,
+    onRenderError,
     onCycleBackdrop,
     onToggleGrid,
     onToggleTrueScale,
@@ -69,6 +71,9 @@ export function PetViewportStage({
     const [neckView, setNeckView] = useState(false)
     const [renderError, setRenderError] = useState<RenderErrorKind>(null)
     const [playback, setPlayback] = useState<{ motion: string, face: ExpressionId, ready: boolean } | null>(null)
+
+    const reportFailure = useEffectEvent(onRenderError)
+    useEffect(() => { if (renderError) reportFailure() }, [renderError])
 
     const activeAnimation = motion.playing ? motion.id : 'none'
     const initialSettings = useEffectEvent(() => ({

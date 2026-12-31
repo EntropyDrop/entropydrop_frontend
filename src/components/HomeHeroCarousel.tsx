@@ -1,3 +1,5 @@
+import { track } from '../utils/analytics'
+import { useAnalyticsExposure } from '../hooks/useAnalyticsExposure'
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '@iconify/react'
@@ -94,6 +96,8 @@ export function HomeHeroCarousel({ data, fontClass, petPhotoAction }: HomeHeroCa
     const [isPaused, setIsPaused] = useState(false)
     const touchStartX = useRef<number | null>(null)
     const carouselRef = useRef<HTMLDivElement>(null)
+    const activeSlide = slides[currentIndex % count]
+    useAnalyticsExposure(activeSlide.id, () => track('carousel_view', { product: activeSlide.id, target: activeSlide.ctaLink }), carouselRef)
     const trackRef = useRef<HTMLDivElement>(null)
     const restoreIndicatorFocus = useRef(false)
     useEffect(() => {
@@ -241,6 +245,7 @@ export function HomeHeroCarousel({ data, fontClass, petPhotoAction }: HomeHeroCa
         const { isCycleActive, isCyclePrev, isCycleNext } = positionOf(index)
 
         if (isCycleActive) {
+            track('carousel_click', { product: slides[index % count].id, target: link })
             navigate(link)
         } else if (isCyclePrev) {
             prevSlide()
@@ -279,7 +284,7 @@ export function HomeHeroCarousel({ data, fontClass, petPhotoAction }: HomeHeroCa
 
     return (
         <div
-            ref={carouselRef}
+            ref={carouselRef} data-carousel="hero"
             className={`relative w-full max-w-7xl mx-auto overflow-visible select-none ${fontClass}`}
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
@@ -426,7 +431,7 @@ export function HomeHeroCarousel({ data, fontClass, petPhotoAction }: HomeHeroCa
                                 }`}>
                                     <Link
                                         to={slide.ctaLink}
-                                        onClick={(e) => e.stopPropagation()}
+                                        onClick={(e) => { e.stopPropagation(); track('carousel_click', { product: slide.id, target: slide.ctaLink }) }}
                                         className={`${ctaClass} ${slideAccent.cta} ${fontClass}`}
                                     >
                                         <span>{slide.ctaText}</span>
@@ -435,7 +440,7 @@ export function HomeHeroCarousel({ data, fontClass, petPhotoAction }: HomeHeroCa
                                     {slide.secondaryCta && (
                                         <Link
                                             to={slide.secondaryCta.link}
-                                            onClick={(e) => e.stopPropagation()}
+                                            onClick={(e) => { e.stopPropagation(); track('carousel_click', { product: slide.id, target: slide.secondaryCta?.link }) }}
                                             className={`${ctaClass} border-white/25 bg-white/5 text-white hover:border-white/50 hover:bg-white/15 ${fontClass}`}
                                         >
                                             <span>{slide.secondaryCta.text}</span>

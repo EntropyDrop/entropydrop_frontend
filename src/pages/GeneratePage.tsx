@@ -4,6 +4,9 @@ import { useCurrentUser } from '../hooks/useCurrentUser'
 import { request } from '../utils/httpClient'
 import { useLatestRequest } from '../hooks/useLatestRequest'
 import { useAuthSession } from '../hooks/useAuthSession'
+import { useAnalyticsExposure } from '../hooks/useAnalyticsExposure'
+import { track, trackOnce } from '../utils/analytics'
+import { elapsedSubmission, queueBucket, skinProGate, skinSubmission, submissionFailure, type SkinSubmission } from '../utils/skinAnalytics'
 import { PageContainer } from '../components/PageContainer';
 import { Footer } from '../components/Footer';
 import { useState, useEffect, useRef, useCallback, useLayoutEffect, useEffectEvent, useId } from 'react'
@@ -103,6 +106,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const [nStep, setNStep] = useState<number | undefined>(100)
     const [guidance, setGuidance] = useState<number | undefined>(4)
     const [submittedIds, setSubmittedIds] = useState<string[]>([])
+    const [submissions, setSubmissions] = useState(() => new Map<string, SkinSubmission>())
     const isTextToSkinEnabled = currentUser?.text_to_skin_enabled !== false
     const isImageToSkinEnabled = currentUser?.image_to_skin_enabled !== false
     const isImageEditToSkinEnabled = currentUser?.image_edit_to_skin_enabled !== false
@@ -187,6 +191,8 @@ export function GeneratePage({ current }: GeneratePageProps) {
     }
 
     const showQueueHint = (item: GenerationLogItem) => {
+        track('skin_queue_hint', { queue: queueBucket(item.queue_position) })
+        if (!isPro) skinProGate('priority')
         const message = getQueueItemHint(item)
         if (queueToastTimerRef.current) {
             clearTimeout(queueToastTimerRef.current)
@@ -237,9 +243,13 @@ export function GeneratePage({ current }: GeneratePageProps) {
                 name = input.name
             }
             const prepared = await prepareReference(blob, name, ticket.signal)
-            if (ticket.isCurrent()) setReference(previous => ({ ...previous, ...prepared, pending: false }))
+            if (ticket.isCurrent()) {
+                if (typeof input !== 'string') track('skin_upload')
+                setReference(previous => ({ ...previous, ...prepared, pending: false }))
+            }
         } catch {
             if (!ticket.isCurrent()) return
+            track('skin_generate_failed', { reason: 'upload' })
             setReference(previous => ({ ...previous, pending: false }))
             showError(failure)
         }
@@ -272,6 +282,9 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const isModelLoading = modelVersion === 'unknown' || !modelVersion || generationCreditCost === null
     const shouldSubscribePro = !isModelLoading && !isCurrentModeDisabled && !isPro
         && (modelProStates[modelVersion] || isPrivate)
+    const proReason = modelProStates[modelVersion] ? 'model' : 'private'
+    const generateButton = useRef<HTMLButtonElement>(null)
+    useAnalyticsExposure(shouldSubscribePro && currentUser ? proReason : undefined, () => skinProGate(proReason), generateButton)
     const canGenerate = visibilityReady && (isPrivate ? isPro : inputsReady)
     const fetchModels = async (signal: AbortSignal) => {
         try {
@@ -365,6 +378,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
         const controller = new AbortController()
         setHistory([])
         setSubmittedIds([])
+        setSubmissions(new Map())
         setSelectedHistory(undefined)
         setModelCosts({})
         setModelsConfig({})
@@ -472,6 +486,11 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const settleTask = useEffectEvent((item: GenerationLogItem) => {
         if (!submittedIds.includes(item.id) || (item.status !== 'success' && item.status !== 'failed')) return
         setSubmittedIds(ids => ids.filter(id => id !== item.id))
+        const task = submissions.get(item.id)
+        if (task) {
+            if (item.status === 'failed') trackOnce('skin_generate_failed', item.id, { ...elapsedSubmission(task), reason: 'task' })
+            else trackOnce('skin_generate_ready', item.id, elapsedSubmission(task))
+        }
         if (item.status === 'failed') showError(current.generate.generationFailed + (item.error_msg || 'Unknown Error'))
         else if (item.id === submittedIds.at(-1)) setSelectedHistory(previous => previous ?? item)
     })
@@ -571,6 +590,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
         }
 
         if (imageFile && imageFile.size > MAX_GENERATION_IMAGE_BYTES) {
+            track('skin_generate_failed', { reason: 'upload' })
             showError(current.generate.fileTooLarge)
             return
         }
@@ -598,6 +618,10 @@ export function GeneratePage({ current }: GeneratePageProps) {
 
         setIsGenerating(true)
 
+        const task = skinSubmission(genMode, modelOptions[modelVersion]?.model_version ?? modelVersion,
+            isPrivate, queueStatus?.queued_count, submissions.size > 0)
+        track('skin_generate_submit', task.props)
+        let reason = 'request'
         try {
             const formData = new FormData()
             if (genMode === 'aigc_image_to_skin' || genMode === 'aigc_image_edit_to_skin') {
@@ -629,6 +653,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
 
             if (!response.ok) {
                 const errorData = await apiResponseJson(response).catch(() => ({ detail: `${current.generate.serverError}: ${response.status}` }))
+                reason = submissionFailure(response.status, errorData?.detail)
                 throw new Error(errorData.detail || `${current.generate.serverError}: ${response.status}`)
             }
 
@@ -639,6 +664,8 @@ export function GeneratePage({ current }: GeneratePageProps) {
                 throw new Error(current.generate.failedGetTaskId)
             }
 
+            trackOnce('skin_generate_accepted', logId, task.props)
+            setSubmissions(previous => new Map(previous).set(logId, task))
             setSubmittedIds(ids => [...ids, logId])
             setIsGenerating(false) // Unlock immediately
             if (currentPage === 1) {
@@ -651,6 +678,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
             //setInfoModal({ isOpen: true, title: current.generate.submitSuccess, message: current.generate.submitSuccessMsg, type: 'success' })
 
         } catch (e) {
+            track('skin_generate_failed', { ...task.props, reason })
             console.error(e)
             // setInfoModal({ isOpen: true, title: current.generate.submitFailed, message: current.generate.submitFailedMsg + e.message, type: 'error' })
             setIsGenerating(false)
@@ -1258,6 +1286,10 @@ export function GeneratePage({ current }: GeneratePageProps) {
                             </div>
                             <div className="flex flex-col gap-3 mt-auto shrink-0">
                                 <GenerationVisibility current={current} isPro={isPro} isPrivate={isPrivate}
+                                    onUpgrade={() => {
+                                        skinProGate('private')
+                                        track('skin_pro_click', { placement: 'visibility' })
+                                    }}
                                     helpId={visibilityHelpId} helpText={current.generate.visibilityHelp}
                                     disabled={!!sourceId || !currentUser || isGenerating} onChange={setPrivateChoice} />
                                 {sourceId && (
@@ -1269,7 +1301,11 @@ export function GeneratePage({ current }: GeneratePageProps) {
 
                                 <GeneratedLicenseCard key={licensePolicy.key} current={current} code={effectiveLicense}
                                     isPublic={!isPrivate} isPro={isPro} hasParent={!!sourceId}
-                                    onUpgrade={() => navigate('/pro')} />
+                                    onUpgrade={() => {
+                                        skinProGate('commercial')
+                                        track('skin_pro_click', { placement: 'commercial' })
+                                        void navigate('/pro')
+                                    }} />
 
                                 {effectiveLicense === 'unavailable' && (
                                     <button
@@ -1283,13 +1319,17 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                 )}
 
                                 {queueStatus && <GenerationQueueNotice current={current} isPro={isPro}
+                                    onUpgrade={() => {
+                                        skinProGate('priority')
+                                        track('skin_pro_click', { placement: 'queue' })
+                                    }}
                                     count={queueStatus.queued_count} estimatedMinutes={2 * (queueStatus.queued_count + 1)} />}
 
                                 {isPrivate && hasLocalReference && <p className="m-0 text-xs leading-relaxed text-white/80">
                                     {current.skinLicense.referenceConsent}
                                 </p>}
 
-                                <button type="button"
+                                <button type="button" ref={generateButton}
                                     aria-describedby={!isPrivate && !shouldSubscribePro ? visibilityHelpId : undefined}
                                     disabled={
                                         isGenerating || reference.pending || (Boolean(sourceId) && !imageFile) ||
@@ -1300,6 +1340,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                     onClick={() => {
                                         if (isCurrentModeDisabled) return
                                         if (shouldSubscribePro) {
+                                            track('skin_pro_click', { placement: proReason === 'private' ? 'visibility' : 'model' })
                                             navigate('/pro')
                                             return
                                         }
@@ -1377,6 +1418,8 @@ export function GeneratePage({ current }: GeneratePageProps) {
                 {selectedHistory && (
                     <MCModal
                         item={selectedHistory}
+                        analyticsSource="history"
+                        submission={submissions.get(selectedHistory.id)}
                         current={current}
                         textureUrl={selectedHistory.result}
                         closeModal={() => setSelectedHistory(undefined)}
@@ -1406,6 +1449,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                             <button
                                 onClick={() => {
                                     setQueueToast(null)
+                                    track('skin_pro_click', { placement: 'queue' })
                                     navigate('/pro')
                                 }}
                                 className="shrink-0 underline text-yellow-400 hover:text-yellow-300 cursor-pointer flex items-center gap-0.5 text-xs bg-transparent border-none p-0 transition-colors font-bold"
@@ -1429,6 +1473,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
 }
 
 function GuestGenerateGate({ current }: { current: LangData }) {
+    useAnalyticsExposure('guest', () => trackOnce('skin_login_gate', 'generation'))
     return (
         <PageContainer
             alignItems="items-start"
@@ -1522,6 +1567,7 @@ function GuestGenerateGate({ current }: { current: LangData }) {
                     </Link>
                     <Link
                         to="/pro"
+                        onClick={() => track('skin_pro_click', { placement: 'guest' })}
                         className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/15 hover:border-amber-400/50 text-white/85 hover:text-white text-xs transition-all flex items-center gap-2 no-underline"
                     >
                         <Icon icon="pixelarticons:crown" className="text-sm text-amber-300" />

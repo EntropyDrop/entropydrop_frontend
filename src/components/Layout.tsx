@@ -1,3 +1,4 @@
+import { useSiteAnalytics } from '../hooks/useSiteAnalytics'
 import { Icon } from '@iconify/react'
 import { useState, useEffect, useRef, type ReactNode } from 'react'
 
@@ -23,7 +24,8 @@ interface LayoutProps {
 
 export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: LayoutProps) {
     const location = useLocation()
-    const { user, setUser } = useCurrentUser()
+    const { user, setUser, isLoading, profileUnavailable } = useCurrentUser()
+    useSiteAnalytics(location.pathname, lang, user, isLoading || profileUnavailable)
     const proExpiry = user?.is_pro ? user.pro_expires_at : null
     const [errorModal, setErrorModal] = useState({ isOpen: false, title: '', message: '' })
     const isHomeSection = location.pathname === '/'

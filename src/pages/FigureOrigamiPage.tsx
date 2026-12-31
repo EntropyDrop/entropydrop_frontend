@@ -6,6 +6,7 @@ import { Footer } from '../components/Footer'
 import { SEO } from '../components/SEO'
 import type { LangData } from '../constants/lang'
 import { request } from '../utils/httpClient'
+import { track } from '../utils/analytics'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { FigureDownloadDialog } from './figure/print/FigureDownloadDialog'
 import { downloadUrl } from './figure/print/download'
@@ -184,6 +185,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                 navigate({ search: nextSearch }, { replace: !hadId, state: nextState })
             } catch (error) {
                 if (controller.signal.aborted || (error instanceof Error && error.name === 'AbortError')) return
+                track('skin_figure_failed', { kind: 'origami', source: 'local', stage: 'import' })
                 const code: LocalSkinImportFailure = error instanceof LocalSkinImportError ? error.code : 'invalidSkin'
                 setImportFailureState({ search: currentSearch, state: location.state, code })
             }
@@ -258,8 +260,10 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                     return
                 }
                 setOutput(result)
+                track('skin_figure_ready', { kind: 'origami', source: isLocalImport ? 'local' : 'linked' })
             } catch (error) {
                 if (!controller.signal.aborted) {
+                    track('skin_figure_failed', { kind: 'origami', source: isLocalImport ? 'local' : 'linked', stage })
                     console.error('Origami generation failed', error)
                     setFailure(stage)
                 }
@@ -277,7 +281,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
             downloadAbortRef.current?.abort()
             if (result) disposeOrigami(result)
         }
-    }, [textureUrl, retry, stickerInfo, model.id, layerMode, includeOverlay, showGuideLines, t.sheetLabels])
+    }, [textureUrl, retry, stickerInfo, model.id, layerMode, includeOverlay, showGuideLines, t.sheetLabels, isLocalImport])
 
     function requestDownload(target: DownloadTarget) {
         if (hasVerifiedSource && output && !busy) setPendingDownload({ output, target, pageIndex: activePageIndex })
@@ -332,8 +336,10 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                 downloadUrl(sheetUrl, `${model.name}_${suffix}_A4.png`)
             }
             setHasDownloaded(true)
+            track('skin_figure_download', { kind: 'origami', source: 'linked', format: target === 'sheet' ? 'png' : 'svg' })
         } catch (error: unknown) {
             if (error instanceof Error && error.name === 'AbortError') return
+            track('skin_figure_failed', { kind: 'origami', source: 'linked', stage: 'exportFailed' })
             console.error(error)
             setFailure('exportFailed')
         }
@@ -404,6 +410,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                             onChange={event => {
                                                 const selected = ORIGAMI_MODELS.find(item => item.id === event.target.value)
                                                 if (selected) {
+                                                    track('skin_figure_adjust', { kind: 'origami', setting: 'model' })
                                                     setPendingDownload(null)
                                                     setModelState({ search: currentSearch, model: selected })
                                                     const params = new URLSearchParams(currentSearch)
@@ -434,6 +441,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                             onChange={event => {
                                                 const selected = event.target.value as OrigamiLayerMode
                                                 if (ORIGAMI_LAYERS.includes(selected)) {
+                                                    track('skin_figure_adjust', { kind: 'origami', setting: 'layer' })
                                                     setPendingDownload(null)
                                                     setLayerMode(selected)
                                                 }
@@ -511,6 +519,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                         <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
                             <Link
                                 to="/pro"
+                                onClick={() => track('skin_pro_click', { placement: 'origami' })}
                                 className="inline-flex items-center gap-1 border border-[#a6df7a]/40 bg-[#a6df7a]/15 hover:bg-[#a6df7a]/25 px-3 py-1.5 text-xs font-medium text-[#a6df7a] hover:text-[#c4f09e] transition-all no-underline shadow-[0_0_10px_rgba(166,223,122,0.1)] active:translate-y-px"
                             >
                                 <span>{printT.proSupportAction}</span>
@@ -606,6 +615,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                         dualPlan={output.dualPlan}
                                         includeOverlay={includeOverlay}
                                         onToggleOverlay={next => {
+                                            track('skin_figure_adjust', { kind: 'origami', setting: 'overlay' })
                                             setPendingDownload(null)
                                             setIncludeOverlay(next)
                                         }}
@@ -723,6 +733,7 @@ export function FigureOrigamiPage({ current }: { current: LangData }) {
                                     aria-checked={showGuideLines}
                                     title={t.guideLinesHint}
                                     onClick={() => {
+                                        track('skin_figure_adjust', { kind: 'origami', setting: 'guide' })
                                         setPendingDownload(null)
                                         setShowGuideLines(value => !value)
                                     }}

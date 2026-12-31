@@ -1,3 +1,5 @@
+import { trackPetExport } from '../../petLibrary/metrics'
+import type { PetSpecies } from '../../../utils/petRoute'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '@iconify/react'
 import type { FrozenPose } from '@entropydrop/voxel-pet/workshop'
@@ -12,6 +14,7 @@ import './petPrint.css'
 const heights = [50, 75, 100, 125, 150, 200]
 
 type Props = {
+    species: PetSpecies
     current: LangData
     pose: FrozenPose
     name: string
@@ -125,7 +128,7 @@ function Preview({ mesh, pose, current, name }: Pick<Props, 'pose' | 'current' |
     </>
 }
 
-export default function PetPrintDesk({ current, blocks, name, pose, credit, edit, initialHeight }: Props) {
+export default function PetPrintDesk({ species, current, blocks, name, pose, credit, edit, initialHeight }: Props) {
     const [mesh, setMesh] = useState<PetMesh | null>()
     const [height, setHeight] = useState(() => heights.find(mm => mm === initialHeight) ?? 100)
     const [pending, setPending] = useState(false)
@@ -160,7 +163,10 @@ export default function PetPrintDesk({ current, blocks, name, pose, credit, edit
         try {
             const blob = new Blob([coloredObj(mesh, height, credit)], { type: 'model/obj' })
             const url = URL.createObjectURL(blob)
-            try { downloadUrl(url, name.replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 64) + '_' + height + 'mm.obj') }
+            try {
+                downloadUrl(url, name.replace(/[^\p{L}\p{N}_-]+/gu, '_').slice(0, 64) + '_' + height + 'mm.obj')
+                trackPetExport(species, 'obj')
+            }
             finally { setTimeout(() => URL.revokeObjectURL(url), 1000) }
             setFailed(false)
         } catch { setFailed(true) }

@@ -1,3 +1,5 @@
+import { track, trackOnce } from '../../utils/analytics'
+import { petProGate, petWait, photoFailure } from './metrics'
 import { useEffect, useRef, useState } from 'react'
 import { useCurrentUser } from '../../hooks/useCurrentUser'
 import type { LangData } from '../../constants/lang'
@@ -8,7 +10,7 @@ import { parsePetProject } from '../pet/petProject'
 import type { Design } from './useThumbnails'
 import { clearPendingPhoto, pendingPhotoKey, petPhotoError, photoEndpoint, watchPhotoReceipt, type PhotoRecord } from './photoReceipt'
 
-export type GeneratedPet = Design & { code: string, isPublic?: boolean | null, savedPetId?: string | null }
+export type GeneratedPet = Design & { code: string, wait?: string, isPublic?: boolean | null, savedPetId?: string | null }
 
 export function readGeneratedPet(job: PhotoRecord): GeneratedPet | null {
     const project = parsePetProject(JSON.stringify(job.result?.config))
@@ -49,6 +51,7 @@ export function usePetPhoto({ current, session, apply }: {
     const canGenerate = !!photo && !!session && !!user && !phase && !requestId
     const [retry, setRetry] = useState(0)
     const active = useRef<AbortController | null>(null)
+    const submission = useRef<{ id: string, start: number, visibility: string, accepted: boolean } | null>(null)
     const applyRef = useRef(apply)
     useEffect(() => { applyRef.current = apply }, [apply])
     useEffect(() => () => active.current?.abort(), [])
@@ -68,8 +71,12 @@ export function usePetPhoto({ current, session, apply }: {
         setPhoto(undefined)
         try {
             const resized = await preparePetPhoto(file)
-            if (!controller.signal.aborted) setPhoto(resized)
+            if (!controller.signal.aborted) {
+                setPhoto(resized)
+                track('pet_upload')
+            }
         } catch {
+            if (!controller.signal.aborted) track('pet_upload_failed', { reason: 'invalid_image' })
             setError(t.invalidImage)
         } finally { setPhase('') }
     }
@@ -78,6 +85,8 @@ export function usePetPhoto({ current, session, apply }: {
         // Only the public submit action grants permission for this upload.
         if (!canGenerate || !photo || action !== (isPrivate ? 'generate' : 'publish')) return
         const id = crypto.randomUUID()
+        const attempt = { id, start: Date.now(), visibility: isPrivate ? 'private' : 'public', accepted: false }
+        submission.current = attempt
         const form = new FormData()
         form.append('request_id', id)
         form.append('auto_save', 'true')
@@ -97,6 +106,9 @@ export function usePetPhoto({ current, session, apply }: {
             if (!response.ok && (response.status < 500 || response.status === 503)) {
                 const { detail } = await apiResponseJson(response)
                 clearPendingPhoto(localKey, id)
+                trackOnce('pet_generate_failed', id, { reason: photoFailure(detail, response.status) })
+                if (detail === 'insufficient_credits') track('credits_insufficient', { product: 'pet' })
+                if (detail === 'pet_private_pro_required') petProGate('private')
                 if (detail === 'pet_private_pro_required') void refresh(true)
                 setError(detail === 'pet_private_pro_required' ? current.edit.privateProRequired
                     : detail === 'pet_limit' ? current.petLibrary.quota
@@ -105,6 +117,10 @@ export function usePetPhoto({ current, session, apply }: {
                     : response.status === 429 ? t.busy : current.common.requestFailed)
                 setPhase('')
                 return
+            }
+            if (response.ok) {
+                attempt.accepted = true
+                trackOnce('pet_generate', id, { visibility: attempt.visibility, mode: 'photo' })
             }
             window.dispatchEvent(new Event('user-updated'))
         } catch {
@@ -125,14 +141,24 @@ export function usePetPhoto({ current, session, apply }: {
         setError('')
         setPhase(t.waiting)
         return watchPhotoReceipt(requestId, job => {
+            const attempt = submission.current?.id === requestId ? submission.current : null
+            // After a lost acknowledgement, only the first valid receipt confirms acceptance.
+            if (attempt && !attempt.accepted) {
+                attempt.accepted = true
+                trackOnce('pet_generate', requestId, { visibility: attempt.visibility, mode: 'photo' })
+            }
             if (job.status === 'failed') {
+                trackOnce('pet_generate_failed', requestId, { reason: photoFailure(job.error), ...petWait(attempt?.start) })
                 finish()
                 const reason = petPhotoError(current, job.error)
                 setError(job.credits_refunded ? reason + ' ' + t.refunded : reason)
             } else if (job.status === 'completed') {
                 const pet = readGeneratedPet(job)
-                if (!pet) throw Error()
-                applyRef.current(pet)
+                if (!pet) {
+                    trackOnce('pet_generate_failed', requestId, { reason: 'invalid_result' })
+                    throw Error()
+                }
+                applyRef.current({ ...pet, ...petWait(attempt?.start) })
                 finish()
             } else {
                 const ahead = job.queue_position

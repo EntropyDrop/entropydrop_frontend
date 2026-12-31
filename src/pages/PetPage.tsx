@@ -1,3 +1,4 @@
+import { track } from '../utils/analytics'
 import { Link, useLocation } from 'react-router-dom'
 import { Footer } from '../components/Footer'
 import { SEO } from '../components/SEO'
@@ -44,6 +45,7 @@ function SiteWorkshop({ current, editing, remix, species, session }: {
     const copy = current.pet.seo
     return <PetWorkshop
         current={current}
+        onInteraction={track}
         initialProject={initial ?? undefined}
         compactSpecies={!PET_PHOTO_ENABLED}
         photoTool={PET_PHOTO_ENABLED && !editing ? apply => <FromPhoto key={session} current={current} session={session} apply={apply} /> : undefined}

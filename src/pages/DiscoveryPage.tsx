@@ -41,6 +41,7 @@ export function DiscoveryPage({ current }: { current: LangData }) {
         </> : <DiscoveryListView current={current} search={search} selectedItem={selected} onSelect={openSkin}
             initialPosition={origin?.position} onView3D={() => setView('3d')} />}
         {selected && <MCModal item={selected} textureUrl={selected.result} current={current} closeModal={closeModal}
+            analyticsSource={view === 'list' ? 'discovery_list' : 'discovery_3d'}
             onEdit={(textureUrl, passedLogId, isPublic, name) => navigate('/skin/edit', { state: { textureUrl, passedLogId, isPublic, name } })}
             onAiEdit={(sourceImage, sourceId, isPublic) => navigate('/skin/generate', { state: { sourceImage, sourceId, mode: 'aigc_image_edit_to_skin', isPublic } })}
             onItemSelect={id => select({ id, result: '', is_public: true, prompt: '' })} />}

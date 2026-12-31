@@ -305,6 +305,12 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
         assert.match(petPrivacy.title, /^5\.1 /, lang);
         assert.equal(loaded.termsOfService.lastUpdated, m.TERMS_OF_SERVICE_VERSION, lang);
         assert.equal(loaded.privacyPolicy.lastUpdated, m.PRIVACY_POLICY_VERSION, lang);
+        const analysis = privacy(6);
+        for (const token of ['Umami', 'sessionStorage', 'UTC', 'D1', 'D7', 'GPC', 'DNT', 'umami.disabled', 'localStorage']) {
+            assert.ok(analysis.includes(token), `${lang} privacy section 6 should explain ${token}`);
+        }
+        assert.match(analysis, /order numbers|订单号|訂單編號|注文番号|주문 번호|números de pedido|номера заказов|numéros de commande|Bestellnummern/, lang);
+        assert.match(analysis, /Deleting your account|删除账号|刪除帳號|アカウントを削除|계정을 삭제|eliminar la cuenta|удалении аккаунта|suppression du compte|Löschung Ihres Kontos/, lang);
         const publishAction = loaded.pet.fromPhoto.generatePublic.split(' · ')[0];
         assert.ok(petTerms.content.includes(publishAction), lang + ' ' + publishAction);
         assert.match(petPrivacy.content.split('\n\n')[0], /CC BY-NC 4\.0/, lang);

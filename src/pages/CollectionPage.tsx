@@ -2082,6 +2082,7 @@ export function CollectionPage({ current }: CollectionPageProps) {
                 <AnimatePresence>
                     {selectedItem && (
                         <MCModal
+                            analyticsSource="collection"
                             item={{
                                 id: selectedItem.log_id || '',
                                 prompt: selectedItem.name,

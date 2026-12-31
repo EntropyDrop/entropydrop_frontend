@@ -1,3 +1,4 @@
+import { track, trackOnce, trackCheckout } from '../utils/analytics'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { apiFetch, apiResponseJson } from '../utils/api'
@@ -28,7 +29,9 @@ export function useCheckoutReturn(
     const finish = useEffectEvent((state: ReturnState) => {
         // Leaving Checkout doesn't expire its session. Only retire a confirmed attempt.
         if (auth && id && product !== 'order' && state.phase === 'success') finishAttempt(product, auth, id)
+        if (state.phase === 'cancelled') track('checkout_cancel', { product })
         if (state.phase === 'success') {
+            if (id) void trackCheckout('checkout_confirmed', id, { product })
             window.dispatchEvent(new Event('user-updated'))
             onSuccess?.(state.result)
         } else if (state.phase === 'review') {
@@ -56,7 +59,10 @@ export function useCheckoutReturn(
             if (!id || !auth || (product === 'order' && !orderId)) return
             timeout = window.setTimeout(() => {
                 controller.abort()
-                if (active) setAttempt({ key, retry, outcome: { phase: 'pending' } })
+                if (active) {
+                    trackOnce('checkout_pending', id, { product })
+                    setAttempt({ key, retry, outcome: { phase: 'pending' } })
+                }
             }, 25_000)
             let outcome: Confirmation
             try {
@@ -68,7 +74,10 @@ export function useCheckoutReturn(
             }
             if (!active || controller.signal.aborted) return
             if (outcome.phase === 'success' || outcome.phase === 'review') finish(outcome)
-            else setAttempt({ key, retry, outcome })
+            else {
+                trackOnce(outcome.phase === 'failed' ? 'checkout_failed' : 'checkout_pending', id, { product })
+                setAttempt({ key, retry, outcome })
+            }
         })
         return () => {
             active = false
@@ -122,6 +131,12 @@ export function useCheckoutStart(
             window.removeEventListener('pageshow', onShow)
         }
     }, [auth, enabled])
+
+    useEffect(() => {
+        if (state?.error === 'failed' || state?.error === 'pending') {
+            track(state.error === 'failed' ? 'checkout_failed' : 'checkout_pending', { product })
+        }
+    }, [state, product])
 
     async function begin(values: Record<string, string | number>) {
         if (!enabled || active.current) return
@@ -212,6 +227,8 @@ export function useCheckoutStart(
             if (confirmed) {
                 window.location.assign(`${window.location.origin}/${product}?session_id=${encodeURIComponent(data.session_id)}`)
             } else if (url) {
+                void trackCheckout('checkout_start', data.session_id, { product, pack: values.amount,
+                    tier: values.tier, days: values.action === 'upgrade' ? undefined : values.duration_days, action: values.action })
                 window.location.assign(url)
             }
         } catch {

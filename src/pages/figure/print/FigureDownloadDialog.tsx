@@ -1,3 +1,4 @@
+import { track } from '../../../utils/analytics'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
@@ -119,11 +120,13 @@ function DownloadSession({ current, onClose, onDownload, session }: Props & { se
             if (controller.signal.aborted || getAuthSessionKey() !== session) return
             if (typeof data.access_token !== 'string' || !data.access_token) throw new Error('Invalid login response')
             localStorage.setItem('token', data.access_token)
+            if (data.user?.is_admin === false) track('login_success')
             window.dispatchEvent(new Event('auth-token-updated'))
             // Let the existing account UI handle the Terms of Service confirmation.
             // The user can then click the desired file again with this account.
             onClose()
         } catch {
+            if (!controller.signal.aborted) track('login_failed', { reason: 'request' })
             if (!controller.signal.aborted) setPhase('loginFailed')
         }
     }

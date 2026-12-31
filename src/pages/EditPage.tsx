@@ -13,6 +13,7 @@ import { Skin2D, isSlim, convertSkinLayout } from '../components/utils'
 import * as THREE from 'three'
 import { showError } from '../utils/alert'
 import { apiFetch, apiResponseJson } from '../utils/api'
+import { track, trackOnce } from '../utils/analytics'
 import { extractApiErrorMessage } from '../utils/apiError'
 import { drawNormalizedSkinToCanvas } from '../utils/skin64'
 import { useAuthSession } from '../hooks/useAuthSession'
@@ -500,6 +501,7 @@ export function EditPage({ current }: EditPageProps) {
                 });
                 if (res.ok) {
                     if (loadVersion !== textureLoadVersionRef.current) return;
+                    track('skin_editor_save', { visibility: isPublic ? 'public' : 'private' })
                     setDiffPreview(null);
                     setDiffBase(submitted);
                     setSavedSuccessMode(isPublic ? 'public' : 'private');
@@ -730,6 +732,7 @@ export function EditPage({ current }: EditPageProps) {
         const canvas = canvasRef.current;
         if (!canvas) return;
         const imageData = ctx.getImageData(0, 0, 64, 64);
+        trackOnce('skin_editor_change', 'edit')
         setHistory(prev => {
             const newList = prev.list.slice(0, prev.index + 1);
             newList.push({ data: imageData, modelType: layout, hsb: { ...currentHsb }, kmeansK: currentK });
@@ -747,6 +750,7 @@ export function EditPage({ current }: EditPageProps) {
     const undo = () => {
         if (history.index <= 0) return;
         restoreState(history.index - 1);
+        track('skin_editor_undo')
     };
 
     const redo = () => {
@@ -1039,6 +1043,7 @@ export function EditPage({ current }: EditPageProps) {
         link.download = 'skin_edited.png';
         link.href = canvas.toDataURL();
         link.click();
+        track('skin_editor_export')
     };
 
     const colors = [

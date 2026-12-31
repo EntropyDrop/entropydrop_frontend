@@ -40,6 +40,7 @@ import type { PetHost } from './pet/petHost'
 import {
     applyHistoryEdit,
     withPhotoJob,
+    photoJob,
     canRedo,
     canUndo,
     commitHistoryDraft,
@@ -91,9 +92,13 @@ const DOG_FACE_PANEL_GROUPS = pickDogGroups([
     'head', 'muzzle', 'eyeMode', 'eyes', 'leftEye', 'nose', 'accessory', 'accessoryColor',
 ])
 
-export function PetWorkshop({ current, host, seo, footer, initialProject, accountTools, photoTool, compactSpecies }: {
+export function PetWorkshop({ current, host, onInteraction, seo, footer, initialProject, accountTools, photoTool, compactSpecies }: {
     current: { pet: PetLocale, fontClass: string }
     host?: PetHost
+    onInteraction?: (
+        event: 'pet_motion' | 'pet_expression' | 'pet_workshop' | 'pet_edit' | 'pet_preview_failed' | 'pet_export',
+        properties: Record<string, string>,
+    ) => void
     initialProject?: PetProject
     compactSpecies?: boolean
     photoTool?: (apply: ApplyPhoto) => ReactNode
@@ -171,6 +176,24 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
     const activePet = species === 'cat' ? activeCat : activeDog
     const undoAvailable = species === 'cat' ? canUndo(catHistory) : canUndo(dogHistory)
     const redoAvailable = species === 'cat' ? canRedo(catHistory) : canRedo(dogHistory)
+
+    // Native hosts omit the callback. A draft or automatic import is not a manual edit.
+    const visited = useRef<string | null>(null)
+    const edited = useRef(new Set<string>())
+    const history = species === 'cat' ? catHistory : dogHistory
+    useEffect(() => {
+        if (!onInteraction) return
+        const props = { species, breed: activePet.preset, source: 'workshop' }
+        if (visited.current !== species) {
+            visited.current = species
+            onInteraction('pet_workshop', props)
+        }
+        if (history.past.length && !history.draft && !edited.current.has(species)
+            && (!photoJob(activePet) || history.past.length > 1)) {
+            edited.current.add(species)
+            onInteraction('pet_edit', props)
+        }
+    }, [onInteraction, species, activePet, history])
 
     // Write only the edited pet. An untouched tab must not overwrite another tab's save.
     const savedDog = useRef(activeDog)
@@ -474,13 +497,14 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
                 : await exportDogGLB(activeDog, { studioUnits: legacyScale })
             const filename = species === 'cat' ? `voxelcat-${activeCat.preset}.glb` : `voxelpup-${activeDog.preset}.glb`
             announce(await host.exportFile(filename, file))
+            onInteraction?.('pet_export', { species, format: 'glb' })
         } catch (error) {
             console.error('Pet GLB export failed', error)
             announce(petT.toast.exportFailed)
         } finally {
             setIsExporting(false)
         }
-    }, [host, isExporting, commitDraft, species, activeCat, activeDog, legacyScale, announce, petT.toast.exportFailed])
+    }, [host, onInteraction, isExporting, commitDraft, species, activeCat, activeDog, legacyScale, announce, petT.toast.exportFailed])
 
     const handleCycleBackdrop = useCallback(() => {
         setBackdrop(prev => BACKDROP_ORDER[(BACKDROP_ORDER.indexOf(prev) + 1) % BACKDROP_ORDER.length])
@@ -493,6 +517,9 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
 
     // Pressing the current motion toggles playback without losing the selection.
     const selectMotion = (id: string) => {
+        if (motion[species].id !== id || !motion[species].playing) {
+            onInteraction?.('pet_motion', { species, motion: id, source: 'workshop' })
+        }
         setMotion(prev => ({
             ...prev,
             [species]: { id, playing: prev[species].id !== id || !prev[species].playing },
@@ -624,7 +651,11 @@ export function PetWorkshop({ current, host, seo, footer, initialProject, accoun
                         onToggleGrid={() => setShowGrid(prev => !prev)}
                         onToggleTrueScale={handleToggleTrueScale}
                         onSelectAnimation={selectMotion}
-                        onSelectExpression={id => setExpressionBySpecies(prev => ({ ...prev, [species]: id }))}
+                        onRenderError={() => onInteraction?.('pet_preview_failed', { species, source: 'workshop' })}
+                        onSelectExpression={id => {
+                            onInteraction?.('pet_expression', { species, expression: id, source: 'workshop' })
+                            setExpressionBySpecies(prev => ({ ...prev, [species]: id }))
+                        }}
                     />
 
                     <PetInspector

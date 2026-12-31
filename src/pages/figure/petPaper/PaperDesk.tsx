@@ -1,3 +1,5 @@
+import { trackPetExport } from '../../petLibrary/metrics'
+import type { PetSpecies } from '../../../utils/petRoute'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '@iconify/react'
 import type { FrozenPose } from '@entropydrop/voxel-pet/workshop'
@@ -12,6 +14,7 @@ import { PaperPreview } from './PaperPreview'
 import { downloadPage, printPages, type Page } from './output'
 
 type Props = {
+    species: PetSpecies
     current: LangData
     pose: FrozenPose
     model: ReturnType<typeof captureParts>
@@ -47,7 +50,7 @@ function useFoldAnimation() {
     return { progress, playing, toggle, seek }
 }
 
-export function PaperDesk({ current, pose, model, name, credit, edit }: Props) {
+export function PaperDesk({ species, current, pose, model, name, credit, edit }: Props) {
     const t = current.petPaper
     const figure = current.figureOrigami
     const labels = figure.sheetLabels
@@ -87,6 +90,7 @@ export function PaperDesk({ current, pose, model, name, credit, edit }: Props) {
                 printFrame.current?.remove()
                 printFrame.current = printPages(pages)
             } else await downloadPage(page, index)
+            trackPetExport(species, pending === 'print' ? 'paper' : 'png')
         } catch { setFailed(true) }
         finally { setBusy(false) }
     }

@@ -6,6 +6,7 @@ import { Footer } from '../components/Footer'
 import { SEO } from '../components/SEO'
 import type { LangData } from '../constants/lang'
 import { request } from '../utils/httpClient'
+import { track } from '../utils/analytics'
 import { usePaymentStatus } from '../hooks/usePaymentStatus'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { disposeFigure, exportPartStl, generateFigure, generateFullFigureAssets, type FigureOutput, type PrintPartId } from './figure/print/figureEngine'
@@ -157,6 +158,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                 navigate({ search: nextSearch }, { replace: !hadId, state: nextState })
             } catch (error) {
                 if (controller.signal.aborted || (error instanceof Error && error.name === 'AbortError')) return
+                track('skin_figure_failed', { kind: 'print', source: 'local', stage: 'import' })
                 const code: LocalSkinImportFailure = error instanceof LocalSkinImportError ? error.code : 'invalidSkin'
                 setImportFailureState({ search: currentSearch, state: location.state, code })
             }
@@ -219,8 +221,13 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                 result = await generateFigure(source, controller.signal, setProgress, stickerInfo, { modelType: printModelType })
                 if (controller.signal.aborted) { disposeFigure(result); result = null; return }
                 setOutput(result)
+                if (!production.active) track('skin_figure_ready', { kind: 'print', source: isLocalImport ? 'local' : 'linked' })
             } catch (error) {
-                if (!controller.signal.aborted) { console.error('Figure generation failed', error); setFailure(stage) }
+                if (!controller.signal.aborted) {
+                    if (!production.active) track('skin_figure_failed', { kind: 'print', source: isLocalImport ? 'local' : 'linked', stage })
+                    console.error('Figure generation failed', error)
+                    setFailure(stage)
+                }
             } finally {
                 if (imageUrl) URL.revokeObjectURL(imageUrl)
                 if (!controller.signal.aborted) setBusy(false)
@@ -233,7 +240,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
             downloadAbortRef.current?.abort()
             if (result) disposeFigure(result)
         }
-    }, [textureUrl, retry, stickerInfo, printModelType, production.active])
+    }, [textureUrl, retry, stickerInfo, printModelType, production.active, isLocalImport])
 
     function requestDownload(target: DownloadTarget) {
         if (hasVerifiedSource && output && !busy) setPendingDownload({ output, target })
@@ -288,12 +295,16 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                 }
             }
             setHasDownloaded(true)
+            if (!production.active) track('skin_figure_download', {
+                kind: 'print', source: 'linked', format: target.kind === 'part' ? 'stl' : target.kind === 'sticker' ? 'png' : 'svg',
+            })
         } catch (error: unknown) {
             if (error instanceof Error && error.name === 'AbortError') return
+            if (!production.active) track('skin_figure_failed', { kind: 'print', source: 'linked', stage: 'exportFailed' })
             console.error(error)
             setFailure('exportFailed')
         }
-    }, [hasVerifiedSource, pendingDownload, output, busy, printModelType, t.generatingFull, t.generating])
+    }, [hasVerifiedSource, pendingDownload, output, busy, printModelType, t.generatingFull, t.generating, production.active])
 
     if (production.active && !production.data) return (
         <PageContainer outerClassName="max-h-dvh" className={current.fontClass}>
@@ -338,6 +349,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                             <label className="flex items-center gap-2 text-xs text-white/60">{t.modelType}<span className="relative inline-flex"><select aria-label={t.modelType} value={printModelType} disabled={production.active} onChange={event => {
                                 const selected = FIGURE_MODELS.find(item => item.id === event.target.value)
                                 if (selected) {
+                                    track('skin_figure_adjust', { kind: 'print', setting: 'model' })
                                     setCommissionSource(null)
                                     setPendingDownload(null)
                                     setModelState({ search: currentSearch, model: selected })
@@ -422,6 +434,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                     <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
                         <Link
                             to="/pro"
+                            onClick={() => track('skin_pro_click', { placement: 'print' })}
                             className="inline-flex items-center gap-1 border border-[#a6df7a]/40 bg-[#a6df7a]/15 hover:bg-[#a6df7a]/25 px-3 py-1.5 text-xs font-medium text-[#a6df7a] hover:text-[#c4f09e] transition-all no-underline shadow-[0_0_10px_rgba(166,223,122,0.1)] active:translate-y-px"
                         >
                             <span>{t.proSupportAction}</span>

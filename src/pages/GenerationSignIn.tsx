@@ -1,3 +1,4 @@
+import { track } from '../utils/analytics'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { getGoogleSignInLocale, type LangData } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
@@ -32,8 +33,10 @@ export function GenerationSignIn({ current }: { current: LangData }) {
                 throw new Error(current.figurePrint.commissionOrder.loginFailed)
             }
             localStorage.setItem('token', data.access_token)
+            if (data.user?.is_admin === false) track('login_success')
             window.dispatchEvent(new Event('auth-token-updated'))
         } catch {
+            if (!controller.signal.aborted) track('login_failed', { reason: 'request' })
             if (!controller.signal.aborted) {
                 setLoginError(current.figurePrint.commissionOrder.loginFailed)
             }

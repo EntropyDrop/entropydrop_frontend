@@ -1,3 +1,4 @@
+import { track } from '../../utils/analytics'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '@iconify/react'
@@ -105,6 +106,16 @@ function Details({ current, id, ownerId, close, session, unavailable }: Props) {
         return () => window.clearTimeout(timer)
     }, [notice])
 
+    const opened = useRef<string | null>(null)
+    useEffect(() => {
+        if (!initial || initial.id !== id || (ownerId && initial.creator_id !== ownerId) || opened.current === id) return
+        opened.current = id
+        track('pet_detail', {
+            species: initial.species, breed: initial.config.preset,
+            mode: initial.source_type === 'image-to-pet' ? 'photo' : 'manual',
+        })
+    }, [initial, ownerId, id])
+
     // The owner may have deleted a pet in another tab since history loaded.
     if (unavailable && requestError?.message === 'pet_unavailable') return unavailable
     const pet = changedPet ?? initial
@@ -151,9 +162,15 @@ function Details({ current, id, ownerId, close, session, unavailable }: Props) {
                 close(true)
             } else if (action === 'primary') {
                 const result = await choosePrimary(pet)
+                if (result.is_primary && !pet.is_primary) {
+                    const props = { species: pet.species, breed: pet.config.preset, mode: photo ? 'photo' : 'manual' }
+                    track('pet_primary', props)
+                    track('pet_use', { ...props, action: 'primary' })
+                }
                 setPet({ ...pet, is_primary: result.is_primary })
             } else if (action === 'like') {
                 const result = await petRequest<Pick<CloudPet, 'likes' | 'liked'>>(path + '/like', 'PUT', { liked: !pet.liked })
+                if (result.liked && !pet.liked) track('pet_like', { species: pet.species, breed: pet.config.preset })
                 setPet({ ...pet, ...result })
             } else {
                 const changed = await petRequest<CloudPet>(path, 'PATCH', { name: name.trim(), revision })

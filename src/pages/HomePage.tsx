@@ -1,3 +1,4 @@
+import { useHomeAnalytics } from '../hooks/useHomeAnalytics'
 import { useState, useEffect, useRef, type ReactNode, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '@iconify/react'
@@ -112,6 +113,7 @@ function ScrollReveal({
 }
 
 export function HomePage({ current }: HomePageProps) {
+    const root = useHomeAnalytics()
     const data = current.home
     const workshop = data.carousels.hero.pet
     const petPhotoAction = PET_PHOTO_ENABLED
@@ -120,7 +122,7 @@ export function HomePage({ current }: HomePageProps) {
     const fontClass = current.fontClass || 'font-pixel-hans'
 
     return (
-        <div className={`relative w-full min-h-screen bg-transparent text-white selection:bg-emerald-500/30 selection:text-white overflow-x-hidden ${fontClass}`}>
+        <div ref={root} className={`relative w-full min-h-screen bg-transparent text-white selection:bg-emerald-500/30 selection:text-white overflow-x-hidden ${fontClass}`}>
             <SEO
                 title={data.seo.title}
                 description={data.seo.description}

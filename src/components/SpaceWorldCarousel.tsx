@@ -1,3 +1,4 @@
+import { track } from '../utils/analytics'
 import { Icon } from '@iconify/react'
 import type { LangData } from '../constants/lang'
 import { SPACE_ENTRANCE_WORLDS, type SpaceEntranceWorld } from '../utils/spaceWorlds'
@@ -79,6 +80,7 @@ export function SpaceWorldControls({
                     {entry.slug === world ? (
                         <a
                             href={cardLaunchUrl}
+                            onClick={() => track('space_launch', { mode: underMaintenance ? 'offline' : 'online', world })}
                             className={`space-world-play ${underMaintenance ? 'is-offline' : ''} ${fontClass}`}
                             aria-label={`${cardCtaLabel} · ${entry.name}`}
                         >

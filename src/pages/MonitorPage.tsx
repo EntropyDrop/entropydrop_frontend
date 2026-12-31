@@ -1,3 +1,4 @@
+import { MonitorGrowth } from '../components/MonitorGrowth'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useLatestRequest } from '../hooks/useLatestRequest'
@@ -1606,6 +1607,7 @@ export function MonitorPage({ current }: MonitorPageProps) {
         <MonitorGenerationChart current={current} data={stats?.history_24h ?? []} showPets={showPets} hourly />
 
         {/* Per-Model User Quality Feedback & Approval Rate Chart */}
+        <MonitorGrowth isZh={isZh} />
         <MonitorModelFeedbackChart current={current} isZh={isZh} />
 
         {/* Queues Section */}
