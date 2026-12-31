@@ -299,7 +299,8 @@ async function check(page, origin) {
     await page.reload()
     await editor('cat')
     assert.equal(await selectedFace(), 'classic')
-    assert.deepEqual(await storage('cat'), legacy)
+    // Loading the old draft persists its historic shape before the first edit.
+    assert.deepEqual(await storage('cat'), { ...legacy, face: 'classic' })
     await faceGroup.getByRole('radio', { name: 'Classic' }).press('ArrowRight')
     assert.deepEqual(await storage('cat'), { ...legacy, face: 'ragdoll' })
     await page.reload()
