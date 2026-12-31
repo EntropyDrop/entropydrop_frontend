@@ -1,10 +1,11 @@
 import { normalizeDog, PRESETS as DOG_PRESETS, type DogConfig } from '@entropydrop/voxel-pet/dog'
-import { normalizeCat, OPTIONAL_COLORS, type CatConfig } from '@entropydrop/voxel-pet/cat'
+import { normalizeCat, OPTIONAL_COLORS, OPTIONAL_PATTERNS, type CatConfig } from '@entropydrop/voxel-pet/cat'
 import { readDogConfig } from '@entropydrop/voxel-pet/photo'
 
 export type PetProject = { species: 'dog', pet: DogConfig } | { species: 'cat', pet: CatConfig }
 export type ApplyPhoto = (project: PetProject, jobId: string, licenseCode: string, isPublic?: boolean | null) => void
 export const MAX_PROJECT_BYTES = 64 * 1024
+const CAT_OVERRIDES = [...OPTIONAL_COLORS, ...Object.keys(OPTIONAL_PATTERNS)]
 
 // Storage recovery tolerates bad fields. Opening a file must be all-or-nothing.
 export function parsePetProject(text: string): PetProject | null {
@@ -18,7 +19,7 @@ export function parsePetProject(text: string): PetProject | null {
         }
         const cat = normalizeCat(raw)
         if (!cat) return null
-        if (OPTIONAL_COLORS.some(key => Object.hasOwn(raw, key) && !Object.hasOwn(cat, key))) return null
+        if (CAT_OVERRIDES.some(key => Object.hasOwn(raw, key) && !Object.hasOwn(cat, key))) return null
         for (const [key, value] of Object.entries(cat)) {
             if (!Object.hasOwn(raw, key)) continue
             const original = raw[key]

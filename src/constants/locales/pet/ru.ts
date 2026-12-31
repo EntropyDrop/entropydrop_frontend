@@ -206,6 +206,8 @@ export default {
     dog: {
         groups: {
             faceStyle: 'Профиль морды',
+            headHeight: 'Высота головы',
+            bodyLength: 'Длина туловища',
             ears: 'Уши',
             body: 'Корпус',
             tail: 'Хвост',
@@ -229,6 +231,15 @@ export default {
                 auto: 'Обычный',
                 hound: 'Гончая',
                 bulldog: 'Бульдог',
+                chihuahua: 'Чихуахуа',
+            },
+            headHeight: {
+                auto: 'Обычный',
+                tall: 'Выше',
+            },
+            bodyLength: {
+                auto: 'Обычный',
+                long: 'Длиннее',
             },
             ears: {
                 upright: 'Высокие стоячие',
@@ -239,6 +250,9 @@ export default {
                 semi: 'Полустоячие',
                 bat: 'Как у летучей мыши',
                 butterfly: 'Уши-бабочки',
+                drop: 'Висячие заострённые',
+                pointed: 'Острые стоячие',
+                button: 'Уши-кнопки',
             },
             body: {
                 compact: 'Компактный',
@@ -397,6 +411,7 @@ export default {
             muzzleColor: 'Окрас вокруг носа',
             cheekColor: 'Окрас щёк',
             faceBaseColor: 'Основной цвет морды',
+            calicoFace: 'Цвета мордочки трёхцветной кошки',
             pattern: 'Узор',
             eyes: 'Глаза',
             nose: 'Цвет носа',
@@ -404,6 +419,10 @@ export default {
             accessoryColor: 'Цвет аксессуара',
         },
         options: {
+            calicoFace: {
+                auto: 'Обычный',
+                flipped: 'Поменять стороны',
+            },
             face: {
                 classic: 'Классика',
                 ragdoll: 'Рэгдолл',

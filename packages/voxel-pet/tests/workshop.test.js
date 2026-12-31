@@ -46,6 +46,44 @@ const pose = root => {
   return entries;
 };
 
+test('dog proportions invalidate the rig both when applied and when cleared', () => {
+  const original = presetDog('corgi');
+  for (const field of [{headHeight:'tall'}, {bodyLength:'long'}]) {
+    const edited = { ...original, ...field };
+    assert.deepEqual(readDogJSON(JSON.stringify(edited)), edited);
+    for (const [before, after] of [[original, edited], [edited, original]]) {
+      const model = buildDog(before);
+      try {
+        assert.equal(repaint(model, after, buildDog), false);
+      } finally {
+        disposeDog(model);
+      }
+    }
+  }
+  assert.deepEqual(readDogJSON(JSON.stringify({ ...original, headHeight:'auto', bodyLength:['long'] })), original);
+});
+
+test('clearing a calico face override restores the original atlas without rebuilding the rig', () => {
+  const cat = presetCat('calico');
+  const flipped = { ...cat, calicoFace:'flipped' };
+  assert.deepEqual(normalizeCat(flipped), flipped);
+  assert.deepEqual(normalizeCat({ ...cat, calicoFace:['flipped'] }), cat);
+  const model = buildCat(cat);
+  try {
+    const face = () => front(model.getObjectByName('Head'));
+    const original = face();
+    const geometry = pose(model);
+    assert.ok(repaint(model, flipped, buildCat));
+    assert.notEqual(face(), original);
+    assert.ok(repaint(model, cat, buildCat));
+    assert.equal(face(), original);
+    assert.ok(!Object.hasOwn(model.userData, 'calicoFace'));
+    assert.deepEqual(pose(model), geometry);
+  } finally {
+    disposeCat(model);
+  }
+});
+
 test('optional cat fur colors validate as hex and leave legacy presets untouched', () => {
   const cat = presetCat('orange-tabby');
   assert.ok(!('bellyColor' in cat) && !('pawColor' in cat) && !('backColor' in cat));

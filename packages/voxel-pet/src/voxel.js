@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
-const SHAPE = ['preset','ears','face','head','cheeks','body','tail','muzzle','bodyScale','legScale','fur','accessory','faceStyle','earStyle'];
-const OPTIONAL_PAINT = ['marks', 'markingMap', 'bellyColor', 'pawColor', 'backColor', 'muzzleColor', 'cheekColor'];
+const SHAPE = ['preset','ears','face','head','cheeks','body','tail','muzzle','bodyScale','legScale','fur','accessory','faceStyle','earStyle','headHeight','bodyLength'];
+const OPTIONAL_PAINT = ['marks', 'markingMap', 'bellyColor', 'pawColor', 'backColor', 'muzzleColor', 'cheekColor', 'calicoFace'];
 
 function sameValue(a, b) {
   if (a === b) return true;

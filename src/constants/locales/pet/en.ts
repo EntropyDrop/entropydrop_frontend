@@ -206,6 +206,8 @@ export default {
     dog: {
         groups: {
             faceStyle: 'Face Profile',
+            headHeight: 'Head Height',
+            bodyLength: 'Body Length',
             ears: 'Ears',
             body: 'Body',
             tail: 'Tail',
@@ -229,6 +231,15 @@ export default {
                 auto: 'Default',
                 hound: 'Hound',
                 bulldog: 'Bulldog',
+                chihuahua: 'Chihuahua',
+            },
+            headHeight: {
+                auto: 'Default',
+                tall: 'Taller',
+            },
+            bodyLength: {
+                auto: 'Default',
+                long: 'Longer',
             },
             ears: {
                 upright: 'Tall Upright',
@@ -239,6 +250,9 @@ export default {
                 semi: 'Semi-Erect',
                 bat: 'Bat Ears',
                 butterfly: 'Butterfly Ears',
+                drop: 'Tapered Drop Ears',
+                pointed: 'Pointed Ears',
+                button: 'Button Ears',
             },
             body: {
                 compact: 'Compact',
@@ -397,6 +411,7 @@ export default {
             muzzleColor: 'Muzzle Color',
             cheekColor: 'Cheek Color',
             faceBaseColor: 'Face Base Color',
+            calicoFace: 'Calico Face Colors',
             pattern: 'Pattern',
             eyes: 'Eyes',
             nose: 'Nose Color',
@@ -404,6 +419,10 @@ export default {
             accessoryColor: 'Accessory Color',
         },
         options: {
+            calicoFace: {
+                auto: 'Default',
+                flipped: 'Swap Left and Right',
+            },
             face: {
                 classic: 'Classic',
                 ragdoll: 'Ragdoll',

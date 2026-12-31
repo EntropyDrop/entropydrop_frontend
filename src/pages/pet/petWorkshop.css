@@ -335,15 +335,15 @@
   grid-column: span 3;
 }
 
-.pet-workshop .pet-choice-grid[data-count="7"] {
+.pet-workshop .pet-choice-grid:is([data-count="7"], [data-count="11"]) {
   grid-template-columns: repeat(12, minmax(0, 1fr));
 }
 
-.pet-workshop .pet-choice-grid[data-count="7"] > .pet-choice {
+.pet-workshop .pet-choice-grid:is([data-count="7"], [data-count="11"]) > .pet-choice {
   grid-column: span 3;
 }
 
-.pet-workshop .pet-choice-grid[data-count="7"] > .pet-choice:nth-child(n+5) {
+.pet-workshop .pet-choice-grid:is([data-count="7"], [data-count="11"]) > .pet-choice:nth-last-child(-n+3) {
   grid-column: span 4;
 }
 

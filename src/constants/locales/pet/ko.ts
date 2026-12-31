@@ -206,6 +206,8 @@ export default {
     dog: {
         groups: {
             faceStyle: '얼굴 윤곽',
+            headHeight: '머리 높이',
+            bodyLength: '몸통 길이',
             ears: '귀',
             body: '몸통',
             tail: '꼬리',
@@ -229,6 +231,15 @@ export default {
                 auto: '기본',
                 hound: '하운드',
                 bulldog: '불도그',
+                chihuahua: '치와와',
+            },
+            headHeight: {
+                auto: '기본',
+                tall: '높게',
+            },
+            bodyLength: {
+                auto: '기본',
+                long: '길게',
             },
             ears: {
                 upright: '큰 쫑긋귀',
@@ -239,6 +250,9 @@ export default {
                 semi: '반접힌 귀',
                 bat: '박쥐 귀',
                 butterfly: '나비 귀',
+                drop: '끝이 좁은 처진 귀',
+                pointed: '뾰족하게 선 귀',
+                button: '단추 귀',
             },
             body: {
                 compact: '동글형',
@@ -397,6 +411,7 @@ export default {
             muzzleColor: '주둥이 털색',
             cheekColor: '볼 털색',
             faceBaseColor: '얼굴 바탕색',
+            calicoFace: '삼색 고양이 얼굴 배색',
             pattern: '무늬',
             eyes: '눈 색',
             nose: '코 색',
@@ -404,6 +419,10 @@ export default {
             accessoryColor: '액세서리 색',
         },
         options: {
+            calicoFace: {
+                auto: '기본',
+                flipped: '좌우 바꾸기',
+            },
             face: {
                 classic: '클래식',
                 ragdoll: '랙돌',

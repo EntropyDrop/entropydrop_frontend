@@ -263,6 +263,11 @@ export function buildCat(cat, { paintOn } = {}) {
 
   const muzzleSpec = MUZZLE_SPEC[cat.muzzle] ?? MUZZLE_SPEC.regular;
   const pattern = cat.pattern;
+  // The calico mask uses viewer coordinates. Only swap the pigmented
+  // patches on the face, crown and ears, leaving the blaze and body intact.
+  const flipped = pattern === 'calico' && cat.calicoFace === 'flipped';
+  const faceLeft = flipped ? accent : coat;
+  const faceRight = flipped ? coat : accent;
   const tuxedoBack = pattern === 'tuxedo' && cat.backColor ? palette(cat.backColor) : null;
   // The protruding muzzle and the jawline can differ from each other and
   // from the chest. Keep the old mask when either override is absent.
@@ -357,7 +362,7 @@ export function buildCat(cat, { paintOn } = {}) {
       } else if (pattern === 'calico') {
         ramp = snow;
         if (part === 'ear') {
-          ramp = earSide < 0 ? coat : accent;
+          ramp = earSide < 0 ? faceLeft : faceRight;
         } else if (part === 'tail') {
           ramp = y % 3 === 0 ? accent : (y % 3 === 1 ? coat : snow);
         } else if (part === 'mane' || part === 'rear' || part === 'haunch') {
@@ -370,9 +375,9 @@ export function buildCat(cat, { paintOn } = {}) {
             if (d >= 5 + (row === 2 ? 1 : 0) && d < 9) ramp = black ? coat : accent;
           }
         } else if (part === 'head') {
-          if (side === FACE_TOP) ramp = x < 2 ? coat : (x > 3 ? accent : snow);
-          else if (side === FACE_LEFT && y < 2) ramp = coat;
-          else if (side === FACE_RIGHT && y < 2) ramp = accent;
+          if (side === FACE_TOP) ramp = x < 2 ? faceLeft : (x > 3 ? faceRight : snow);
+          else if (side === FACE_LEFT && y < 2) ramp = faceLeft;
+          else if (side === FACE_RIGHT && y < 2) ramp = faceRight;
         } else if (part === 'leg') {
           if (vertical && y < Math.max(1, rows - 2) && hash2d(x, y, seed + side) < 35) {
             ramp = seed % 2 === 0 ? coat : accent;
@@ -523,8 +528,9 @@ export function buildCat(cat, { paintOn } = {}) {
       ramp = cheekFur;
     } else if (mask) {
       const ch = mask[y][x];
-      if (ch === 'a') ramp = accent;
-      else if (ch === 'w') ramp = pattern === 'calico' ? snow : cream;
+      if (pattern === 'calico') ramp = ch === 'w' ? snow : ch === 'a' ? faceRight : faceLeft;
+      else if (ch === 'a') ramp = accent;
+      else if (ch === 'w') ramp = cream;
     } else if (pattern === 'spotted') {
       if (y === 0 && (x === 1 || x === 4)) ramp = accent;
       else if (y === 3) ramp = cream;

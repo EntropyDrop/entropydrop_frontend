@@ -53,7 +53,7 @@ test('pet write capability covers saves, generation and exports without changing
         ['/api/pets?scope=discover', 'GET'], ['/api/pets/abc/reference', 'GET'],
         ['/api/other', 'POST'], ['https://another.example/api/pets', 'POST'],
     ]) await apiFetch(path, { method, body, auth: 'none' })
-    assert.deepEqual(seen.map(([v]) => v), ['2','2','2','2','2','2',null,null,null,null])
+    assert.deepEqual(seen.map(([v]) => v), ['3','3','3','3','3','3',null,null,null,null])
     assert.equal(seen[0][1], 'application/json')
     assert.equal(seen[2][1], null)
     env.dom.window.close()

@@ -211,7 +211,11 @@ async function check(page, origin) {
     // Seed drafts on the legacy entry route only. Reloading a workshop
     // later must restore the changes made through the inspector.
     const cat = presetCat('siamese')
-    const dog = { ...presetDog('shiba'), legScale: 125, marks: { brows: '#dbad63' } }
+    const dog = {
+        ...presetDog('shiba'), legScale: 125, head: 'narrow', muzzle: 'long',
+        marks: { brows: '#dbad63', paint2: '#623014' },
+        markingMap: { face: Array(5).fill('......'), snout: ['2..', '.2.', '..2', '2.2'] },
+    }
     await page.addInitScript(({ cat, dog }) => {
         if (location.pathname !== '/pet') return
         localStorage.setItem('voxelPet.cat.v1', JSON.stringify(cat))
@@ -276,6 +280,15 @@ async function check(page, origin) {
     assert.deepEqual(await storage('cat'), { ...shaped, nose: '#e4959c' })
     await nose.getByText('Auto', { exact: true }).click()
     assert.deepEqual(await storage('cat'), shaped)
+    const faceColors = page.getByRole('group', { name: 'Calico Face Colors' })
+    assert.equal(await faceColors.count(), 0)
+    await page.getByRole('group', { name: 'Pattern', exact: true }).getByText('Calico', { exact: true }).click()
+    await faceColors.getByRole('radio', { name: 'Default' }).press('ArrowRight')
+    assert.deepEqual(await storage('cat'), { ...shaped, pattern: 'calico', calicoFace: 'flipped' })
+    await page.keyboard.press('Control+z')
+    assert.deepEqual(await storage('cat'), { ...shaped, pattern: 'calico' })
+    await page.keyboard.press('Control+z')
+    assert.deepEqual(await storage('cat'), shaped)
     await page.getByRole('tab', { name: 'Parts' }).click()
     for (let step = 0; step < 6; step++) await page.keyboard.press('Control+z')
     assert.deepEqual(await storage('cat'), cat)
@@ -319,6 +332,25 @@ async function check(page, origin) {
     await furGroup.getByText('Curly', { exact: true }).click()
     assert.deepEqual(await storage(), { ...dog, fur: 'curly' })
     await page.keyboard.press('Control+z')
+    assert.deepEqual(await storage(), dog)
+
+    // Optional shape controls remain keyboard accessible and undo to the original v1 fields.
+    for (const name of ['Head Height', 'Body Length']) {
+        await page.getByRole('group', { name, exact: true }).getByRole('radio', { name: 'Default' }).press('ArrowRight')
+    }
+    const earGroup = page.getByRole('group', { name: 'Ears', exact: true })
+    assert.equal(await earGroup.locator('label svg').count(), 11)
+    await earGroup.getByText('Pointed Ears', { exact: true }).click()
+    const shapedDog = { ...dog, headHeight: 'tall', bodyLength: 'long', earStyle: 'pointed', ears: 'upright' }
+    assert.deepEqual(await storage(), shapedDog)
+    await page.getByRole('tab', { name: 'Face & Gear' }).click()
+    const profile = page.getByRole('group', { name: 'Face Profile' })
+    await profile.getByText('Chihuahua', { exact: true }).click()
+    assert.deepEqual(await storage(), { ...shapedDog, faceStyle: 'chihuahua' })
+    await profile.getByText('Default', { exact: true }).click()
+    assert.deepEqual(await storage(), shapedDog)
+    for (let step = 0; step < 5; step++) await page.keyboard.press('Control+z')
+    await page.getByRole('tab', { name: 'Parts' }).click()
     assert.deepEqual(await storage(), dog)
 
     // The same head setting is available immediately in Parts and in Face & Gear.

@@ -2,9 +2,12 @@ import { cloneMarkingMap, nativeMap, sanitizeMarkingMap, sanitizeMarks } from '.
 
 // Additive styles are deliberately separate from preset defaults and random
 // choices. Legacy readers can keep using the underlying head and ears.
+export const EAR_FALLBACKS = { butterfly: 'bat', drop: 'floppy', pointed: 'upright', button: 'folded' };
 export const OPTIONAL_SHAPES = {
-  faceStyle: ['hound', 'bulldog'],
-  earStyle: ['butterfly'],
+  faceStyle: ['hound', 'bulldog', 'chihuahua'],
+  earStyle: Object.keys(EAR_FALLBACKS),
+  headHeight: ['tall'],
+  bodyLength: ['long'],
 };
 
 export const SHAPE_OPTIONS = [
@@ -287,7 +290,7 @@ export function selectOption(dog, key, value) {
     delete next[key];
   }
   if (key === 'ears') delete next.earStyle;
-  if (key === 'earStyle' && value === 'butterfly') next.ears = 'bat';
+  if (key === 'earStyle' && next.earStyle) next.ears = EAR_FALLBACKS[next.earStyle];
   if (dog.marks && typeof dog.marks === 'object' && !Array.isArray(dog.marks)) {
     next.marks = { ...dog.marks };
   }

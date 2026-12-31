@@ -50,6 +50,7 @@ export interface CatConfig {
   backColor?: HexColor;
   muzzleColor?: HexColor;
   cheekColor?: HexColor;
+  calicoFace?: typeof OPTIONAL_PATTERNS.calicoFace[number];
   pattern: CatPattern;
   eyes: CatEyeColor;
   nose: HexColor | 'auto';
@@ -72,6 +73,7 @@ export const PRESETS: Readonly<Record<CatPresetId, CatPresetMeta>>;
 export const SHAPE_OPTIONS: readonly OptionGroup<CatShapeOptionKey>[];
 export const COAT_OPTIONS: readonly OptionGroup<CatCoatOptionKey>[];
 export const OPTIONAL_COLORS: readonly ['bellyColor', 'pawColor', 'backColor', 'muzzleColor', 'cheekColor'];
+export const OPTIONAL_PATTERNS: { readonly calicoFace: readonly ['flipped'] };
 export const ANIMATION_OPTIONS: readonly AnimationOptionTuple[];
 
 export function presetCat(id: CatPresetId): CatConfig;

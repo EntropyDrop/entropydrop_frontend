@@ -66,8 +66,10 @@ export type DogTailStyle =
 
 export type DogHeadStyle = 'narrow' | 'standard' | 'wide';
 export const OPTIONAL_SHAPES: {
-  readonly faceStyle: readonly ['hound', 'bulldog'];
-  readonly earStyle: readonly ['butterfly'];
+  readonly faceStyle: readonly ['hound', 'bulldog', 'chihuahua'];
+  readonly earStyle: readonly ['butterfly', 'drop', 'pointed', 'button'];
+  readonly headHeight: readonly ['tall'];
+  readonly bodyLength: readonly ['long'];
 };
 export type DogMuzzleStyle = 'flat' | 'short' | 'regular' | 'long';
 export type DogFurStyle = 'smooth' | 'feathered' | 'plush' | 'curly' | 'wire';
@@ -124,6 +126,8 @@ export interface DogConfig {
   preset: DogPresetId;
   faceStyle?: typeof OPTIONAL_SHAPES.faceStyle[number];
   earStyle?: typeof OPTIONAL_SHAPES.earStyle[number];
+  headHeight?: typeof OPTIONAL_SHAPES.headHeight[number];
+  bodyLength?: typeof OPTIONAL_SHAPES.bodyLength[number];
   ears: DogEarStyle;
   body: DogBodyStyle;
   tail: DogTailStyle;

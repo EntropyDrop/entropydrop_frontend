@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { earSwing } from './pose_fit.js';
+import { earSwing, setJointEuler } from './pose_fit.js';
 
 const { clamp, smoothstep, lerp } = THREE.MathUtils;
 
@@ -64,7 +64,7 @@ export function createJumpHug(model) {
       p.y += dy;
       p.z += dz;
       joint.position.lerp(p,weight);
-      q.setFromEuler(r.set(rx,ry,rz,'YXZ'));
+      q.setFromEuler(setJointEuler(r, joint, rx, ry, rz));
       joint.quaternion.slerp(q,weight);
       joint.scale.y = lerp(joint.scale.y,sy,weight);
     }

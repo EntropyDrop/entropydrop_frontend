@@ -105,12 +105,37 @@ test('a pale tuxedo face leaves the crown, eyes, ears and dark tail intact throu
   }
 });
 
+test('flipping calico face pigments leaves the blaze, eyes, body and tail in place', () => {
+  for (const face of ['classic', 'ragdoll']) {
+    const cat = { ...presetCat('calico'), face, ears:'pointed', coat:'#da8539', accent:'#241b18' };
+    const model = buildCat(cat);
+    const before = textures(model);
+    const swapped = buildCat({ ...cat, coat:cat.accent, accent:cat.coat });
+    const expected = textures(swapped);
+    assert.ok(repaint(model, { ...cat, calicoFace:'flipped' }, buildCat));
+    const after = textures(model);
+    for (const part of ['Head', 'Ear tip L', 'Ear tip R']) {
+      assert.notEqual(after[part], before[part], part);
+      assert.equal(after[part], expected[part], part);
+    }
+    for (const part of Object.keys(before)) {
+      if (!/^(Head|Ear |Eyelid |Cheek )/.test(part)) assert.equal(after[part], before[part], part);
+    }
+    assert.ok(repaint(model, cat, buildCat));
+    assert.deepEqual(textures(model), before);
+    assert.ok(!Object.hasOwn(model.userData, 'calicoFace'));
+    disposeCat(model);
+    disposeCat(swapped);
+  }
+});
+
 test('inactive face colors do not affect other fur masks', () => {
   for (const pattern of ['solid', 'point', 'ragdoll', 'tortie', 'calico']) {
     const cat = { ...presetCat('ragdoll'), pattern };
     const model = buildCat(cat);
     const original = textures(model);
-    assert.ok(repaint(model, { ...cat, cheekColor:'#ff0000', muzzleColor:'#ff0000' }, buildCat));
+    const unused = pattern === 'calico' ? {} : { calicoFace:'flipped' };
+    assert.ok(repaint(model, { ...cat, ...unused, cheekColor:'#ff0000', muzzleColor:'#ff0000' }, buildCat));
     assert.deepEqual(textures(model), original);
     disposeCat(model);
   }

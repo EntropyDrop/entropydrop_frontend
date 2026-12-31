@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { DOG_CHARACTERS } from './dog-character.js';
 import { createVoxelParts } from './voxel.js';
-import { PRESETS, getBreedHabits, usesTrim } from './config.js';
+import { EAR_FALLBACKS, PRESETS, getBreedHabits, usesTrim } from './config.js';
 import { cloneMarkingMap, createMarkingResolver, nativeMap, sanitizeMarks } from './markings.js';
 import {
   TONGUE_CAP_LEN,
@@ -234,7 +234,12 @@ export function buildDog(dog, { paintOn } = {}) {
   model.scale.setScalar(unitScale);
 
   const spec = BODY[dog.body] ?? BODY.balanced;
-  const { rearD, maneD, leg, paw, headD, haunchH, tuck = 0 } = spec;
+  const { maneD, leg, paw, headD, haunchH, tuck = 0 } = spec;
+  // Add length between the hips and shoulders. Keep the leg sockets, tail
+  // and neck on the ends of the new torso, without stretching the paws.
+  const longer = dog.bodyLength === 'long';
+  const longToy = longer && dog.body === 'toy';
+  const rearD = spec.rearD + (longToy ? 3 : longer ? 2 : 0);
   const hasMane = spec.maneW > 0;
   const totalBodyD = rearD + maneD;
 
@@ -259,7 +264,6 @@ export function buildDog(dog, { paintOn } = {}) {
   const cleanMarks = sanitizeMarks(dog.marks);
   const accent = palette(dog.accent);
   const trim = palette(dog.trim ?? '#eef0f2');
-  const pink = palette('#dd9e96');
   const cloth = palette(dog.accessoryColor);
   const noseColor = dog.nose ?? '#17171b';
   const nose = palette(noseColor);
@@ -286,8 +290,11 @@ export function buildDog(dog, { paintOn } = {}) {
   const maneTop = hasMane ? maneBottom + effManeH : rearTop;
   const shoulderTop = Math.max(rearTop, maneTop);
 
+  // Keep more of the curls, hanging ears and full cheeks on fluffy toy dogs.
+  const headScale = !longToy ? 1 : dog.fur === 'curly' ? .94 : dog.fur === 'plush' ? .91 : .84;
+  const headRise = dog.headHeight === 'tall' ? (dog.head === 'wide' ? 1.34 : 1.18) : 1;
+  const headWidth = (dog.head === 'wide' ? 7.2 : dog.head === 'narrow' ? 4.8 : HEAD_W) * headScale;
   // A neck bridges a fixed seam so changing girth never shifts the head a whole voxel.
-  const headWidth = dog.head === 'wide' ? 7.2 : dog.head === 'narrow' ? 4.8 : HEAD_W;
   const headBase = Math.max(legHeight + 0.9, shoulderTop - HEAD_H + spec.lift);
   const headTop = headBase + HEAD_H;
   const headRear = front;
@@ -297,18 +304,24 @@ export function buildDog(dog, { paintOn } = {}) {
 
   const hound = dog.faceStyle === 'hound';
   const bulldog = dog.faceStyle === 'bulldog';
+  const chihuahua = dog.faceStyle === 'chihuahua';
   const butterfly = dog.earStyle === 'butterfly';
-  const ears = butterfly ? 'bat' : dog.ears;
+  const ears = Object.hasOwn(EAR_FALLBACKS, dog.earStyle) ? EAR_FALLBACKS[dog.earStyle] : dog.ears;
+  // Older butterfly saves used the underlying ears for fur details.
+  const furEars = butterfly ? dog.ears : ears;
   const muzzleSpec = MUZZLE_SPEC[dog.muzzle] ?? MUZZLE_SPEC.regular;
-  // The hound's silhouette comes from a long, level muzzle and a narrow
-  // skull. Keep the native depth for the jaw, tongue, UVs and motion rig.
-  const reach = muzzleSpec.d;
-  const snoutWidth = hound ? 1.1 : 1;
-  const insetNose = hound || bulldog;
-  const noseWidth = muzzleSpec.w === 4 ? 2 : hound ? 1.5 : 1;
+  // Shorten the chihuahua's snout while retaining all four native paint
+  // grids. The jaw, tongue and touch target share one physical reach.
+  const reach = chihuahua ? Math.max(1, muzzleSpec.d * .55) : muzzleSpec.d;
+  const snoutDepth = reach / muzzleSpec.d;
+  const snoutWidth = chihuahua ? 2.45 / muzzleSpec.w : hound ? 1.1 : 1;
+  const insetNose = hound || bulldog || chihuahua;
+  const noseWidth = chihuahua ? .91 : muzzleSpec.w === 4 ? 2 : hound ? 1.5 : 1;
   const noseHeight = insetNose ? 1 : 1.08;
   const noseOffset = insetNose ? .04 : .14;
   const pattern = dog.pattern;
+  const paleBib = chihuahua && pattern === 'bicolor';
+  const pink = palette(paleBib && dog.earStyle === 'pointed' ? '#b5837b' : '#dd9e96');
   // Shade at the inner ends of the eyebrows without raising a ridge.
   const faceShadow = (x, y) => {
     if (bulldog && y === 1 && (x === 1 || x === 4)) return 2;
@@ -337,6 +350,7 @@ export function buildDog(dog, { paintOn } = {}) {
 
   let box = rawBox;
   let fittedBox = rawFittedBox;
+  let wrapPaint = (name, effW, effH, effD, posY, basePaint) => basePaint;
   if (resolveMark) {
     const paletteCache = new Map();
     const getMarkPalette = (hex) => {
@@ -393,7 +407,7 @@ export function buildDog(dog, { paintOn } = {}) {
       const ao = ((name.includes('leg') || name === 'Chest' || name === 'Breast feathering') && vertical && y === 0) ? 1 : 0;
       return furShade(ramp, x, y, cols, rows, side, markSeed(name), ao);
     };
-    const wrapPaint = (name, effW, effH, effD, posY, basePaint) => {
+    wrapPaint = (name, effW, effH, effD, posY, basePaint) => {
       const meshInfo = { name, effW, effH, effD, posY };
       return (side, x, y, cols, rows) => {
         const override = resolveMark(meshInfo, side, x, y, cols, rows);
@@ -415,6 +429,8 @@ export function buildDog(dog, { paintOn } = {}) {
   }
 
   function fur(part, seed, bodySide = 0) {
+    const hindLeg = part === 'hind-leg';
+    if (hindLeg) part = 'leg';
     return (side, x, y, cols, rows) => {
       const vertical = side !== FACE_TOP && side !== FACE_BOTTOM;
       const fDist = sideFrontDist(side, x, cols);
@@ -547,6 +563,12 @@ export function buildDog(dog, { paintOn } = {}) {
           if (side === FACE_TOP || side === FACE_FRONT) ramp = accent;
           else if (fDist === 0 && vertical) ramp = accent;
         }
+      } else if (paleBib) {
+        // A pale muzzle and bib do not imply a forehead stripe, high socks
+        // or patches along the flanks. Local paint overrides this default.
+        const toes = hindLeg && (side === FACE_BOTTOM || (y === rows - 1 && (side === FACE_FRONT || fDist === 0)));
+        if (toes || part === 'chest' || (part === 'rear' && (side === FACE_BOTTOM || side === FACE_FRONT)) ||
+            (part === 'head' && side === FACE_BOTTOM)) ramp = accent;
       } else if (pattern === 'bicolor') {
         if (part === 'chest') {
           ramp = accent;
@@ -589,7 +611,9 @@ export function buildDog(dog, { paintOn } = {}) {
   function paintHead(side, x, y, cols, rows) {
     if (side !== FACE_FRONT) return headFur(side, x, y, cols, rows);
 
-    if (y === 2 && (x === 0 || x === 5)) return scleraColor;
+    // Leave a fur-colored gap between the mask and the hanging ear.
+    if (dog.earStyle === 'button' && pattern === 'mask' && y === 1 && (x === 0 || x === 5)) return coat[2];
+    if (y === 2 && (x === 0 || x === 5)) return chihuahua ? coat[2] : scleraColor;
     if (y === 2 && (x === 1 || x === 4)) {
       return x === 4 && dog.eyeMode === 'split' ? dog.leftEye ?? dog.eyes : dog.eyes;
     }
@@ -600,7 +624,10 @@ export function buildDog(dog, { paintOn } = {}) {
     const mask = plainCheek ? null : FACE_MASKS[pattern];
     let ramp = coat;
     if (pattern === 'brindle') return headFur(side, x, y, cols, rows);
-    if (mask) {
+    if (paleBib) {
+      if ((y === 1 || y === 3) && (x === 1 || x === 4)) return coat[0];
+      if (y === 4 && x >= 1 && x <= 4) ramp = accent;
+    } else if (mask) {
       if (mask[y][x] === 'a') ramp = accent;
       if (mask[y][x] === 't') ramp = trim;
     } else if (pattern === 'spots') {
@@ -688,7 +715,7 @@ export function buildDog(dog, { paintOn } = {}) {
 
     const legB = joint(`LegB${suffix}`, [bx, 0, backLegZ], bodyRig);
     const hock = joint(`HockB${suffix}`,[0,0,0],legB);
-    box(`Back leg ${suffix}`,[paw,legRows,2],[0,-legHeight,-1],fur('leg',39+side),hock,legScale);
+    box(`Back leg ${suffix}`,[paw,legRows,2],[0,-legHeight,-1],fur('hind-leg',39+side),hock,legScale);
     // In a standing pose the folded upper segment nests inside the leg.
     // A seated scratch opens the knee without stretching the paw to the ear.
     const thigh = joint(`ThighB${suffix}`,[0,0,0],legB);
@@ -729,8 +756,14 @@ export function buildDog(dog, { paintOn } = {}) {
   // 3. Articulated Head Rig (neck hinge pivot inside BodyRig)
   const headPivotY = headBase - legHeight + HEAD_H * 0.42;
   const headPivotZ = headRear + 1.2;
-  const headRig = joint('HeadRig', [0, headPivotY, headPivotZ], bodyRig);
+  // Resize the entire head around the neck seam. Local texel positions,
+  // eyelids and animated joints continue to share the same coordinate system.
+  const scaleY = headScale * headRise;
+  const headRig = joint('HeadRig', [0, headPivotY + (scaleY - 1) * HEAD_H * .42,
+    headPivotZ + (headScale - 1) * 1.2], bodyRig);
   headRig.scale.x = headWidth / HEAD_W;
+  headRig.scale.y = scaleY;
+  headRig.scale.z = headScale;
   const headRelBottom = headBase - legHeight - headPivotY;
   const headRelRear = headRear - headPivotZ;
   const headRelFront = headFront - headPivotZ;
@@ -747,7 +780,7 @@ export function buildDog(dog, { paintOn } = {}) {
     const crownW = tall ? 6.68 : dropEars ? 6.83 : 6.58;
     const crownH = tall ? 1.19 : .98;
     const crownD = headD + (tall ? .32 : .16);
-    const knotW = tall ? 5.13 : dropEars ? 5.39 : dog.ears === 'folded' ? 4 : 3.56;
+    const knotW = tall ? 5.13 : dropEars ? 5.39 : furEars === 'folded' ? 4 : 3.56;
     const knotH = tall ? .87 : dropEars ? .73 : .63;
     const knotY = tall ? .58 : .412;
     const tuftY = knotY + knotH - (tall ? .11 : .082);
@@ -804,11 +837,19 @@ export function buildDog(dog, { paintOn } = {}) {
   for (const side of [-1, 1]) {
     const suffix = side < 0 ? 'R' : 'L';
     const eyeStartCol = side < 0 ? 0 : 4;
-    // Keep the highlight between the painted iris and the sliding eyelid.
+    // The expression overlay covers one eye row. Enlarge the iris within
+    // that row so expressions and closed lids both hide it completely.
+    const eyeX = chihuahua ? 1.7 : 1.5;
+    const irisDepth = chihuahua ? .009 : 0;
+    if (chihuahua) {
+      const iris = side > 0 && dog.eyeMode === 'split' ? dog.leftEye ?? dog.eyes : dog.eyes;
+      fittedBox(`Iris ${suffix}`, [1.36, 1, irisDepth],
+        [side * eyeX, headRelBottom + 2, headRelFront], () => iris, headRig).castShadow = false;
+    }
     const glint = fittedBox(`Eye glint ${suffix}`, [0.25, 0.25, 0.012],
-      [side * 1.5 - 0.18, headRelBottom + 2.6, headRelFront], () => '#f1f7ff', headRig);
+      [side * eyeX - 0.18, headRelBottom + 2.6, headRelFront + irisDepth], () => '#f1f7ff', headRig);
     glint.castShadow = false;
-    const lidRig = joint(`Eyelid${suffix}`, [side * 2, headRelBottom + 3.01, headRelFront + 0.015], headRig);
+    const lidRig = joint(`Eyelid${suffix}`, [side * 2, headRelBottom + 3.01, headRelFront + irisDepth + .015], headRig);
     const paintLid = (f, x, y, cols, rows) => {
       const col = Math.min(5, eyeStartCol + Math.min(1, x));
       const base = paintHead(FACE_FRONT, col, 1, HEAD_W, HEAD_H);
@@ -848,7 +889,7 @@ export function buildDog(dog, { paintOn } = {}) {
   };
 
   box('Upper muzzle', [muzzleSpec.w, 1, muzzleSpec.d], [0, headRelBottom + 1, headRelFront],
-    paintUpperMuzzle, headRig, [snoutWidth, 1, 1]);
+    paintUpperMuzzle, headRig, [snoutWidth, 1, snoutDepth]);
   fittedBox('Nose', [noseWidth, noseHeight, insetNose ? noseOffset : 1.14],
     [0, headRelBottom + 1, headRelFront + reach - (insetNose ? 0 : 1)],
     (side) => side === FACE_TOP ? nose[1] : noseColor, headRig);
@@ -858,7 +899,7 @@ export function buildDog(dog, { paintOn } = {}) {
     [0, headRelBottom + 0.74, headRelFront],
     paintUpperLip,
     headRig,
-    [snoutWidth, 0.26, 1],
+    [snoutWidth, 0.26, snoutDepth],
   );
   upperLipMesh.castShadow = false;
 
@@ -877,7 +918,7 @@ export function buildDog(dog, { paintOn } = {}) {
   const jawPivotY = headRelBottom + 1.55;
   const jawPivotZ = headRelFront - 0.15;
   const jawRig = joint('JawRig', [0, jawPivotY, jawPivotZ], headRig);
-  box('Lower jaw', [muzzleSpec.w, 1, muzzleSpec.d], [0, -1.55, 0.15], paintLowerJaw, jawRig, [snoutWidth, 0.74, 1]);
+  box('Lower jaw', [muzzleSpec.w, 1, muzzleSpec.d], [0, -1.55, 0.15], paintLowerJaw, jawRig, [snoutWidth, 0.74, snoutDepth]);
 
   if (bulldog) {
     // One low, square cheek per side. Keep the centre of the jaw free to
@@ -911,7 +952,7 @@ export function buildDog(dog, { paintOn } = {}) {
     return '#ec7e8e';
   };
 
-  const tongueW = muzzleSpec.w >= 4 ? 1.62 : 1.34;
+  const tongueW = chihuahua ? 1.1 : muzzleSpec.w >= 4 ? 1.62 : 1.34;
   const rootRearPad = 0.30;
   const rootLen = reach + rootRearPad;
   const tongueRig = joint('TongueRig', [0, -0.81 + TONGUE_THICKNESS + 0.005, 0.15], jawRig);
@@ -957,6 +998,18 @@ export function buildDog(dog, { paintOn } = {}) {
   }
   tongueRig.scale.set(0.0001, 0.0001, 0.0001);
 
+  // Shape one end at a time, retaining box UVs for regional paint and GLB export.
+  function taperVerticalEar(mesh, up, width, depth, offset) {
+    if (paintOn) return;
+    const p = mesh.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      if ((p.getY(i) > 0) !== up) continue;
+      p.setX(i, p.getX(i) * width + offset);
+      p.setZ(i, p.getZ(i) * depth);
+    }
+    mesh.geometry.computeVertexNormals();
+  }
+
   // 4. Articulated Ears (Identity-rotation animation bone wrapping rest-posed ear!)
   for (const side of [-1, 1]) {
     const suffix = side < 0 ? 'R' : 'L';
@@ -967,7 +1020,7 @@ export function buildDog(dog, { paintOn } = {}) {
     ], headRig);
     const baseEar = fur('ear',68+side,side);
     const earFur = (face,x,y,w,h) => {
-      if (id === 'bloodhound' && dog.ears === 'long-floppy' && pattern === 'saddle') {
+      if (id === 'bloodhound' && furEars === 'long-floppy' && pattern === 'saddle') {
         return face === FACE_BACK ? coat[5] : furShade(coat,x,y,w,h,face,69,y === h-1 ? 1 : 0);
       }
       if (id === 'jackRussell' && side > 0 && (face === FACE_FRONT || face < 2)) return coat[y === 0 ? 3 : 4];
@@ -987,7 +1040,68 @@ export function buildDog(dog, { paintOn } = {}) {
       return earFur(face, x, y, cols, rows);
     };
 
-    if (butterfly) {
+    if (dog.earStyle === 'pointed') {
+      // Anchor extended ears to the skull, even under a curly coat.
+      const earAnim = chihuahua
+        ? joint(`Ear${suffix}`, [side * 2.14, headRelTop - .54, headRelRear + headD * .57], headRig)
+        : uprightHinge(2.02, .54, headD * .57);
+      // Pivot the broad ears a little higher and farther in for rolls. Offset
+      // the rest pose by the same amount to preserve their original placement.
+      const earPose = joint(`EarPose${suffix}`, chihuahua ? [side * .21, -.25, 0] : [0, 0, 0], earAnim);
+      if (chihuahua) earAnim.position.sub(earPose.position);
+      earPose.rotation.set(-.06, side * .24, -side * (chihuahua ? .58 : .30), 'YXZ');
+      const inner = chihuahua ? pink : coat;
+      const pinna = (face, x, y, w, h) => {
+        if (face === FACE_FRONT && x === 1 && y > 0) {
+          return furShade(inner, x, y, w, h, face, 9, chihuahua ? 0 : -1);
+        }
+        return earFur(face, x, y, w, h);
+      };
+      const height = chihuahua ? 2.72 : 2.42;
+      const scaleX = chihuahua ? 1.08 : 1;
+      const name = `Bat ear pointed ${suffix}`;
+      const paint = wrapPaint(name, 3 * scaleX, height, .9, height / 2, pinna);
+      const flap = rawBox(name, [3, 3, 1], [0, 0, -.45], paint, earPose, [scaleX, height / 3, .9]);
+      taperVerticalEar(flap, true, .78, .93, side * .06);
+      if (chihuahua) {
+        // Continue the full-width bottom row without stretching the original
+        // three rows. Sample the painted pinna so both sides repaint seamlessly.
+        const rootLength = 1.22;
+        rawBox(`Bat ear root ${suffix}`, [3, 1, 1], [0, -rootLength, -.45],
+          (face, x, y, w) => paint(face, x, 2, w, 3), earPose, [scaleX, rootLength, .9]);
+        // A straight root fills the temple. Limit the swing so the bottom
+        // edge stays buried even when the dog shakes or rolls on its back.
+        earAnim.userData.rotationLimits = {
+          minX: -.32, maxX: .8,
+          minZ: side > 0 ? -.18 : -.018, maxZ: side > 0 ? .018 : .18,
+        };
+      }
+      const tip = fittedBox(`Bat ear tip ${suffix}`, [1.84, 1.64, .79],
+        [side * .12, height - .07, -.395], earFur, earPose);
+      taperVerticalEar(tip, true, .26, .85, side * .08);
+    } else if (dog.earStyle === 'button') {
+      // A low fold crosses the crown edge and rolls forward over the temple.
+      // Keep the broad top attached as the free end swings beside the eye.
+      const earAnim = joint(`Ear${suffix}`, [side * 2.70, headRelTop - .20 + earLift, headRelFront - 1.25], headRig);
+      const earPose = joint(`EarPose${suffix}`, [0, 0, 0], earAnim);
+      earPose.rotation.set(.015, 0, -side * .21, 'YXZ');
+      fittedBox(`Ear fold ${suffix}`, [1, .56, 2.35], [-side * .08, -.32, -1.16], earFur, earAnim);
+      const flap = fittedBox(`Ear flap ${suffix}`, [1.9, 2.21, 2.2],
+        [side * .44, -1.90, -.70], earFur, earPose);
+      // Align the tip with the outer edge of the two-texel support box.
+      // The ground probe uses that box when the dog lies on its side.
+      const tipWidth = .76;
+      taperVerticalEar(flap, false, tipWidth, .72, side * (1 - tipWidth));
+    } else if (dog.earStyle === 'drop') {
+      const earAnim = joint(`Ear${suffix}`, [side * 2.84, headRelTop - .44, headRelFront - 1.84], headRig);
+      const earPose = joint(`EarPose${suffix}`, [0, 0, 0], earAnim);
+      earPose.rotation.set(-.16, -side * .22, side * .13, 'YXZ');
+      const depth = 3.31;
+      const length = 4.27;
+      const flap = fittedBox(`Ear flap ${suffix}`, [1.85, length, depth],
+        [side * .55, .54 - length, -depth / 2], earFur, earPose);
+      taperVerticalEar(flap, false, .41, .52, side * .12);
+    } else if (butterfly) {
       // The pinna and the long, staggered feathering share one animated
       // hinge. Keep the broad base tucked inside the temple as it tilts.
       const earAnim = uprightHinge(2.32, 1.12, headD*.62);
@@ -1012,7 +1126,10 @@ export function buildDog(dog, { paintOn } = {}) {
     } else if (dropEars) {
       const long = dog.ears === 'long-floppy';
       const narrowCurly = curly && dog.head === 'narrow';
-      const drop = long ? 6.72 : narrowCurly ? 4.23 : id === 'beagle' ? 4.84 :
+      // A fluffy toy's long ears broaden near the cheeks and tuck back
+      // under the fringe, leaving a gap above the forepaws.
+      const roundDrop = longToy && curly && long && !narrowCurly;
+      const drop = roundDrop ? 5.92 : long ? 6.72 : narrowCurly ? 4.23 : id === 'beagle' ? 4.84 :
         id === 'dachshund' ? 4.48 : id === 'bichon' ? 3.51 : id === 'dalmatian' ? 3.58 : 3.93;
       // Leave room for the delayed lobe swing on a very low custom torso.
       // Preset hounds retain their full drop and the same stepped fringe.
@@ -1026,7 +1143,7 @@ export function buildDog(dog, { paintOn } = {}) {
       earPose.rotation.z = side*hang;
       earPose.rotation.x = long ? .043 : id === 'beagle' ? -.115 : -.072;
       earPose.rotation.y = side*(long ? -.145 : .12);
-      const flapW = curly ? (narrowCurly ? 1.48 * headInvX : 1.32) : long ? 1.29 : 1.18;
+      const flapW = roundDrop ? 1.56 : curly ? (narrowCurly ? 1.48 * headInvX : 1.32) : long ? 1.29 : 1.18;
       const depth = long ? 3.38 : id === 'beagle' ? 2.83 : narrowCurly ? 3.2 : 3;
       const step = long ? 1.18 : id === 'beagle' ? 1.04 : .69;
       const flapX = side*(narrowCurly ? .5 : curly ? .36 : .46);
@@ -1041,10 +1158,10 @@ export function buildDog(dog, { paintOn } = {}) {
       fittedBox(`Ear lobe ${suffix}`,[flapW*.90,step+.13,depth*(long ? .64 : .78)],
         [flapX,-earLen+.5,-depth*(long ? .29 : .41)],earShade,earPose);
       if (curly || feathered || long || id === 'beagle') {
-        const fringeW = curly ? (narrowCurly ? 1.78*headInvX : 1.57) : flapW+.18;
-        const fringeH = narrowCurly ? 1.72 : curly ? 1.37 : long ? 2.03 : 1.58;
+        const fringeW = roundDrop ? 1.95 : curly ? (narrowCurly ? 1.78*headInvX : 1.57) : flapW+.18;
+        const fringeH = roundDrop ? 2.57 : narrowCurly ? 1.72 : curly ? 1.37 : long ? 2.03 : 1.58;
         const fringeD = narrowCurly ? 2.7 : long ? 2.79 : 2.26;
-        const y = -earLen + (curly ? .17 : long ? 1.18 : .87);
+        const y = -earLen + (roundDrop ? 1.03 : curly ? .17 : long ? 1.18 : .87);
         fittedBox(`Ear fringe ${suffix}`,[fringeW,fringeH,fringeD],
           [flapX+side*.068,y,-fringeD*.48],earFur,earPose);
       }

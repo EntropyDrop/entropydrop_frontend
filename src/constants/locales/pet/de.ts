@@ -206,6 +206,8 @@ export default {
     dog: {
         groups: {
             faceStyle: 'Gesichtsprofil',
+            headHeight: 'Kopfhöhe',
+            bodyLength: 'Körperlänge',
             ears: 'Ohren',
             body: 'Körper',
             tail: 'Rute',
@@ -229,6 +231,15 @@ export default {
                 auto: 'Standard',
                 hound: 'Spürhund',
                 bulldog: 'Bulldogge',
+                chihuahua: 'Chihuahua',
+            },
+            headHeight: {
+                auto: 'Standard',
+                tall: 'Höher',
+            },
+            bodyLength: {
+                auto: 'Standard',
+                long: 'Länger',
             },
             ears: {
                 upright: 'Große Stehohren',
@@ -239,6 +250,9 @@ export default {
                 semi: 'Halbstehohren',
                 bat: 'Fledermausohren',
                 butterfly: 'Schmetterlingsohren',
+                drop: 'Spitze Hängeohren',
+                pointed: 'Spitze Stehohren',
+                button: 'Knopfohren',
             },
             body: {
                 compact: 'Kompakt',
@@ -397,6 +411,7 @@ export default {
             muzzleColor: 'Fellfarbe der Schnauze',
             cheekColor: 'Fellfarbe der Wangen',
             faceBaseColor: 'Grundfarbe des Gesichts',
+            calicoFace: 'Gesichtsfarben bei Glückskatzen',
             pattern: 'Muster',
             eyes: 'Augen',
             nose: 'Nasenfarbe',
@@ -404,6 +419,10 @@ export default {
             accessoryColor: 'Zubehörfarbe',
         },
         options: {
+            calicoFace: {
+                auto: 'Standard',
+                flipped: 'Seiten tauschen',
+            },
             face: {
                 classic: 'Klassisch',
                 ragdoll: 'Ragdoll',

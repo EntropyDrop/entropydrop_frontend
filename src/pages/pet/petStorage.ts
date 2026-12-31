@@ -2,11 +2,16 @@ import { presetDog, readDogJSON, type DogConfig } from '@entropydrop/voxel-pet/d
 import { presetCat, readCatJSON, type CatConfig } from '@entropydrop/voxel-pet/cat'
 import { readLocal, savePreference } from '../../utils/browserStorage'
 import type { PetSpecies } from '../../utils/petRoute'
-import { photoJob, withPhotoJob } from './petHistory'
+import { photoJob, samePetConfig, withPhotoJob } from './petHistory'
+import { parsePetProject } from './petProject'
 
 export const PET_STORAGE_KEYS: Readonly<Record<PetSpecies, string>> = {
     dog: 'voxelPet.dog.v1',
     cat: 'voxelPet.cat.v1',
+}
+const STANDALONE_KEYS: Readonly<Record<PetSpecies, string>> = {
+    dog: 'voxelpup.dog.v2',
+    cat: 'voxelcat.cat.v1',
 }
 type WritePet = (key: string, value: string) => boolean | void
 
@@ -44,9 +49,48 @@ export function savePetToStorage<T>(
     }
 }
 
+// Run after mount, never during rendering. Read the local draft itself, not a
+// potentially stale editor snapshot or a project opened from the cloud.
+export function migrateSavedPet(
+    species: PetSpecies,
+    read: (key: string) => string | null = key => localStorage.getItem(key),
+    save: WritePet = savePreference,
+): boolean {
+    try {
+        const key = PET_STORAGE_KEYS[species]
+        const current = read(key)
+        const source = current === null ? STANDALONE_KEYS[species] : key
+        const text = current ?? read(source)
+        if (!text) return false
+
+        // Recovery may discard individual invalid fields. Migration must not.
+        const project = parsePetProject(text)
+        if (project?.species !== species) return false
+        const raw = JSON.parse(text)
+        for (const field of Object.keys(raw)) {
+            if (field === '_photoJob' || Object.hasOwn(project.pet, field)) continue
+            if (species === 'dog' && field === 'marks' && !Object.keys(raw.marks).length) continue
+            return false
+        }
+        const job = raw._photoJob
+        if (job !== undefined) {
+            if (typeof job?.id !== 'string' || !job.id) return false
+            const checked = photoJob(withPhotoJob(project.pet, job.id, job.code, job.isPublic))
+            if (!samePetConfig(job, checked)) return false
+        }
+        const next = job ? { ...project.pet, _photoJob: job } : project.pet
+        if (current !== null && samePetConfig(raw, next)) return false
+        // Recheck both slots before writing in case another tab saved a newer draft.
+        if (read(source) !== text || (source !== key && read(key) !== null)) return false
+        return savePetToStorage(key, next, save)
+    } catch {
+        return false
+    }
+}
+
 export function loadSavedDog(read: (key: string) => string | null = readLocal): DogConfig {
     return loadPetFromStorage(PET_STORAGE_KEYS.dog, readDogJSON, () => presetDog('corgi'),
-        key => read(key) ?? read('voxelpup.dog.v2'))
+        key => read(key) ?? read(STANDALONE_KEYS.dog))
 }
 
 export function saveSavedDog(
@@ -58,7 +102,7 @@ export function saveSavedDog(
 
 export function loadSavedCat(read: (key: string) => string | null = readLocal): CatConfig {
     return loadPetFromStorage(PET_STORAGE_KEYS.cat, readCatJSON, () => presetCat('orange-tabby'),
-        key => read(key) ?? read('voxelcat.cat.v1'))
+        key => read(key) ?? read(STANDALONE_KEYS.cat))
 }
 
 export function saveSavedCat(

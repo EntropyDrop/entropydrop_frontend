@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createSeatedPose } from './seated.js';
 import { createJumpHug, jumpHugDuration } from './hug.js';
-import { TONGUE_SEG_NAMES, createFloorProbe, earSwing, evalTonguePose, poseFit, rollFold } from './pose_fit.js';
+import { TONGUE_SEG_NAMES, createFloorProbe, earSwing, evalTonguePose, poseFit, rollFold, setJointEuler } from './pose_fit.js';
 
 const EULER = new THREE.Euler(0, 0, 0, 'YXZ');
 const QUAT = new THREE.Quaternion();
@@ -35,7 +35,7 @@ function applyJointPose(bone, dx, dy, dz, rx, ry, rz) {
   if (!bone) return;
   const [x0, y0, z0] = bone.userData.restPos ?? [0, 0, 0];
   bone.position.set(x0 + dx, y0 + dy, z0 + dz);
-  EULER.set(rx, ry, rz, 'YXZ');
+  setJointEuler(EULER, bone, rx, ry, rz);
   QUAT.setFromEuler(EULER);
   if (bone.userData.restQuat) {
     bone.quaternion.copy(bone.userData.restQuat).multiply(QUAT);

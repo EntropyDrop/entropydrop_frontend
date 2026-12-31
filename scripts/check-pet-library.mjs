@@ -75,7 +75,7 @@ try {
     }
     async function apiCall(token, path, method, json, expectedStatus) {
         const response = await fetch(api + '/api/pets' + path, {
-            headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+            headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', 'X-Pet-Client': '3' },
             method, body: JSON.stringify(json),
         })
         if (expectedStatus) assert.equal(response.status, expectedStatus, method + ' ' + path)
@@ -429,7 +429,7 @@ try {
             assert.ok(record.is_public && record.published_at)
             if (index >= 4) {
                 const result = await fetch(api + '/api/pets/' + record.id + '?revision=1', {
-                    method: 'DELETE', headers: { Authorization: 'Bearer ' + maple },
+                    method: 'DELETE', headers: { Authorization: 'Bearer ' + maple, 'X-Pet-Client': '3' },
                 })
                 assert.equal(result.status, 204)
             }

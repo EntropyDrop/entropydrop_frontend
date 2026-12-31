@@ -206,6 +206,8 @@ export default {
     dog: {
         groups: {
             faceStyle: '顔の輪郭',
+            headHeight: '頭の高さ',
+            bodyLength: '胴の長さ',
             ears: '耳',
             body: '体格',
             tail: 'しっぽ',
@@ -229,6 +231,15 @@ export default {
                 auto: '標準',
                 hound: 'ハウンド',
                 bulldog: 'ブルドッグ',
+                chihuahua: 'チワワ',
+            },
+            headHeight: {
+                auto: '標準',
+                tall: '高め',
+            },
+            bodyLength: {
+                auto: '標準',
+                long: '長め',
             },
             ears: {
                 upright: '大きな立ち耳',
@@ -239,6 +250,9 @@ export default {
                 semi: '半立ち耳',
                 bat: 'コウモリ耳',
                 butterfly: 'パピヨン耳',
+                drop: '先細の垂れ耳',
+                pointed: '尖った立ち耳',
+                button: 'ボタン耳',
             },
             body: {
                 compact: 'コンパクト',
@@ -397,6 +411,7 @@ export default {
             muzzleColor: '口元の毛色',
             cheekColor: '頬の毛色',
             faceBaseColor: '顔のベースカラー',
+            calicoFace: '三毛の顔の配色',
             pattern: '毛柄',
             eyes: '瞳の色',
             nose: '鼻の色',
@@ -404,6 +419,10 @@ export default {
             accessoryColor: 'アクセサリーの色',
         },
         options: {
+            calicoFace: {
+                auto: '標準',
+                flipped: '左右を入れ替える',
+            },
             face: {
                 classic: 'クラシック',
                 ragdoll: 'ラグドール',

@@ -38,6 +38,7 @@ function compileBundle(mockViewport = false) {
             contents: mockViewport
                 ? `
                     export { PetPage } from './src/pages/PetPage';
+                    export { PetWorkshop } from './src/pages/PetWorkshop';
                     export { default as en } from './src/constants/locales/en';
                 `
                 : `
@@ -356,12 +357,13 @@ test('petStorage isolates dog and cat keys, sanitizes invalid values, and preser
         const customDog = {
             ...presetDog('shiba'), bodyScale: 120, accessory: 'bandana',
             faceStyle: 'bulldog', ears: 'bat', earStyle: 'butterfly',
+            headHeight: 'tall', bodyLength: 'long',
             marks: { muzzleFur: '#1b1c20' },
             markingMap: { face: ['......', '..MM..', '......', '......', '......'] },
         };
         const customCat = { ...presetCat('siamese'), legScale: 115, eyes: 'odd', head: 'wide', cheeks: 'round',
             nose: '#eb7582', bellyColor: '#a58166', pawColor: '#372e2b', backColor: '#fcfbf4',
-            muzzleColor: '#c0a57d', cheekColor: '#5d5248' };
+            muzzleColor: '#c0a57d', cheekColor: '#5d5248', calicoFace: 'flipped' };
         saveSavedDog(customDog, save);
         saveSavedCat(customCat, save);
 
@@ -502,6 +504,64 @@ test('same-origin standalone saves are read-only fallbacks and malformed storage
     }
 });
 
+test('local migration upgrades each valid draft once and preserves private provenance and previous keys', async () => {
+    const { migrateSavedPet, loadSavedDog, loadSavedCat, photoJob, dom } = await loadHelpers();
+    try {
+        const job = { id: 'job-a', code: 'original-work', isPublic: false };
+        const dog = JSON.stringify({
+            preset: 'shiba', marks: { paint1: '#ffcc00' }, markingMap: { face: Array(10).fill('111111111111') },
+            _photoJob: job,
+        });
+        const files = new Map([
+            ['voxelpup.dog.v2', dog],
+            ['voxelPet.cat.v1', '{"preset":"ragdoll","coat":"#ABCDEF"}'],
+        ]);
+        const read = key => files.get(key) ?? null;
+        const writes = [];
+        const save = (key, value) => { files.set(key, value); writes.push(key); };
+        assert.equal(photoJob(loadSavedDog(read)).isPublic, false);
+        assert.equal(read('voxelPet.dog.v1'), null, 'rendering must be read-only');
+        assert.ok(migrateSavedPet('dog', read, save));
+        assert.equal(read('voxelpup.dog.v2'), dog);
+        const upgraded = JSON.parse(read('voxelPet.dog.v1'));
+        assert.deepEqual(upgraded.markingMap.face, ['111111', '111111', '..11..', '11..11', '11..11']);
+        assert.deepEqual(upgraded._photoJob, job);
+        assert.equal(photoJob(loadSavedDog(read)).isPublic, false);
+        assert.equal(migrateSavedPet('dog', read, save), false);
+        assert.ok(migrateSavedPet('cat', read, save));
+        const cat = JSON.parse(read('voxelPet.cat.v1'));
+        assert.equal(cat.face, 'classic');
+        assert.equal(cat.coat, '#abcdef');
+        assert.deepEqual(cat, loadSavedCat(read));
+        assert.equal(migrateSavedPet('cat', read, save), false);
+        assert.deepEqual(writes, ['voxelPet.dog.v1', 'voxelPet.cat.v1']);
+    } finally { dom.window.close(); }
+});
+
+test('migration skips invalid, unknown, inaccessible and concurrently changed drafts', async () => {
+    const { migrateSavedPet, dom } = await loadHelpers();
+    try {
+        const old = '{"preset":"corgi"}';
+        let writes = 0;
+        const save = () => { writes++; };
+        for (const raw of [null, '', '{', '{"preset":"siamese"}', '{"preset":"pug","legScale":73}',
+            '{"preset":"pug","future":true}', '{"preset":"pug","marks":{"future":"#cccccc"}}',
+            '{"preset":"pug","_photoJob":{"id":"a","code":"unknown","isPublic":"false"}}',
+            '{"preset":"pug","_photoJob":{"id":"a","code":"unknown","future":1}}']) {
+            const read = key => key === 'voxelPet.dog.v1' || raw === null ? raw : old;
+            assert.equal(migrateSavedPet('dog', read, save), false);
+        }
+        for (const first of [old, null]) {
+            let reads = 0;
+            const read = key => key !== 'voxelPet.dog.v1' ? old : ++reads === 1 ? first : '{"preset":"pug"}';
+            assert.equal(migrateSavedPet('dog', read, save), false);
+        }
+        assert.equal(migrateSavedPet('dog', () => { throw Error('denied'); }, save), false);
+        assert.equal(migrateSavedPet('dog', () => old, () => { throw Error('quota'); }), false);
+        assert.equal(writes, 0);
+    } finally { dom.window.close(); }
+});
+
 test('editable projects round-trip all breeds, normalize legacy grids and reject corrupt edits', async () => {
     const { parsePetProject, dom } = await loadHelpers();
     try {
@@ -521,7 +581,7 @@ test('editable projects round-trip all breeds, normalize legacy grids and reject
         assert.equal(oldCat.nose, 'auto');
         const editedCat = { ...oldCat, head: 'narrow', cheeks: 'full', nose: '#ef7c65',
             bellyColor: '#9b856b', pawColor: '#3a2821', backColor: '#f3f3f2',
-            muzzleColor: '#b28164', cheekColor: '#c2997a' };
+            muzzleColor: '#b28164', cheekColor: '#c2997a', pattern: 'calico', calicoFace: 'flipped' };
         assert.deepEqual(parsePetProject(JSON.stringify(editedCat)).pet, editedCat);
         const legacy = {
             preset: 'shiba', marks: { paint1: '#ffcc00' },
@@ -533,7 +593,12 @@ test('editable projects round-trip all breeds, normalize legacy grids and reject
         assert.equal(pet.markingMap.face[0], '111111');
         assert.ok(!Object.hasOwn(pet, 'unknown'));
         assert.deepEqual(parsePetProject(JSON.stringify(pet)).pet, pet);
-        for (const styles of [{ faceStyle: 'hound' }, { faceStyle: 'bulldog' }, { earStyle: 'butterfly', ears: 'bat' }]) {
+        for (const styles of [
+            { faceStyle: 'hound' }, { faceStyle: 'bulldog' }, { earStyle: 'butterfly', ears: 'bat' },
+            { faceStyle: 'chihuahua', muzzle: 'short', head: 'standard', headHeight: 'tall', bodyLength: 'long' },
+            { earStyle: 'drop', ears: 'floppy' }, { earStyle: 'pointed', ears: 'upright' },
+            { earStyle: 'button', ears: 'folded' },
+        ]) {
             const next = { ...pet, ...styles };
             assert.deepEqual(parsePetProject(JSON.stringify(next)).pet, next);
         }
@@ -548,6 +613,8 @@ test('editable projects round-trip all breeds, normalize legacy grids and reject
             { preset: 'tuxedo', cheekColor: 'auto' }, { preset: 'american', muzzleColor: null },
             { preset: 'bulldog', faceStyle: 'auto' }, { preset: 'shiba', faceStyle: ['hound'] },
             { preset: 'bloodhound', earStyle: 'bat' }, { preset: 'chihuahua', earStyle: null },
+            { preset: 'samoyed', headHeight: 'auto' }, { preset: 'pug', bodyLength: ['long'] },
+            { preset: 'calico', calicoFace: 'auto' }, { preset: 'calico', calicoFace: ['flipped'] },
         ]) assert.equal(parsePetProject(JSON.stringify(input)), null, JSON.stringify(input));
         assert.equal(parsePetProject('{oops'), null);
     } finally {
@@ -586,6 +653,15 @@ test('native paint grids protect eyes and noses and survive changes of muzzle si
         assert.equal(long.markingMap.snout[0][0], '1');
         assert.deepEqual(long.markingMap.face, [...painted.markingMap.face]);
         assert.equal(selectOption(long, 'muzzle', 'flat').markingMap.snout.length, 1);
+        // A profile change must never downsample the original long muzzle's hand-painted rows.
+        const detailed = paintDogCell({ ...long, head: 'narrow' }, 'snout', 2, 3, '2', '#623014');
+        const before = JSON.parse(JSON.stringify(detailed));
+        assert.equal(before.markingMap.snout[3][2], '2');
+        const small = selectOption(detailed, 'faceStyle', 'chihuahua');
+        assert.deepEqual(small, { ...before, faceStyle: 'chihuahua' });
+        const reopened = parsePetProject(JSON.stringify(small)).pet;
+        assert.deepEqual(selectOption(reopened, 'faceStyle', 'auto'), before);
+        assert.equal(JSON.stringify(detailed), JSON.stringify(before));
         assert.deepEqual(JSON.parse(JSON.stringify(clearDogCoatDetails(painted))), original);
     } finally {
         dom.window.close();
@@ -634,12 +710,14 @@ test('the locale schema contains only selectable motions, parts, swatches and ex
                 assert.ok(copy.groups[key], key);
                 for (const [id] of items) assert.ok(copy.options[key]?.[id], `${name}.${key}.${id}`);
             }
-            if (name === 'dog') {
-                for (const key of ['auto', ...api.OPTIONAL_SHAPES.faceStyle]) assert.ok(copy.options.faceStyle[key]);
-                for (const key of api.OPTIONAL_SHAPES.earStyle) assert.ok(copy.options.ears[key]);
-            } else {
-                for (const key of api.OPTIONAL_COLORS) assert.ok(copy.groups[key]);
+            const optional = name === 'dog' ? api.OPTIONAL_SHAPES : api.OPTIONAL_PATTERNS;
+            for (const [style, values] of Object.entries(optional)) {
+                const key = style === 'earStyle' ? 'ears' : style;
+                assert.ok(copy.groups[key], key);
+                if (style !== 'earStyle') assert.ok(copy.options[key].auto);
+                for (const value of values) assert.ok(copy.options[key][value], `${name}.${key}.${value}`);
             }
+            if (name === 'cat') for (const key of api.OPTIONAL_COLORS) assert.ok(copy.groups[key]);
         }
         const { EXPRESSION_OPTIONS } = await import('@entropydrop/voxel-pet/workshop');
         for (const [id] of EXPRESSION_OPTIONS) assert.ok(en.pet.expressions.items[id], id);
@@ -763,9 +841,10 @@ test('PetPage switches species cleanly, disposes WebGL viewport, preserves per-s
 
     const rootEl = window.document.getElementById('root');
     const root = createRoot(rootEl);
-    const { PetPage, en } = module.exports;
+    const { PetPage, PetWorkshop, en } = module.exports;
 
     try {
+        window.localStorage.setItem('voxelpup.dog.v2', '{"preset":"corgi"}');
         await React.act(async () => {
             root.render(
                 React.createElement(
@@ -781,6 +860,8 @@ test('PetPage switches species cleanly, disposes WebGL viewport, preserves per-s
             );
         });
 
+        assert.deepEqual(JSON.parse(window.localStorage.getItem('voxelPet.dog.v1')),
+            shared['@entropydrop/voxel-pet/dog'].presetDog('corgi'));
         const checkControls = count => {
             const rows = rootEl.querySelectorAll('.pet-motion-row [role="toolbar"]');
             assert.equal(rows.length, 2);
@@ -890,6 +971,21 @@ test('PetPage switches species cleanly, disposes WebGL viewport, preserves per-s
 
         const dogField = (key, value) => rootEl.querySelector('input[name$="-' + key + '"][value="' + value + '"]');
         await React.act(async () => rootEl.querySelectorAll('[role="tab"]')[0].click());
+        for (const [key, value] of [['headHeight', 'tall'], ['bodyLength', 'long']]) {
+            assert.ok(dogField(key, 'auto').checked);
+            await React.act(async () => dogField(key, value).click());
+            assert.equal(savedDog()[key], value);
+            await React.act(async () => dogField(key, 'auto').click());
+            assert.ok(!Object.hasOwn(savedDog(), key));
+        }
+        for (const [style, basic] of [['drop', 'floppy'], ['pointed', 'upright'], ['button', 'folded']]) {
+            await React.act(async () => dogField('ears', style).click());
+            assert.equal(ears(), style);
+            assert.equal(savedDog().earStyle, style);
+            assert.equal(savedDog().ears, basic);
+            await React.act(async () => dogField('ears', basic).click());
+            assert.ok(!Object.hasOwn(savedDog(), 'earStyle'));
+        }
         await React.act(async () => dogField('ears', 'butterfly').click());
         assert.equal(ears(), 'butterfly');
         assert.equal(savedDog().earStyle, 'butterfly');
@@ -901,12 +997,13 @@ test('PetPage switches species cleanly, disposes WebGL viewport, preserves per-s
         assert.equal(ears(), 'butterfly');
         await React.act(async () => rootEl.querySelectorAll('[role="tab"]')[2].click());
         assert.ok(dogField('faceStyle', 'auto').checked);
-        for (const id of ['hound', 'bulldog']) {
+        const beforeStyle = savedDog();
+        for (const id of ['hound', 'bulldog', 'chihuahua']) {
             await React.act(async () => dogField('faceStyle', id).click());
-            assert.equal(savedDog().faceStyle, id);
+            assert.deepEqual(savedDog(), { ...beforeStyle, faceStyle: id });
         }
         await React.act(async () => dogField('faceStyle', 'auto').click());
-        assert.ok(!Object.hasOwn(savedDog(), 'faceStyle'));
+        assert.deepEqual(savedDog(), beforeStyle);
         assert.equal(savedDog().earStyle, 'butterfly');
         await React.act(async () => rootEl.querySelector('.pet-reset').click());
         assert.ok(!Object.hasOwn(savedDog(), 'earStyle'));
@@ -952,6 +1049,17 @@ test('PetPage switches species cleanly, disposes WebGL viewport, preserves per-s
         await React.act(async () => catField('pattern', 'point').click());
         assert.equal(catField('cheekColor', 'auto'), null);
         assert.equal(catField('muzzleColor', 'auto'), null);
+        assert.equal(catField('calicoFace', 'auto'), null);
+        await React.act(async () => catField('pattern', 'calico').click());
+        assert.ok(catField('calicoFace', 'auto').checked);
+        await React.act(async () => catField('calicoFace', 'flipped').click());
+        assert.equal(savedCat().calicoFace, 'flipped');
+        await React.act(async () => catField('pattern', 'tabby').click());
+        assert.equal(catField('calicoFace', 'flipped'), null);
+        await React.act(async () => catField('pattern', 'calico').click());
+        assert.ok(catField('calicoFace', 'flipped').checked);
+        await React.act(async () => catField('calicoFace', 'auto').click());
+        assert.ok(!Object.hasOwn(savedCat(), 'calicoFace'));
 
         // Verify WebGL unavailable fallback renders alert cleanly.
         await React.act(async () => {
@@ -975,6 +1083,19 @@ test('PetPage switches species cleanly, disposes WebGL viewport, preserves per-s
         await React.act(async () => {
             fallbackRoot.unmount();
         });
+
+        const oldDraft = '{"preset":"shiba"}';
+        window.localStorage.setItem('voxelPet.dog.v1', oldDraft);
+        const cloudRoot = createRoot(rootEl);
+        await React.act(async () => {
+            cloudRoot.render(React.createElement(MemoryRouter, { initialEntries: ['/pet/dog'] },
+                React.createElement(PetWorkshop, {
+                    current: en, onInteraction: () => {},
+                    initialProject: { species: 'dog', pet: shared['@entropydrop/voxel-pet/dog'].presetDog('pug') },
+                })));
+        });
+        await React.act(async () => { cloudRoot.unmount(); });
+        assert.equal(window.localStorage.getItem('voxelPet.dog.v1'), oldDraft);
     } finally {
         global.window = previous.window;
         global.document = previous.document;

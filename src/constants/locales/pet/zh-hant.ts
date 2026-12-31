@@ -206,6 +206,8 @@ export default {
     dog: {
         groups: {
             faceStyle: '臉部輪廓',
+            headHeight: '頭部高度',
+            bodyLength: '軀幹長度',
             ears: '耳朵',
             body: '身體',
             tail: '尾巴',
@@ -229,6 +231,15 @@ export default {
                 auto: '預設',
                 hound: '獵犬長臉',
                 bulldog: '鬥牛犬臉',
+                chihuahua: '吉娃娃短嘴',
+            },
+            headHeight: {
+                auto: '預設',
+                tall: '加高',
+            },
+            bodyLength: {
+                auto: '預設',
+                long: '加長',
             },
             ears: {
                 upright: '大立耳',
@@ -239,6 +250,9 @@ export default {
                 semi: '半立耳',
                 bat: '蝙蝠耳',
                 butterfly: '蝴蝶耳',
+                drop: '收尖垂耳',
+                pointed: '尖立耳',
+                button: '小三角折耳',
             },
             body: {
                 compact: '圓潤',
@@ -397,6 +411,7 @@ export default {
             muzzleColor: '口鼻毛色',
             cheekColor: '臉頰毛色',
             faceBaseColor: '臉部底色',
+            calicoFace: '三花臉部配色',
             pattern: '花紋',
             eyes: '眼睛',
             nose: '鼻色',
@@ -404,6 +419,10 @@ export default {
             accessoryColor: '配件顏色',
         },
         options: {
+            calicoFace: {
+                auto: '預設',
+                flipped: '左右互換',
+            },
             face: {
                 classic: '經典',
                 ragdoll: '布偶',

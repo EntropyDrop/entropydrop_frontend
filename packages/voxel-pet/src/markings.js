@@ -334,8 +334,10 @@ export function createMarkingResolver(dog, { chestWidth, throat, bibBottom }) {
 
     if (EAR_MESHES.test(name)) {
       if (side === FRONT && y > 0 && marks.innerEar) {
+        // The separate pointed cap has no inner surface. Repeating the
+        // pinna's center column there would paint a detached pink patch.
         const inside = name.startsWith('Bat ear ')
-          ? x === 1
+          ? x === 1 && !name.startsWith('Bat ear tip ')
           : ERECT_EAR_INNER.test(name) && x === (right ? w - 1 : 0);
         if (inside) return marks.innerEar;
       }

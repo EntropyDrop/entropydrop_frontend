@@ -200,6 +200,16 @@ export function poseFit({ legHeight, frontLegZ, backLegZ, tail, ears, noseLocalH
   };
 }
 
+// Use the same joint limits for live poses, blended jumps and exported keys.
+export function setJointEuler(euler, joint, rx, ry, rz) {
+  const limits = joint.userData.rotationLimits;
+  if (limits) {
+    rx = THREE.MathUtils.clamp(rx, limits.minX, limits.maxX);
+    rz = THREE.MathUtils.clamp(rz, limits.minZ, limits.maxZ);
+  }
+  return euler.set(rx, ry, rz, 'YXZ');
+}
+
 // A hanging ear can swing freely outwards. Once it reaches the cheek,
 // redirect its remaining momentum behind the jaw instead of through it.
 export function earSwing(floppy, side, rx, rz) {

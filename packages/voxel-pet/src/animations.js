@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { bakeSeatedPose } from './seated.js';
 import { jumpHugDuration, jumpHugPose } from './hug.js';
-import { TONGUE_SEG_NAMES, createFloorProbe, earSwing, evalTonguePose, poseFit, rollFold } from './pose_fit.js';
+import { TONGUE_SEG_NAMES, createFloorProbe, earSwing, evalTonguePose, poseFit, rollFold, setJointEuler } from './pose_fit.js';
 
 export const ANIMATION_OPTIONS = [
   ['idle', '待机', 'anim-idle'],
@@ -74,7 +74,7 @@ function sampleBone(tracks, bone, duration, steps, evalFn) {
     posValues.push(rx0 + dx, ry0 + dy, rz0 + dz);
     scaleValues.push(sx, sy, sz);
 
-    EULER.set(rx, ry, rz, 'YXZ');
+    setJointEuler(EULER, bone, rx, ry, rz);
     QUAT.setFromEuler(EULER);
     if (restQuat) QUAT.premultiply(restQuat);
     if (prevQ && prevQ.dot(QUAT) < 0) QUAT.set(-QUAT.x, -QUAT.y, -QUAT.z, -QUAT.w);

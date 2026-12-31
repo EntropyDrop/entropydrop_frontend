@@ -206,6 +206,8 @@ export default {
     dog: {
         groups: {
             faceStyle: 'Profil du visage',
+            headHeight: 'Hauteur de la tête',
+            bodyLength: 'Longueur du corps',
             ears: 'Oreilles',
             body: 'Corps',
             tail: 'Queue',
@@ -229,6 +231,15 @@ export default {
                 auto: 'Par défaut',
                 hound: 'Chien courant',
                 bulldog: 'Bouledogue',
+                chihuahua: 'Chihuahua',
+            },
+            headHeight: {
+                auto: 'Par défaut',
+                tall: 'Plus haute',
+            },
+            bodyLength: {
+                auto: 'Par défaut',
+                long: 'Plus long',
             },
             ears: {
                 upright: 'Grandes dressées',
@@ -239,6 +250,9 @@ export default {
                 semi: 'Semi-dressées',
                 bat: 'Oreilles de chauve-souris',
                 butterfly: 'Oreilles papillon',
+                drop: 'Oreilles tombantes effilées',
+                pointed: 'Oreilles dressées pointues',
+                button: 'Oreilles en bouton',
             },
             body: {
                 compact: 'Compact',
@@ -397,6 +411,7 @@ export default {
             muzzleColor: 'Couleur du museau',
             cheekColor: 'Couleur des joues',
             faceBaseColor: 'Couleur de fond du visage',
+            calicoFace: 'Couleurs du visage tricolore',
             pattern: 'Motif',
             eyes: 'Yeux',
             nose: 'Couleur du nez',
@@ -404,6 +419,10 @@ export default {
             accessoryColor: "Couleur de l'accessoire",
         },
         options: {
+            calicoFace: {
+                auto: 'Par défaut',
+                flipped: 'Inverser les côtés',
+            },
             face: {
                 classic: 'Classique',
                 ragdoll: 'Ragdoll',

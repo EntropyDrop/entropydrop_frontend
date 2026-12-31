@@ -15,6 +15,7 @@ function shape(engine) {
 const dogs = shape(dog)
 const cats = shape(cat)
 cats.optionalColors = cat.OPTIONAL_COLORS
+cats.optionalOptions = cat.OPTIONAL_PATTERNS
 const grids = Object.fromEntries(dogs.options.muzzle.map(muzzle => [
     muzzle, Object.fromEntries(['face','bib','shoeR','shoeL','snout','lips'].map(key => [key, dog.gridSize({ muzzle }, key)])),
 ]))
