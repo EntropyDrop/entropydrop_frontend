@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../utils/api'
+import { MonitorSignupDaily } from './MonitorSignupDaily'
 
 interface Counts {
     signups: number
@@ -94,5 +95,6 @@ export function MonitorGrowth({ isZh }: { isZh: boolean }) {
                     ? '付费人数和订单按期内付款统计，含老用户。实收含税，退款为这些订单截至目前已成功退款的金额。≥ 表示部分历史退款金额缺失。未归因包含历史账号和未记录来源的账号。'
                     : 'Payers and digital orders include existing customers who paid in this period. Gross includes tax. Refunds include successful refunds on those orders to date. ≥ marks incomplete historical refund amounts. Unattributed includes older accounts and missing sources.'}</p>
             </>}
+        <MonitorSignupDaily key={days + '-' + retry} days={days} isZh={isZh} />
     </section>
 }

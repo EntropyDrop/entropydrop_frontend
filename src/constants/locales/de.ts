@@ -1775,6 +1775,12 @@ Bei neuen Konten speichert der Server zum Konto nur die Kategorie der Zugriffsqu
 
 Ihr Browser sendet keine weiteren Umami-Ereignisse und keine der oben beschriebenen Besuchsdaten zum Konto, wenn Sie Global Privacy Control (GPC) oder Do Not Track (DNT) aktivieren oder umami.disabled im localStorage der Website auf 1 setzen.
 
+Um ungewöhnlich viele Registrierungen zu erkennen, zählt der Server nur neu erstellte Konten. Ist in der Registrierungsanfrage der Header DNT oder Sec-GPC auf 1 gesetzt oder lässt sich keine öffentliche IP-Adresse zuverlässig ermitteln, zählen wir die Registrierung nur zur Gesamtzahl und zur Kategorie „IP unbekannt“. Sie fließt nicht in die Zahl unterschiedlicher IP-Adressen ein. Die Einstellung umami.disabled betrifft nur die Übermittlung durch den Browser. Sie deaktiviert weder die serverseitige Registrierungsstatistik noch die Sicherheitsprotokolle.
+
+Für die übrigen Registrierungen erzeugt der Server jeden Tag nach Pekinger Zeit (UTC+8) einen Zufallsschlüssel. Damit berechnet er für jede IP-Adresse einen temporären Code (HMAC) und zählt die Registrierungen pro Code an diesem Tag. Die Tabellen für die Registrierungsstatistik speichern keine IP-Adressen im Klartext. Wir verwenden die Codes nicht zur tagübergreifenden Nachverfolgung.
+
+Nach Tagesende löscht das System bei der planmäßigen Bereinigung den Tagesschlüssel, die Codes und die Zählerstände pro Code. Wir bewahren die Tagessummen auf und übermitteln ausschließlich diese an eine separate Website in unserer selbst gehosteten Umami-Instanz. Die Summen enthalten weder Kontokennungen noch IP-Adressen oder temporäre Codes. Derzeit beobachten wir damit lediglich Registrierungsmuster. Die Zahlen haben keinen Einfluss auf die Registrierung oder die Vergabe kostenloser Credits.
+
 Die Website verwendet nur Cookies, die für die Anmeldung und die Kernfunktionen erforderlich sind. Wenn Sie bestimmte Drittanbieterfunktionen nutzen, können Drittanbieter (wie Zahlungsdienstleister wie Stripe, Anmeldeanbieter wie Google Sign-In sowie eingebettete Medienplattformen wie YouTube) gemäß ihren eigenen Richtlinien Cookies oder ähnliche Kennungen setzen.`
             },
             {

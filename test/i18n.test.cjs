@@ -309,6 +309,12 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
         for (const token of ['Umami', 'sessionStorage', 'UTC', 'D1', 'D7', 'GPC', 'DNT', 'umami.disabled', 'localStorage']) {
             assert.ok(analysis.includes(token), `${lang} privacy section 6 should explain ${token}`);
         }
+        // A privacy header excludes the IP, while the browser-only setting controls browser reports.
+        const signupNotice = analysis.slice(analysis.indexOf('umami.disabled') + 'umami.disabled'.length);
+        for (const token of ['DNT', 'Sec-GPC', 'umami.disabled', 'UTC+8', 'HMAC', 'Umami']) {
+            assert.ok(signupNotice.includes(token), `${lang} privacy section 6 must cover ${token} in the signup notice`);
+        }
+        assert.match(signupNotice, /IP unknown|IP 未知|IP 不明|IP 미상|IP desconocida|IP неизвестен|IP inconnue|IP unbekannt/, lang);
         assert.match(analysis, /order numbers|订单号|訂單編號|注文番号|주문 번호|números de pedido|номера заказов|numéros de commande|Bestellnummern/, lang);
         assert.match(analysis, /Deleting your account|删除账号|刪除帳號|アカウントを削除|계정을 삭제|eliminar la cuenta|удалении аккаунта|suppression du compte|Löschung Ihres Kontos/, lang);
         const publishAction = loaded.pet.fromPhoto.generatePublic.split(' · ')[0];

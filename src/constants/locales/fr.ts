@@ -1775,6 +1775,12 @@ Pour les nouveaux comptes, le serveur associe au compte uniquement la catégorie
 
 Le navigateur cesse de transmettre les événements à Umami et les données de visite du compte décrites ci-dessus si vous activez Global Privacy Control (GPC) ou Do Not Track (DNT), ou si vous attribuez la valeur 1 à umami.disabled dans le localStorage du site.
 
+Pour détecter les concentrations inhabituelles d’inscriptions, le serveur compte uniquement les créations de comptes. Si l’en-tête DNT ou Sec-GPC de la demande d’inscription vaut 1 ou si nous ne pouvons pas déterminer l’adresse IP publique de façon fiable, l’inscription est comptée uniquement dans le total et dans la catégorie « IP inconnue ». Elle est exclue du décompte des adresses IP distinctes. Le réglage umami.disabled concerne uniquement l’envoi de données par le navigateur. Il ne désactive ni le décompte des inscriptions sur le serveur ni les journaux de sécurité.
+
+Pour les autres inscriptions, le serveur génère chaque jour une clé aléatoire selon l’heure de Pékin (UTC+8). Avec cette clé, il calcule un code temporaire (HMAC) pour chaque adresse IP et compte les inscriptions par code pour la journée. Les tables de statistiques d’inscription ne conservent pas les adresses IP d’origine. Nous n’utilisons pas ces codes pour suivre les utilisateurs d’un jour à l’autre.
+
+Après la fin de chaque journée, une opération de nettoyage programmée supprime la clé du jour, les codes et les décomptes par code. Nous conservons les totaux journaliers et ne transmettons que ces totaux à un site distinct dans l’instance d’Umami que nous hébergeons. Ils ne contiennent aucun identifiant de compte, aucune adresse IP ni aucun code temporaire. Pour le moment, nous observons uniquement les tendances d’inscription. Ces chiffres ne limitent ni les inscriptions ni l’attribution de crédits gratuits.
+
 Le site utilise uniquement les cookies nécessaires à la connexion et aux fonctions essentielles. Lorsque vous utilisez certaines fonctionnalités tierces, les fournisseurs tiers (tels que les prestataires de paiement comme Stripe, les services de connexion comme Google Sign-In et les plateformes multimédias intégrées comme YouTube) peuvent déposer des cookies ou identifiants similaires conformément à leurs propres pratiques.`
             },
             {

@@ -1775,6 +1775,12 @@ Para las cuentas nuevas, el servidor vincula a la cuenta solo la categoría de o
 
 El navegador deja de enviar eventos a Umami y los datos de visitas de la cuenta descritos arriba si activa Global Privacy Control (GPC) o Do Not Track (DNT), o si establece umami.disabled en 1 en el localStorage del sitio.
 
+Para detectar concentraciones inusuales de registros, el servidor solo cuenta las cuentas recién creadas. Si la solicitud de registro incluye una cabecera DNT o Sec-GPC con valor 1, o si no podemos determinar de forma fiable la dirección IP pública, el registro solo se suma al total y a la categoría «IP desconocida». Se excluye del recuento de direcciones IP distintas. La opción umami.disabled solo controla el envío de datos desde el navegador. No desactiva el recuento de altas del servidor ni los registros de seguridad.
+
+Para las demás altas, el servidor genera una clave aleatoria cada día según la hora de Pekín (UTC+8). Con esa clave calcula un código temporal (HMAC) para cada dirección IP y cuenta los registros por código durante ese día. Las tablas de estadísticas de registro no guardan la dirección IP original. No usamos estos códigos para seguir a los usuarios de un día a otro.
+
+Tras finalizar cada día, una tarea de limpieza programada elimina la clave del día, los códigos y los recuentos por código. Conservamos los totales diarios y enviamos solo esos totales a un sitio separado en nuestra propia instancia de Umami. Los totales no contienen identificadores de cuenta, direcciones IP ni códigos temporales. Por ahora solo observamos patrones de registro. Estas cifras no afectan al registro ni a la asignación de créditos gratuitos.
+
 El sitio solo utiliza las cookies necesarias para el inicio de sesión y las funciones básicas. Cuando utiliza determinadas funciones de terceros, dichos proveedores externos (como procesadores de pago como Stripe, proveedores de inicio de sesión como Google Sign-In y plataformas de medios integrados como YouTube) pueden establecer cookies o identificadores similares conforme a sus propias prácticas.`
             },
             {

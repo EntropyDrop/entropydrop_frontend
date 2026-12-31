@@ -1775,6 +1775,12 @@ For new accounts, our server links a limited visit record to your account. It co
 
 Your browser stops reporting Umami events and the account activity described above when Global Privacy Control (GPC) or Do Not Track (DNT) is enabled, or when you set umami.disabled to 1 in the site’s localStorage.
 
+To monitor unusually high numbers of registrations, the server counts only newly created accounts. If the registration request includes a DNT or Sec-GPC header set to 1, or we cannot reliably determine a public IP address, we count the registration only in the total and the “IP unknown” category. We exclude it from the count of distinct IP addresses. The umami.disabled setting controls browser reporting only. It does not disable server registration counts or security logs.
+
+For eligible IP addresses, the server uses a new random key each day on Beijing time (UTC+8) to generate a temporary code (HMAC) for each address. It counts registrations per code for that day. The registration statistics tables do not store raw IP addresses. We do not use these codes to track anyone across days.
+
+After each day ends, a scheduled cleanup removes that day’s key, codes, and counts per code. We retain daily totals and send only those totals to a separate site in our self-hosted Umami instance. The totals contain no account identifiers, IP addresses, or temporary codes. We currently use these figures only to monitor registration patterns. They do not affect your ability to register or receive free credits.
+
 The site uses only cookies needed for sign-in and core functions. When you use specific third-party features, third-party providers (such as payment processors like Stripe, sign-in providers like Google Sign-In, and embedded media platforms like YouTube) may set cookies or similar identifiers under their own practices.`
             },
             {
