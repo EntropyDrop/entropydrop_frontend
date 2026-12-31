@@ -1,5 +1,5 @@
 import { normalizeDog, PRESETS as DOG_PRESETS, type DogConfig } from '@entropydrop/voxel-pet/dog'
-import { normalizeCat, type CatConfig } from '@entropydrop/voxel-pet/cat'
+import { normalizeCat, OPTIONAL_COLORS, type CatConfig } from '@entropydrop/voxel-pet/cat'
 import { readDogConfig } from '@entropydrop/voxel-pet/photo'
 
 export type PetProject = { species: 'dog', pet: DogConfig } | { species: 'cat', pet: CatConfig }
@@ -18,6 +18,7 @@ export function parsePetProject(text: string): PetProject | null {
         }
         const cat = normalizeCat(raw)
         if (!cat) return null
+        if (OPTIONAL_COLORS.some(key => Object.hasOwn(raw, key) && !Object.hasOwn(cat, key))) return null
         for (const [key, value] of Object.entries(cat)) {
             if (!Object.hasOwn(raw, key)) continue
             const original = raw[key]

@@ -1,5 +1,12 @@
 import { cloneMarkingMap, nativeMap, sanitizeMarkingMap, sanitizeMarks } from './markings.js';
 
+// Additive styles are deliberately separate from preset defaults and random
+// choices. Legacy readers can keep using the underlying head and ears.
+export const OPTIONAL_SHAPES = {
+  faceStyle: ['hound', 'bulldog'],
+  earStyle: ['butterfly'],
+};
+
 export const SHAPE_OPTIONS = [
   { key: 'ears', label: '耳朵', items: [
     ['upright', '大立耳', 'ear-up'],
@@ -276,6 +283,11 @@ export function usesTrim(pattern) {
 // Explicit colour edits can still deliberately match another swatch.
 export function selectOption(dog, key, value) {
   const next = { ...dog, [key]: value };
+  if (Object.hasOwn(OPTIONAL_SHAPES, key) && !OPTIONAL_SHAPES[key].includes(value)) {
+    delete next[key];
+  }
+  if (key === 'ears') delete next.earStyle;
+  if (key === 'earStyle' && value === 'butterfly') next.ears = 'bat';
   if (dog.marks && typeof dog.marks === 'object' && !Array.isArray(dog.marks)) {
     next.marks = { ...dog.marks };
   }
@@ -346,6 +358,9 @@ export function normalizeDog(saved) {
     return null;
   }
   const dog = presetDog(saved.preset);
+  for (const [key, options] of Object.entries(OPTIONAL_SHAPES)) {
+    if (Object.hasOwn(saved, key) && options.includes(saved[key])) dog[key] = saved[key];
+  }
   for (const { key, items } of [...SHAPE_OPTIONS, ...COAT_OPTIONS]) {
     const value = saved[key];
     if (typeof value === 'string' && (COLOR.test(items[0][0]) ? COLOR.test(value) : items.some(([item]) => item === value))) {

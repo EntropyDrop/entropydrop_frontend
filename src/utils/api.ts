@@ -39,6 +39,12 @@ export async function apiFetch(path: string, options: ApiRequestOptions = {}): P
     const { cacheTtlMs, ...requestOptions } = options
     const isGet = !options.method || options.method.toUpperCase() === 'GET'
     const isReadOnly = isGet || options.method?.toUpperCase() === 'HEAD'
+    // Pet client 2 preserves all optional face, ear and fur fields. Saved
+    // designs stay on schema v1. Include both JSON and multipart writes.
+    if (!isReadOnly && url.startsWith(API_BASE_URL + '/')) {
+        const endpoint = url.slice(API_BASE_URL.length)
+        if (/^\/(?:skin\/)?api\/pets(?:[/?]|$)/.test(endpoint)) headers.set('X-Pet-Client', '2')
+    }
     const ttl = options.cache === 'no-store' ? 0 : cacheTtlMs ?? (path === '/api/users/me' ? 15_000 : 0)
     if (!isGet || ttl <= 0) {
         const expectedSession = getAuthSessionKey()

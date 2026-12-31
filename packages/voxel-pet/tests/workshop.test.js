@@ -46,6 +46,73 @@ const pose = root => {
   return entries;
 };
 
+test('optional cat fur colors validate as hex and leave legacy presets untouched', () => {
+  const cat = presetCat('orange-tabby');
+  assert.ok(!('bellyColor' in cat) && !('pawColor' in cat) && !('backColor' in cat));
+  assert.deepEqual(normalizeCat({ ...cat, bellyColor:'#ABCDEF', pawColor:'#123aBc', backColor:'#EEEEDD' }),
+    { ...cat, bellyColor:'#abcdef', pawColor:'#123abc', backColor:'#eeeedd' });
+  for (const invalid of [null, 42, ['#123456'], 'auto', '#123', '#abcd23ff', 'url(x)']) {
+    assert.deepEqual(normalizeCat({ ...cat, bellyColor:invalid, pawColor:invalid, backColor:invalid }), cat);
+  }
+});
+
+test('chest, belly and paws repaint independently without changing faces or old textures', () => {
+  const torso = ['Torso', 'Shoulders', 'Chest', 'Spine'];
+  const mane = ['Rear torso', 'Fluffy mane', 'Chest ruff', 'Ruff mantle', 'Ruff point', 'Spine'];
+  const feet = ['Front leg R', 'Back leg R', 'Front leg L', 'Back leg L'];
+  for (const [id, belly, paws] of [
+    ['orange-tabby', torso, feet], ['maine', mane, feet], ['bengal', torso, []], ['tuxedo', [], []],
+  ]) {
+    const cat = presetCat(id);
+    const model = buildCat(cat);
+    const textures = () => {
+      const atlas = {};
+      model.traverse(mesh => {
+        if (mesh.isMesh) atlas[mesh.name] = JSON.stringify(mesh.material.map.image.pixels);
+      });
+      return atlas;
+    };
+    const original = textures();
+    function check(overrides, changed) {
+      assert.ok(repaint(model, { ...cat, ...overrides }, buildCat));
+      const next = textures();
+      assert.deepEqual(Object.keys(next).filter(key => next[key] !== original[key]).sort(), [...changed].sort(), id);
+    }
+    check({ bellyColor:'#f2ece2', pawColor:'#f2ece2' }, []);
+    check({ bellyColor:'#634934' }, belly);
+    check({ pawColor:'#393a37' }, paws);
+    check({ bellyColor:'#634934', pawColor:'#393a37' }, [...belly, ...paws]);
+    if (cat.pattern !== 'tuxedo') check({ backColor:'#524940' }, []);
+    check({}, []);
+    assert.ok(!('bellyColor' in model.userData) && !('pawColor' in model.userData) && !('backColor' in model.userData));
+    disposeCat(model);
+  }
+});
+
+test('a tuxedo back override keeps dark patches, crown and tail while lightening the upper legs', () => {
+  for (const body of ['chubby', 'fluffy']) {
+    const cat = { ...presetCat('american'), body, tail:'fluffy', pattern:'tuxedo', coat:'#000000', accent:'#ffffff' };
+    const model = buildCat(cat);
+    const pixels = name => model.getObjectByName(name).material.map.image.pixels.flat();
+    const part = body === 'fluffy' ? 'Rear torso' : 'Torso';
+    const original = pixels(part);
+    const fixed = ['Head', 'Muzzle', 'Front leg L', body === 'fluffy' ? 'Chest ruff' : 'Chest'];
+    const before = fixed.map(pixels);
+    assert.ok(repaint(model, { ...cat, backColor:'#ffffff' }, buildCat));
+    const dark = pixel => Number(pixel.match(/\d+/)[0]) < 128;
+    assert.deepEqual(fixed.map(pixels), before);
+    assert.ok(pixels(part).some(dark));
+    assert.ok(pixels(part).filter(dark).length < original.filter(dark).length / 2);
+    assert.ok(pixels('Plume top').every(dark));
+    assert.ok(pixels('Haunch L').every(pixel => !dark(pixel)));
+    assert.ok(pixels('Upper arm R').every(pixel => !dark(pixel)));
+    assert.ok(repaint(model, cat, buildCat));
+    assert.deepEqual(pixels(part), original);
+    assert.ok(!('backColor' in model.userData));
+    disposeCat(model);
+  }
+});
+
 test('new Ragdolls keep a five-row portrait while old saves keep the classic four-row face', () => {
   const modern = presetCat('ragdoll');
   const legacy = normalizeCat({preset:'ragdoll'});

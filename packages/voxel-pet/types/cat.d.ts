@@ -45,6 +45,11 @@ export interface CatConfig {
   muzzle: CatMuzzleStyle;
   coat: HexColor;
   accent: HexColor;
+  bellyColor?: HexColor;
+  pawColor?: HexColor;
+  backColor?: HexColor;
+  muzzleColor?: HexColor;
+  cheekColor?: HexColor;
   pattern: CatPattern;
   eyes: CatEyeColor;
   nose: HexColor | 'auto';
@@ -66,6 +71,7 @@ export type CatCoatOptionKey = 'coat' | 'accent' | 'pattern' | 'eyes' | 'nose' |
 export const PRESETS: Readonly<Record<CatPresetId, CatPresetMeta>>;
 export const SHAPE_OPTIONS: readonly OptionGroup<CatShapeOptionKey>[];
 export const COAT_OPTIONS: readonly OptionGroup<CatCoatOptionKey>[];
+export const OPTIONAL_COLORS: readonly ['bellyColor', 'pawColor', 'backColor', 'muzzleColor', 'cheekColor'];
 export const ANIMATION_OPTIONS: readonly AnimationOptionTuple[];
 
 export function presetCat(id: CatPresetId): CatConfig;

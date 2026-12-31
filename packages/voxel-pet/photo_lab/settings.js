@@ -1,13 +1,16 @@
-import { SHAPE_OPTIONS, COAT_OPTIONS, PRESETS, presetDog } from '../src/config.js';
+import { SHAPE_OPTIONS, OPTIONAL_SHAPES, COAT_OPTIONS, PRESETS, presetDog } from '../src/config.js';
 import { swatches } from './markings.js';
 import { gridSize, nativeMap, sampleGrids } from './pixels.js';
 
 // These settings can create, remove or rescale a mesh. A texture transfer
 // leaves them all alone, including the coat furnishings and collar.
-export const shapeKeys=['preset',...SHAPE_OPTIONS.map(({key})=>key),'fur','legScale','bodyScale','accessory'];
+export const shapeKeys=['preset',...SHAPE_OPTIONS.map(({key})=>key),...Object.keys(OPTIONAL_SHAPES),'fur','legScale','bodyScale','accessory'];
 export function applyCoat(target,source) {
   const dog=structuredClone(source);
-  for (const k of shapeKeys) dog[k]=target[k];
+  for (const k of shapeKeys) {
+    if (Object.hasOwn(target, k)) dog[k]=target[k];
+    else delete dog[k];
+  }
   if (source.accessory==='none' && target.accessory!=='none') {
     dog.accessoryColor=target.accessoryColor;
     if (target.marks?.tag) (dog.marks??={}).tag=target.marks.tag;
@@ -29,6 +32,11 @@ const invalid = () => { throw new Error('参数格式无效，请选择由本页
 export function readDogConfig(data) {
   if (!plain(data) || typeof data.preset !== 'string' || !Object.hasOwn(PRESETS,data.preset)) invalid();
   const dog = presetDog(data.preset);
+  for (const [key, values] of Object.entries(OPTIONAL_SHAPES)) {
+    if (!Object.hasOwn(data, key)) continue;
+    if (!values.includes(data[key])) invalid();
+    dog[key] = data[key];
+  }
   for (const {key,items} of [...SHAPE_OPTIONS,...COAT_OPTIONS]) {
     if (!Object.hasOwn(data,key)) continue;
     const value = data[key];

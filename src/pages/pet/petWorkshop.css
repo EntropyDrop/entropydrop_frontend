@@ -318,6 +318,7 @@
 }
 
 .pet-workshop .pet-choice-grid[data-count="4"],
+.pet-workshop .pet-choice-grid[data-count="8"],
 .pet-workshop .pet-choice-grid[data-count="12"] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }

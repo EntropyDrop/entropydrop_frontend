@@ -2,6 +2,7 @@ export {
   PRESETS,
   SHAPE_OPTIONS,
   COAT_OPTIONS,
+  OPTIONAL_COLORS,
   presetCat,
   randomCat,
   distinctColors,

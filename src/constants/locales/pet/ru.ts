@@ -205,6 +205,7 @@ export default {
     },
     dog: {
         groups: {
+            faceStyle: 'Профиль морды',
             ears: 'Уши',
             body: 'Корпус',
             tail: 'Хвост',
@@ -224,6 +225,11 @@ export default {
             accessoryColor: 'Цвет аксессуара',
         },
         options: {
+            faceStyle: {
+                auto: 'Обычный',
+                hound: 'Гончая',
+                bulldog: 'Бульдог',
+            },
             ears: {
                 upright: 'Высокие стоячие',
                 'small-upright': 'Маленькие стоячие',
@@ -232,6 +238,7 @@ export default {
                 'long-floppy': 'Длинные висячие',
                 semi: 'Полустоячие',
                 bat: 'Как у летучей мыши',
+                butterfly: 'Уши-бабочки',
             },
             body: {
                 compact: 'Компактный',
@@ -384,6 +391,12 @@ export default {
             coat: 'Основной цвет',
             accent: 'Цвет узора',
             accentEarTip: 'Цвет кисточек',
+            bellyColor: 'Цвет груди и живота',
+            pawColor: 'Цвет лап',
+            backColor: 'Основной цвет спины',
+            muzzleColor: 'Окрас вокруг носа',
+            cheekColor: 'Окрас щёк',
+            faceBaseColor: 'Основной цвет морды',
             pattern: 'Узор',
             eyes: 'Глаза',
             nose: 'Цвет носа',

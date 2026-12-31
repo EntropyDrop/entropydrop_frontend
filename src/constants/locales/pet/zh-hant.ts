@@ -205,6 +205,7 @@ export default {
     },
     dog: {
         groups: {
+            faceStyle: '臉部輪廓',
             ears: '耳朵',
             body: '身體',
             tail: '尾巴',
@@ -224,6 +225,11 @@ export default {
             accessoryColor: '配件顏色',
         },
         options: {
+            faceStyle: {
+                auto: '預設',
+                hound: '獵犬長臉',
+                bulldog: '鬥牛犬臉',
+            },
             ears: {
                 upright: '大立耳',
                 'small-upright': '小立耳',
@@ -232,6 +238,7 @@ export default {
                 'long-floppy': '長垂耳',
                 semi: '半立耳',
                 bat: '蝙蝠耳',
+                butterfly: '蝴蝶耳',
             },
             body: {
                 compact: '圓潤',
@@ -384,6 +391,12 @@ export default {
             coat: '主毛色',
             accent: '花紋色',
             accentEarTip: '耳尖色',
+            bellyColor: '胸腹毛色',
+            pawColor: '爪毛色',
+            backColor: '背部底色',
+            muzzleColor: '口鼻毛色',
+            cheekColor: '臉頰毛色',
+            faceBaseColor: '臉部底色',
             pattern: '花紋',
             eyes: '眼睛',
             nose: '鼻色',

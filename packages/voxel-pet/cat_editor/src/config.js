@@ -177,6 +177,8 @@ export const PRESETS = {
 
 const STORAGE_KEY = 'voxelcat.cat.v1';
 const COLOR = /^#[a-f\d]{6}$/i;
+// Region overrides are absent on legacy cats and on unedited presets.
+export const OPTIONAL_COLORS = ['bellyColor', 'pawColor', 'backColor', 'muzzleColor', 'cheekColor'];
 
 export function presetCat(id) {
   const { name, ...options } = PRESETS[id];
@@ -187,6 +189,10 @@ export function presetCat(id) {
 // from a preset identifier alone when reopening a project.
 export function savedCatDefaults(raw) {
   const cat = presetCat(raw.preset);
+  for (const key of OPTIONAL_COLORS) {
+    const value = raw[key];
+    if (typeof value === 'string' && COLOR.test(value)) cat[key] = value.toLowerCase();
+  }
   if (raw.preset === 'ragdoll' && raw.face == null) {
     Object.assign(cat, {
       face: 'classic', coat: '#eef0f2', accent: '#5a4b43', eyes: '#48a3f0',

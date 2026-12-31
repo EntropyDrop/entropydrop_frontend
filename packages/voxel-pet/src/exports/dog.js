@@ -1,6 +1,7 @@
 export {
   PRESETS,
   SHAPE_OPTIONS,
+  OPTIONAL_SHAPES,
   COAT_OPTIONS,
   BREED_HABITS,
   presetDog,

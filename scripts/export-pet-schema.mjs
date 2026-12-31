@@ -14,10 +14,11 @@ function shape(engine) {
 }
 const dogs = shape(dog)
 const cats = shape(cat)
+cats.optionalColors = cat.OPTIONAL_COLORS
 const grids = Object.fromEntries(dogs.options.muzzle.map(muzzle => [
     muzzle, Object.fromEntries(['face','bib','shoeR','shoeL','snout','lips'].map(key => [key, dog.gridSize({ muzzle }, key)])),
 ]))
 console.log(JSON.stringify({
-    dog: { ...dogs, grids, marks: Object.keys(dog.MARK_REGIONS), pixels: '.' + Object.keys(dog.MARK_SWATCHES).join('') },
+    dog: { ...dogs, grids, marks: Object.keys(dog.MARK_REGIONS), pixels: '.' + Object.keys(dog.MARK_SWATCHES).join(''), optionalOptions: dog.OPTIONAL_SHAPES },
     cat: cats,
 }, null, 2))

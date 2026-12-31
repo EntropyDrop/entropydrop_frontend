@@ -210,6 +210,19 @@ function rosette(x, y, seed) {
   return false;
 }
 
+// Offset patches wrap from the top onto either flank. Coordinates run from
+// nose to tail and across the back (0..1), continuing down either side.
+const TUXEDO_PATCHES = [
+  [.26, .34, .16, .45],
+  [.48, 1.10, .11, .54],
+  [.64, -.16, .13, .38],
+  [.82, .87, .13, .40],
+];
+
+function tuxedoPatch(along, across) {
+  return TUXEDO_PATCHES.some(([z, x, rz, rx]) => ((along - z) / rz) ** 2 + ((across - x) / rx) ** 2 <= 1);
+}
+
 export function buildCat(cat, { paintOn } = {}) {
   const { box, fittedBox, joint, taperEar } = createVoxelParts(paintOn);
   const model = new THREE.Group();
@@ -242,12 +255,20 @@ export function buildCat(cat, { paintOn } = {}) {
   const coat = palette(cat.coat);
   const accent = palette(cat.accent);
   const cream = palette('#f2ece2');
+  const belly = cat.bellyColor ? palette(cat.bellyColor) : cream;
+  const paws = cat.pawColor ? palette(cat.pawColor) : cream;
   const snow = palette('#eef0f2');
   const pink = palette('#e6a2a8');
   const cloth = palette(cat.accessoryColor);
 
   const muzzleSpec = MUZZLE_SPEC[cat.muzzle] ?? MUZZLE_SPEC.regular;
   const pattern = cat.pattern;
+  const tuxedoBack = pattern === 'tuxedo' && cat.backColor ? palette(cat.backColor) : null;
+  // The protruding muzzle and the jawline can differ from each other and
+  // from the chest. Keep the old mask when either override is absent.
+  const cheekFur = cat.cheekColor ? palette(cat.cheekColor) : null;
+  const muzzleFur = cat.muzzleColor ? palette(cat.muzzleColor) : null;
+  const markedCheeks = cheekFur && (pattern === 'tabby' || pattern === 'spotted');
   const points = rounded && pattern === 'ragdoll' ? pointColours(cat.coat, cat.accent) : null;
   const coatLum = hexLuminance(cat.coat);
   const darkNose = pattern === 'point' || (pattern === 'solid' && coatLum < 0.45);
@@ -287,8 +308,8 @@ export function buildCat(cat, { paintOn } = {}) {
       let ramp = coat;
       let ao = 0;
 
-      // Map both short-hair torso sections onto one continuous pattern.
-      if (!hasMane && (part === 'mane' || part === 'rear')) {
+      // The patch layout must span the waist even on long-haired tuxedos.
+      if ((!hasMane || tuxedoBack) && (part === 'mane' || part === 'rear')) {
         const offset = part === 'mane' ? 0 : chestD;
         if (fDist >= 0) {
           x = fDist + offset;
@@ -303,14 +324,14 @@ export function buildCat(cat, { paintOn } = {}) {
 
       if (pattern === 'tabby') {
         if (part === 'chest') {
-          ramp = cream;
+          ramp = belly;
         } else if (part === 'mane' || part === 'rear') {
           if (side === FACE_BOTTOM || (side === FACE_FRONT && y >= 1)) {
-            ramp = cream;
+            ramp = belly;
           } else if (side === FACE_TOP) {
             if (x === Math.floor(cols / 2) || [1,4,6,9].includes(y)) ramp = accent;
           } else if (vertical) {
-            if (y >= rows - 1) ramp = cream;
+            if (y >= rows - 1) ramp = belly;
             else if (id === 'american') {
               if (x === 1 || (x === 2 && y === 1) || (x === 3 && y === 0) ||
                   (x === 5 && y === 1) || x === 6 && y !== 1 || x === 7 && y === 1 || x === 9 && y < 2) ramp = accent;
@@ -320,15 +341,15 @@ export function buildCat(cat, { paintOn } = {}) {
         } else if (part === 'haunch') {
           if (vertical && (y === 1 || x === 1)) ramp = accent;
         } else if (part === 'leg') {
-          if (side === FACE_BOTTOM || (vertical && y === rows - 1)) ramp = cream;
+          if (side === FACE_BOTTOM || (vertical && y === rows - 1)) ramp = paws;
           else if (vertical && y % 2 === 1) ramp = accent;
         } else if (part === 'tail') {
           if (vertical && y % 2 === 0) ramp = accent;
           else if (side === FACE_TOP) ramp = accent;
         } else if (part === 'head') {
           if (side === FACE_TOP && (x === 1 || x === 4 || (y === rows - 1 && (x === 2 || x === 3)))) ramp = accent;
-          else if (side === FACE_BOTTOM) ramp = cream;
-          else if (fDist >= 0 && y >= rows - 1) ramp = cream;
+          else if (side === FACE_BOTTOM) ramp = cheekFur ?? cream;
+          else if (fDist >= 0 && y >= rows - 1) ramp = cheekFur ?? cream;
           else if (fDist >= 0 && y === 1 && fDist % 2 === 0) ramp = accent;
         } else if (part === 'ear') {
           if (side === FACE_BACK && y === 0) ramp = accent;
@@ -362,13 +383,31 @@ export function buildCat(cat, { paintOn } = {}) {
           ramp = accent;
         } else if (part === 'leg') {
           if (side === FACE_BOTTOM || (vertical && y >= Math.max(1, rows - 2))) ramp = accent;
+          else if (tuxedoBack) ramp = tuxedoBack;
+        } else if (part === 'haunch' && tuxedoBack) {
+          ramp = tuxedoBack;
         } else if (part === 'mane' || part === 'rear') {
           if (side === FACE_BOTTOM || (side === FACE_FRONT && y >= 1)) ramp = accent;
           else if (fDist >= 0 && y >= rows - 1) ramp = accent;
+          else if (tuxedoBack) {
+            const top = side === FACE_TOP;
+            const along = ((top ? y : x) + .5) / totalBodyD;
+            const depth = (y + .5) / rows;
+            const across = top ? (x + .5) / cols : side === FACE_RIGHT ? 1 + depth : -depth;
+            if (!(top || fDist >= 0) || !tuxedoPatch(along, across)) ramp = tuxedoBack;
+          }
         } else if (part === 'head') {
-          if (side === FACE_BOTTOM) ramp = accent;
+          if (cheekFur) {
+            // Keep a cap between the ears with a small notch at the brow.
+            // The face continues around both temples, below the dark crown.
+            if (side === FACE_TOP) {
+              if (y === rows - 1 && (x === 2 || x === 3)) ramp = cheekFur;
+            } else if (side === FACE_BOTTOM || y > 0 || (fDist >= 0 && fDist < 2)) {
+              ramp = cheekFur;
+            }
+          } else if (side === FACE_BOTTOM) ramp = accent;
           else if (fDist >= 0 && ((fDist <= 1 && y >= 2) || y >= rows - 1)) ramp = accent;
-        } else if (part === 'tail') {
+        } else if (part === 'tail' && !tuxedoBack) {
           if (side === FACE_TOP && y === 0) ramp = accent;
         }
       } else if (pattern === 'point') {
@@ -420,10 +459,10 @@ export function buildCat(cat, { paintOn } = {}) {
         }
       } else if (pattern === 'spotted') {
         if (part === 'chest') {
-          ramp = cream;
+          ramp = belly;
         } else if (part === 'mane' || part === 'rear') {
-          if (side === FACE_BOTTOM || (side === FACE_FRONT && y >= 1)) ramp = cream;
-          else if (vertical && y >= rows - 1) ramp = cream;
+          if (side === FACE_BOTTOM || (side === FACE_FRONT && y >= 1)) ramp = belly;
+          else if (vertical && y >= rows - 1) ramp = belly;
           else if (fDist >= 0 && cols >= 9) {
             const rings = ['.aa...a.a.', 'a..a.a..a.', '.a...aaa..'];
             if (rings[y % 3][x % 10] === 'a') ramp = accent;
@@ -435,8 +474,8 @@ export function buildCat(cat, { paintOn } = {}) {
           else if (side === FACE_TOP) ramp = accent;
         } else if (part === 'head') {
           if (side === FACE_TOP && (x === 1 || x === 4)) ramp = accent;
-          else if (side === FACE_BOTTOM) ramp = cream;
-          else if (fDist >= 0 && y >= rows - 1) ramp = cream;
+          else if (side === FACE_BOTTOM) ramp = cheekFur ?? cream;
+          else if (fDist >= 0 && y >= rows - 1) ramp = cheekFur ?? cream;
         } else if (part === 'ear') {
           if (side === FACE_BACK && y === 0) ramp = accent;
         }
@@ -446,6 +485,9 @@ export function buildCat(cat, { paintOn } = {}) {
         else if (mottle < 40) ramp = cream;
       }
 
+      // The front cheek pixels wrap around the corners onto the side pads.
+      if (markedCheeks && part === 'head' && y >= rows - 2 &&
+          (side === FACE_FRONT || (fDist >= 0 && fDist < 2))) ramp = cheekFur;
       if (part === 'ear' && id === 'white-odd' && (side !== FACE_FRONT || y === 0)) ao += 2;
       if (id === 'tuxedo' && part === 'mane' && y === 0) ao -= 1;
       return furShade(ramp, x, y, cols, rows, side, seed, ao);
@@ -477,7 +519,9 @@ export function buildCat(cat, { paintOn } = {}) {
     if (rounded) y = Math.max(0, y - 1);
     const mask = FACE_MASKS[pattern];
     let ramp = coat;
-    if (mask) {
+    if ((pattern === 'tuxedo' && cheekFur) || (markedCheeks && y >= 2)) {
+      ramp = cheekFur;
+    } else if (mask) {
       const ch = mask[y][x];
       if (ch === 'a') ramp = accent;
       else if (ch === 'w') ramp = pattern === 'calico' ? snow : cream;
@@ -497,8 +541,8 @@ export function buildCat(cat, { paintOn } = {}) {
   function paintMuzzle(side, x, y, cols, rows) {
     let ramp = coat;
     if (pattern === 'point') ramp = accent;
-    else if (pattern === 'tuxedo') ramp = accent;
-    else if (pattern === 'tabby' || pattern === 'spotted') ramp = cream;
+    else if (pattern === 'tuxedo') ramp = muzzleFur ?? accent;
+    else if (pattern === 'tabby' || pattern === 'spotted') ramp = muzzleFur ?? cream;
     else if (pattern === 'calico') ramp = snow;
     else if (pattern === 'ragdoll') ramp = coat;
 

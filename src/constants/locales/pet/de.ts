@@ -205,6 +205,7 @@ export default {
     },
     dog: {
         groups: {
+            faceStyle: 'Gesichtsprofil',
             ears: 'Ohren',
             body: 'Körper',
             tail: 'Rute',
@@ -224,6 +225,11 @@ export default {
             accessoryColor: 'Zubehörfarbe',
         },
         options: {
+            faceStyle: {
+                auto: 'Standard',
+                hound: 'Spürhund',
+                bulldog: 'Bulldogge',
+            },
             ears: {
                 upright: 'Große Stehohren',
                 'small-upright': 'Kleine Stehohren',
@@ -232,6 +238,7 @@ export default {
                 'long-floppy': 'Lange Hängeohren',
                 semi: 'Halbstehohren',
                 bat: 'Fledermausohren',
+                butterfly: 'Schmetterlingsohren',
             },
             body: {
                 compact: 'Kompakt',
@@ -384,6 +391,12 @@ export default {
             coat: 'Grundfarbe',
             accent: 'Musterfarbe',
             accentEarTip: 'Ohrspitzen-Farbe',
+            bellyColor: 'Brust- und Bauchfarbe',
+            pawColor: 'Pfotenfarbe',
+            backColor: 'Grundfarbe des Rückens',
+            muzzleColor: 'Fellfarbe der Schnauze',
+            cheekColor: 'Fellfarbe der Wangen',
+            faceBaseColor: 'Grundfarbe des Gesichts',
             pattern: 'Muster',
             eyes: 'Augen',
             nose: 'Nasenfarbe',

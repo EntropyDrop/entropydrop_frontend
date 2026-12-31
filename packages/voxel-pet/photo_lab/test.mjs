@@ -102,6 +102,17 @@ test('import keeps the editor fields and local marks, rejects unsupported values
   }
   assert(!Object.hasOwn(readDogConfig({preset:'shiba',other:'ignored'}),'other'));
 });
+test('coat transfer follows the target’s optional face and ears, preserving absent fields',()=>{
+  const styled={...presetDog('chihuahua'),ears:'bat',earStyle:'butterfly',faceStyle:'hound'};
+  const original=presetDog('shiba');
+  const copied=applyCoat(styled,original);
+  assert.equal(copied.earStyle,styled.earStyle);
+  assert.equal(copied.faceStyle,styled.faceStyle);
+  const restored=applyCoat(original,copied);
+  assert(!Object.hasOwn(restored,'faceStyle'));
+  assert(!Object.hasOwn(restored,'earStyle'));
+  assert.equal(restored.ears,original.ears);
+});
 test('face paint cannot overwrite sclera, irises, the nose, or tongue',()=>{
   const marks=Object.fromEntries(Object.keys(regions).map(name=>[name,'#12ba42']));
   for (const x of [0,1,4,5]) assert.equal(colorAt(marks,'Head',4,x,2,6,5),undefined);

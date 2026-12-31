@@ -205,6 +205,7 @@ export default {
     },
     dog: {
         groups: {
+            faceStyle: '얼굴 윤곽',
             ears: '귀',
             body: '몸통',
             tail: '꼬리',
@@ -224,6 +225,11 @@ export default {
             accessoryColor: '액세서리 색',
         },
         options: {
+            faceStyle: {
+                auto: '기본',
+                hound: '하운드',
+                bulldog: '불도그',
+            },
             ears: {
                 upright: '큰 쫑긋귀',
                 'small-upright': '작은 쫑긋귀',
@@ -232,6 +238,7 @@ export default {
                 'long-floppy': '긴 처진 귀',
                 semi: '반접힌 귀',
                 bat: '박쥐 귀',
+                butterfly: '나비 귀',
             },
             body: {
                 compact: '동글형',
@@ -384,6 +391,12 @@ export default {
             coat: '기본 털 색',
             accent: '무늬 색',
             accentEarTip: '귀 끝 색',
+            bellyColor: '가슴과 배 털 색',
+            pawColor: '발끝 털 색',
+            backColor: '등 바탕색',
+            muzzleColor: '주둥이 털색',
+            cheekColor: '볼 털색',
+            faceBaseColor: '얼굴 바탕색',
             pattern: '무늬',
             eyes: '눈 색',
             nose: '코 색',

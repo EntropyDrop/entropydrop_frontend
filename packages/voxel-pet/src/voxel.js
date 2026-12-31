@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-const SHAPE = ['preset','ears','face','head','cheeks','body','tail','muzzle','bodyScale','legScale','fur','accessory'];
+const SHAPE = ['preset','ears','face','head','cheeks','body','tail','muzzle','bodyScale','legScale','fur','accessory','faceStyle','earStyle'];
+const OPTIONAL_PAINT = ['marks', 'markingMap', 'bellyColor', 'pawColor', 'backColor', 'muzzleColor', 'cheekColor'];
 
 function sameValue(a, b) {
   if (a === b) return true;
@@ -18,15 +19,16 @@ function sameValue(a, b) {
 export function repaint(model, options, build) {
   if (!model || SHAPE.some(key => options[key] !== model.userData[key])) return false;
   const unchanged = Object.keys(options).every(key => sameValue(options[key], model.userData[key])) &&
-    sameValue(options.marks ?? null, model.userData.marks ?? null) &&
-    sameValue(options.markingMap ?? null, model.userData.markingMap ?? null);
+    OPTIONAL_PAINT.every(key => sameValue(options[key] ?? null, model.userData[key] ?? null));
   if (!unchanged) {
     build(options, { paintOn:model });
     for (const [key, value] of Object.entries(options)) {
       model.userData[key] = value && typeof value === 'object' ? structuredClone(value) : value;
     }
-    if (!options.marks || !Object.keys(options.marks).length) delete model.userData.marks;
-    if (!options.markingMap || !Object.keys(options.markingMap).length) delete model.userData.markingMap;
+    for (const key of OPTIONAL_PAINT) {
+      const value = options[key];
+      if (!value || (typeof value === 'object' && !Object.keys(value).length)) delete model.userData[key];
+    }
   }
   return true;
 }

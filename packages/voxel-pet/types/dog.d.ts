@@ -65,6 +65,10 @@ export type DogTailStyle =
   | 'whip';
 
 export type DogHeadStyle = 'narrow' | 'standard' | 'wide';
+export const OPTIONAL_SHAPES: {
+  readonly faceStyle: readonly ['hound', 'bulldog'];
+  readonly earStyle: readonly ['butterfly'];
+};
 export type DogMuzzleStyle = 'flat' | 'short' | 'regular' | 'long';
 export type DogFurStyle = 'smooth' | 'feathered' | 'plush' | 'curly' | 'wire';
 
@@ -118,6 +122,8 @@ export type DogMarkingMap = Partial<Record<DogMarkingGridKey, string[]>>;
 
 export interface DogConfig {
   preset: DogPresetId;
+  faceStyle?: typeof OPTIONAL_SHAPES.faceStyle[number];
+  earStyle?: typeof OPTIONAL_SHAPES.earStyle[number];
   ears: DogEarStyle;
   body: DogBodyStyle;
   tail: DogTailStyle;

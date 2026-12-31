@@ -7,6 +7,7 @@ import { Icon } from '@iconify/react'
 import {
     ANIMATION_OPTIONS as DOG_ANIMATION_OPTIONS,
     COAT_OPTIONS as DOG_COAT_OPTIONS,
+    OPTIONAL_SHAPES as DOG_STYLES,
     SHAPE_OPTIONS as DOG_SHAPE_OPTIONS,
     exportDogGLB,
     icon as dogIcon,
@@ -20,6 +21,7 @@ import {
 import {
     ANIMATION_OPTIONS as CAT_ANIMATION_OPTIONS,
     COAT_OPTIONS as CAT_COAT_OPTIONS,
+    OPTIONAL_COLORS as CAT_REGION_COLORS,
     SHAPE_OPTIONS as CAT_SHAPE_OPTIONS,
     distinctColors,
     encodeCatGLB,
@@ -306,6 +308,13 @@ export function PetWorkshop({ current, host, onInteraction, seo, footer, initial
 
     const inspectorTabs = useMemo<PetInspectorTabSpec[]>(() => {
         if (species === 'cat') {
+            // Reuse the localized coat swatches. Auto removes the optional override.
+            const coat = CAT_COAT_OPTIONS.find(group => group.key === 'coat')!
+            const items: PetOptionGroupSpec['items'] = [
+                ...coat.items.map(([hex, label]) => [hex, petT.cat.options.coat[hex] ?? label] as const),
+                ['auto', petT.cat.options.nose.auto],
+            ]
+            const regions = CAT_REGION_COLORS.map(key => ({ key, label: petT.cat.groups[key], items }))
             return [
                 {
                     id: 'shape',
@@ -318,16 +327,24 @@ export function PetWorkshop({ current, host, onInteraction, seo, footer, initial
                     id: 'coat',
                     label: petT.inspector.tabs.catCoat,
                     icon: 'pixelarticons:colors-swatch',
-                    groups: CAT_COAT_OPTIONS,
+                    groups: CAT_COAT_OPTIONS.flatMap(group => group.key === 'pattern' ? [group, ...regions] : [group]),
                 },
             ]
         }
+        const faceStyles: PetOptionGroupSpec = {
+            key: 'faceStyle',
+            label: petT.dog.groups.faceStyle,
+            items: ['auto', ...DOG_STYLES.faceStyle].map(id => [id, petT.dog.options.faceStyle[id]] as const),
+        }
+        const earStyles = DOG_STYLES.earStyle.map(id => [id, petT.dog.options.ears[id], `ear-${id}`] as const)
         return [
             {
                 id: 'shape',
                 label: petT.inspector.tabs.shape,
                 icon: 'pixelarticons:frame',
-                groups: DOG_SHAPE_PANEL_GROUPS,
+                groups: DOG_SHAPE_PANEL_GROUPS.map(group => group.key === 'ears'
+                    ? { ...group, items: [...group.items, ...earStyles] }
+                    : group),
                 includeScaleSliders: true,
             },
             {
@@ -340,14 +357,15 @@ export function PetWorkshop({ current, host, onInteraction, seo, footer, initial
                 id: 'face',
                 label: petT.inspector.tabs.face,
                 icon: 'pixelarticons:mood-happy',
-                groups: DOG_FACE_PANEL_GROUPS,
+                groups: [faceStyles, ...DOG_FACE_PANEL_GROUPS],
             },
         ]
-    }, [species, petT.inspector.tabs])
+    }, [species, petT.inspector.tabs, petT.cat, petT.dog])
 
     const fieldOverrides = useMemo<Record<string, PetFieldOverride>>((): Record<string, PetFieldOverride> => {
         if (species === 'cat') {
             const solid = activeCat.pattern === 'solid'
+            const separateFaceColors = ['tabby', 'spotted', 'tuxedo'].includes(activeCat.pattern)
             const tufted = activeCat.ears === 'tufted'
             const ragdoll = presetCat('ragdoll')
             const isRagdoll = samePetConfig(activeCat, ragdoll)
@@ -382,6 +400,27 @@ export function PetWorkshop({ current, host, onInteraction, seo, footer, initial
                 pattern: {
                     hint: patternHint || undefined,
                 },
+                bellyColor: {
+                    hidden: activeCat.pattern !== 'tabby' && activeCat.pattern !== 'spotted',
+                    defaultValue: 'auto',
+                },
+                pawColor: {
+                    hidden: activeCat.pattern !== 'tabby',
+                    defaultValue: 'auto',
+                },
+                backColor: {
+                    hidden: activeCat.pattern !== 'tuxedo',
+                    defaultValue: 'auto',
+                },
+                muzzleColor: {
+                    hidden: !separateFaceColors,
+                    defaultValue: 'auto',
+                },
+                cheekColor: {
+                    hidden: !separateFaceColors,
+                    defaultValue: 'auto',
+                    legend: activeCat.pattern === 'tuxedo' ? petT.cat.groups.faceBaseColor : petT.cat.groups.cheekColor,
+                },
                 accessoryColor: {
                     hidden: activeCat.accessory === 'none',
                 },
@@ -393,6 +432,8 @@ export function PetWorkshop({ current, host, onInteraction, seo, footer, initial
             (usesTrim(activeDog.pattern) && [activeDog.coat, activeDog.accent].includes(activeDog.trim))
 
         return {
+            faceStyle: { defaultValue: 'auto' },
+            ears: { displayValue: activeDog.earStyle },
             eyes: {
                 legend: split ? petT.dog.groups.eyesRight : petT.dog.groups.eyes,
             },
@@ -448,12 +489,21 @@ export function PetWorkshop({ current, host, onInteraction, seo, footer, initial
 
     const handleSelectOption = useCallback((key: string, value: string) => {
         if (species === 'cat') {
-            setCatHistory(prev => applyHistoryEdit(prev, { ...prev.current, [key]: value }))
+            setCatHistory(prev => {
+                const next = { ...prev.current, [key]: value }
+                const region = CAT_REGION_COLORS.find(field => field === key)
+                if (value === 'auto' && region) delete next[region]
+                return applyHistoryEdit(prev, next)
+            })
         } else {
-            setDogHistory(prev => applyHistoryEdit(
-                prev,
-                selectDogOption(prev.current, key as keyof DogConfig, value as never),
-            ))
+            setDogHistory(prev => {
+                // Keep one radio group for all ears. The old 'bat' value lets
+                // readers without feathered ear support keep the upright shape.
+                const next = key === 'ears' && value === 'butterfly'
+                    ? selectDogOption(prev.current, 'earStyle', value)
+                    : selectDogOption(prev.current, key as keyof DogConfig, value as never)
+                return applyHistoryEdit(prev, next)
+            })
         }
     }, [species])
 

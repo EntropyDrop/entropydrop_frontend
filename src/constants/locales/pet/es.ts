@@ -205,6 +205,7 @@ export default {
     },
     dog: {
         groups: {
+            faceStyle: 'Perfil facial',
             ears: 'Orejas',
             body: 'Cuerpo',
             tail: 'Cola',
@@ -224,6 +225,11 @@ export default {
             accessoryColor: 'Color del accesorio',
         },
         options: {
+            faceStyle: {
+                auto: 'Por defecto',
+                hound: 'Sabueso',
+                bulldog: 'Bulldog',
+            },
             ears: {
                 upright: 'Erguidas grandes',
                 'small-upright': 'Erguidas pequeñas',
@@ -232,6 +238,7 @@ export default {
                 'long-floppy': 'Caídas largas',
                 semi: 'Semierguidas',
                 bat: 'Orejas de murciélago',
+                butterfly: 'Orejas de mariposa',
             },
             body: {
                 compact: 'Compacto',
@@ -384,6 +391,12 @@ export default {
             coat: 'Color base',
             accent: 'Color del patrón',
             accentEarTip: 'Color de puntas',
+            bellyColor: 'Color del pecho y el vientre',
+            pawColor: 'Color de las patas',
+            backColor: 'Color de fondo del lomo',
+            muzzleColor: 'Color del hocico',
+            cheekColor: 'Color de las mejillas',
+            faceBaseColor: 'Color base de la cara',
             pattern: 'Patrón',
             eyes: 'Ojos',
             nose: 'Color de la nariz',

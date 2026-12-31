@@ -355,10 +355,13 @@ test('petStorage isolates dog and cat keys, sanitizes invalid values, and preser
         // Save custom dog (with marks) & cat independently.
         const customDog = {
             ...presetDog('shiba'), bodyScale: 120, accessory: 'bandana',
+            faceStyle: 'bulldog', ears: 'bat', earStyle: 'butterfly',
             marks: { muzzleFur: '#1b1c20' },
             markingMap: { face: ['......', '..MM..', '......', '......', '......'] },
         };
-        const customCat = { ...presetCat('siamese'), legScale: 115, eyes: 'odd', head: 'wide', cheeks: 'round', nose: '#eb7582' };
+        const customCat = { ...presetCat('siamese'), legScale: 115, eyes: 'odd', head: 'wide', cheeks: 'round',
+            nose: '#eb7582', bellyColor: '#a58166', pawColor: '#372e2b', backColor: '#fcfbf4',
+            muzzleColor: '#c0a57d', cheekColor: '#5d5248' };
         saveSavedDog(customDog, save);
         saveSavedCat(customCat, save);
 
@@ -369,6 +372,7 @@ test('petStorage isolates dog and cat keys, sanitizes invalid values, and preser
         assert.equal(loadedDog.accessory, 'bandana');
         assert.equal(loadedDog.marks.muzzleFur, '#1b1c20');
         assert.deepEqual(loadedDog.markingMap, customDog.markingMap);
+        assert.deepEqual(loadedDog, customDog);
         assert.deepEqual(loadedCat, customCat);
 
         // Malformed JSON and out-of-range values sanitize safely.
@@ -515,7 +519,9 @@ test('editable projects round-trip all breeds, normalize legacy grids and reject
         assert.equal(oldCat.head, 'standard');
         assert.equal(oldCat.cheeks, 'auto');
         assert.equal(oldCat.nose, 'auto');
-        const editedCat = { ...oldCat, head: 'narrow', cheeks: 'full', nose: '#ef7c65' };
+        const editedCat = { ...oldCat, head: 'narrow', cheeks: 'full', nose: '#ef7c65',
+            bellyColor: '#9b856b', pawColor: '#3a2821', backColor: '#f3f3f2',
+            muzzleColor: '#b28164', cheekColor: '#c2997a' };
         assert.deepEqual(parsePetProject(JSON.stringify(editedCat)).pet, editedCat);
         const legacy = {
             preset: 'shiba', marks: { paint1: '#ffcc00' },
@@ -527,12 +533,21 @@ test('editable projects round-trip all breeds, normalize legacy grids and reject
         assert.equal(pet.markingMap.face[0], '111111');
         assert.ok(!Object.hasOwn(pet, 'unknown'));
         assert.deepEqual(parsePetProject(JSON.stringify(pet)).pet, pet);
+        for (const styles of [{ faceStyle: 'hound' }, { faceStyle: 'bulldog' }, { earStyle: 'butterfly', ears: 'bat' }]) {
+            const next = { ...pet, ...styles };
+            assert.deepEqual(parsePetProject(JSON.stringify(next)).pet, next);
+        }
         for (const input of [null, {}, [], { preset: '__proto__' }, { preset: ['corgi'] },
             { preset: 'pug', legScale: 73 }, { preset: 'shiba', coat: 'red' },
             { preset: 'husky', marks: { bogus: '#111111' } }, { preset: 'husky', markingMap: { face: ['??'] } },
             { preset: 'siamese', ears: 'enormous' }, { preset: 'siamese', eyes: 'unknown' },
             { preset: 'siamese', head: 'tall' }, { preset: 'siamese', cheeks: 3 }, { preset: 'siamese', nose: 'odd' },
             { preset: 'siamese', bodyScale: 150 },
+            { preset: 'american', bellyColor: 'auto' }, { preset: 'maine', pawColor: ['#323132'] },
+            { preset: 'tuxedo', backColor: '#fff' },
+            { preset: 'tuxedo', cheekColor: 'auto' }, { preset: 'american', muzzleColor: null },
+            { preset: 'bulldog', faceStyle: 'auto' }, { preset: 'shiba', faceStyle: ['hound'] },
+            { preset: 'bloodhound', earStyle: 'bat' }, { preset: 'chihuahua', earStyle: null },
         ]) assert.equal(parsePetProject(JSON.stringify(input)), null, JSON.stringify(input));
         assert.equal(parsePetProject('{oops'), null);
     } finally {
@@ -618,6 +633,12 @@ test('the locale schema contains only selectable motions, parts, swatches and ex
             for (const { key, items } of [...api.SHAPE_OPTIONS, ...api.COAT_OPTIONS]) {
                 assert.ok(copy.groups[key], key);
                 for (const [id] of items) assert.ok(copy.options[key]?.[id], `${name}.${key}.${id}`);
+            }
+            if (name === 'dog') {
+                for (const key of ['auto', ...api.OPTIONAL_SHAPES.faceStyle]) assert.ok(copy.options.faceStyle[key]);
+                for (const key of api.OPTIONAL_SHAPES.earStyle) assert.ok(copy.options.ears[key]);
+            } else {
+                for (const key of api.OPTIONAL_COLORS) assert.ok(copy.groups[key]);
             }
         }
         const { EXPRESSION_OPTIONS } = await import('@entropydrop/voxel-pet/workshop');
@@ -866,6 +887,71 @@ test('PetPage switches species cleanly, disposes WebGL viewport, preserves per-s
             assert.equal(savedDog().coat, '#55aa88');
         });
         assert.equal(window.localStorage.getItem('voxelPet.cat.v1'), null);
+
+        const dogField = (key, value) => rootEl.querySelector('input[name$="-' + key + '"][value="' + value + '"]');
+        await React.act(async () => rootEl.querySelectorAll('[role="tab"]')[0].click());
+        await React.act(async () => dogField('ears', 'butterfly').click());
+        assert.equal(ears(), 'butterfly');
+        assert.equal(savedDog().earStyle, 'butterfly');
+        assert.equal(savedDog().ears, 'bat');
+        await React.act(async () => dogField('ears', 'bat').click());
+        assert.equal(ears(), 'bat');
+        assert.ok(!Object.hasOwn(savedDog(), 'earStyle'));
+        await React.act(async () => undoAfterReturn.click());
+        assert.equal(ears(), 'butterfly');
+        await React.act(async () => rootEl.querySelectorAll('[role="tab"]')[2].click());
+        assert.ok(dogField('faceStyle', 'auto').checked);
+        for (const id of ['hound', 'bulldog']) {
+            await React.act(async () => dogField('faceStyle', id).click());
+            assert.equal(savedDog().faceStyle, id);
+        }
+        await React.act(async () => dogField('faceStyle', 'auto').click());
+        assert.ok(!Object.hasOwn(savedDog(), 'faceStyle'));
+        assert.equal(savedDog().earStyle, 'butterfly');
+        await React.act(async () => rootEl.querySelector('.pet-reset').click());
+        assert.ok(!Object.hasOwn(savedDog(), 'earStyle'));
+
+        // The default tabby stores only explicit overrides. Auto restores the original texture.
+        await React.act(async () => rootEl.querySelector('a[href="/pet/cat"]').click());
+        await React.act(async () => rootEl.querySelectorAll('[role="tab"]')[1].click());
+        const catField = (key, value) => rootEl.querySelector('input[name$="-' + key + '"][value="' + value + '"]');
+        const savedCat = () => JSON.parse(window.localStorage.getItem('voxelPet.cat.v1'));
+        await React.act(async () => catField('muzzleColor', '#7d563c').click());
+        await React.act(async () => catField('cheekColor', '#22242a').click());
+        assert.equal(savedCat().muzzleColor, '#7d563c');
+        assert.equal(savedCat().cheekColor, '#22242a');
+        assert.ok(catField('bellyColor', 'auto').checked && catField('pawColor', 'auto').checked);
+        await React.act(async () => catField('bellyColor', '#7d563c').click());
+        await React.act(async () => catField('pawColor', '#22242a').click());
+        assert.equal(savedCat().bellyColor, '#7d563c');
+        assert.equal(savedCat().pawColor, '#22242a');
+        await React.act(async () => catField('pattern', 'spotted').click());
+        assert.ok(catField('muzzleColor', '#7d563c').checked && catField('cheekColor', '#22242a').checked);
+        assert.equal(catField('pawColor', 'auto'), null);
+        assert.ok(catField('bellyColor', '#7d563c').checked);
+        await React.act(async () => catField('bellyColor', 'auto').click());
+        assert.ok(!Object.hasOwn(savedCat(), 'bellyColor'));
+        await React.act(async () => catField('pattern', 'tabby').click());
+        assert.ok(catField('pawColor', '#22242a').checked);
+        await React.act(async () => catField('pawColor', 'auto').click());
+        assert.ok(!Object.hasOwn(savedCat(), 'pawColor'));
+        assert.equal(catField('backColor', 'auto'), null);
+        await React.act(async () => catField('pattern', 'tuxedo').click());
+        assert.ok(catField('muzzleColor', '#7d563c').checked && catField('cheekColor', '#22242a').checked);
+        assert.equal(catField('cheekColor', 'auto').closest('fieldset').querySelector('legend').textContent,
+            en.pet.cat.groups.faceBaseColor);
+        for (const key of ['muzzleColor', 'cheekColor']) {
+            await React.act(async () => catField(key, 'auto').click());
+            assert.ok(!Object.hasOwn(savedCat(), key));
+        }
+        assert.equal(catField('bellyColor', 'auto'), null);
+        await React.act(async () => catField('backColor', '#eef0f2').click());
+        assert.equal(savedCat().backColor, '#eef0f2');
+        await React.act(async () => catField('backColor', 'auto').click());
+        assert.ok(!Object.hasOwn(savedCat(), 'backColor'));
+        await React.act(async () => catField('pattern', 'point').click());
+        assert.equal(catField('cheekColor', 'auto'), null);
+        assert.equal(catField('muzzleColor', 'auto'), null);
 
         // Verify WebGL unavailable fallback renders alert cleanly.
         await React.act(async () => {

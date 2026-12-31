@@ -22,6 +22,8 @@ export interface PetInspectorTabSpec {
 
 export interface PetFieldOverride {
     readonly hidden?: boolean
+    readonly defaultValue?: string
+    readonly displayValue?: string
     readonly legend?: string
     readonly hint?: string
     readonly action?: ReactNode
@@ -198,7 +200,7 @@ export function PetInspector({
                                     const fieldId = `${uid}-${tab.id}-${group.key}`
                                     const legendId = override?.action ? `${fieldId}-legend` : undefined
                                     const isColor = group.items[0]?.[0]?.startsWith('#') ?? false
-                                    const currentValue = String(petRecord[group.key] ?? '')
+                                    const currentValue = String(override?.displayValue ?? petRecord[group.key] ?? override?.defaultValue ?? '')
                                     const legendText = override?.legend ?? speciesLocale.groups[group.key] ?? group.label
                                     const optionLabels = speciesLocale.options[group.key] ?? {}
                                     const hintText = override?.hint

@@ -37,6 +37,28 @@ function json(body, status = 200) {
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
+test('pet write capability covers saves, generation and exports without changing reads or other services', async () => {
+    const seen = []
+    const env = environment(async (input, init) => {
+        const headers = input instanceof Request ? input.headers : new Headers(init.headers)
+        seen.push([headers.get('X-Pet-Client'), headers.get('Content-Type')])
+        return json({})
+    }, null)
+    const { apiFetch } = env.load('src/utils/api.ts')
+    for (const [path, method, body] of [
+        ['/api/pets', 'POST', '{}'], ['/api/pets/abc', 'PATCH', '{}'],
+        ['/api/pets/photo-jobs', 'POST', new FormData()],
+        ['https://api.example.test/api/pets/abc/codex?revision=1', 'POST', new Blob()],
+        ['/skin/api/pets/abc/primary', 'PUT', '{}'], ['/api/pets/abc?revision=2', 'DELETE'],
+        ['/api/pets?scope=discover', 'GET'], ['/api/pets/abc/reference', 'GET'],
+        ['/api/other', 'POST'], ['https://another.example/api/pets', 'POST'],
+    ]) await apiFetch(path, { method, body, auth: 'none' })
+    assert.deepEqual(seen.map(([v]) => v), ['2','2','2','2','2','2',null,null,null,null])
+    assert.equal(seen[0][1], 'application/json')
+    assert.equal(seen[2][1], null)
+    env.dom.window.close()
+})
+
 for (const failure of [503, 'network', 'malformed']) {
     test(`temporary refresh failure ${failure} preserves the session`, async () => {
         const env = environment(async input => {

@@ -205,6 +205,7 @@ export default {
     },
     dog: {
         groups: {
+            faceStyle: 'Face Profile',
             ears: 'Ears',
             body: 'Body',
             tail: 'Tail',
@@ -224,6 +225,11 @@ export default {
             accessoryColor: 'Accessory Color',
         },
         options: {
+            faceStyle: {
+                auto: 'Default',
+                hound: 'Hound',
+                bulldog: 'Bulldog',
+            },
             ears: {
                 upright: 'Tall Upright',
                 'small-upright': 'Small Upright',
@@ -232,6 +238,7 @@ export default {
                 'long-floppy': 'Long Floppy',
                 semi: 'Semi-Erect',
                 bat: 'Bat Ears',
+                butterfly: 'Butterfly Ears',
             },
             body: {
                 compact: 'Compact',
@@ -384,6 +391,12 @@ export default {
             coat: 'Base Coat',
             accent: 'Pattern Color',
             accentEarTip: 'Ear Tip Color',
+            bellyColor: 'Chest and Belly Color',
+            pawColor: 'Paw Color',
+            backColor: 'Back Base Color',
+            muzzleColor: 'Muzzle Color',
+            cheekColor: 'Cheek Color',
+            faceBaseColor: 'Face Base Color',
             pattern: 'Pattern',
             eyes: 'Eyes',
             nose: 'Nose Color',

@@ -256,6 +256,7 @@ export function buildDog(dog, { paintOn } = {}) {
   const effManeW = hasMane ? maneW * maneFineX : effRearW;
 
   const coat = palette(dog.coat);
+  const cleanMarks = sanitizeMarks(dog.marks);
   const accent = palette(dog.accent);
   const trim = palette(dog.trim ?? '#eef0f2');
   const pink = palette('#dd9e96');
@@ -294,15 +295,33 @@ export function buildDog(dog, { paintOn } = {}) {
   const neckWidth = Math.min(headWidth * 0.88, effManeW * 0.92);
   const neckFront = front + 1.75;
 
+  const hound = dog.faceStyle === 'hound';
+  const bulldog = dog.faceStyle === 'bulldog';
+  const butterfly = dog.earStyle === 'butterfly';
+  const ears = butterfly ? 'bat' : dog.ears;
   const muzzleSpec = MUZZLE_SPEC[dog.muzzle] ?? MUZZLE_SPEC.regular;
+  // The hound's silhouette comes from a long, level muzzle and a narrow
+  // skull. Keep the native depth for the jaw, tongue, UVs and motion rig.
+  const reach = muzzleSpec.d;
+  const snoutWidth = hound ? 1.1 : 1;
+  const insetNose = hound || bulldog;
+  const noseWidth = muzzleSpec.w === 4 ? 2 : hound ? 1.5 : 1;
+  const noseHeight = insetNose ? 1 : 1.08;
+  const noseOffset = insetNose ? .04 : .14;
   const pattern = dog.pattern;
+  // Shade at the inner ends of the eyebrows without raising a ridge.
+  const faceShadow = (x, y) => {
+    if (bulldog && y === 1 && (x === 1 || x === 4)) return 2;
+    return y === 4 ? 1 : 0;
+  };
   const threeTone = usesTrim(pattern);
-  const muzzleFur = threeTone ? trim : ['mask', 'saddle', 'bicolor', 'shiba', 'husky', 'points'].includes(pattern) ? accent : coat;
+  const muzzleFur = hound && pattern === 'saddle' ? coat
+    : threeTone ? trim : ['mask', 'saddle', 'bicolor', 'shiba', 'husky', 'points'].includes(pattern) ? accent : coat;
 
   const feathered = dog.fur === 'feathered';
   const plush = dog.fur === 'plush';
   const curly = dog.fur === 'curly';
-  const dropEars = dog.ears === 'floppy' || dog.ears === 'long-floppy';
+  const dropEars = ears === 'floppy' || ears === 'long-floppy';
   const ruff = feathered || plush;
   const neckY = maneBottom - legHeight + 0.16;
   const neckH = headBase - legHeight + 2.5 - neckY;
@@ -353,7 +372,7 @@ export function buildDog(dog, { paintOn } = {}) {
       const ramp = getMarkPalette(hex);
       if (name === 'Head') {
         const seed = side === FACE_FRONT ? 41 : 44;
-        const ao = side === FACE_FRONT && y === 4 ? 1 : 0;
+        const ao = side === FACE_FRONT ? faceShadow(x, y) : 0;
         return furShade(ramp, x, y, cols, rows, side, seed, ao);
       }
       if (name.startsWith('Eyelid mesh ')) {
@@ -367,7 +386,7 @@ export function buildDog(dog, { paintOn } = {}) {
         let ao = 0;
         if (side === FACE_BOTTOM) ao = 1;
         else if (fDist === cols - 1 && cols >= 2) ao = 1;
-        else if (name !== 'Upper muzzle' && side === FACE_FRONT && isCenter) ao = 1;
+        else if (name !== 'Upper muzzle' && side === FACE_FRONT && isCenter) ao = insetNose ? 3 : 1;
         return furShade(ramp, x, y, cols, rows, side, 17, ao);
       }
       const vertical = side !== FACE_TOP && side !== FACE_BOTTOM;
@@ -575,7 +594,10 @@ export function buildDog(dog, { paintOn } = {}) {
       return x === 4 && dog.eyeMode === 'split' ? dog.leftEye ?? dog.eyes : dog.eyes;
     }
 
-    const mask = FACE_MASKS[pattern];
+    // The regular saddle and patch masks put extra markings directly
+    // under the eyes. Keep this row continuous with the stylized muzzle.
+    const plainCheek = y >= 3 && ((hound && pattern === 'saddle') || (bulldog && pattern === 'patches'));
+    const mask = plainCheek ? null : FACE_MASKS[pattern];
     let ramp = coat;
     if (pattern === 'brindle') return headFur(side, x, y, cols, rows);
     if (mask) {
@@ -588,7 +610,7 @@ export function buildDog(dog, { paintOn } = {}) {
       }
     }
 
-    const ao = y === 4 ? 1 : 0;
+    const ao = faceShadow(x, y);
     return furShade(ramp, x, y, cols, rows, side, 41, ao);
   }
 
@@ -608,7 +630,7 @@ export function buildDog(dog, { paintOn } = {}) {
     let ao = 0;
     if (side === FACE_BOTTOM) ao = 1;
     else if (fDist === cols - 1 && cols >= 2) ao = 1;
-    else if (side === FACE_FRONT && y === 1 && isCenter && !darkSnout) ao = 1;
+    else if (side === FACE_FRONT && y === 1 && isCenter) ao = insetNose ? 3 : darkSnout ? 0 : 1;
 
     return furShade(ramp, x, y, cols, rows, side, 17, ao);
   }
@@ -767,13 +789,13 @@ export function buildDog(dog, { paintOn } = {}) {
       // legs provide less space to lower the collar towards the chest.
       const beardDrop = dog.accessory === 'none' ? 1.16 : THREE.MathUtils.clamp((headBase - 2.8) * .28, -.22, .34);
       const beardX = side * (muzzleSpec.w / 2 + .42);
-      fittedBox(`Beard ${suffix}`, [1.16, 1.68 + beardDrop, muzzleSpec.d + .1],
+      fittedBox(`Beard ${suffix}`, [1.16, 1.68 + beardDrop, reach + .1],
         [beardX, headRelBottom - beardDrop, headRelFront - .26], furnishings, headRig);
       if (dog.accessory !== 'none' && muzzleSpec.d > 1) {
-        const depth = Math.min(1.54, muzzleSpec.d * .46);
+        const depth = Math.min(1.54, reach * .46);
         const tip = headWidth > HEAD_W ? .2 : .42;
         fittedBox(`Beard tip ${suffix}`, [1.12, tip + .12, depth],
-          [beardX, headRelBottom - beardDrop - tip, headRelFront + muzzleSpec.d - .22 - depth], furnishings, headRig);
+          [beardX, headRelBottom - beardDrop - tip, headRelFront + reach - .22 - depth], furnishings, headRig);
       }
     }
   }
@@ -825,9 +847,10 @@ export function buildDog(dog, { paintOn } = {}) {
     return paintMuzzle(side, x, 1, cols, 2);
   };
 
-  box('Upper muzzle', [muzzleSpec.w, 1, muzzleSpec.d], [0, headRelBottom + 1, headRelFront], paintUpperMuzzle, headRig);
-  fittedBox('Nose', [muzzleSpec.w === 4 ? 2 : 1, 1.08, 1.14],
-    [0, headRelBottom + 1, headRelFront + muzzleSpec.d - 1],
+  box('Upper muzzle', [muzzleSpec.w, 1, muzzleSpec.d], [0, headRelBottom + 1, headRelFront],
+    paintUpperMuzzle, headRig, [snoutWidth, 1, 1]);
+  fittedBox('Nose', [noseWidth, noseHeight, insetNose ? noseOffset : 1.14],
+    [0, headRelBottom + 1, headRelFront + reach - (insetNose ? 0 : 1)],
     (side) => side === FACE_TOP ? nose[1] : noseColor, headRig);
   const upperLipMesh = box(
     'Upper lip',
@@ -835,7 +858,7 @@ export function buildDog(dog, { paintOn } = {}) {
     [0, headRelBottom + 0.74, headRelFront],
     paintUpperLip,
     headRig,
-    [1, 0.26, 1],
+    [snoutWidth, 0.26, 1],
   );
   upperLipMesh.castShadow = false;
 
@@ -846,7 +869,7 @@ export function buildDog(dog, { paintOn } = {}) {
     [0, headRelBottom + 0.06, headRelFront + 0.01],
     () => '#341116',
     headRig,
-    [muzzleSpec.w * 0.84, 0.72, 0.06],
+    [muzzleSpec.w * snoutWidth * 0.84, 0.72, 0.06],
   );
   throatMesh.castShadow = false;
 
@@ -854,7 +877,20 @@ export function buildDog(dog, { paintOn } = {}) {
   const jawPivotY = headRelBottom + 1.55;
   const jawPivotZ = headRelFront - 0.15;
   const jawRig = joint('JawRig', [0, jawPivotY, jawPivotZ], headRig);
-  box('Lower jaw', [muzzleSpec.w, 1, muzzleSpec.d], [0, -1.55, 0.15], paintLowerJaw, jawRig, [1, 0.74, 1]);
+  box('Lower jaw', [muzzleSpec.w, 1, muzzleSpec.d], [0, -1.55, 0.15], paintLowerJaw, jawRig, [snoutWidth, 0.74, 1]);
+
+  if (bulldog) {
+    // One low, square cheek per side. Keep the centre of the jaw free to
+    // open and use the existing blaze and eye patches for the brow.
+    const pad = cleanMarks?.muzzleFur ? palette(cleanMarks.muzzleFur) : muzzleFur;
+    const padFur = (s, x, y, w, h) => furShade(pad, x, y, w, h, s, 91, y === h - 1 ? 1 : 0);
+    const offset = muzzleSpec.w === 4 ? 1.76 : 1.56;
+    for (const side of [-1, 1]) {
+      const suffix = side < 0 ? 'R' : 'L';
+      fittedBox(`Flew ${suffix}`, [1.38, 2.32, reach + .16],
+        [side * offset, headRelBottom - .4, headRelFront - .12], padFur, headRig);
+    }
+  }
 
   // Seamless multi-segment coral-pink tongue seated flush on top of Lower jaw (y = -0.81).
   // Every segment shares the exact same top-edge plane (y = 0 in bone space) and thickness so
@@ -877,7 +913,7 @@ export function buildDog(dog, { paintOn } = {}) {
 
   const tongueW = muzzleSpec.w >= 4 ? 1.62 : 1.34;
   const rootRearPad = 0.30;
-  const rootLen = muzzleSpec.d + rootRearPad;
+  const rootLen = reach + rootRearPad;
   const tongueRig = joint('TongueRig', [0, -0.81 + TONGUE_THICKNESS + 0.005, 0.15], jawRig);
   const tongueRootMesh = box(
     'Tongue root',
@@ -891,7 +927,7 @@ export function buildDog(dog, { paintOn } = {}) {
 
   const segMeshNames = ['Tongue mid', 'Tongue bend', 'Tongue arch', 'Tongue curl', 'Tongue tip base', 'Tongue tip'];
   let prevBone = tongueRig;
-  let prevLen = muzzleSpec.d;
+  let prevLen = reach;
   for (let k = 0; k < TONGUE_SEG_COUNT; k++) {
     const segBone = joint(TONGUE_SEG_NAMES[k], [0, 0, prevLen], prevBone);
     const segW = tongueW - (k + 1) * 0.004;
@@ -951,7 +987,29 @@ export function buildDog(dog, { paintOn } = {}) {
       return earFur(face, x, y, cols, rows);
     };
 
-    if (dropEars) {
+    if (butterfly) {
+      // The pinna and the long, staggered feathering share one animated
+      // hinge. Keep the broad base tucked inside the temple as it tilts.
+      const earAnim = uprightHinge(2.32, 1.12, headD*.62);
+      const earPose = joint(`EarPose${suffix}`, [0, 0, 0], earAnim);
+      earPose.rotation.set(-.08, side*.20, -side*.48, 'YXZ');
+      const fanFur = (face, x, y, w, h) => {
+        if (face === FACE_FRONT && x === 1 && y > 0) return coat[5];
+        return furShade(coat, x, y, w, h, face, 73+side);
+      };
+      fittedBox(`Bat ear ${suffix}`, [3.4, 3.45, .92],
+        [0, -.26, -.46], fanFur, earPose);
+      fittedBox(`Bat ear crown ${suffix}`, [2.44, 1.15, .78],
+        [side*.18, 3.10, -.39], earFur, earPose);
+      fittedBox(`Bat ear tip ${suffix}`, [1.29, .69, .73],
+        [side*.34, 4.17, -.365], earFur, earPose);
+      for (const [i, [x, bottom, height]] of [
+        [1.17, -1.25, 2.31], [1.85, -.83, 3.28], [2.48, -.27, 1.94], [1.74, 2.39, .74],
+      ].entries()) {
+        fittedBox(`Ear fringe ${i} ${suffix}`, [.83, height, .71],
+          [side*x, bottom, -.32], earFur, earPose);
+      }
+    } else if (dropEars) {
       const long = dog.ears === 'long-floppy';
       const narrowCurly = curly && dog.head === 'narrow';
       const drop = long ? 6.72 : narrowCurly ? 4.23 : id === 'beagle' ? 4.84 :
@@ -1159,7 +1217,6 @@ export function buildDog(dog, { paintOn } = {}) {
     }
   });
 
-  const cleanMarks = sanitizeMarks(dog.marks);
   const cleanMap = dog.markingMap && typeof dog.markingMap === 'object' && !Array.isArray(dog.markingMap)
     ? cloneMarkingMap(nativeMap(dog.markingMap, dog))
     : null;
@@ -1179,10 +1236,10 @@ export function buildDog(dog, { paintOn } = {}) {
       backHeight: shoulderTop - legHeight,
       headClearance: headBase - legHeight,
       halfWidth: effRearW * 0.5,
-      muzzleDepth: muzzleSpec.d,
-      noseLocalHead: [0, headRelBottom + 1.65, headRelFront + muzzleSpec.d + 0.14],
+      muzzleDepth: reach,
+      noseLocalHead: [0, headRelBottom + (insetNose ? 1.5 : 1.65), headRelFront + reach + noseOffset],
       crownLocalHead: [0, headRelTop + crownHeight, headRelRear + headD * 0.55],
-      ears: dog.ears,
+      ears,
       tail: dog.tail,
       preset: dog.preset,
       habits: getBreedHabits(dog),

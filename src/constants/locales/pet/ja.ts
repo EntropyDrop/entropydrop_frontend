@@ -205,6 +205,7 @@ export default {
     },
     dog: {
         groups: {
+            faceStyle: '顔の輪郭',
             ears: '耳',
             body: '体格',
             tail: 'しっぽ',
@@ -224,6 +225,11 @@ export default {
             accessoryColor: 'アクセサリーの色',
         },
         options: {
+            faceStyle: {
+                auto: '標準',
+                hound: 'ハウンド',
+                bulldog: 'ブルドッグ',
+            },
             ears: {
                 upright: '大きな立ち耳',
                 'small-upright': '小さな立ち耳',
@@ -232,6 +238,7 @@ export default {
                 'long-floppy': '長い垂れ耳',
                 semi: '半立ち耳',
                 bat: 'コウモリ耳',
+                butterfly: 'パピヨン耳',
             },
             body: {
                 compact: 'コンパクト',
@@ -384,6 +391,12 @@ export default {
             coat: 'ベース毛色',
             accent: '模様の色',
             accentEarTip: '耳先の色',
+            bellyColor: '胸とお腹の毛色',
+            pawColor: '足先の毛色',
+            backColor: '背中の地色',
+            muzzleColor: '口元の毛色',
+            cheekColor: '頬の毛色',
+            faceBaseColor: '顔のベースカラー',
             pattern: '毛柄',
             eyes: '瞳の色',
             nose: '鼻の色',
