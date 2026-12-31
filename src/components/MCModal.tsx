@@ -5,7 +5,7 @@ import { useCurrentUser } from '../hooks/useCurrentUser'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { useAnalyticsExposure } from '../hooks/useAnalyticsExposure'
 import { track, trackOnce } from '../utils/analytics'
-import { elapsedSubmission, type SkinSubmission } from '../utils/skinAnalytics'
+import { previewSubmission, type SkinSubmission } from '../utils/skinAnalytics'
 import { Icon } from '@iconify/react'
 import { useCallback, useState, useEffect, useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -57,6 +57,7 @@ export interface CollectionItem {
 export interface MCModalProps {
     analyticsSource?: 'discovery_3d' | 'discovery_list' | 'collection' | 'history' | 'home' | 'other'
     submission?: SkinSubmission
+    previewOpenedAt?: number
     textureUrl: string
     item: SkinModalItem
     closeModal: () => void
@@ -98,7 +99,7 @@ function AuthorCard({ creator }: { creator: SkinModalItem['creator'] }) {
 }
 
 export function MCModal({ item: initialItem, closeModal: close, textureUrl: initialTextureUrl, onEdit, onAiEdit, current, onItemSelect, embedded,
-    analyticsSource, submission }: MCModalProps) {
+    analyticsSource, submission, previewOpenedAt }: MCModalProps) {
     const { failedId, item, setItem, textureUrl, setTextureUrl, isLoadingDetails, parentItem, isParentDeleted, isNotFound,
         derivedCount, relatedCollectionsCount, setRelatedCollectionsCount, loadDetails } = useSkinDetails(initialItem, initialTextureUrl);
     // Navigating to a parent/derived skin inside the same modal must not count
@@ -1051,8 +1052,9 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                         setFbxUrl={setFbxUrl}
                         convertModel={convertModel}
                         showModelTempNotice={showModelTempNotice}
-                        onVisible={task ? () => trackOnce('skin_result_view', item.id, elapsedSubmission(task)) : undefined}
-                        onPreviewFailed={() => track('skin_preview_failed', { source })}
+                        onVisible={task ? readyAt => trackOnce('skin_result_view', item.id, previewSubmission(task, previewOpenedAt, readyAt)) : undefined}
+                        onPreviewFailed={failure => track('skin_preview_failed', { source, failure })}
+                        onPreviewRecovered={failure => track('skin_preview_recovered', { source, failure })}
                         onDownload={() => {
                             track('skin_download', { source })
                             recordUse('download')
@@ -1490,7 +1492,9 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                             </>
                         ) : (
                             <div className="flex-1 flex flex-col items-center justify-center p-6 text-center gap-4">
-                                <Icon icon="pixelarticons:lock" className="text-5xl text-white/10 animate-pulse" />
+                                <span className="inline-flex size-12 shrink-0" aria-hidden="true">
+                                    <Icon icon="pixelarticons:lock" className="text-5xl text-white/10 animate-pulse" />
+                                </span>
                                 <p className="font-pixel-hans text-xs text-white/50 leading-relaxed">
                                     {current.mcmodal.loginToSeeMore}
                                 </p>

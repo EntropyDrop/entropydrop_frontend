@@ -4,7 +4,7 @@ import { Footer } from '../../components/Footer'
 import { Skin2DImg } from '../../components/Skin2DImg'
 import type { LangData } from '../../constants/lang'
 import type { ModelSeries } from '../../types/discovery'
-import type { DiscoverySearchController } from './useDiscoverySearch'
+import { discoveryPageSize, type DiscoverySearchController } from './useDiscoverySearch'
 import { useResultsPosition, type DiscoveryResultsProps } from './useResultsPosition'
 
 const sortButton = 'flex items-center justify-center gap-1.5 min-w-9 px-2 sm:px-3 cursor-pointer text-white/70 hover:text-white hover:bg-white/10 aria-pressed:bg-[#3c8527] aria-pressed:text-white'
@@ -121,9 +121,19 @@ export function DiscoveryListView(props: DiscoveryResultsProps & { current: Lang
             <DiscoveryToolbar current={current} search={search} onView3D={onView3D} />
 
             {isLoading ? (
-                <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6 text-white/60">
-                    <Icon icon="pixelarticons:loader" className="text-3xl motion-safe:animate-spin" />
-                    <span>{current.discovery.searching}</span>
+                <div role="status">
+                    <span className="sr-only">{current.discovery.searching}</span>
+                    <div aria-hidden="true" className="discovery-grid grid max-h-dvh overflow-hidden">
+                        {Array.from({ length: discoveryPageSize }, (_, index) => (
+                            <div key={index}>
+                                <div className="discovery-preview bg-[#1a1a1a]" />
+                                <div className="flex h-11 flex-col justify-center gap-2 px-1 pt-1">
+                                    <div className="h-2.5 w-2/3 bg-white/10" />
+                                    <div className="h-2 w-1/3 bg-white/5" />
+                                </div>
+                            </div>
+                        ))}
+                    </div>
                 </div>
             ) : items.length === 0 ? (
                 <div role="status" className="grid flex-1 place-items-center py-6 text-white/60">
@@ -171,7 +181,8 @@ export function DiscoveryListView(props: DiscoveryResultsProps & { current: Lang
                     ))}
                 </ul>
             )}
-            <div className="mt-auto pt-8"><Footer current={current} /></div>
+            {/* A footer under a short loader would shift by a whole page once results arrive. */}
+            {!isLoading && <div className="mt-auto pt-8"><Footer current={current} /></div>}
         </div>
     </div>
 }

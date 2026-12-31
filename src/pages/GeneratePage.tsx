@@ -5,8 +5,8 @@ import { request } from '../utils/httpClient'
 import { useLatestRequest } from '../hooks/useLatestRequest'
 import { useAuthSession } from '../hooks/useAuthSession'
 import { useAnalyticsExposure } from '../hooks/useAnalyticsExposure'
-import { track, trackOnce } from '../utils/analytics'
-import { elapsedSubmission, queueBucket, skinProGate, skinSubmission, submissionFailure, type SkinSubmission } from '../utils/skinAnalytics'
+import { canMeasure, track, trackOnce } from '../utils/analytics'
+import { elapsedSubmission, queueBucket, readySubmission, skinProGate, skinSubmission, submissionFailure, type SkinSubmission } from '../utils/skinAnalytics'
 import { PageContainer } from '../components/PageContainer';
 import { Footer } from '../components/Footer';
 import { useState, useEffect, useRef, useCallback, useLayoutEffect, useEffectEvent, useId } from 'react'
@@ -101,7 +101,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
 
     const [history, setHistory] = useState<GenerationLogItem[]>([])
     const [totalPages, setTotalPages] = useState(0)
-    const [selectedHistory, setSelectedHistory] = useState<GenerationLogItem>()
+    const [selectedHistory, setSelectedHistory] = useState<{ item: GenerationLogItem, openedAt: number }>()
     const [seed, setSeed] = useState<number>()
     const [nStep, setNStep] = useState<number | undefined>(100)
     const [guidance, setGuidance] = useState<number | undefined>(4)
@@ -429,7 +429,8 @@ export function GeneratePage({ current }: GeneratePageProps) {
         historyRequestRef.current = controller
         setIsHistoryLoading(true)
         try {
-            const response = await apiFetch(`/api/history?page=${page}&page_size=${itemsPerPage}`, { signal: controller.signal })
+            const timing = canMeasure() ? '&timings=1' : ''
+            const response = await apiFetch(`/api/history?page=${page}&page_size=${itemsPerPage}${timing}`, { signal: controller.signal })
             if (response.ok) {
                 const data = await apiResponseJson(response)
                 if (controller.signal.aborted) return
@@ -489,10 +490,17 @@ export function GeneratePage({ current }: GeneratePageProps) {
         const task = submissions.get(item.id)
         if (task) {
             if (item.status === 'failed') trackOnce('skin_generate_failed', item.id, { ...elapsedSubmission(task), reason: 'task' })
-            else trackOnce('skin_generate_ready', item.id, elapsedSubmission(task))
+            else {
+                const ready = readySubmission(task, item.stage_timing)
+                if (ready !== task) setSubmissions(previous => new Map(previous).set(item.id, ready))
+                trackOnce('skin_generate_ready', item.id, elapsedSubmission(ready))
+            }
         }
         if (item.status === 'failed') showError(current.generate.generationFailed + (item.error_msg || 'Unknown Error'))
-        else if (item.id === submittedIds.at(-1)) setSelectedHistory(previous => previous ?? item)
+        else if (item.id === submittedIds.at(-1)) {
+            const openedAt = Date.now()
+            setSelectedHistory(previous => previous ?? { item, openedAt })
+        }
     })
     useEffect(() => {
         if (!authSession || !submittedIds.length) return
@@ -508,7 +516,8 @@ export function GeneratePage({ current }: GeneratePageProps) {
             if (signal.aborted) return
             if (history.some(item => item.id === id)) continue
             try {
-                const response = await apiFetch(`/api/logs/${id}`, { signal, skipGlobalError: true })
+                const timing = canMeasure() ? '?timings=1' : ''
+                const response = await apiFetch(`/api/logs/${id}${timing}`, { signal, skipGlobalError: true })
                 if (response.ok) {
                     const task = await apiResponseJson(response)
                     if (!signal.aborted && task.id === id) settleTask(task)
@@ -624,6 +633,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
         let reason = 'request'
         try {
             const formData = new FormData()
+            if (canMeasure()) formData.append('measure_stages', '1')
             if (genMode === 'aigc_image_to_skin' || genMode === 'aigc_image_edit_to_skin') {
                 formData.append('file', imageFile!)
             }
@@ -691,7 +701,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
             showError(current.generate.generationFailed + (item.error_msg || 'Unknown Error'))
             return
         }
-        setSelectedHistory(item)
+        setSelectedHistory({ item, openedAt: Date.now() })
     }
 
 
@@ -1417,11 +1427,12 @@ export function GeneratePage({ current }: GeneratePageProps) {
             <AnimatePresence>
                 {selectedHistory && (
                     <MCModal
-                        item={selectedHistory}
+                        item={selectedHistory.item}
+                        previewOpenedAt={selectedHistory.openedAt}
                         analyticsSource="history"
-                        submission={submissions.get(selectedHistory.id)}
+                        submission={submissions.get(selectedHistory.item.id)}
                         current={current}
-                        textureUrl={selectedHistory.result}
+                        textureUrl={selectedHistory.item.result}
                         closeModal={() => setSelectedHistory(undefined)}
                         onEdit={(texUrl, logId, isPublic) => navigate('/skin/edit', { state: { textureUrl: texUrl, passedLogId: logId, isPublic } })}
                         onAiEdit={(source: string, id: string, isPublic: boolean) => navigate('/skin/generate', { state: { sourceImage: source, sourceId: id, mode: 'aigc_image_edit_to_skin', isPublic } })}

@@ -34,10 +34,12 @@ export function DiscoveryPage({ current }: { current: LangData }) {
                     <Icon icon="pixelarticons:list" className="text-base" /><span>{current.discovery.modeList}</span>
                 </button>
             </div>
-            <div className="absolute bottom-10 left-1/2 transform -translate-x-1/2 z-30 pointer-events-auto shadow-2xl">
-                <Suspense fallback={null}><DiscoverySearch current={current} search={search} onSelect={openSkin}
-                    selectedItem={selected} initialPosition={origin?.position} /></Suspense>
-            </div>
+            <Suspense fallback={null}>
+                <div className="absolute bottom-10 left-1/2 transform -translate-x-1/2 z-30 pointer-events-auto shadow-2xl">
+                    <DiscoverySearch current={current} search={search} onSelect={openSkin}
+                        selectedItem={selected} initialPosition={origin?.position} />
+                </div>
+            </Suspense>
         </> : <DiscoveryListView current={current} search={search} selectedItem={selected} onSelect={openSkin}
             initialPosition={origin?.position} onView3D={() => setView('3d')} />}
         {selected && <MCModal item={selected} textureUrl={selected.result} current={current} closeModal={closeModal}

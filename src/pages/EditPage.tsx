@@ -13,7 +13,8 @@ import { Skin2D, isSlim, convertSkinLayout } from '../components/utils'
 import * as THREE from 'three'
 import { showError } from '../utils/alert'
 import { apiFetch, apiResponseJson } from '../utils/api'
-import { track, trackOnce } from '../utils/analytics'
+import { track } from '../utils/analytics'
+import { useEditorAnalytics } from './edit/useEditorAnalytics'
 import { extractApiErrorMessage } from '../utils/apiError'
 import { drawNormalizedSkinToCanvas } from '../utils/skin64'
 import { useAuthSession } from '../hooks/useAuthSession'
@@ -193,6 +194,7 @@ export function EditPage({ current }: EditPageProps) {
     const location = useLocation();
     const navigate = useNavigate();
     const passedTextureUrl = location.state?.textureUrl;
+    const editorStats = useEditorAnalytics(passedTextureUrl);
     const openSymmetryFixOnLoad = location.state?.openSymmetryFix === true;
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [ctx, setCtx] = useState<CanvasRenderingContext2D | null>(null);
@@ -732,7 +734,7 @@ export function EditPage({ current }: EditPageProps) {
         const canvas = canvasRef.current;
         if (!canvas) return;
         const imageData = ctx.getImageData(0, 0, 64, 64);
-        trackOnce('skin_editor_change', 'edit')
+        editorStats.record('change')
         setHistory(prev => {
             const newList = prev.list.slice(0, prev.index + 1);
             newList.push({ data: imageData, modelType: layout, hsb: { ...currentHsb }, kmeansK: currentK });
@@ -748,9 +750,9 @@ export function EditPage({ current }: EditPageProps) {
     };
 
     const undo = () => {
-        if (history.index <= 0) return;
+        if (history.index <= 0 || !ctx) return;
         restoreState(history.index - 1);
-        track('skin_editor_undo')
+        editorStats.record('undo')
     };
 
     const redo = () => {
@@ -877,6 +879,7 @@ export function EditPage({ current }: EditPageProps) {
         hoverRef.current = null;
         const img = pendingImport.image;
         drawNormalizedSkinToCanvas(ctx, img, 64);
+        editorStats.finish()
 
         const canvas = canvasRef.current;
         if (canvas) {

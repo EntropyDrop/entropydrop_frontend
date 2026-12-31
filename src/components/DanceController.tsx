@@ -85,3 +85,5 @@ export default function DanceController({ partsRefs, fbxUrl = '/fbx/Thriller Par
         </group>
     );
 }
+
+DanceController.clear = useFBX.clear;

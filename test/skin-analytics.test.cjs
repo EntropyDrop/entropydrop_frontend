@@ -38,6 +38,7 @@ async function setup(t, apiFetch) {
     const keys = new Set()
     const passthrough = ({ children }) => children
     const mocks = {
+        canMeasure: () => true,
         track(name, props) { events.push([name, { ...props }]) },
         trackOnce(name, key, props) {
             if (keys.has(name + key)) return
@@ -64,16 +65,19 @@ async function setup(t, apiFetch) {
 
 test('only accepted skin submissions progress to ready, even with previous successful history', async t => {
     let submitted = false
-    const env = await setup(t, async url => {
+    const env = await setup(t, async (url, init) => {
         if (url === '/api/models') return Response.json({ image_to_skin_models: ['SKING_DDJ_v137'], text_to_image_models: ['private-aux'] })
         if (url.startsWith('/api/generation_credit_cost?')) return Response.json({ credits: 5 })
         if (url.startsWith('/api/generate/queue_status?')) return Response.json({ queued_count: 6 })
         if (url === '/api/generate') {
+            assert.equal(init.body.get('measure_stages'), '1')
             submitted = true
             return Response.json({ id: 'secret-job' })
         }
         if (url.startsWith('/api/history?')) {
-            const item = { id: 'old-job', status: 'success', result: '/secret.png', prompt: 'secret-history', mode: 'aigc_text_to_skin' }
+            assert.match(url, /&timings=1$/)
+            const stage_timing = { queue_wait: '15to30', processing: '120to300', poll_delay: '5to15', debug: 'secret' }
+            const item = { id: 'old-job', stage_timing, status: 'success', result: '/secret.png', prompt: 'secret-history', mode: 'aigc_text_to_skin' }
             return Response.json({ items: submitted ? [{ ...item, id: 'secret-job' }, item] : [item], page: 1, total_pages: 1 })
         }
         throw new Error('Unexpected request ' + url)
@@ -93,10 +97,30 @@ test('only accepted skin submissions progress to ready, even with previous succe
     assert.deepEqual(events, [
         ['skin_generate_submit', props],
         ['skin_generate_accepted', props],
-        ['skin_generate_ready', { ...props, wait: 'lt15' }],
+        ['skin_generate_ready', { ...props, wait: 'lt15', queue_wait: '15to30', processing: '120to300', poll_delay: '5to15' }],
     ])
     assert.equal(document.querySelector('output').textContent, 'new')
     assert.doesNotMatch(JSON.stringify(events), /secret|private-aux/)
+})
+
+test('stage properties use only first-poll bands and the time from preview open to texture ready', async t => {
+    const env = await setup(t)
+    const task = env.skinSubmission('aigc_image_to_skin', 'v137', false, 0, false)
+    const timing = { queue_wait: 'lt1', processing: '30to60', poll_delay: '5to15' }
+    const ready = env.readySubmission(task, { ...timing, user_id: 'secret', result_load: 'secret' })
+    const second = env.readySubmission(ready, { ...timing, poll_delay: 'gte300' })
+    assert.equal(second, ready)
+    assert.deepEqual({ ...env.elapsedSubmission(second) }, { ...task.props, ...timing, wait: 'lt15' })
+    for (const invalid of [null, 42, 'secret', {}, { ...timing, processing: 'secret' }, { ...timing, queue_wait: 100 }]) {
+        assert.equal(env.readySubmission(task, invalid), task)
+    }
+    for (const [ms, band] of [[0, 'lt1'], [999, 'lt1'], [1000, '1to3'], [3000, '3to5'], [5000, '5to15'],
+        [15000, '15to30'], [30000, '30to60'], [60000, '60to120'], [120000, '120to300'], [300000, 'gte300']]) {
+        assert.deepEqual({ ...env.previewSubmission(ready, 1000, 1000 + ms) }, { ...task.props, ...timing, wait: 'lt15', result_load: band })
+    }
+    for (const [start, end] of [[undefined, 20], [10, 9], [NaN, 10], [0, Infinity]]) {
+        assert.equal(env.previewSubmission(ready, start, end).result_load, undefined)
+    }
 })
 
 test('raw model paths and error messages are never analytics properties', async t => {

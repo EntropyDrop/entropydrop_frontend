@@ -1,4 +1,5 @@
 import { Component, lazy, Suspense, type ComponentType, type ReactNode } from 'react'
+import { loadChunk } from '../utils/lazyModule'
 import type { LangData } from '../constants/lang'
 import { ConfirmModal } from './ConfirmModal'
 
@@ -11,7 +12,7 @@ export function lazyPreview<P extends PreviewProps>(
 ) {
     const createPreview = () => lazy(async () => {
         try {
-            return { default: await load() }
+            return { default: await loadChunk(load) }
         } catch (error) {
             // React.lazy caches rejections, even if the user already closed the preview.
             shared = createPreview()

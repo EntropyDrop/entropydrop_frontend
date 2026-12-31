@@ -1,7 +1,7 @@
 import { petAnalyticsValues } from './petAnalyticsValues'
 
 // Only stable public routes may become page titles, referrers or analytics URLs.
-const pages = new Set(('/ /skin /skin/generate /skin/edit /skin/collection /skin/orders /profile /credits /pro ' +
+export const pages = new Set(('/ /skin /skin/generate /skin/edit /skin/collection /skin/orders /profile /credits /pro ' +
     '/public/about /public/blog /public/financials /public/fixed-assets /public/ledger ' +
     '/public/blog/architecture /public/blog/root-trust-governance /public/blog/skin-reconstruction /public/blog/skingen ' +
     '/skin/privacy /skin/tos /skin/refund-policy /pet/discover /pet/mine /pet/generate /pet/cat /pet/dog /pet/apps ' +
@@ -17,7 +17,7 @@ export function analyticsPath(pathname: string) {
     return ''
 }
 
-const networks: Record<string, string[]> = {
+export const networks: Record<string, string[]> = {
     google: ['google.com','google.co.jp','google.co.uk','google.de','google.fr','google.es','google.com.hk','google.com.tw'],
     bing: ['bing.com'], youtube: ['youtube.com','youtu.be'], tiktok: ['tiktok.com'], reddit: ['reddit.com'],
     x: ['x.com','twitter.com','t.co'], facebook: ['facebook.com','fb.com'], instagram: ['instagram.com'],
@@ -39,15 +39,17 @@ export function channelOf(search: string, referrer: string) {
     } catch { return 'other' }
 }
 
+export const campaignMedium = /^(video|social|organic|cpc|paid|post|referral|email|banner|shorts|link|qr)$/
+export const campaignLabel = /^(photo_to_pet|photo_to_skin|image_to_skin|text_to_skin|skin|pet|pets|space|figure|origami|3dprint|codex|blog|husky|cat|dog|demo|launch|tutorial|showcase|short|video|post|bio|homepage|pro|credits)(_[a-z]|_\d{1,3})?$/
 // Do not accept arbitrary UTM text, even if it looks like a slug.
 function campaignQuery(search: URLSearchParams) {
     const clean = new URLSearchParams()
     if (search.has('utm_source')) clean.set('utm_source', channelOf(search.toString(), ''))
     const medium = search.get('utm_medium')?.toLowerCase()
-    if (medium && /^(video|social|organic|cpc|paid|post|referral|email|banner|shorts|link|qr)$/.test(medium)) clean.set('utm_medium', medium)
+    if (medium && campaignMedium.test(medium)) clean.set('utm_medium', medium)
     for (const key of ['utm_campaign','utm_content']) {
         const value = search.get(key)?.toLowerCase()
-        if (value && /^(photo_to_pet|photo_to_skin|image_to_skin|text_to_skin|skin|pet|pets|space|figure|origami|3dprint|codex|blog|husky|cat|dog|demo|launch|tutorial|showcase|short|video|post|bio|homepage|pro|credits)(_[a-z]|_\d{1,3})?$/.test(value)) clean.set(key, value)
+        if (value && campaignLabel.test(value)) clean.set(key, value)
     }
     return clean.size ? '?' + clean.toString() : ''
 }
@@ -66,17 +68,22 @@ export function analyticsUrl(input: unknown, origin: string, isReferrer = false)
     } catch { return '' }
 }
 
-const events = new Set((
-    'login_success login_failed home_view home_click carousel_view carousel_click blog_read blog_generate resource_failed ' +
+export const events = new Set((
+    'login_success login_failed home_view home_click carousel_view carousel_click blog_read blog_generate resource_failed resource_recovered ' +
     'credits_insufficient pro_gate_view pricing_view credits_pack_select pro_plan_select checkout_start checkout_confirmed checkout_cancel checkout_pending checkout_failed ' +
     'skin_login_gate skin_upload skin_generate_submit skin_generate_accepted skin_generate_ready skin_generate_failed skin_result_view skin_queue_hint skin_pro_click ' +
     'skin_detail skin_download skin_edit skin_remix skin_like skin_collect skin_share skin_feedback skin_search skin_use ' +
-    'skin_editor_change skin_editor_undo skin_editor_save skin_editor_export skin_figure_ready skin_figure_failed skin_figure_download skin_figure_adjust skin_preview_failed ' +
+    'skin_editor_change skin_editor_undo skin_editor_session skin_editor_save skin_editor_export skin_figure_ready skin_figure_failed skin_figure_download skin_figure_adjust skin_preview_failed skin_preview_recovered ' +
     'pet_login_gate pet_upload pet_upload_failed pet_generate pet_generate_failed pet_result_view pet_workshop pet_edit pet_save pet_remix pet_detail pet_like pet_share pet_primary ' +
     'pet_motion pet_expression pet_export pet_app_download pet_preview_failed pet_use space_world_select space_launch space_ready space_load_failed space_play_5m space_play_duration'
 ).split(' '))
 
-const enums: Record<string, string> = {
+const phaseSeconds = 'lt1 1to3 3to5 5to15 15to30 30to60 60to120 120to300 gte300'
+const editCounts = '0 1 2to5 6to20 21to50 gte51'
+export const enums: Record<string, string> = {
+    queue_wait: phaseSeconds, processing: phaseSeconds, poll_delay: phaseSeconds, result_load: phaseSeconds,
+    undos: editCounts, changes: editCounts,
+    failure: 'offline css module context texture render animation unknown',
     product: 'skin pet space figure credits pro order',
     tier: 'free pro_plus pro_max', days: '31 93 372', pack: '5 10 20 50',
     motive: 'private commercial priority credits model voluntary', membership: 'guest free pro-plus pro-max pro',

@@ -346,3 +346,109 @@ test('switching Strong/Slim shows a subtle temporary-effect reminder with clicka
         dom.window.close();
     }
 });
+
+async function previewFixture(t) {
+    const { window } = new JSDOM('<div id="root"></div>', { url: 'https://example.test/', pretendToBeVisual: true });
+    const old = { window: global.window, document: global.document, IS_REACT_ACT_ENVIRONMENT: global.IS_REACT_ACT_ENVIRONMENT };
+    const { document, navigator } = window;
+    Object.assign(global, { window, document, IS_REACT_ACT_ENVIRONMENT: true });
+    const root = createRoot(document.getElementById('root'), { onCaughtError() {} });
+    t.after(async () => {
+        await React.act(() => root.unmount());
+        Object.assign(global, old);
+        window.close();
+    });
+    const url = '/skin.png?id=PRIVATE';
+    const fixture = { events: [], cleared: [], retry: null, now: 100, window, document };
+    const defer = window.setTimeout.bind(window);
+    window.setTimeout = (callback, delay) => {
+        if (delay !== 750) return defer(callback, delay);
+        fixture.retry = callback;
+        return -1;
+    };
+    const module = { exports: {} };
+    vm.runInNewContext(code, {
+        module, exports: module.exports, console, document, window, navigator, Date: { now: () => fixture.now },
+        require(name) {
+            if (name === '@react-three/fiber') return {
+                Canvas: props => {
+                    if (fixture.rendererError) throw new Error('Error creating WebGL context.');
+                    fixture.canvas = props;
+                    return React.Children.toArray(props.children).find(c => c.props.textureUrl === url);
+                },
+            };
+            if (name === '@react-three/drei') return {
+                Stage() {
+                    if (fixture.textureError) throw new Error('Could not load ' + url + ': PRIVATE');
+                    return null;
+                },
+                useTexture: { clear: value => fixture.cleared.push(value) },
+                OrbitControls: () => null,
+            };
+            if (name === './MC') return { MinecraftCharacter: () => null };
+            if (name === '@iconify/react') return { Icon: () => null };
+            if (name === './FigureDiscountBadge' || name === '../utils/httpClient') return {};
+            return require(name);
+        },
+    });
+    fixture.render = () => React.act(() => root.render(React.createElement(module.exports.MCModalPreview, {
+        textureUrl: url, mode: 'plane', action: 'idle', modelType: 'steve', current: { mcmodal: {}, figurePrint: { retry: '重试' } },
+        setMode() {}, setAction() {}, convertModel() {},
+        onPreviewFailed(reason) { fixture.events.push(['failed', reason]); },
+        onPreviewRecovered(reason) { fixture.events.push(['recovered', reason]); },
+        onVisible(readyAt) { fixture.events.push(['ready', readyAt]); },
+    })));
+    return fixture;
+}
+
+test('rejected texture cache is cleared, automatic retry is bounded and explicit retry restores the preview', async t => {
+    const f = await previewFixture(t);
+    f.textureError = true;
+    await f.render();
+    assert.deepEqual(f.events, [['failed', 'texture']]);
+    assert.deepEqual(f.cleared, ['/skin.png?id=PRIVATE']);
+    assert.equal(typeof f.retry, 'function');
+    const retry = f.retry;
+    f.retry = null;
+    await React.act(() => retry());
+    assert.equal(f.retry, null);
+    assert.equal(f.cleared.length, 2);
+    assert.equal(f.events.length, 1, 'one failure for this preview, even across retries');
+    const button = f.document.querySelector('[role=alert] button');
+    assert.equal(button.textContent, '重试');
+    f.textureError = false;
+    f.now = 300;
+    await React.act(() => button.click());
+    assert.equal(f.document.querySelector('[role=alert]'), null);
+    assert.deepEqual(f.events, [['failed', 'texture'], ['ready', 300], ['recovered', 'texture']]);
+    assert.doesNotMatch(JSON.stringify(f.events), /PRIVATE/);
+});
+
+test('offline texture recovery waits for connectivity, keeping first texture readiness while the tab is hidden', async t => {
+    const f = await previewFixture(t);
+    Object.defineProperty(f.window.navigator, 'onLine', { value: false, configurable: true });
+    f.textureError = true;
+    await f.render();
+    assert.deepEqual(f.events, [['failed', 'offline']]);
+    assert.equal(f.retry, null);
+    f.textureError = false;
+    Object.defineProperty(f.window.navigator, 'onLine', { value: true });
+    Object.defineProperty(f.document, 'hidden', { value: true, configurable: true });
+    await React.act(() => f.window.dispatchEvent(new f.window.Event('online')));
+    assert.equal(f.events.length, 1);
+    f.now = 5000;
+    Object.defineProperty(f.document, 'hidden', { value: false });
+    await React.act(() => f.document.dispatchEvent(new f.window.Event('visibilitychange')));
+    assert.deepEqual(f.events, [['failed', 'offline'], ['ready', 100], ['recovered', 'offline']]);
+});
+
+test('renderer initialization failure stays inside the preview and offers a manual retry', async t => {
+    const f = await previewFixture(t);
+    f.rendererError = true;
+    await f.render();
+    assert.deepEqual(f.events, [['failed', 'context']]);
+    assert.equal(f.retry, null);
+    f.rendererError = false;
+    await React.act(() => f.document.querySelector('[role=alert] button').click());
+    assert.deepEqual(f.events, [['failed', 'context'], ['ready', 100], ['recovered', 'context']]);
+});

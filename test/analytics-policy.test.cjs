@@ -134,3 +134,28 @@ test('all saved Umami funnels reference accepted page and event names present in
         }
     }
 })
+
+test('editor summaries, failure names and generation timings keep only bounded values', t => {
+    const a = setup(t)
+    a.load()
+    a.setAnalyticsAudience('free','en')
+    a.track('skin_editor_session', { changes:'gte51', undos:'6to20', duration: 1387 })
+    a.track('skin_preview_recovered', { failure:'context', source:'generated', url:'PRIVATE' })
+    a.track('skin_generate_ready', { queue_wait:'lt1', processing:'120to300', poll_delay:'15to30', result_load:123 })
+    a.track('skin_result_view', { result_load:'3to5', processing:'PRIVATE', changes:100 })
+    a.track('resource_recovered', { failure:'module', reason:'chunk' })
+    assert.deepEqual(a.events.map(x => x.name), ['skin_editor_session','skin_preview_recovered','skin_generate_ready','skin_result_view','resource_recovered'])
+    const data = a.events.map(x => x.data)
+    assert.equal(data[0].changes, 'gte51')
+    assert.equal(data[0].undos, '6to20')
+    assert.equal(data[0].duration, undefined)
+    assert.equal(data[1].failure, 'context')
+    assert.equal(data[2].queue_wait, 'lt1')
+    assert.equal(data[2].processing, '120to300')
+    assert.equal(data[2].poll_delay, '15to30')
+    assert.equal(data[2].result_load, undefined)
+    assert.equal(data[3].result_load, '3to5')
+    assert.equal(data[3].changes, undefined)
+    assert.equal(data[4].reason, 'chunk')
+    assert.doesNotMatch(JSON.stringify(data), /PRIVATE/)
+})

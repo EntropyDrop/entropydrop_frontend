@@ -1,5 +1,6 @@
 import { readLocal, savePreference } from './utils/browserStorage'
-import { Component, useState, useEffect, useCallback, lazy, Suspense, type ReactNode } from 'react'
+import { Component, useState, useEffect, useCallback, Suspense, type ReactNode } from 'react'
+import { lazyModule as lazy } from './utils/lazyModule'
 import { BrowserRouter, Routes, Route, useLocation, Navigate, matchPath } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import english from './constants/locales/en'

@@ -2,9 +2,9 @@ import { FigurePrintOfferBadge } from './FigureDiscountBadge';
 import type { LangData } from '../constants/lang'
 import { request } from '../utils/httpClient'
 import { Icon } from '@iconify/react'
-import { Component, Suspense, memo, useState, useRef, useEffect, useCallback, useSyncExternalStore, type ErrorInfo, type ReactNode, type RefObject } from 'react'
+import { Component, Suspense, memo, useState, useRef, useEffect, useCallback, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { OrbitControls, Stage } from '@react-three/drei'
+import { OrbitControls, Stage, useTexture } from '@react-three/drei'
 import type { TOUCH } from 'three'
 import type { OrbitControls as OrbitControlsInstance } from 'three-stdlib'
 import { MinecraftCharacter } from './MC'
@@ -12,6 +12,9 @@ import { SkinPreviewStars } from './SkinPreviewStars'
 import { ModelGhost } from './DetailSkeleton'
 import { useCanvasContextHandlers } from '../hooks/useCanvasContextHandlers'
 import { useAnalyticsExposure } from '../hooks/useAnalyticsExposure'
+import { chunkFailure } from '../utils/chunkFailure'
+
+type PreviewFailure = 'offline' | 'context' | 'texture' | 'animation' | 'render' | 'module' | 'css'
 
 interface MCModalPreviewProps {
     textureUrl: string;
@@ -23,8 +26,9 @@ interface MCModalPreviewProps {
     convertModel: (target: 'steve' | 'alex') => void;
     showModelTempNotice?: boolean;
     onEdit?: () => void;
-    onVisible?: () => void;
-    onPreviewFailed?: () => void;
+    onVisible?: (readyAt: number) => void;
+    onPreviewFailed?: (failure: PreviewFailure) => void;
+    onPreviewRecovered?: (failure: PreviewFailure) => void;
     onDownload?: () => void;
     onReport?: () => void;
     printHref?: string;
@@ -48,7 +52,8 @@ const DanceOptions = [
 
 interface PreviewErrorBoundaryProps {
     children: ReactNode
-    onError: () => void
+    textureUrl: string
+    onError: (reason: PreviewFailure) => void
 }
 
 interface PreviewErrorBoundaryState {
@@ -62,9 +67,22 @@ class PreviewErrorBoundary extends Component<PreviewErrorBoundaryProps, PreviewE
         return { hasError: true }
     }
 
-    componentDidCatch(error: unknown, errorInfo: ErrorInfo) {
-        console.warn('Minecraft preview failed to render:', error, errorInfo.componentStack)
-        this.props.onError()
+    componentDidUpdate(previous: PreviewErrorBoundaryProps) {
+        if (this.state.hasError && previous.textureUrl !== this.props.textureUrl) this.setState({ hasError: false })
+    }
+
+    componentDidCatch(error: unknown) {
+        const message = error && typeof error === 'object' && 'message' in error ? String(error.message) : ''
+        const chunk = chunkFailure(error)
+        const failure: PreviewFailure = /webgl.*context|context.*webgl/i.test(message) ? 'context'
+            : chunk !== 'unknown' ? chunk
+            : message.startsWith('Could not load ' + this.props.textureUrl + ':') ? 'texture'
+            : /^Could not load .*\.fbx:/i.test(message) ? 'animation' : 'render'
+        // Rejected textures never mount the character's cleanup effect, so a
+        // rejected Suspense cache entry could otherwise persist across reopens.
+        if (failure === 'texture') useTexture.clear(this.props.textureUrl)
+        const offline = globalThis.navigator?.onLine === false && failure !== 'context' && failure !== 'render'
+        this.props.onError(offline ? 'offline' : failure)
     }
 
     render() {
@@ -277,7 +295,7 @@ function TextureReady({ textureUrl, onReady }: { textureUrl: string, onReady: (u
 const PreviewScene = memo(function PreviewScene({ textureUrl, mode, action, fbxUrl, containerRef, onError, onRecover, onReady }:
     Pick<MCModalPreviewProps, 'textureUrl' | 'mode' | 'action' | 'fbxUrl'> & {
         containerRef: RefObject<HTMLDivElement | null>;
-        onError: () => void;
+        onError: (reason: PreviewFailure) => void;
         onRecover: () => void;
         onReady: (url: string) => void;
     }) {
@@ -446,7 +464,7 @@ const PreviewScene = memo(function PreviewScene({ textureUrl, mode, action, fbxU
     }, [clearSaveTimer, persistView]);
 
     const handleContextCreated = useCanvasContextHandlers({
-        onContextLost: onError,
+        onContextLost: () => onError('context'),
         onContextRestored: onRecover,
     });
     const handleCanvasCreated = useCallback((state: Parameters<typeof handleContextCreated>[0]) => {
@@ -467,7 +485,7 @@ const PreviewScene = memo(function PreviewScene({ textureUrl, mode, action, fbxU
             <ambientLight intensity={0.6} />
             <spotLight position={[10, 20, 10]} angle={0.15} penumbra={1} intensity={1.5} />
             <pointLight position={[-10, -10, -10]} intensity={0.5} />
-            <PreviewErrorBoundary key={textureUrl} onError={onError}>
+            <PreviewErrorBoundary textureUrl={textureUrl} onError={onError}>
                 <Suspense fallback={null}>
                     <Stage
                         key={mode}
@@ -512,6 +530,7 @@ export function MCModalPreview({
     onEdit,
     onVisible,
     onPreviewFailed,
+    onPreviewRecovered,
     onDownload,
     onReport,
     printHref,
@@ -522,8 +541,13 @@ export function MCModalPreview({
     setFbxUrl,
 }: MCModalPreviewProps) {
     const [isFbxDropdownOpen, setIsFbxDropdownOpen] = useState(false);
-    const [readyTexture, setReadyTexture] = useState<string>()
-    const [previewFailed, setPreviewFailed] = useState(false);
+    const [readyTexture, setReadyTexture] = useState<{ url: string, at: number }>()
+    const [problem, setProblem] = useState<{ url: string, failure: PreviewFailure, active: boolean }>()
+    const [attempt, setAttempt] = useState(0)
+    const previewFailed = problem?.url === textureUrl && problem.active
+    const ready = readyTexture?.url === textureUrl && !previewFailed
+    const reportedFailure = useRef<{ url: string, failure: PreviewFailure } | null>(null)
+    const retried = useRef<string | null>(null)
     const [localModelTempNotice, setLocalModelTempNotice] = useState(false);
     const isModelTempNoticeVisible = showModelTempNotice ?? localModelTempNotice;
     const handleModelSelect = useCallback((target: 'steve' | 'alex') => {
@@ -533,13 +557,61 @@ export function MCModalPreview({
             setLocalModelTempNotice(true);
         }
     }, [convertModel, modelType, showModelTempNotice]);
-    const handlePreviewError = useCallback(() => setPreviewFailed(true), []);
-    const handlePreviewRecover = useCallback(() => setPreviewFailed(false), []);
-    const previewContainerRef = useRef<HTMLDivElement>(null);
-    useAnalyticsExposure(onVisible && !previewFailed && readyTexture === textureUrl ? textureUrl : undefined,
-        () => onVisible?.(), previewContainerRef)
-    useAnalyticsExposure(onPreviewFailed && previewFailed ? textureUrl : undefined,
-        () => onPreviewFailed?.(), previewContainerRef)
+    const handlePreviewError = useCallback((failure: PreviewFailure) => {
+        setProblem({ url: textureUrl, failure, active: true })
+    }, [textureUrl])
+    const handlePreviewRecover = useCallback(() => {
+        setProblem(prev => prev?.url === textureUrl && prev.failure === 'context' ? { ...prev, active: false } : prev)
+    }, [textureUrl])
+    const handlePreviewReady = useCallback((url: string) => {
+        const at = Date.now()
+        setReadyTexture(prev => prev?.url === url ? prev : { url, at })
+    }, [])
+    const previewContainerRef = useRef<HTMLDivElement>(null)
+    useAnalyticsExposure(onVisible && ready ? textureUrl : undefined, () => {
+        if (readyTexture) onVisible?.(readyTexture.at)
+    }, previewContainerRef)
+    useAnalyticsExposure(onPreviewFailed && previewFailed ? textureUrl : undefined, () => {
+        if (!problem) return
+        reportedFailure.current = problem
+        onPreviewFailed?.(problem.failure)
+    }, previewContainerRef)
+    useAnalyticsExposure(onPreviewRecovered && ready && problem?.url === textureUrl ? textureUrl : undefined, () => {
+        if (reportedFailure.current?.url === textureUrl) {
+            onPreviewRecovered?.(reportedFailure.current.failure)
+            reportedFailure.current = null
+        }
+    }, previewContainerRef)
+
+    const retryPreview = useCallback(() => {
+        if (action === 'dance') {
+            if (fbxUrl && (problem?.failure === 'animation' || problem?.failure === 'offline')) {
+                // Keep the FBX parser out of the static preview graph, even on a cold retry.
+                void import('./DanceController').then(({ default: dance }) => dance.clear(fbxUrl)).catch(() => {})
+            }
+            setAction('idle')
+        }
+        setReadyTexture(undefined)
+        setProblem(prev => prev && { ...prev, active: false })
+        setAttempt(value => value + 1)
+    }, [action, fbxUrl, problem?.failure, setAction])
+
+    // Retry a transient texture failure once. Leave GPU failures to the
+    // native context-restored listener or to an explicit user retry.
+    useEffect(() => {
+        if (!previewFailed || retried.current === textureUrl) return
+        const retry = () => {
+            retried.current = textureUrl
+            retryPreview()
+        }
+        if (problem.failure === 'offline') {
+            window.addEventListener('online', retry, { once: true })
+            return () => window.removeEventListener('online', retry)
+        }
+        if (problem.failure !== 'texture') return
+        const timer = window.setTimeout(retry, 750)
+        return () => window.clearTimeout(timer)
+    }, [previewFailed, problem?.failure, retryPreview, textureUrl])
     const fbxDropdownRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
@@ -557,10 +629,6 @@ export function MCModalPreview({
             setFbxUrl?.(DanceOptions[0].value);
         }
     }, [action, setFbxUrl]);
-
-    useEffect(() => {
-        setPreviewFailed(false);
-    }, [textureUrl]);
 
     const handleDownload = async (e: React.MouseEvent) => {
         e.preventDefault();
@@ -595,13 +663,18 @@ export function MCModalPreview({
             className="skin-preview-background w-full aspect-square lg:aspect-auto lg:w-[600px] h-full lg:h-full relative overflow-hidden flex-shrink-0 border-b lg:border-b-0 lg:border-r border-white/10 touch-none select-none"
         >
             <SkinPreviewStars />
-            <PreviewScene textureUrl={textureUrl} mode={mode} action={action} fbxUrl={fbxUrl} containerRef={previewContainerRef} onError={handlePreviewError} onRecover={handlePreviewRecover} onReady={setReadyTexture} />
-            {!previewFailed && readyTexture !== textureUrl && <ModelGhost />}
+            <PreviewErrorBoundary key={attempt} textureUrl={textureUrl} onError={handlePreviewError}>
+                <PreviewScene textureUrl={textureUrl} mode={mode} action={action} fbxUrl={fbxUrl} containerRef={previewContainerRef} onError={handlePreviewError} onRecover={handlePreviewRecover} onReady={handlePreviewReady} />
+            </PreviewErrorBoundary>
+            {!previewFailed && !ready && <ModelGhost />}
 
             {previewFailed && (
                 <div className={`absolute inset-0 pointer-events-none flex items-center justify-center p-6 text-center ${current.fontClass}`}>
-                    <div className="bg-black/50 border border-white/10 px-4 py-3 text-xs text-white/60">
+                    <div role="alert" className="bg-black/75 border border-white/20 px-4 py-3 text-xs text-white/85">
                         {current.mcmodal?.previewUnavailable || 'Preview unavailable'}
+                        <button type="button" onClick={retryPreview} className="pointer-events-auto block mx-auto mt-3 cursor-pointer border border-white/30 px-4 py-2 text-white hover:bg-white/15 focus-visible:outline-2">
+                            {current.figurePrint?.retry ?? 'Retry'}
+                        </button>
                     </div>
                 </div>
             )}

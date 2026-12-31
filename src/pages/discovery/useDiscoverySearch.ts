@@ -7,6 +7,8 @@ import type { GenerationLogItem, GenerationLogItemBrief } from '../../types/log'
 import type { ModelSeries } from '../../types/discovery'
 import type { LangData } from '../../constants/lang'
 
+export const discoveryPageSize = 24
+
 export type DiscoverySearchItem = GenerationLogItemBrief & Partial<Omit<GenerationLogItem, keyof GenerationLogItemBrief>>
 export type DiscoverySearchState = {
     query: string
@@ -50,7 +52,6 @@ export function useDiscoverySearch(view: 'list' | '3d', current: LangData, initi
     const isOpen = view === '3d' && openSession === authSession
     const active = view === 'list' || isOpen
     const key = JSON.stringify([authSession, criteria.query, criteria.page, sortBy, modelSeries])
-    const pageSize = 24
     const messages = current.discovery
 
     useEffect(() => {
@@ -58,7 +59,7 @@ export function useDiscoverySearch(view: 'list' | '3d', current: LangData, initi
         const scope = requests
         const ticket = scope.begin()
         setIsLoading(true)
-        const params = new URLSearchParams({ page: String(criteria.page), page_size: String(pageSize), sort_by: sortBy })
+        const params = new URLSearchParams({ page: String(criteria.page), page_size: String(discoveryPageSize), sort_by: sortBy })
         if (criteria.query) params.set('q', criteria.query)
         if (modelSeries) params.set('model_series', modelSeries)
         void (async () => {
@@ -142,7 +143,7 @@ export function useDiscoverySearch(view: 'list' | '3d', current: LangData, initi
     return {
         ...snapshot, snapshot, setQuery,
         items: resultKey === key ? items : [], total: resultKey === key ? total : 0,
-        totalPages: Math.ceil((resultKey === key ? total : 0) / pageSize),
+        totalPages: Math.ceil((resultKey === key ? total : 0) / discoveryPageSize),
         isLoading: active && (isLoading || settledKey !== key),
         closeSearch, handleSearch, goToPage, setSortBy, setModelSeries, refreshItem, handleLike,
     }

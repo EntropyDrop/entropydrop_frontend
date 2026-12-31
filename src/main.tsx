@@ -7,6 +7,7 @@ import './index.css'
 import App from './App.tsx'
 import pixelarticons from './icons/pixelarticons'
 
+import { chunkFailure } from './utils/chunkFailure'
 import { installAnalytics } from './utils/analytics'
 import { installOfflineSpaceAnalytics } from './utils/spaceAnalytics'
 
@@ -24,7 +25,7 @@ for (const event of ['load', 'pointerdown', 'keydown', 'input']) {
   window.addEventListener(event, () => { interactive = true }, { once: true })
 }
 function recoverChunk() {
-  if (interactive) return
+  if (interactive || window.navigator?.onLine === false) return
   try {
     const key = 'chunk_reload:' + window.location.pathname
     const now = Date.now()
@@ -36,12 +37,12 @@ function recoverChunk() {
   }
   window.location.reload()
 }
-window.addEventListener('vite:preloadError', recoverChunk)
+window.addEventListener('vite:preloadError', event => {
+  // This event can also be a module evaluation error. A reload will not fix it.
+  if (!event.payload || chunkFailure(event.payload) !== 'unknown') recoverChunk()
+})
 window.addEventListener('unhandledrejection', ({ reason }) => {
-  if (reason?.name === 'ChunkLoadError' ||
-      /Failed to fetch dynamically imported module|Importing a module script failed/.test(reason?.message ?? '')) {
-    recoverChunk()
-  }
+  if (chunkFailure(reason) !== 'unknown') recoverChunk()
 })
 
 const renderApp = () => {

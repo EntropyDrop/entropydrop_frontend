@@ -24,6 +24,7 @@ export interface GenerationLogItem extends GenerationLogItemBrief {
     image_to_skin_edited_image_url?: string
     status?: 'pending' | 'processing' | 'pending_skin' | 'processing_skin' | 'success' | 'failed'
     queue_position?: number
+    stage_timing?: unknown
     error_msg?: string
     has_feedback?: boolean
     creator: {

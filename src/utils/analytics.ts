@@ -1,4 +1,5 @@
 import { analyticsPath, analyticsUrl, channelOf, channels, eventProperties, sanitizePayload, type Properties } from './analyticsPolicy'
+import { chunkFailure, chunkReason } from './chunkFailure'
 
 type Item = { name?: string, data?: Properties, url: string, referrer: string }
 let site = ''
@@ -13,6 +14,7 @@ let source = 'direct'
 let motive = ''
 let motiveAt = 0
 let entry = 'direct'
+let editorEntry = 'direct'
 let navClick = false
 const queue: Item[] = []
 const recent = new Set<string>()
@@ -44,24 +46,36 @@ export function entryChannel(): string { return source }
 
 function flush() {
     if (!loaded || !window.umami || audience === 'pending' || document.hidden || !canMeasure()) return
-    for (const item of queue.splice(0)) {
-        if (item.name?.endsWith('_login_gate') && audience !== 'guest') continue
-        const context = { channel: source, membership: audience, language }
-        const send = () => {
-            try {
-                if (!canMeasure() || audience === 'pending') return
-                const result = window.umami?.track(base => ({
-                    ...base, ...item,
-                    ...(item.name ? { data: { ...item.data, ...context } } : {}),
-                }))
-                if (result) return Promise.resolve(result).catch(() => {})
-            } catch { /* Telemetry must never break a user action. */ }
-        }
-        // The offline summary arrives in one batch. Keep ready before five-minute play.
-        if (item.data?.source === 'offline_return') {
-            offlineChain = offlineChain ? offlineChain.then(send) : send()
-        } else void send()
+    for (const item of queue.splice(0)) dispatch(item)
+}
+
+function dispatch(item: Item) {
+    if (item.name?.endsWith('_login_gate') && audience !== 'guest') return
+    const context = { channel: source, membership: audience, language }
+    const send = () => {
+        try {
+            if (!canMeasure() || audience === 'pending') return
+            const result = window.umami?.track(base => ({
+                ...base, ...item,
+                ...(item.name ? { data: { ...item.data, ...context } } : {}),
+            }))
+            if (result) return Promise.resolve(result).catch(() => {})
+        } catch { /* Telemetry must never break a user action. */ }
     }
+    // The offline summary arrives in one batch. Keep ready before five-minute play.
+    if (item.data?.source === 'offline_return') {
+        offlineChain = offlineChain ? offlineChain.then(send) : send()
+    } else void send()
+}
+
+// SPA cleanup can run after location has changed. Keep the summary on the
+// editor route. Umami uses keepalive, so the final event can go out on hide
+// without flushing unrelated queued events or bypassing the audience gate.
+export function finishEditorSession(summary: { changes: string, undos: string }) {
+    if (!canMeasure()) return
+    const item = { name: 'skin_editor_session', data: eventProperties({ entry: editorEntry, ...summary }), url: '/skin/edit', referrer: '' }
+    if (loaded && audience !== 'pending' && window.umami) dispatch(item)
+    else enqueue(item)
 }
 
 function enqueue(item: Item) {
@@ -96,6 +110,7 @@ export function recordPage() {
     else if (from === '/skin' || from === '/pet/discover') entry = 'discovery'
     else if (!from && /[?&](view|id)=/.test(location.search)) entry = 'share'
     else if (from) entry = 'other'
+    if (url.split('?')[0] === '/skin/edit') editorEntry = entry
     navClick = false
     enqueue({ url, referrer: previous || landing })
     previous = url
@@ -161,7 +176,14 @@ export function installAnalytics(website: string | undefined, scriptUrl: string 
             : el instanceof HTMLImageElement ? 'image' : el instanceof HTMLVideoElement ? 'video' : ''
         if (reason && el !== script) trackOnce('resource_failed', location.pathname + reason, { reason })
     }, true)
-    window.addEventListener('vite:preloadError', () => trackOnce('resource_failed', location.pathname + 'chunk', { reason: 'chunk' }))
+    const chunkError = (error: unknown) => {
+        const failure = chunkReason(error)
+        trackOnce('resource_failed', location.pathname + ':chunk:' + failure, { reason: 'chunk', failure })
+    }
+    window.addEventListener('vite:preloadError', event => chunkError(event.payload))
+    window.addEventListener('unhandledrejection', event => {
+        if (chunkFailure(event.reason) !== 'unknown') chunkError(event.reason)
+    })
     document.addEventListener('click', e => {
         if (e.target instanceof Element && e.target.closest('nav a,header a')) navClick = true
     }, true)

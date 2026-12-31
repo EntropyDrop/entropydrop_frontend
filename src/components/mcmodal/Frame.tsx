@@ -1,5 +1,5 @@
 import { Icon } from '@iconify/react'
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { MCModalProps } from '../MCModal'
 import { DetailsGhost, PreviewGhost } from '../DetailSkeleton'
@@ -49,12 +49,14 @@ export function SkinModalFrame({ current, closeModal, embedded, children, sideba
                 </div> : <>
                     {sidebar}
                     <div className="absolute top-0 left-0 w-24 h-24 bg-gradient-to-br from-[#4ea632]/20 to-transparent pointer-events-none" />
-                    {children ?? <>
+                    {/* The real preview follows a toast slot. Keep React from recycling
+                        the lower details placeholder as the top preview on phones. */}
+                    {children ?? <Fragment key="loading">
                         <div className={showSidebar ? 'hidden lg:block lg:h-full' : 'block lg:h-full'}><PreviewGhost /></div>
                         <div className={`w-full lg:w-[360px] grow lg:grow-0 shrink-0 flex-col lg:h-full border-t lg:border-t-0 lg:border-l border-white/10 ${showSidebar ? 'hidden lg:flex' : 'flex'}`}>
                             <DetailsGhost label={current.mcmodal.loading} />
                         </div>
-                    </>}
+                    </Fragment>}
                 </>}
             </div>
         </div>

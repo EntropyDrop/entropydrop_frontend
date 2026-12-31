@@ -1,6 +1,7 @@
 import type { OrbitControls as OrbitControlsInstance } from 'three-stdlib';
 import type { SkinImageSource } from '../utils/skin2dRenderer';
-import { lazy, useMemo, useRef, useEffect, Suspense } from 'react';
+import { lazyModule } from '../utils/lazyModule';
+import { useMemo, useRef, useEffect, Suspense } from 'react';
 import * as THREE from 'three';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, useTexture, Stage } from '@react-three/drei';
@@ -20,7 +21,7 @@ const CUTE_LIMB_SCALE = 0.85;
 // The torso and arms use the same X/Y scale, so this is also the rendered side angle.
 const CUTE_ARM_TILT = Math.atan(CUTE_BODY_WIDTH * CUTE_BODY_TAPER / (2 * CUTE_BODY_HEIGHT));
 
-const DanceController = lazy(() => import('./DanceController'));
+const DanceController = lazyModule(() => import('./DanceController'));
 
 // --- Helper functions extracted outside the component to avoid repeated rendering ---
 
