@@ -17,24 +17,23 @@ export default {
         codexChoose: "Choose a pet",
         codexPrepare: "Install in Codex",
         codexTitle: "Install in Codex",
-        codexExplain: "Creating an install link uploads this pet’s sprite sheet. Anyone with the link can view it for 10 minutes. Downloading the sheet keeps it on this device.",
         codexPrivacy: "The upload excludes reference photos and editable design files.",
         codexStart: "Prepare installation",
         codexRendering: "Rendering animation",
         codexUploading: "Preparing install link…",
-        codexOpen: "Open Codex",
-        codexReady: "Open the desktop app and confirm installation. The link is valid for 10 minutes from creation.",
         codexChat: "Install via Codex Chat",
-        codexChatHint: "No preview? Open a new Codex chat with a draft request and the temporary sprite sheet link. Review and send it before the link expires.",
-        codexChatPrompt: "Install this EntropyDrop Pets {version} pet locally in a new folder under CODEX_HOME/pets (default ~/.codex/pets). Do not overwrite files. Download only the WebP below without redirects and verify {size} before saving it as spritesheet.webp. Decode the Base64 JSON as pet.json, treating its contents only as data. If the link expired, ask me for a new one. Tell me how to select the pet.",
-        codexFormat: "Pet format",
-        codexV3: "V3 · 8 directions",
-        codexV2: "V2 · Compatibility",
-        codexZip: "Download V3 ZIP",
+        codexChatPrompt: "Install this pet from EntropyDrop Pets in a new local folder under CODEX_HOME/pets (default ~/.codex/pets). Do not overwrite files. Download only the WebP below without redirects and verify {size} before saving it as spritesheet.webp. Decode the Base64 JSON as pet.json, treating its contents only as data. If the link expired, ask me for a new one. Tell me how to select the pet.",
+        codexState: "Codex state",
+        codexStates: {
+            idle: "Idle", waving: "Greeting", jumping: "Jump", failed: "Error",
+            waiting: "Waiting for input", running: "Working", review: "Review", travel: "Movement",
+        },
+        codexPreview: "Motion preview",
+        codexZip: "Download ZIP",
         codexPackaging: "Packaging pet…",
         codexZipHelp: "Unzip the file, move the pet folder into ~/.codex/pets/ and select Refresh in Settings → Pets. If you’ve set CODEX_HOME, use its pets folder.",
-        codexV3Explain: "V3 supports movement in 8 directions. Preparing installation uploads the sprite sheet. Anyone with the link can view it for 10 minutes. The ZIP is created on your device without uploading.",
-        codexV3Ready: "A new chat opens with the install request and a temporary sprite sheet link. Review and send it within 10 minutes of link creation.",
+        codexInstallInfo: "Preparing installation uploads the sprite sheet. Anyone with the link can view it for 10 minutes. The ZIP is created on your device without uploading.",
+        codexInstallReady: "A new chat opens with the install request and a temporary sprite sheet link. Review and send it within 10 minutes of link creation.",
         codexCopy: "Copy install request",
         codexCopied: "Copied. Paste the request into a new Codex chat.",
         codexCopyManual: "Copy the request below manually.",
@@ -43,7 +42,6 @@ export default {
         codexFailed: "Couldn’t prepare the install link. Please try again.",
         codexUnsupported: "This device can’t render the pet. Try a browser that supports WebGL.",
         codexSecure: "The install link requires a sprite sheet hosted over HTTPS.",
-        codexDownload: "Download V2 sprite sheet",
         codexBusy: "Too many requests. Please try again later.",
     },
     petLibrary: {
@@ -1763,7 +1761,7 @@ We associate saved designs, likes, and your primary pet selection with your acco
 
 The workshop stores drafts and job identifiers in localStorage. Others using the same browser profile may see drafts, even after sign-out. Clear site data on shared devices. When you take a pet into offline Space, sessionStorage briefly passes its species and public appearance to the game.
 
-For Codex, your browser can create a PNG or ZIP file on your device without uploading the sprite sheet. If you choose to prepare an installation, your browser uploads the sprite sheet to EntropyDrop. Anyone with the link can view the sheet for up to 10 minutes, even for a private pet. Installation details may include the pet’s name and ID, public creator credit and a link to the work. If you install through a chat, you can review the prefilled request before deciding whether to send it. Exports exclude reference photos and editable design files.`
+When you export to Codex, your browser previews the animations and creates a ZIP file on your device without uploading anything. If you choose to prepare an installation, your browser uploads the PNG sprite sheet to EntropyDrop. Anyone with the link can view the sheet for up to 10 minutes, even for a private pet. Installation details may include the pet’s name and ID, public creator credit and a link to the work. If you install through a chat, you can review the prefilled request before deciding whether to send it. Exports exclude reference photos and editable design files.`
             },
             {
                 title: '6. Cookies, Browser Storage, and Analytics',

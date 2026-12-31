@@ -225,6 +225,8 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
             `${lang}: petApps.codexName must use the Export for Codex label`,
         );
         assert.match(loaded.petApps.codexName, /Codex/, lang);
+        assert.doesNotMatch(JSON.stringify(loaded.petApps), /V[23]|\{version\}/i, lang);
+        assert.match(loaded.petApps.codexChatPrompt, /\{size\}/, lang);
         if (lang === 'en') assert.equal(loaded.petApps.codexName, 'Export for Codex');
         assert.equal(loaded.nav.pet, 'Pets', lang);
         assert.equal(loaded.home.carousels.hero.pet.badge, 'Pets', lang);
@@ -306,7 +308,7 @@ test('loadLangData dynamically resolves all 9 locales with full schema, placehol
         const publishAction = loaded.pet.fromPhoto.generatePublic.split(' · ')[0];
         assert.ok(petTerms.content.includes(publishAction), lang + ' ' + publishAction);
         assert.match(petPrivacy.content.split('\n\n')[0], /CC BY-NC 4\.0/, lang);
-        assert.match(petPrivacy.content, /Codex.*PNG.*ZIP.*10/, lang);
+        assert.match(petPrivacy.content, /Codex.*ZIP.*PNG.*10/, lang);
         for (const token of ['Pro', 'CC BY-NC 4.0']) assert.ok(petTerms.content.includes(token), lang);
         for (const token of ['15', 'localStorage', 'sessionStorage', 'Space']) assert.ok(petPrivacy.content.includes(token), lang);
         assert.match(loaded.petLibrary.publishNotice, /CC BY-NC 4\.0/, lang);

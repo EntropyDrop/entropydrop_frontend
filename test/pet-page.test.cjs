@@ -47,6 +47,7 @@ function compileBundle(mockViewport = false) {
                     export * from './src/pages/pet/petProject';
                     export { canRemix, viewerRights, publicCompanion, offlineAppearance } from './src/pages/petLibrary/api';
                     export { codexEndpoint, codexLinks } from './src/pages/petLibrary/codexInstall';
+                    export { codexStates, codexMotions, motionFrames } from './src/pages/petLibrary/codexMotions';
                     export * from './src/pages/pet/dogCoat';
                     export { default as en } from './src/constants/locales/en';
                     export { presetDog } from '@entropydrop/voxel-pet/dog';
@@ -100,7 +101,27 @@ async function loadHelpers() {
     return { ...module.exports, dom };
 }
 
-test('Codex V2 links use the configured HTTPS endpoint, limit the image key and keep private attribution local', async () => {
+test('Codex covers the workshop motions and previews all 60 V3 animation cells without gaze poses', async t => {
+    const { codexStates, codexMotions, motionFrames, en, dom } = await loadHelpers();
+    t.after(() => dom.window.close());
+    for (const species of ['cat', 'dog']) {
+        const choices = codexMotions[species];
+        assert.deepEqual(Object.keys(choices), Object.keys(en.petApps.codexStates));
+        assert.deepEqual(new Set(Object.values(choices).flat()),
+            new Set(Object.keys(en.pet[species].animations).filter(id => id !== 'grab')));
+        assert.equal(new Set(Object.values(choices).map(ids => ids[0])).size, codexStates.length);
+    }
+    const frames = codexStates.flatMap(state => motionFrames(state));
+    assert.equal(frames.length, 60);
+    assert.equal(new Set(frames.map(({ row, col }) => row * 8 + col)).size, frames.length);
+    assert.ok(frames.every(({ row, col, duration }) =>
+        row >= 0 && row < 17 && row !== 9 && row !== 10 && col >= 0 && col < 4 && duration > 0));
+    assert.deepEqual(new Set(motionFrames('travel').map(({ row }) => row)),
+        new Set([1, 2, 11, 12, 13, 14, 15, 16]));
+    assert.deepEqual(Array.from(motionFrames('idle'), frame => frame.duration), [2010, 990, 1260, 2340]);
+});
+
+test('Codex V3 chat links use the configured HTTPS endpoint, limit the image key and keep private attribution local', async () => {
     const { codexEndpoint, codexLinks, en, dom } = await loadHelpers();
     try {
         const id = 'PetDemo012345678';
@@ -112,36 +133,29 @@ test('Codex V2 links use the configured HTTPS endpoint, limit the image key and 
         assert.equal(endpoint, 'https://api.example.test/prefix/api/pets/' + id + '/codex');
         const pet = { id, is_public: false, name: '糖 + ?&spriteVersionNumber=3', creator: 'PrivateCreator', license: { public_license: 'cc-by-nc-4.0' } };
         const instructions = en.petApps.codexChatPrompt;
-        assert.throws(() => codexLinks(pet, endpoint, '../other', instructions, 2), /invalid_codex_link/);
+        assert.throws(() => codexLinks(pet, endpoint, '../other', instructions), /invalid_codex_link/);
         const key = '5a'.repeat(16);
-        const { href, chatHref } = codexLinks(pet, endpoint, key, instructions, 2);
-        const url = new URL(href);
-        assert.equal(url.searchParams.get('name'), pet.name);
-        assert.deepEqual(url.searchParams.getAll('spriteVersionNumber'), ['2']);
-        assert.equal(url.searchParams.get('description'), 'EntropyDrop Pets');
-        assert.equal(url.searchParams.get('imageUrl'), endpoint + '/' + key + '.webp');
-        const chat = new URL(chatHref);
+        const link = codexLinks(pet, endpoint, key, instructions);
+        assert.deepEqual(Object.keys(link).sort(), ['chatHref', 'prompt']);
+        const chat = new URL(link.chatHref);
         assert.equal(chat.protocol + '//' + chat.host + chat.pathname, 'codex://new');
         assert.deepEqual([...chat.searchParams.keys()], ['prompt']);
         const prompt = chat.searchParams.get('prompt');
+        assert.equal(prompt, link.prompt);
         assert.ok(!prompt.includes(pet.name) && !prompt.includes(pet.creator));
         const [request, image, json, ...extra] = prompt.split('\n\n');
-        assert.equal(request, instructions.replace('{version}', 'V2').replace('{size}', '1536×2288'));
-        assert.equal(image, url.searchParams.get('imageUrl'));
+        assert.equal(request, instructions.replace('{size}', '1536×3536'));
+        assert.match(request, /1536×3536/);
+        assert.doesNotMatch(request, /\bV[23]\b|\{version\}/i);
+        assert.equal(image, endpoint + '/' + key + '.webp');
         assert.equal(extra.length, 0);
         assert.deepEqual(JSON.parse(Buffer.from(json, 'base64').toString('utf8')), {
-            id: 'pets-petdemo012345678', displayName: pet.name, description: 'EntropyDrop Pets', spriteVersionNumber: 2, spritesheetPath: 'spritesheet.webp',
+            id: 'pets-petdemo012345678', displayName: pet.name, description: 'EntropyDrop Pets', spriteVersionNumber: 3, spritesheetPath: 'spritesheet.webp',
         });
-        const v3 = codexLinks(pet, endpoint, key, instructions, 3);
-        assert.equal(v3.href, undefined);
-        assert.equal(new URL(v3.chatHref).searchParams.get('prompt'), v3.prompt);
-        assert.ok(v3.prompt.includes('V3') && v3.prompt.includes('1536×3536'));
-        assert.ok(!v3.prompt.includes(pet.name) && !v3.prompt.includes('2288'));
-        const record = JSON.parse(Buffer.from(v3.prompt.split('\n\n')[2], 'base64').toString());
-        assert.equal(record.spriteVersionNumber, 3);
-        assert.equal(record.description, 'EntropyDrop Pets');
-        assert.equal(record.displayName, pet.name);
-        assert.throws(() => codexLinks({ ...pet, id: '../escape' }, endpoint, key, instructions, 3), /invalid_codex_id/);
+        const published = codexLinks({ ...pet, is_public: true, creator: 'Author' }, endpoint, key, instructions);
+        const record = JSON.parse(Buffer.from(published.prompt.split('\n\n')[2], 'base64').toString('utf8'));
+        assert.equal(record.description, 'EntropyDrop Pets · @Author · CC BY-NC 4.0 · https://app.example.test/pet/discover?view=' + id);
+        assert.throws(() => codexLinks({ ...pet, id: '../escape' }, endpoint, key, instructions), /invalid_codex_id/);
     } finally { dom.window.close(); }
 });
 
