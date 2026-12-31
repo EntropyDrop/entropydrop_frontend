@@ -538,6 +538,30 @@ test('local migration upgrades each valid draft once and preserves private prove
     } finally { dom.window.close(); }
 });
 
+test('in-place face grid migration requires a verified local copy of the original painting', async () => {
+    const { migrateSavedPet, dom } = await loadHelpers();
+    try {
+        const key = 'voxelPet.dog.v1', backup = key + '.original-grid';
+        const old = JSON.stringify({ preset: 'shiba', marks: { paint1: '#ffcc00' },
+            markingMap: { face: Array(10).fill('111111111111') } });
+        const files = new Map([[key, old]]);
+        const read = k => files.get(k) ?? null;
+        const save = (k, v) => { files.set(k, v); };
+        assert.equal(migrateSavedPet('dog', read, () => false), false);
+        assert.equal(migrateSavedPet('dog', read, () => true), false);
+        assert.equal(read(key), old);
+        files.set(backup, 'another painting');
+        assert.equal(migrateSavedPet('dog', read, save), false);
+        assert.equal(read(backup), 'another painting');
+        assert.equal(read(key), old);
+        files.delete(backup);
+        assert.ok(migrateSavedPet('dog', read, save));
+        assert.equal(read(backup), old);
+        assert.equal(JSON.parse(read(key)).markingMap.face.length, 5);
+        assert.equal(migrateSavedPet('dog', read, save), false);
+    } finally { dom.window.close(); }
+});
+
 test('migration skips invalid, unknown, inaccessible and concurrently changed drafts', async () => {
     const { migrateSavedPet, dom } = await loadHelpers();
     try {

@@ -80,6 +80,13 @@ export function migrateSavedPet(
         }
         const next = job ? { ...project.pet, _photoJob: job } : project.pet
         if (current !== null && samePetConfig(raw, next)) return false
+        // Downsampling an early hand-painted face is irreversible. Standalone
+        // imports keep their source key. Keep an original for in-place imports too.
+        if (source === key && species === 'dog' && raw.markingMap?.face?.length === 10) {
+            const backupKey = key + '.original-grid'
+            if (read(backupKey) === null && read(key) === text && save(backupKey, text) === false) return false
+            if (read(backupKey) !== text) return false
+        }
         // Recheck both slots before writing in case another tab saved a newer draft.
         if (read(source) !== text || (source !== key && read(key) !== null)) return false
         return savePetToStorage(key, next, save)
