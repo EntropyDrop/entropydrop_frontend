@@ -379,6 +379,10 @@ try {
     }
     assert.equal(submissions, 3)
     assert.equal(manualSaves, 0)
+    if (process.env.PET_TEXT_BROWSER_TEST === '1') {
+        const { checkTextPets } = await import('./check-pet-text.mjs')
+        await checkTextPets({ browser, origin, api, routeLocal, token, proToken })
+    }
     assert.deepEqual(errors, [])
 } catch (error) {
     if (page && output) await page.screenshot({ path: output + '/photo-failure.png' }).catch(() => {})

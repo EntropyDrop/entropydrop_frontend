@@ -3,7 +3,7 @@ import { normalizeCat, OPTIONAL_COLORS, OPTIONAL_PATTERNS, type CatConfig } from
 import { readDogConfig } from '@entropydrop/voxel-pet/photo'
 
 export type PetProject = { species: 'dog', pet: DogConfig } | { species: 'cat', pet: CatConfig }
-export type ApplyPhoto = (project: PetProject, jobId: string, licenseCode: string, isPublic?: boolean | null) => void
+export type ApplyPhoto = (project: PetProject, jobId: string, licenseCode: string, isPublic?: boolean | null, mode?: 'photo' | 'text') => void
 export const MAX_PROJECT_BYTES = 64 * 1024
 const CAT_OVERRIDES = [...OPTIONAL_COLORS, ...Object.keys(OPTIONAL_PATTERNS)]
 

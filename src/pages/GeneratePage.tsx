@@ -14,6 +14,7 @@ import { Icon } from '@iconify/react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import type { LangData } from '../constants/lang'
 import { GenerationQueueNotice } from '../components/GenerationQueueNotice'
+import { GenerationModePicker } from '../components/GenerationModePicker'
 import { GenerationVisibility } from '../components/GenerationVisibility'
 import { GenerationSignIn } from './GenerationSignIn'
 import { SEO } from '../components/SEO'
@@ -41,16 +42,26 @@ interface QueueStatusData {
 }
 
 const max_seed = 100000000;
+const MAX_PROMPT_LENGTH = 500
+
+// Only the server's explicit model pairs are valid for two-stage generation.
+function pairedOptions(options: unknown): GenerationModelOption[] {
+    if (!Array.isArray(options)) return []
+    return options.filter(option =>
+        typeof option?.id === 'string' && option.id.trim()
+        && typeof option.model_version === 'string' && option.model_version.trim()
+        && typeof option.aux_model_version === 'string' && option.aux_model_version.trim())
+}
 
 type Reference = {
     file: File | null
     preview: string | null
     parent: string | null
-    type: 'source' | 'intermediate' | null
+    importUrl?: string
     private: boolean
     pending: boolean
 }
-const emptyReference: Reference = { file: null, preview: null, parent: null, type: null, private: false, pending: false }
+const emptyReference: Reference = { file: null, preview: null, parent: null, private: false, pending: false }
 
 async function prepareReference(blob: Blob, filename: string, signal: AbortSignal) {
     signal.throwIfAborted()
@@ -88,11 +99,20 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const [privateChoice, setPrivateChoice] = useState<boolean>()
     const { user: currentUser, refresh: refreshCurrentUser } = useCurrentUser()
     const isPro = currentUser?.is_pro === true
-    const modelVersion = resolveGenerationModel(selectedModelVersion, modelOptions, isPro, modelMaintenanceStates)
+    const [modelsConfig, setModelsConfig] = useState<Record<string, string[]>>({})
+    const isImageMode = genMode === 'aigc_image_to_skin'
+    const isTextToSkinEnabled = currentUser?.text_to_skin_enabled === true && !!modelsConfig.aigc_text_to_skin?.length
+    const isImageEditToSkinEnabled = currentUser?.image_edit_to_skin_enabled === true && !!modelsConfig.aigc_image_edit_to_skin?.length
+    const isCurrentModeDisabled = isImageMode ? currentUser?.image_to_skin_enabled === false
+        : genMode === 'aigc_text_to_skin' ? !isTextToSkinEnabled : !isImageEditToSkinEnabled
+    const resolvedModel = resolveGenerationModel(selectedModelVersion, modelOptions, isPro, modelMaintenanceStates)
+    // Mode changes render before the selection effect. Never quote or submit a stale pair.
+    const modelVersion = !isCurrentModeDisabled && modelsConfig[genMode]?.includes(resolvedModel)
+        ? resolvedModel : 'unknown'
     const [prompt, setPrompt] = useState('')
     const imageRequests = useLatestRequest()
     const [reference, setReference] = useState(emptyReference)
-    const { file: imageFile, preview: imagePreviewUrl, parent: sourceId, type: editSourceType } = reference
+    const { file: imageFile, preview: imagePreviewUrl, parent: sourceId } = reference
     const isSourcePrivate = reference.private
     const isPrivate = sourceId ? isSourcePrivate : isPro && (privateChoice ?? true)
     const visibilityHelpId = useId()
@@ -107,9 +127,6 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const [guidance, setGuidance] = useState<number | undefined>(4)
     const [submittedIds, setSubmittedIds] = useState<string[]>([])
     const [submissions, setSubmissions] = useState(() => new Map<string, SkinSubmission>())
-    const isTextToSkinEnabled = currentUser?.text_to_skin_enabled !== false
-    const isImageToSkinEnabled = currentUser?.image_to_skin_enabled !== false
-    const isImageEditToSkinEnabled = currentUser?.image_edit_to_skin_enabled !== false
     const [infoModal, setInfoModal] = useState<{ isOpen: boolean; title: string; message: string; type?: 'info' | 'error' | 'success' }>({ isOpen: false, title: '', message: '' })
     const [isHistoryLoading, setIsHistoryLoading] = useState(false)
     const [isAdvancedOpen, setIsAdvancedOpen] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1024)
@@ -119,8 +136,8 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const effectiveLicense = licensePolicy.code
     const visibilityReady = !!currentUser && licensePolicy.ready
         && (!sourceId || licensePolicy.policy?.parent_is_private === isPrivate)
-    const inputsReady = !reference.pending && (genMode === 'aigc_text_to_skin' || !!imageFile)
-        && (genMode === 'aigc_image_to_skin' || !!prompt.trim())
+    const inputsReady = !reference.pending && !reference.importUrl && (genMode === 'aigc_text_to_skin' || !!imageFile)
+        && (isImageMode || (!!prompt.trim() && !prompt.includes('\0') && prompt.length <= MAX_PROMPT_LENGTH))
     useEffect(() => {
         if (sourceId && licensePolicy.policy) {
             const parentPrivate = licensePolicy.policy.parent_is_private
@@ -255,61 +272,55 @@ export function GeneratePage({ current }: GeneratePageProps) {
         }
     }, [imageRequests])
 
+    const editRoute = location.state?.mode === 'aigc_image_edit_to_skin' && !!location.state.sourceImage
+    const mayImportSource = editRoute && isImageEditToSkinEnabled
     const importSource = useEffectEvent(() => {
         const source = location.state
-        if (source?.sourceImage && source.mode === 'aigc_image_edit_to_skin') {
-            setGenMode(source.mode)
-            void loadReference(source.sourceImage, {
-                ...emptyReference, parent: source.sourceId || null, type: source.sourceType || null,
-                preview: source.sourceImage, private: source.isPublic === false,
-            }, current.common.requestFailed)
+        if (editRoute) {
+            setGenMode('aigc_image_edit_to_skin')
+            setPrompt('')
+            if (!mayImportSource) return
+            setReference({
+                ...emptyReference, parent: source.sourceId || null,
+                importUrl: source.sourceImage, private: source.isPublic !== true,
+            })
         }
     })
     useLayoutEffect(() => {
         clearReference()
         if (authSession) importSource()
         return () => imageRequests.cancel()
-    }, [location.state, authSession, clearReference, imageRequests])
+    }, [location.state, authSession, mayImportSource, clearReference, imageRequests])
 
-    const [modelsConfig, setModelsConfig] = useState<Record<string, string[]>>({})
+    // A history entry may outlive its owner's session. Check access to the
+    // parent before fetching its signed URL or assigning any image src.
+    useEffect(() => {
+        if (!mayImportSource || !visibilityReady || !reference.importUrl) return
+        const { importUrl, ...initial } = reference
+        void loadReference(importUrl, initial, current.common.requestFailed)
+    }, [mayImportSource, visibilityReady, reference, loadReference, current.common.requestFailed])
+
     const [modelCosts, setModelCosts] = useState<Record<string, number>>({})
     const [modelProStates, setModelProStates] = useState<Record<string, boolean>>({})
 
     const generationCreditCost = modelCosts[modelVersion] ?? null
-    const isCurrentModeDisabled = (genMode === 'aigc_text_to_skin' && !isTextToSkinEnabled)
-        || (genMode === 'aigc_image_to_skin' && !isImageToSkinEnabled)
-        || (genMode === 'aigc_image_edit_to_skin' && !isImageEditToSkinEnabled)
     const isModelLoading = modelVersion === 'unknown' || !modelVersion || generationCreditCost === null
-    const shouldSubscribePro = !isModelLoading && !isCurrentModeDisabled && !isPro
+    const isUnavailable = isCurrentModeDisabled || !!modelMaintenanceStates[modelVersion]
+    const shouldSubscribePro = !isModelLoading && !isUnavailable && !isPro
         && (modelProStates[modelVersion] || isPrivate)
     const proReason = modelProStates[modelVersion] ? 'model' : 'private'
     const generateButton = useRef<HTMLButtonElement>(null)
     useAnalyticsExposure(shouldSubscribePro && currentUser ? proReason : undefined, () => skinProGate(proReason), generateButton)
-    const canGenerate = visibilityReady && (isPrivate ? isPro : inputsReady)
+    const canGenerate = !isUnavailable && visibilityReady && inputsReady && (!isPrivate || isPro)
     const fetchModels = async (signal: AbortSignal) => {
         try {
             const response = await apiFetch('/api/models', { signal })
             if (response.ok) {
                 const data = await apiResponseJson(response)
-                
-                const textOptions: GenerationModelOption[] = []
-                for (const base of data.text_to_image_models || []) {
-                    for (const lora of data.image_to_skin_models || []) {
-                        textOptions.push({ id: `${base} + ${lora}`, model_version: lora, aux_model_version: base })
-                    }
-                }
-
-                const editOptions: GenerationModelOption[] = []
-                for (const base of data.image_edit_models || []) {
-                    for (const lora of data.image_to_skin_models || []) {
-                        editOptions.push({ id: `${base} + ${lora}`, model_version: lora, aux_model_version: base })
-                    }
-                }
-
                 const imageOptions: GenerationModelOption[] = data.image_to_skin_options
                     || (data.image_to_skin_models || []).map((model: string) => ({ id: model, model_version: model }))
-                const textToSkinOptions: GenerationModelOption[] = data.text_to_skin_options || textOptions
-                const imageEditToSkinOptions: GenerationModelOption[] = data.image_edit_to_skin_options || editOptions
+                const textToSkinOptions = pairedOptions(data.text_to_skin_options)
+                const imageEditToSkinOptions = pairedOptions(data.image_edit_to_skin_options)
                 const allOptions = [...imageOptions, ...textToSkinOptions, ...imageEditToSkinOptions]
                 const options = Object.fromEntries(allOptions.map(option => [option.id, option]))
                 const imageToSkin = imageOptions.map(option => option.id)
@@ -369,6 +380,9 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const [prevAuthSession, setPrevAuthSession] = useState(authSession)
     if (prevAuthSession !== authSession) {
         setPrevAuthSession(authSession)
+        setPrompt('')
+        setPrivateChoice(undefined)
+        setGenMode('aigc_image_to_skin')
         setCurrentPage(1)
         setTotalPages(0)
         setQueueStatusSnapshot(null)
@@ -554,49 +568,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
     }, [isGenerating])
 
     const handleGenerate = async () => {
-        if (isGenerating || reference.pending || generationCreditCost === null || modelVersion === 'unknown' || !modelVersion || !canGenerate) return
-
-        const isModelMaintenance = modelMaintenanceStates[modelVersion]
-        if (isModelMaintenance) {
-            setInfoModal({
-                isOpen: true,
-                title: current.generate.modelUnderMaintenanceTitle,
-                message: current.generate.modelUnderMaintenanceMsg,
-                type: 'info'
-            })
-            return
-        }
-
-        const isModelPro = modelProStates[modelVersion]
-        if (isModelPro && !isPro) {
-            setInfoModal({
-                isOpen: true,
-                title: current.generate.proModelTitle,
-                message: current.generate.proModelDesc,
-                type: 'info'
-            })
-            return
-        }
-
-        if (genMode === 'aigc_text_to_skin' && !isTextToSkinEnabled) {
-            setInfoModal({ isOpen: true, title: current.generate.notice, message: current.monitor.systemMaintenanceMsg, type: 'info' })
-            return
-        }
-
-        if (genMode === 'aigc_image_to_skin' && !isImageToSkinEnabled) {
-            setInfoModal({ isOpen: true, title: current.generate.notice, message: current.monitor.systemMaintenanceMsg, type: 'info' })
-            return
-        }
-
-        if (genMode === 'aigc_image_edit_to_skin' && !isImageEditToSkinEnabled) {
-            setInfoModal({ isOpen: true, title: current.generate.notice, message: current.monitor.systemMaintenanceMsg, type: 'info' })
-            return
-        }
-
-        if ((genMode === 'aigc_image_to_skin' || genMode === 'aigc_image_edit_to_skin') && !imageFile) {
-            setInfoModal({ isOpen: true, title: current.generate.notice, message: current.generate.pleaseUploadImage, type: 'info' })
-            return
-        }
+        if (isGenerating || isModelLoading || shouldSubscribePro || !canGenerate) return
 
         if (imageFile && imageFile.size > MAX_GENERATION_IMAGE_BYTES) {
             track('skin_generate_failed', { reason: 'upload' })
@@ -604,17 +576,12 @@ export function GeneratePage({ current }: GeneratePageProps) {
             return
         }
 
-        if ((genMode === 'aigc_text_to_skin' || genMode === 'aigc_image_edit_to_skin') && !prompt.trim()) {
-            setInfoModal({ isOpen: true, title: current.generate.notice, message: current.generate.pleaseEnterDesc, type: 'info' })
-            return
-        }
-
-        if (guidance !== undefined && (guidance < 0.1 || guidance > 15)) {
+        if (isImageMode && guidance !== undefined && (guidance < 0.1 || guidance > 15)) {
             setInfoModal({ isOpen: true, title: current.generate.notice, message: current.generate.guidanceWarning, type: 'info' })
             return
         }
 
-        if (nStep !== undefined && (nStep < 20 || nStep > 120)) {
+        if (isImageMode && nStep !== undefined && (nStep < 20 || nStep > 120)) {
             setInfoModal({ isOpen: true, title: current.generate.notice, message: current.generate.stepsWarning, type: 'info' })
             return
         }
@@ -637,24 +604,17 @@ export function GeneratePage({ current }: GeneratePageProps) {
             if (genMode === 'aigc_image_to_skin' || genMode === 'aigc_image_edit_to_skin') {
                 formData.append('file', imageFile!)
             }
-            if (prompt) {
-                formData.append('prompt', prompt)
-            }
+            if (!isImageMode) formData.append('prompt', prompt.trim())
             formData.append('mode', genMode)
             formData.append('is_public', String(!isPrivate))
             formData.append('public_license_consent', String(!isPrivate))
-            if (sourceId) {
-                formData.append('parent', sourceId)
-            }
-            if (editSourceType) {
-                formData.append('edit_source_type', editSourceType)
-            }
-            if (modelVersion && modelVersion !== 'unknown') {
-                generationModelParams(modelVersion, modelOptions).forEach((value, key) => formData.append(key, value))
-            }
+            if (genMode === 'aigc_image_edit_to_skin' && sourceId) formData.append('parent', sourceId)
+            generationModelParams(modelVersion, modelOptions).forEach((value, key) => formData.append(key, value))
             formData.append('seed', String(newSeed))
-            if (nStep !== undefined) formData.append('n_step', String(nStep))
-            if (guidance !== undefined) formData.append('guidance', String(guidance))
+            if (isImageMode) {
+                if (nStep !== undefined) formData.append('n_step', String(nStep))
+                if (guidance !== undefined) formData.append('guidance', String(guidance))
+            }
 
             const response = await apiFetch("/api/generate", {
                 method: 'POST',
@@ -708,6 +668,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
     const handleModeChange = (mode: GenMode) => {
         if (genMode !== mode) {
             setGenMode(mode)
+            setIsModelDropdownOpen(false)
             setPrompt('')
             clearReference()
             setSelectedHistory(undefined)
@@ -1005,38 +966,14 @@ export function GeneratePage({ current }: GeneratePageProps) {
 
                 {/* Middle: Input Controls */}
                 <div className="flex-1 flex flex-col gap-4 lg:gap-6 lg:h-full min-w-0">
-                    <div className="flex flex-col gap-3 lg:gap-4 w-full">
-                        <h3 className={`text-white text-xs lg:text-sm m-0 opacity-80 ${current.fontClass}`}>{current.generate.modeLabel}</h3>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 shrink-0">
-                            <button
-                                onClick={() => handleModeChange('aigc_image_to_skin')}
-                                className={`flex-1 py-3 px-3 flex items-center justify-center lg:justify-start gap-2 transition-all cursor-pointer border ${genMode === 'aigc_image_to_skin' ? 'bg-[#3c8527]/20 border-[#3c8527] text-white shadow-[0_0_15px_-3px_rgba(60,133,39,0.3)]' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:border-white/20'}`}
-                            >
-                                <div key={genMode} className="flex items-center">
-                                    <Icon icon="pixelarticons:image" className={`text-lg lg:text-xl ${genMode === 'aigc_image_to_skin' ? 'text-[#a6df7a]' : 'opacity-60'}`} />
-                                </div>
-                                <span className={`text-[10px] lg:text-xs font-bold ${current.fontClass}`}>{current.generate.modeImageToSkin}</span>
-                            </button>
-                            <button
-                                onClick={() => handleModeChange('aigc_text_to_skin')}
-                                className={`flex-1 py-3 px-3 flex items-center justify-center lg:justify-start gap-2 transition-all cursor-pointer border ${genMode === 'aigc_text_to_skin' ? 'bg-[#3c8527]/20 border-[#3c8527] text-white shadow-[0_0_15px_-3px_rgba(60,133,39,0.3)]' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:border-white/20'}`}
-                            >
-                                <div key={genMode} className="flex items-center">
-                                    <Icon icon="pixelarticons:notes" className={`text-lg lg:text-xl ${genMode === 'aigc_text_to_skin' ? 'text-[#a6df7a]' : 'opacity-60'}`} />
-                                </div>
-                                <span className={`text-[10px] lg:text-xs font-bold ${current.fontClass}`}>{current.generate.modeTextToSkin}</span>
-                            </button>
-                            <button
-                                onClick={() => handleModeChange('aigc_image_edit_to_skin')}
-                                className={`flex-1 py-3 px-3 flex items-center justify-center lg:justify-start gap-2 transition-all cursor-pointer border ${genMode === 'aigc_image_edit_to_skin' ? 'bg-[#3c8527]/20 border-[#3c8527] text-white shadow-[0_0_15px_-3px_rgba(60,133,39,0.3)]' : 'bg-white/5 border-white/10 text-white/50 hover:bg-white/10 hover:border-white/20'}`}
-                            >
-                                <div key={genMode} className="flex items-center">
-                                    <Icon icon="pixelarticons:edit" className={`text-lg lg:text-xl ${genMode === 'aigc_image_edit_to_skin' ? 'text-[#a6df7a]' : 'opacity-60'}`} />
-                                </div>
-                                <span className={`text-[10px] lg:text-xs font-bold ${current.fontClass}`}>{current.generate.modeImageEditToSkin}</span>
-                            </button>
-                        </div>
-                    </div>
+                    <GenerationModePicker<GenMode> current={current} value={genMode} onChange={handleModeChange}
+                        options={[
+                            { value: 'aigc_image_to_skin', label: current.generate.modeImageToSkin, icon: 'pixelarticons:image' },
+                            { value: 'aigc_text_to_skin', label: current.generate.modeTextToSkin, icon: 'pixelarticons:notes',
+                                unavailable: !isTextToSkinEnabled },
+                            { value: 'aigc_image_edit_to_skin', label: current.generate.modeImageEditToSkin, icon: 'pixelarticons:edit',
+                                unavailable: !isImageEditToSkinEnabled },
+                        ]} />
 
                     <div className="flex-1 flex flex-col lg:flex-row gap-4 lg:gap-4 xl:gap-6 min-h-0">
                         {/* Area 1: Upload & Prompt */}
@@ -1064,7 +1001,9 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                                     <Icon icon="pixelarticons:lock" className="text-xs" />
                                                     {current.generate.lockedSource}
                                                 </div>
-                                                <img src={imagePreviewUrl || ''} className="w-full h-full object-contain" alt="locked" />
+                                                {imagePreviewUrl
+                                                    ? <img src={imagePreviewUrl} className="w-full h-full object-contain" alt="locked" />
+                                                    : (reference.pending || effectiveLicense === 'loading') && <LoadingSpinner />}
                                                 {sourceId && (
                                                     <div className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-black/80 px-2 py-0.5 text-white/60 text-[8px] font-mono">
                                                         ID: {sourceId.toString().substring(0, 8).toUpperCase()}
@@ -1080,6 +1019,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                                     className="sr-only"
                                                     aria-label={current.generate.uploadTitle}
                                                     aria-describedby={isPrivate ? undefined : visibilityHelpId}
+                                                    disabled={isCurrentModeDisabled}
                                                     accept="image/*"
                                                     onChange={(e) => {
                                                         const file = e.target.files?.[0]
@@ -1110,6 +1050,8 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                         <h3 className={`text-white text-xs lg:text-sm m-0 opacity-60 ${current.fontClass}`}>{current.generate.textTitle}</h3>
                                         <textarea
                                             value={prompt}
+                                            maxLength={MAX_PROMPT_LENGTH}
+                                            disabled={isCurrentModeDisabled}
                                             aria-label={current.generate.textTitle}
                                             aria-describedby={isPrivate ? undefined : visibilityHelpId}
                                             onChange={(e) => setPrompt(e.target.value)}
@@ -1144,7 +1086,8 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                     >
                                         <span className="flex items-center gap-1.5 min-w-0">
                                             <span className="truncate">
-                                                {modelVersion === 'unknown' ? current.generate.loadingModels : generationModelLabel(modelVersion, modelOptions)}
+                                                {isCurrentModeDisabled ? current.monitor.temporarilyUnavailable
+                                                    : modelVersion === 'unknown' ? current.generate.loadingModels : generationModelLabel(modelVersion, modelOptions)}
                                             </span>
                                             {modelVersion !== 'unknown' && modelVersion && modelProStates[modelVersion] && (
                                                 <span className="text-[9px] bg-yellow-500/10 border border-yellow-500/20 text-yellow-500 px-1 py-0.2 rounded font-bold uppercase tracking-wider scale-90 shrink-0">
@@ -1177,7 +1120,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                         </div>
                                     </button>
 
-                                    {isModelDropdownOpen && (
+                                    {isModelDropdownOpen && !isCurrentModeDisabled && (
                                         <div className="mt-1 bg-[#1a1a1a] border border-white/10 max-h-48 overflow-y-auto custom-scrollbar flex flex-col">
                                             {(modelsConfig[genMode] || []).map(m => {
                                                 const isUnderMaintenance = !!modelMaintenanceStates[m];
@@ -1245,35 +1188,37 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                         <div className="flex flex-col gap-4 animate-in fade-in duration-200 pt-1">
                                             {/* Advanced Settings: Seed & Steps */}
                                             <div className="flex flex-col gap-4">
-                                                <div className="flex flex-col gap-2">
-                                                    <span className={`text-white/60 text-[10px] ${current.fontClass}`}>
-                                                        {current.generate.inferenceSteps}
-                                                    </span>
-                                                    <input
-                                                        type="number"
-                                                        min={20}
-                                                        max={120}
-                                                        placeholder={current.generate.default}
-                                                        value={nStep ?? ''}
-                                                        onChange={(e) => setNStep(e.target.value ? parseInt(e.target.value) : undefined)}
-                                                        className={`bg-white/10 border border-white/10 p-2 text-white text-[11px] lg:text-xs focus:outline-none focus:border-green-500/30 transition-colors ${current.fontClass}`}
-                                                    />
-                                                </div>
-                                                <div className="flex flex-col gap-2">
-                                                    <span className={`text-white/60 text-[10px] ${current.fontClass}`}>
-                                                        {current.generate.guidanceScale}
-                                                    </span>
-                                                    <input
-                                                        type="number"
-                                                        step="0.1"
-                                                        min={0.1}
-                                                        max={15}
-                                                        placeholder={current.generate.default}
-                                                        value={guidance ?? ''}
-                                                        onChange={(e) => setGuidance(e.target.value ? parseFloat(e.target.value) : undefined)}
-                                                        className={`bg-white/10 border border-white/10 p-2 text-white text-[11px] lg:text-xs focus:outline-none focus:border-green-500/30 transition-colors ${current.fontClass}`}
-                                                    />
-                                                </div>
+                                                {isImageMode && <>
+                                                    <div className="flex flex-col gap-2">
+                                                        <span className={`text-white/60 text-[10px] ${current.fontClass}`}>
+                                                            {current.generate.inferenceSteps}
+                                                        </span>
+                                                        <input
+                                                            type="number"
+                                                            min={20}
+                                                            max={120}
+                                                            placeholder={current.generate.default}
+                                                            value={nStep ?? ''}
+                                                            onChange={(e) => setNStep(e.target.value ? parseInt(e.target.value) : undefined)}
+                                                            className={`bg-white/10 border border-white/10 p-2 text-white text-[11px] lg:text-xs focus:outline-none focus:border-green-500/30 transition-colors ${current.fontClass}`}
+                                                        />
+                                                    </div>
+                                                    <div className="flex flex-col gap-2">
+                                                        <span className={`text-white/60 text-[10px] ${current.fontClass}`}>
+                                                            {current.generate.guidanceScale}
+                                                        </span>
+                                                        <input
+                                                            type="number"
+                                                            step="0.1"
+                                                            min={0.1}
+                                                            max={15}
+                                                            placeholder={current.generate.default}
+                                                            value={guidance ?? ''}
+                                                            onChange={(e) => setGuidance(e.target.value ? parseFloat(e.target.value) : undefined)}
+                                                            className={`bg-white/10 border border-white/10 p-2 text-white text-[11px] lg:text-xs focus:outline-none focus:border-green-500/30 transition-colors ${current.fontClass}`}
+                                                        />
+                                                    </div>
+                                                </>}
                                                 <div className="flex flex-col gap-2">
                                                     <span className={`text-white/60 text-[10px] ${current.fontClass}`}>
                                                         {current.generate.seed}
@@ -1281,6 +1226,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                                     <input
                                                         type="number"
                                                         min={0}
+                                                        disabled={isCurrentModeDisabled}
                                                         step={1}
                                                         max={max_seed}
                                                         placeholder={current.generate.random}
@@ -1301,7 +1247,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                         track('skin_pro_click', { placement: 'visibility' })
                                     }}
                                     helpId={visibilityHelpId} helpText={current.generate.visibilityHelp}
-                                    disabled={!!sourceId || !currentUser || isGenerating} onChange={setPrivateChoice} />
+                                    disabled={!!sourceId || !currentUser || isGenerating || isCurrentModeDisabled} onChange={setPrivateChoice} />
                                 {sourceId && (
                                     <div className="text-yellow-500/80 text-[10px] flex items-center gap-1 -mt-1 animate-in fade-in duration-200">
                                         <Icon icon={isSourcePrivate ? "pixelarticons:lock" : "pixelarticons:bullseye"} className="text-xs" />
@@ -1344,11 +1290,11 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                     disabled={
                                         isGenerating || reference.pending || (Boolean(sourceId) && !imageFile) ||
                                         isModelLoading ||
-                                        isCurrentModeDisabled ||
+                                        isUnavailable ||
                                         (!canGenerate && !shouldSubscribePro)
                                     }
                                     onClick={() => {
-                                        if (isCurrentModeDisabled) return
+                                        if (isUnavailable) return
                                         if (shouldSubscribePro) {
                                             track('skin_pro_click', { placement: proReason === 'private' ? 'visibility' : 'model' })
                                             navigate('/pro')
@@ -1357,7 +1303,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                         void handleGenerate()
                                     }}
                                     className={`py-3 lg:py-4 border-2 border-black cursor-pointer disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 text-xs lg:text-sm active:transform active:translate-y-0.5 w-full ${current.fontClass} ${
-                                        (isCurrentModeDisabled || (!canGenerate && !shouldSubscribePro))
+                                        (isUnavailable || (!canGenerate && !shouldSubscribePro))
                                             ? 'bg-gray-700 text-white/40 cursor-not-allowed border-black'
                                             : shouldSubscribePro
                                                 ? 'bg-gradient-to-r from-yellow-600 via-amber-500 to-yellow-600 hover:from-yellow-500 hover:to-amber-400 text-black font-bold border-yellow-400'
@@ -1369,7 +1315,7 @@ export function GeneratePage({ current }: GeneratePageProps) {
                                             <Icon icon="pixelarticons:reload" className="animate-spin" />
                                             {current.generate.btnGenerating}
                                         </span>
-                                    ) : isCurrentModeDisabled ? (
+                                    ) : isUnavailable ? (
                                         <span key="disabled" className="flex items-center justify-center gap-2 opacity-50">
                                             <Icon icon="pixelarticons:close" />
                                             {current.monitor.temporarilyUnavailable}

@@ -1132,6 +1132,8 @@ export function MonitorPage({ current }: MonitorPageProps) {
         return current.monitor.modeImageEdit
       case 'aigc_image_to_skin':
         return current.monitor.modeImageToSkin
+      case 'text_to_pet':
+        return current.pet.fromText.heading
       case 'image_to_pet':
         return current.pet.fromPhoto.heading
       case 'aigc_text_to_skin':

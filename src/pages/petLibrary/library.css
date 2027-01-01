@@ -556,6 +556,29 @@
 .vp-reference:is(:hover, :focus-visible) { border-color: #b4e99c; }
 .vp-reference img { inline-size: 4.5rem; aspect-ratio: 1; object-fit: contain; }
 .vp-reference svg { color: #b4e99c; margin-inline-start: auto; font-size: 1.2rem; }
+.vp-prompt {
+  min-inline-size: 0;
+  margin-block-start: .65rem;
+  padding: .75rem;
+  background: #ffffff0b;
+  border: 1px solid #ffffff1a;
+}
+.vp-prompt h2 {
+  margin: 0;
+  color: #bdc6ba;
+  font: inherit;
+  font-size: .75rem;
+  letter-spacing: .06em;
+}
+.vp-prompt p {
+  margin: .35rem 0 0;
+  color: #f2f3f1;
+  font-size: .875rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
 .pet-dialog.vp-reference-viewer { inline-size: min(94vw, 82dvh, 51rem); }
 .vp-reference-viewer > img { inline-size: 100%; max-block-size: 70dvh; object-fit: contain; }
 .vp-detail .vp-space-option { border-block-end: 1px solid #ffffff19; padding-block: .2rem; }
@@ -599,8 +622,9 @@
   /* Allow room for the second toolbar while keeping the details reachable. */
   .vp-detail[open] {
     grid-template-columns: 100%;
-    grid-template-rows: min(calc(var(--preview-side) + 4rem), max(50%, 100% - 11.5rem)) minmax(0, 1fr);
+    grid-template-rows: min(calc(var(--preview-side) + var(--stage-extra, 4rem)), max(50%, 100% - 11.5rem)) minmax(0, 1fr);
   }
+  .vp-detail:has(.vp-prompt):has(.vp-social) { --stage-extra: 1rem; }
   .vp-detail > .vp-close { inset: .6rem .6rem auto auto; }
   .vp-detail .vp-stage { --edge: .5rem; }
   .vp-detail .vp-stage .vp-edit { inset-inline-end: 3.85rem; max-inline-size: calc(100% - 8rem); }

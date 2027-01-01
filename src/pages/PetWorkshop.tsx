@@ -492,14 +492,14 @@ export function PetWorkshop({ current, host, onInteraction, seo, footer, initial
         else viewportRef.current?.reset()
     }
 
-    const applyPhoto: ApplyPhoto = (project, jobId, licenseCode, isPublic) => {
+    const applyPhoto: ApplyPhoto = (project, jobId, licenseCode, isPublic, mode) => {
         commitDraft()
         if (project.species === species) viewportRef.current?.prepareRandomize(project.pet)
         if (project.species === 'dog') {
-            const next = withPhotoJob(project.pet, jobId, licenseCode, isPublic)
+            const next = withPhotoJob(project.pet, jobId, licenseCode, isPublic, mode)
             setDogHistory(prev => applyHistoryEdit(prev, next))
         } else {
-            const next = withPhotoJob(project.pet, jobId, licenseCode, isPublic)
+            const next = withPhotoJob(project.pet, jobId, licenseCode, isPublic, mode)
             setCatHistory(prev => applyHistoryEdit(prev, next))
         }
         if (species !== project.species) void navigate(speciesPath(project.species))

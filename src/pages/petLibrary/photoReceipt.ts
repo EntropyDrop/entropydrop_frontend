@@ -3,10 +3,14 @@ import { apiFetch, apiResponseJson } from '../../utils/api'
 import { readLocal, removeLocal } from '../../utils/browserStorage'
 
 export const photoEndpoint = '/api/pets/photo-jobs'
+export const textEndpoint = '/api/pets/text-jobs'
+export type PetMode = 'photo' | 'text'
 export const pendingPhotoKey = (session: string | null) => 'pet.photo.pending.' + session
 
 export interface PhotoRecord {
     id: string
+    mode?: PetMode
+    species?: 'cat' | 'dog'
     license: { code: string }
     is_public?: boolean | null
     saved_pet_id?: string | null
@@ -23,6 +27,7 @@ interface Receipt extends PhotoRecord {
 export function petPhotoError(current: LangData, code: string | null) {
     const t = current.pet.fromPhoto
     switch (code) {
+        case 'pet_text_rejected': return current.pet.fromText.rejected
         case 'no_clear_cat_or_dog': return t.noClearPet
         case 'multiple_pets': return t.multiplePets
         case 'not_a_single_pet': return t.notPet

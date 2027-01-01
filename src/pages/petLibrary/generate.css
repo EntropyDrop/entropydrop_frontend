@@ -17,15 +17,12 @@
   align-content: start;
   gap: var(--pg-space);
 }
-.pg-heading { grid-column: 1 / -1; border-block-end: 1px solid var(--pg-border); padding-block-end: 1rem; }
-.pet-generator :is(h1, h2) { margin: 0; display: flex; gap: .6rem; align-items: center; line-height: 1.25; }
-.pet-generator h1 { font-size: clamp(1.35rem, 2vw, 1.7rem); }
-.pet-generator h2 { font-size: 1rem; color: #e3e8e1; }
+.pg-mode { grid-column: 1 / -1; }
+.pet-generator h2 { margin: 0; display: flex; gap: .6rem; align-items: center; line-height: 1.25; font-size: 1rem; color: #e3e8e1; }
 .pet-generator h2:focus-visible { outline: 2px solid var(--pg-accent); outline-offset: .25rem; }
-.pet-generator :is(h1, h2, .pg-link) svg { color: var(--pg-accent); flex: none; }
-.pet-generator :where(.pg-heading, .pg-guest, .pg-empty, .pg-upload) > p { margin: 0; color: #bdbfbe; font-size: .9rem; line-height: 1.55; }
-.pet-generator [role=alert] { color: #ffb4ab; }
-.pg-heading p { margin-block-start: .5rem; }
+.pet-generator :is(h2, .pg-link) svg { color: var(--pg-accent); flex: none; }
+.pet-generator :where(.pg-guest, .pg-empty, .pg-upload) > p { margin: 0; color: #bdbfbe; font-size: .9rem; line-height: 1.55; }
+.pet-generator [role=alert] { color: #ffb4ab; text-wrap: balance; }
 .pg-row, .pg-actions, .pg-link {
   display: flex;
   align-items: center;
@@ -33,7 +30,8 @@
   gap: .7rem;
 }
 .pg-row { justify-content: space-between; }
-.pg-link { color: #def9ce; font-size: .84rem; text-decoration: none; gap: .4rem; padding: .4rem 0; }
+.pg-link { color: #def9ce; font-size: .84rem; text-decoration: none; gap: .4rem; padding: .4rem 0; cursor: pointer; }
+.pg-view-details { min-block-size: 2.75rem; }
 .pg-link:hover { color: white; text-decoration: underline; }
 .pg-upload, .pg-preview, .pg-history {
   display: flex;
@@ -167,6 +165,7 @@
 }
 @media (min-width: 46rem) {
   .pg-create { grid-template-columns: minmax(16.5rem, 2fr) minmax(0, 3fr); }
+  .pg-create:has(.pg-description) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pg-upload h2, .pg-preview .pg-row { min-block-size: 3rem; }
   .pg-drop, .pg-guest { flex: 1; }
   .pg-drop:has(img) { contain: size; }
@@ -181,8 +180,57 @@
 }
 @media (min-width: 64rem) and (max-height: 56rem) {
   .pet-generator { --pg-space: 1rem; }
-  .pg-heading { padding-block-end: .75rem; }
-  .pg-heading p { margin-block-start: .25rem; }
   .pg-upload, .pg-preview, .pg-history { gap: .75rem; }
   .pg-preview .vp-stage, .pg-wait { max-block-size: clamp(13rem, 100dvh - 29rem, 28rem); }
+}
+
+/* Text requests share the existing upload, preview and history layout. */
+.pg-species { flex-wrap: nowrap; }
+.pg-species button { flex: 1 1 50%; }
+.pg-species button[aria-pressed=true] svg { color: var(--pg-accent); }
+.pet-generator .pg-upload h2 { color: #ffffffbf; font-size: .875rem; }
+.pg-example-action:focus-visible, .pg-view-details:focus-visible, .pg-species button:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.pg-description { position: relative; display: flex; flex: 1; min-block-size: 9.5rem; }
+.pg-description textarea {
+  flex: 1;
+  inline-size: 100%;
+  min-inline-size: 0;
+  resize: vertical;
+  padding: .75rem .75rem 2.2rem;
+  background: #ffffff0d;
+  color: #fff;
+  border: 1px solid var(--pg-border);
+  border-radius: 0;
+  font: inherit;
+  font-size: .875rem;
+  line-height: 1.6;
+}
+.pg-description textarea:focus { outline: 2px solid var(--pg-accent); outline-offset: 2px; }
+.pg-description textarea::placeholder { color: #9ca99b; }
+.pg-description small {
+  position: absolute;
+  inset: auto .95rem .6rem auto;
+  font: .76rem/1.3 monospace;
+  color: #b6c6b1;
+  pointer-events: none;
+}
+.pg-example-copy, .pg-text-label { color: #bfccba; font-size: .81rem; }
+.pg-example-action {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-block-size: 2.75rem;
+  color: #b5e699;
+  cursor: pointer;
+  padding-inline: .35rem;
+}
+.pg-example-action:hover { color: white; text-decoration: underline; text-underline-offset: .25em; }
+.pg-example-copy { padding: .8rem 1rem; background: #152114; border-inline-start: 3px solid #689858; line-height: 1.6; }
+@media (max-width: 38rem) {
+  .pg-description textarea { font-size: 16px; }
+  .pg-description { min-block-size: auto; }
+  .pg-description textarea { block-size: 9.5rem; }
 }

@@ -11,6 +11,8 @@ const model = 'SKING_DDJ_v101c';
 const options = ['pro', 'standard'].map(pricing_tier => ({
     id: `${model}:${pricing_tier}`, model_version: model, pricing_tier,
 }));
+const textPair = { id: 'z_image + SKING_DDJ_v137', model_version: 'SKING_DDJ_v137', aux_model_version: 'z_image' };
+const editPair = { id: 'flux_4b + SKING_DDJ_v137', model_version: 'SKING_DDJ_v137', aux_model_version: 'flux_4b' };
 const compiled = build({
     stdin: {
         contents: `export { GeneratePage } from './src/pages/GeneratePage';
@@ -29,7 +31,7 @@ const compiled = build({
 }).then(result => result.outputFiles[0].text);
 
 async function mount(isPro, { imageOptions = options, maintenance = [], userStatusReady, enableText = false, queued = 0,
-    textOptions, editOptions, modelPolicies = {}, delayedSource, parentPrivate = true, failFirstPrice, fixedRandom, trackPages } = {}) {
+    textOptions = enableText ? [textPair] : undefined, editOptions, userFlags, modelPolicies = {}, delayedSource, parentPrivate = true, parentForbidden, failFirstPrice, fixedRandom, trackPages } = {}) {
     const dom = new JSDOM('<div id="root"></div>', { url: 'https://site.example.test/skin/generate' });
     const { window } = dom;
     window.HTMLCanvasElement.prototype.getContext = () => ({ fillRect() {}, drawImage() {} });
@@ -71,15 +73,18 @@ async function mount(isPro, { imageOptions = options, maintenance = [], userStat
                     image_to_skin_models: [...new Set(imageOptions.map(option => option.model_version)), ...(enableText ? ['sking_v73_flux_4b_000027000'] : [])],
                     image_to_skin_options: imageOptions,
                     text_to_skin_options: textOptions, image_edit_to_skin_options: editOptions,
-                    text_to_image_models: enableText ? ['z_image'] : [], image_edit_models: [],
+                    text_to_image_models: enableText ? ['z_image'] : [], image_edit_models: ['flux_4b'],
                 }; break;
                 case '/api/licenses/preview':
+                    if (parentForbidden && url.searchParams.has('parent')) return Response.json({ detail: 'Forbidden' }, { status: 403 });
                     data = { code: url.searchParams.get('source_rights') === 'external' ? 'source-license'
                         : isPro ? 'entropydrop-commercial-1.0' : 'cc-by-nc-4.0',
                         is_pro: isPro, parent_is_private: parentPrivate && url.searchParams.has('parent'), public_license: 'cc-by-nc-4.0' }; break;
                 case '/api/users/me':
                     await userStatusReady;
-                    data = { id: 'test-user', is_pro: isPro }; break;
+                    data = { id: 'test-user', is_pro: isPro, ...(userFlags ?? {
+                        text_to_skin_enabled: !!textOptions, image_edit_to_skin_enabled: !!editOptions,
+                    }) }; break;
                 case '/api/generate': writes.push(init.body); data = { id: 'generated' }; break;
                 case '/api/history': {
                     const page = Number(url.searchParams.get('page'));
@@ -90,7 +95,6 @@ async function mount(isPro, { imageOptions = options, maintenance = [], userStat
                 case '/api/logs/generated': data = { id: 'generated', result: 'robot.png', status: 'success' }; break;
                 case '/api/generate/queue_status': data = { queued_count: queued, processing_count: 0, total_queue_count: queued }; break;
                 case '/api/generation_credit_cost': {
-                    if (enableText && !textOptions && url.searchParams.has('aux_model_version')) { data = { credits: 4, is_pro: false, under_maintenance: false }; break; }
                     const tier = url.searchParams.get('pricing_tier');
                     const option = [...imageOptions, ...(textOptions || []), ...(editOptions || [])].find(option => option.model_version === url.searchParams.get('model_version')
                         && (option.aux_model_version ?? null) === url.searchParams.get('aux_model_version')
@@ -384,6 +388,9 @@ for (const isPublic of [true, false]) {
             await env.click(generate);
             assert.equal(env.writes.length, 1);
             assert.ok(env.writes[0].get('file'));
+            assert.equal(env.writes[0].get('n_step'), '100');
+            assert.equal(env.writes[0].get('guidance'), '4');
+            assert.equal(env.writes[0].has('prompt'), false);
             assert.equal(env.writes[0].get('is_public'), String(isPublic));
             assert.equal(env.writes[0].get('public_license_consent'), String(isPublic));
             assert.equal(env.writes[0].has('source_rights'), false);
@@ -399,7 +406,7 @@ for (const [isPro, isPublic] of [[false, true], [true, true], [true, false]]) {
             await env.click([...env.node.querySelectorAll('button')].find(button => button.textContent.includes(env.current.generate.modeTextToSkin)));
             const textarea = env.node.querySelector('textarea');
             await React.act(() => {
-                Object.getOwnPropertyDescriptor(env.window.HTMLTextAreaElement.prototype, 'value').set.call(textarea, 'robot');
+                Object.getOwnPropertyDescriptor(env.window.HTMLTextAreaElement.prototype, 'value').set.call(textarea, '   robot  ');
                 textarea.dispatchEvent(new env.window.Event('input', { bubbles: true }));
             });
             assert.equal(env.node.querySelector('input[value="private"]').checked, isPro);
@@ -408,6 +415,12 @@ for (const [isPro, isPublic] of [[false, true], [true, true], [true, false]]) {
             await env.click(generate);
             assert.equal(env.writes.length, 1);
             assert.equal(env.writes[0].get('mode'), 'aigc_text_to_skin');
+            assert.equal(env.writes[0].get('prompt'), 'robot');
+            assert.equal(env.writes[0].get('aux_model_version'), textPair.aux_model_version);
+            assert.equal(env.writes[0].get('model_version'), textPair.model_version);
+            assert.equal(env.writes[0].has('parent'), false);
+            assert.equal(env.writes[0].has('file'), false);
+            assertSeedOnly(env, env.writes[0]);
             assert.equal(env.writes[0].get('is_public'), String(isPublic));
             assert.equal(env.writes[0].get('public_license_consent'), String(isPublic));
             assert.equal(env.writes[0].has('source_rights'), false);
@@ -487,18 +500,24 @@ test('a free user can replace a reference and publish in one click', async () =>
 for (const parentPrivate of [true, false]) {
     test(`image edits inherit the server's ${parentPrivate ? 'private' : 'public'} visibility, even with a private route hint`, async () => {
         const env = await mount(true, {
-            delayedSource: Promise.resolve(), parentPrivate, editOptions: [{ id: 'edit', model_version: 'edit' }],
+            delayedSource: Promise.resolve(), parentPrivate, editOptions: [editPair],
         });
         try {
             const radios = [...env.node.querySelectorAll('input[name="privacy"]')];
             assert.equal(radios.length, 2);
             assert.ok(radios.every(input => input.disabled));
             assert.equal(radios.find(input => input.checked).value, parentPrivate ? 'private' : 'public');
-            await fillGenerationField(env, env.node.querySelector('textarea'), 'blue hat');
+            await fillGenerationField(env, env.node.querySelector('textarea'), '  blue hat  ');
             const generate = checkGenerationAction(env, !parentPrivate);
             await env.click(generate);
             assert.equal(env.writes.length, 1);
             assert.equal(env.writes[0].get('parent'), 'old');
+            assert.equal(env.writes[0].get('file').type, 'image/jpeg');
+            assert.equal(env.writes[0].get('mode'), 'aigc_image_edit_to_skin');
+            assert.equal(env.writes[0].get('prompt'), 'blue hat');
+            assert.equal(env.writes[0].get('aux_model_version'), editPair.aux_model_version);
+            assert.equal(env.writes[0].get('model_version'), editPair.model_version);
+            assertSeedOnly(env, env.writes[0]);
             assert.equal(env.writes[0].get('is_public'), String(!parentPrivate));
             assert.equal(env.writes[0].get('public_license_consent'), String(!parentPrivate));
         } finally { await env.close(); }
@@ -536,7 +555,7 @@ test('review | preserve an explicit seed of zero in the generation request', asy
 test('review | clearing a delayed source and selecting a local file submits only the new image', async () => {
     let release;
     const delayedSource = new Promise(done => { release = done; });
-    const env = await mount(true, { delayedSource, editOptions: [{ id: 'edit', model_version: 'edit' }] });
+    const env = await mount(true, { delayedSource, editOptions: [editPair] });
     try {
         const clear = [...env.node.querySelectorAll('button')].find(b => b.title === env.current.generate.unlockAndClear);
         await env.click(clear);
@@ -574,5 +593,107 @@ test('generation keeps following a submitted task after leaving the first histor
         assert.ok(env.node.querySelector('[data-result="generated"]'));
         await React.act(async () => { for (const tick of [...env.timers]) await tick(); });
         assert.equal(env.requests.filter(u => u.pathname === '/api/logs/generated').length, 1);
+    } finally { await env.close(); }
+});
+
+function assertSeedOnly(env, body) {
+    assert.equal(env.node.querySelector('textarea').maxLength, 500);
+    assert.equal(env.node.querySelectorAll('input[type="number"]').length, 1);
+    assert.ok(body.has('seed'));
+    assert.equal(body.has('n_step'), false);
+    assert.equal(body.has('guidance'), false);
+}
+
+function modeButtons(env) {
+    return [env.current.generate.modeTextToSkin, env.current.generate.modeImageEditToSkin].map(label =>
+        [...env.node.querySelectorAll('button')].find(button => button.textContent.includes(label)));
+}
+
+for (const [reason, flags, catalog] of [
+    ['missing account flags', {}, { textOptions: [textPair], editOptions: [editPair] }],
+    ['disabled account flags', { text_to_skin_enabled: false, image_edit_to_skin_enabled: false }, { textOptions: [textPair], editOptions: [editPair] }],
+    ['non-boolean account flags', { text_to_skin_enabled: 'true', image_edit_to_skin_enabled: 1 }, { textOptions: [textPair], editOptions: [editPair] }],
+    ['legacy lists only', { text_to_skin_enabled: true, image_edit_to_skin_enabled: true }, { textOptions: null, editOptions: null }],
+    ['empty paired options', { text_to_skin_enabled: true, image_edit_to_skin_enabled: true }, { textOptions: [], editOptions: [] }],
+    ['malformed pairs', { text_to_skin_enabled: true, image_edit_to_skin_enabled: true }, { textOptions: [options[0]], editOptions: [null] }],
+]) {
+    test(`both two-stage modes stay disabled with ${reason}, even on a private edit link`, async () => {
+        const env = await mount(true, { enableText: true, userFlags: flags, delayedSource: Promise.resolve(), ...catalog });
+        try {
+            for (const button of modeButtons(env)) assert.equal(button.disabled, true);
+            assert.equal(env.trigger().disabled, true);
+            assert.equal(env.node.querySelector('textarea').disabled, true);
+            assert.equal(env.node.querySelector('input[type="file"]').disabled, true);
+            assert.ok(!env.requests.some(url => url.pathname === '/old.png'));
+            assert.ok(!env.requests.some(url => url.searchParams.get('mode') === 'aigc_image_edit_to_skin'));
+            assert.equal(env.writes.length, 0);
+            const image = [...env.node.querySelectorAll('button')].find(b => b.textContent.includes(env.current.generate.modeImageToSkin));
+            await env.click(image);
+            assert.equal(env.trigger().disabled, false);
+            assert.equal(env.node.querySelector('textarea'), null);
+        } finally { await env.close(); }
+    });
+}
+
+test('an edit link waits for both profile and catalog and never uses the image-to-skin model queue', async () => {
+    let resolve;
+    const userStatusReady = new Promise(done => { resolve = done; });
+    const env = await mount(true, { userStatusReady, delayedSource: Promise.resolve(), editOptions: [editPair] });
+    try {
+        assert.equal(modeButtons(env)[1].disabled, true);
+        assert.ok(!env.requests.some(url => url.pathname === '/old.png'));
+        await React.act(async () => { resolve(); });
+        assert.equal(modeButtons(env)[1].disabled, false);
+        assert.equal(env.requests.filter(url => url.pathname === '/old.png').length, 1);
+        assert.ok(env.requests.filter(url => url.pathname.endsWith('/queue_status'))
+            .every(url => url.searchParams.get('aux_model_version') === editPair.aux_model_version));
+        const generate = [...env.node.querySelectorAll('button')].find(b => b.textContent.includes(env.current.generate.btnStart));
+        assert.equal(generate.disabled, true);
+        await fillGenerationField(env, env.node.querySelector('textarea'), '    ');
+        assert.equal(generate.disabled, true);
+    } finally { resolve(); await env.close(); }
+});
+
+test('free accounts can switch from a Pro-only pair to an explicitly priced standard pair', async () => {
+    const textOptions = ['pro', 'standard'].map(pricing_tier => ({ ...textPair, pricing_tier, id: textPair.id + ':' + pricing_tier }));
+    const env = await mount(false, { textOptions });
+    try {
+        await env.click(modeButtons(env)[0]);
+        assert.ok(env.node.textContent.includes(env.current.generate.btnSubscribePro));
+        await env.click(env.trigger());
+        await env.click([...env.node.querySelectorAll('button')].find(b => b.textContent.includes('ALL USERS')));
+        await fillGenerationField(env, env.node.querySelector('textarea'), 'green shirt');
+        const generate = checkGenerationAction(env, true);
+        assert.ok(generate.textContent.includes('12'));
+        await env.click(generate);
+        assert.equal(env.writes[0].get('pricing_tier'), 'standard');
+        assert.equal(env.writes[0].get('aux_model_version'), textPair.aux_model_version);
+        assert.equal(env.writes[0].get('model_version'), textPair.model_version);
+    } finally { await env.close(); }
+});
+
+test('a paired model under maintenance cannot generate or send users to checkout', async () => {
+    const env = await mount(false, { textOptions: [textPair], maintenance: [textPair.id],
+        modelPolicies: { [textPair.model_version]: { proOnly: true } } });
+    try {
+        await env.click(modeButtons(env)[0]);
+        await fillGenerationField(env, env.node.querySelector('textarea'), 'robot');
+        assert.ok(!env.node.textContent.includes(env.current.generate.btnSubscribePro));
+        const unavailable = [...env.node.querySelectorAll('button')].find(b => b.textContent.includes(env.current.monitor.temporarilyUnavailable));
+        assert.equal(unavailable.disabled, true);
+        await env.click(unavailable);
+        assert.equal(env.writes.length, 0);
+    } finally { await env.close(); }
+});
+
+
+test('a forbidden parent never loads a private image from a saved navigation entry', async () => {
+    const env = await mount(true, { delayedSource: Promise.resolve(), parentForbidden: true, editOptions: [editPair] });
+    try {
+        assert.ok(env.requests.some(url => url.pathname.endsWith('/licenses/preview') && url.searchParams.get('parent') === 'old'));
+        assert.ok(!env.requests.some(url => url.pathname === '/old.png'));
+        assert.equal(env.node.querySelector('img[src*="old.png"]'), null);
+        assert.ok(env.node.textContent.includes(env.current.generate.licenseUnavailable));
+        assert.equal(env.writes.length, 0);
     } finally { await env.close(); }
 });

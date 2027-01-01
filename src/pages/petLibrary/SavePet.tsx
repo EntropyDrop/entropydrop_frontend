@@ -11,7 +11,7 @@ import { photoJob } from '../pet/petHistory'
 import type { PetConfigUnion } from '../pet/PetViewportStage'
 import { Dialog } from './Dialog'
 import { PetPolicyNotice } from './PetPolicyNotice'
-import { explain, petRequest, viewerRights, type CloudPet } from './api'
+import { explain, petRequest, petSourceMode, viewerRights, type CloudPet } from './api'
 
 export function SavePet({ current, species, config, source, updating = false, className = 'pet-tool-btn pet-cloud' }: {
     current: LangData, species: PetSpecies, config: PetConfigUnion, source?: CloudPet, updating?: boolean, className?: string
@@ -53,7 +53,7 @@ export function SavePet({ current, species, config, source, updating = false, cl
             const props = {
                 species, breed: config.preset,
                 visibility: (copy ? !pro : isPublic) ? 'public' : 'private',
-                mode: job || source?.source_type === 'image-to-pet' ? 'photo' : 'manual',
+                mode: source ? petSourceMode(source.source_type) : job ? (job.mode ?? 'photo') : 'manual',
             }
             track('pet_save', props)
             if (source && !updating) track('pet_remix', props)

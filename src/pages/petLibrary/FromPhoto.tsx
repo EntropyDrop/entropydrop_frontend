@@ -21,7 +21,7 @@ export function FromPhoto({ current, session, apply }: {
         applied.current = true
         const project = parsePetProject(JSON.stringify(incoming.config))
         if (session && project && typeof incoming.id === 'string' && typeof incoming.code === 'string') {
-            apply(project, incoming.id, incoming.code, incoming.isPublic)
+            apply(project, incoming.id, incoming.code, incoming.isPublic, incoming.mode === 'text' ? 'text' : 'photo')
         }
         void navigate(location.pathname, { replace: true, state: null })
     }, [location, session, apply, navigate])

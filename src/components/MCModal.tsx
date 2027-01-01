@@ -111,14 +111,6 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
     const recordUse = (action: 'download' | 'edit' | 'collect') => {
         if (task) trackOnce('skin_use', item.id, { source, action })
     }
-    const handleEditImage = (src?: string) => {
-        close();
-        if (onAiEdit && src) {
-            track('skin_remix', { source })
-            onAiEdit(src, item.id, item.is_public === true);
-        }
-    };
-
     const [mode, setModeState] = useState<'voxel' | 'plane' | 'cute'>(() => {
         try {
             const saved = localStorage.getItem('mcmodal_mode');
@@ -226,7 +218,27 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
             (item.user_id != null && String(item.user_id) === String(currentUser.id))
         )
     );
-    const isAuthor = Boolean(!item.id || isOwner);
+    const canEditImage = currentUser?.image_edit_to_skin_enabled === true && (!item.id || isOwner)
+    const renderAiEdit = (src?: string) => canEditImage && onAiEdit && (
+        <button
+            type="button"
+            onClick={async () => {
+                try {
+                    const reference = src ?? (await Skin2D(textureUrl, RAW_SKIN_PREVIEW)).toDataURL()
+                    track('skin_remix', { source })
+                    close()
+                    onAiEdit(reference, item.id, item.is_public === true)
+                } catch (error) {
+                    console.error("Failed to prepare image for edit", error)
+                }
+            }}
+            className="bg-[#3c8527] hover:bg-[#4ea632] text-white px-2 py-1 border border-black cursor-pointer shadow-md flex items-center justify-center gap-1 active:translate-y-0.5 w-[160px] transition-colors"
+            title="AI Edit"
+        >
+            <Icon icon="pixelarticons:robot" className="text-[11px]" />
+            <span className="text-[9px] font-pixel-hans">AI Edit</span>
+        </button>
+    )
     const canSetMinecraftSkin = Boolean(isOwner && item.result && item.is_public === true);
     const [isEditingName, setIsEditingName] = useState(false);
     const [editedName, setEditedName] = useState('');
@@ -1112,23 +1124,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                     className="w-full h-full object-contain"
                                                 />
                                             </div>
-                                            {isAuthor && onAiEdit && (
-                                                <button
-                                                    onClick={async () => {
-                                                        try {
-                                                            const canvas = await Skin2D(textureUrl, RAW_SKIN_PREVIEW);
-                                                            handleEditImage(canvas.toDataURL());
-                                                        } catch (e) {
-                                                            console.error("Failed to render 2D image for edit", e);
-                                                        }
-                                                    }}
-                                                    className="bg-[#3c8527] hover:bg-[#4ea632] text-white px-2 py-1 border border-black cursor-pointer shadow-md flex items-center justify-center gap-1 active:translate-y-0.5 w-[160px] transition-colors"
-                                                    title="AI Edit"
-                                                >
-                                                    <Icon icon="pixelarticons:robot" className="text-[11px]" />
-                                                    <span className="text-[9px] font-pixel-hans">AI Edit</span>
-                                                </button>
-                                            )}
+                                            {renderAiEdit()}
                                         </div>
                                     </div>
                                 </div>
@@ -1152,16 +1148,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                         alt="Intermediate"
                                                     />
                                                 </div>
-                                                {isAuthor && onAiEdit && (
-                                                    <button
-                                                        onClick={() => handleEditImage(item.edited_image_url)}
-                                                        className="bg-[#3c8527] hover:bg-[#4ea632] text-white px-2 py-1 border border-black cursor-pointer shadow-md flex items-center justify-center gap-1 active:translate-y-0.5 w-[160px] transition-colors"
-                                                        title="AI Edit"
-                                                    >
-                                                        <Icon icon="pixelarticons:robot" className="text-[11px]" />
-                                                        <span className="text-[9px] font-pixel-hans">AI Edit</span>
-                                                    </button>
-                                                )}
+                                                {renderAiEdit(item.edited_image_url)}
                                             </div>
                                         </div>
                                     )}
@@ -1180,16 +1167,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                         alt="Source"
                                                     />
                                                 </div>
-                                                {isAuthor && onAiEdit && (
-                                                    <button
-                                                        onClick={() => handleEditImage(item.source)}
-                                                        className="bg-[#3c8527] hover:bg-[#4ea632] text-white px-2 py-1 border border-black cursor-pointer shadow-md flex items-center justify-center gap-1 active:translate-y-0.5 w-[160px] transition-colors"
-                                                        title="AI Edit"
-                                                    >
-                                                        <Icon icon="pixelarticons:robot" className="text-[11px]" />
-                                                        <span className="text-[9px] font-pixel-hans">AI Edit</span>
-                                                    </button>
-                                                )}
+                                                {renderAiEdit(item.source)}
                                             </div>
                                         </div>
                                     )}
@@ -1208,6 +1186,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                         alt="Source"
                                                     />
                                                 </div>
+                                                {renderAiEdit(item.source)}
                                             </div>
                                         </div>
                                     )}
@@ -1229,16 +1208,7 @@ export function MCModal({ item: initialItem, closeModal: close, textureUrl: init
                                                         alt="Intermediate"
                                                     />
                                                 </div>
-                                                {isAuthor && onAiEdit && (
-                                                    <button
-                                                        onClick={() => handleEditImage(item.edited_image_url)}
-                                                        className="bg-[#3c8527] hover:bg-[#4ea632] text-white px-2 py-1 border border-black cursor-pointer shadow-md flex items-center justify-center gap-1 active:translate-y-0.5 w-[160px] transition-colors"
-                                                        title="AI Edit"
-                                                    >
-                                                        <Icon icon="pixelarticons:robot" className="text-[11px]" />
-                                                        <span className="text-[9px] font-pixel-hans">AI Edit</span>
-                                                    </button>
-                                                )}
+                                                {renderAiEdit(item.edited_image_url)}
                                             </div>
                                         </div>
                                     )}

@@ -46,7 +46,7 @@ async function setup(t, apiFetch) {
             mocks.track(name, props)
         },
         useAuthSession: () => 'secret-account',
-        useCurrentUser: () => ({ user: { is_pro: false }, refresh() {} }),
+        useCurrentUser: () => ({ user: { is_pro: false, text_to_skin_enabled: true }, refresh() {} }),
         useSkinLicensePolicy: () => ({ ready: true, code: 'cc-by-nc-4.0' }),
         apiFetch, apiResponseJson: r => r.json(), formatDate: () => '', showError() {},
         PageContainer: passthrough, Icon: () => null, SEO: () => null, Footer: () => null, GeneratedLicenseCard: () => null,
@@ -66,7 +66,9 @@ async function setup(t, apiFetch) {
 test('only accepted skin submissions progress to ready, even with previous successful history', async t => {
     let submitted = false
     const env = await setup(t, async (url, init) => {
-        if (url === '/api/models') return Response.json({ image_to_skin_models: ['SKING_DDJ_v137'], text_to_image_models: ['private-aux'] })
+        if (url === '/api/models') return Response.json({ image_to_skin_models: ['SKING_DDJ_v137'], text_to_skin_options: [
+            { id: 'text', model_version: 'SKING_DDJ_v137', aux_model_version: 'private-aux' },
+        ] })
         if (url.startsWith('/api/generation_credit_cost?')) return Response.json({ credits: 5 })
         if (url.startsWith('/api/generate/queue_status?')) return Response.json({ queued_count: 6 })
         if (url === '/api/generate') {

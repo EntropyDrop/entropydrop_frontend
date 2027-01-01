@@ -16,7 +16,7 @@ import { CodexExport } from './CodexExport'
 import { PetPolicyNotice } from './PetPolicyNotice'
 import { LivePet } from './Preview'
 import { sharePetLink } from './share'
-import { canRemix, choosePrimary, explain, petRequest, usePetResource, viewerRights, type CloudPet } from './api'
+import { canRemix, petSourceMode, choosePrimary, explain, petRequest, usePetResource, viewerRights, type CloudPet } from './api'
 
 interface Props {
     current: LangData
@@ -40,12 +40,11 @@ export function PetId({ id }: { id: string }) {
     </div>
 }
 
-function ReferenceImage({ id, current }: Pick<Props, 'id' | 'current'>) {
+function ReferenceImage({ id, current, title }: Pick<Props, 'id' | 'current'> & { title: string }) {
     const [url, setUrl] = useState('')
     const [expanded, setExpanded] = useState(false)
     const [failed, setFailed] = useState(false)
     const [attempt, setAttempt] = useState(0)
-    const title = current.petLibrary.referenceImage
     useEffect(() => {
         const controller = new AbortController()
         let objectUrl: string | undefined
@@ -60,7 +59,12 @@ function ReferenceImage({ id, current }: Pick<Props, 'id' | 'current'>) {
             objectUrl = URL.createObjectURL(image)
             setUrl(objectUrl)
         }
-        load().catch(() => { if (!controller.signal.aborted) setFailed(true) })
+        // Skip a transient mount that was already cleaned up before the request
+        // starts. A real close or session change still aborts an in-flight read.
+        queueMicrotask(() => {
+            if (controller.signal.aborted) return
+            load().catch(() => { if (!controller.signal.aborted) setFailed(true) })
+        })
         return () => {
             controller.abort()
             if (objectUrl) URL.revokeObjectURL(objectUrl)
@@ -112,7 +116,7 @@ function Details({ current, id, ownerId, close, session, unavailable }: Props) {
         opened.current = id
         track('pet_detail', {
             species: initial.species, breed: initial.config.preset,
-            mode: initial.source_type === 'image-to-pet' ? 'photo' : 'manual',
+            mode: petSourceMode(initial.source_type),
         })
     }, [initial, ownerId, id])
 
@@ -138,7 +142,9 @@ function Details({ current, id, ownerId, close, session, unavailable }: Props) {
     const canEdit = pet.is_mine && (pet.is_public || pro)
     const remix = !pet.is_mine && canRemix(pet)
     const canRename = canEdit && name.trim() !== '' && name.trim() !== pet.name
-    const photo = pet.source_type === 'image-to-pet'
+    const mode = petSourceMode(pet.source_type)
+    const photo = mode === 'photo'
+    const canViewDetails = pet.is_public || (pet.is_mine && !!session)
     const done = () => close(dirty || !!error)
 
     const choose = (action?: Action) => {
@@ -163,7 +169,7 @@ function Details({ current, id, ownerId, close, session, unavailable }: Props) {
             } else if (action === 'primary') {
                 const result = await choosePrimary(pet)
                 if (result.is_primary && !pet.is_primary) {
-                    const props = { species: pet.species, breed: pet.config.preset, mode: photo ? 'photo' : 'manual' }
+                    const props = { species: pet.species, breed: pet.config.preset, mode }
                     track('pet_primary', props)
                     track('pet_use', { ...props, action: 'primary' })
                 }
@@ -259,15 +265,19 @@ function Details({ current, id, ownerId, close, session, unavailable }: Props) {
                         <Icon icon="pixelarticons:user" aria-hidden="true" />
                         <CreatorLink pet={pet} current={current} />
                     </div>
+                    {canViewDetails && mode === 'text' && pet.prompt && <div className="vp-prompt">
+                        <h2>{current.generate.textTitle}</h2>
+                        <p dir="auto">{pet.prompt}</p>
+                    </div>}
                     <div className="vp-origin">
-                        <span><Icon icon={photo ? 'pixelarticons:camera' : 'pixelarticons:edit'} aria-hidden="true" />{photo ? t.photo : t.manual}</span>
+                        <span><Icon icon={photo ? 'pixelarticons:camera' : mode === 'text' ? 'pixelarticons:notes' : 'pixelarticons:edit'} aria-hidden="true" />{photo ? t.photo : mode === 'text' ? current.pet.fromText.text : t.manual}</span>
                         {pet.parent_id && <Link to={'/pet/discover?view=' + pet.parent_id}>{t.source} →</Link>}
                         <PetId id={pet.id} />
                         <span><Icon icon="pixelarticons:clock" aria-hidden="true" />{current.skinDiff.saved}</span>
                         <time dateTime={pet.updated_at}>{formatDate(pet.updated_at, current.lang)}</time>
                     </div>
-                    {photo && pet.has_reference && (pet.is_public || (pet.is_mine && session)) &&
-                        <ReferenceImage key={pet.id} id={pet.id} current={current} />}
+                    {canViewDetails && photo && pet.has_reference &&
+                        <ReferenceImage key={pet.id} id={pet.id} current={current} title={t.referenceImage} />}
                     <PetLicense current={current} pet={pet} />
                     {pet.is_mine && !pet.is_public && user && !pro && <p className="vp-private-note">{t.privateExpired}</p>}
                     {pet.is_mine && pet.is_public && <div className="vp-space-option">

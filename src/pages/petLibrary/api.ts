@@ -15,8 +15,10 @@ export interface CloudPet {
     is_mine: boolean
     is_public: boolean
     is_primary: boolean
-    source_type: 'image-to-pet' | 'human-edited'
+    source_type: 'image-to-pet' | 'text-to-pet' | 'human-edited'
     has_reference?: boolean
+    // Only the original text pet's detail request may include a user prompt.
+    prompt?: string
     parent_id: string | null
     license: SkinLicense
     creator: string | null
@@ -25,6 +27,10 @@ export interface CloudPet {
     liked: boolean
     updated_at: string
     published_at: string | null
+}
+
+export function petSourceMode(source: CloudPet['source_type']) {
+    return source === 'text-to-pet' ? 'text' : source === 'image-to-pet' ? 'photo' : 'manual'
 }
 
 export function canRemix(pet: CloudPet) {

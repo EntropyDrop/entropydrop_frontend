@@ -3,12 +3,13 @@ import type { SkinLicense } from '../../types/log'
 // Spreading an edited model keeps its provenance. A new preset or random model
 // starts clean. Symbols don't leak into the API config or exported model JSON.
 const PHOTO_JOB = Symbol('photoJob')
-type PhotoJob = { id: string, code: SkinLicense['code'], isPublic?: boolean }
+type PhotoJob = { id: string, code: SkinLicense['code'], isPublic?: boolean, mode?: 'text' }
 
-export function withPhotoJob<T extends object>(pet: T, id: string, licenseCode: string, isPublic?: boolean | null): T {
+export function withPhotoJob<T extends object>(pet: T, id: string, licenseCode: string, isPublic?: boolean | null, mode?: 'photo' | 'text'): T {
     const code = ['original-work', 'source-license', 'entropydrop-commercial-1.0', 'cc-by-nc-4.0'].includes(licenseCode)
         ? licenseCode as SkinLicense['code'] : 'unknown'
     const job: PhotoJob = { id, code }
+    if (mode === 'text') job.mode = 'text'
     if (typeof isPublic === 'boolean') job.isPublic = isPublic
     return { ...pet, [PHOTO_JOB]: job }
 }

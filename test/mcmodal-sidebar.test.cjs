@@ -436,3 +436,28 @@ test('MCModal shows a static author card without a creator ID', async () => {
         }
     } finally { await env.close(); }
 });
+
+for (const [viewer, enabled, editable] of [['u-alice', true, true], ['u-alice', undefined, false], ['viewer', true, false]]) {
+    test(`AI edits require the account flag and ownership (viewer ${viewer}, enabled ${enabled})`, async () => {
+        const item = makeLog('existing', undefined, {
+            mode: 'aigc_image_edit_to_skin', is_public: false, edited_image_url: 'https://cdn.example.test/edited.jpg',
+        });
+        const env = await setupEnv(async url => {
+            if (url.pathname === '/api/users/me') return json({ id: viewer, image_edit_to_skin_enabled: enabled });
+            if (url.pathname === '/api/logs/existing') return json(item);
+            return json({ items: [], total: 0 });
+        });
+        try {
+            const calls = [];
+            await env.render(React.createElement(env.MCModal, {
+                embedded: true, item, current: env.current, textureUrl: item.result, closeModal() {},
+                onAiEdit: (...args) => calls.push(args),
+            }));
+            await env.flush();
+            const buttons = [...env.document.querySelectorAll('button[title="AI Edit"]')];
+            assert.equal(buttons.length, editable ? 2 : 0);
+            for (const button of buttons) await React.act(() => button.click());
+            assert.deepEqual(calls, editable ? [[item.source, item.id, false], [item.edited_image_url, item.id, false]] : []);
+        } finally { await env.close(); }
+    });
+}
