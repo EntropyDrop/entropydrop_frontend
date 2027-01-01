@@ -200,6 +200,7 @@ function renderHomePage() {
     const { outputFiles } = buildSync({
         stdin: {
             contents: `export { HomePage } from './src/pages/HomePage';
+                export { MobileNavigation } from './src/components/MobileNavigation';
                 export { default as current } from './src/constants/locales/zh-hans';`,
             resolveDir: join(__dirname, '..'),
         },
@@ -208,8 +209,9 @@ function renderHomePage() {
     });
     const module = { exports: {} };
     require('node:vm').runInNewContext(outputFiles[0].text, { require, module, URL, URLSearchParams });
-    const { HomePage, current } = module.exports;
-    const html = renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(HomePage, { current })));
+    const { HomePage, MobileNavigation, current } = module.exports;
+    const html = renderToStaticMarkup(React.createElement(MemoryRouter, null,
+        React.createElement(HomePage, { current }), React.createElement(MobileNavigation, { current })));
     return { doc: JSDOM.fragment(html), current };
 }
 
@@ -225,7 +227,8 @@ test('Home hero keeps side previews visible beyond the content column and fits t
 
 test('mobile home shows all four product destinations independently of the current slide', () => {
     const { doc, current } = renderHomePage();
-    const links = [...doc.querySelectorAll('#section-overview > nav a')];
+    assert.equal(doc.querySelector('#section-overview > nav'), null, 'avoid duplicating the bottom navigation');
+    const links = [...doc.querySelectorAll('.mobile-primary a:not([href="/"])')];
     assert.deepEqual(links.map(link => link.getAttribute('href')), ['/skin/', '/pet/discover', '/space/intro', '/figure/3dprint']);
     assert.deepEqual(links.map(link => link.textContent), ['skin', 'pet', 'space', 'figure'].map(key => current.nav[key]));
     assert.ok(doc.querySelector('a[href="/space/intro#space-features"]'));

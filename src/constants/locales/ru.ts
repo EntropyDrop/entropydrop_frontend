@@ -613,6 +613,7 @@ export default {
         space: 'Space',
         spaceIntro: "Введение",
         apiKeys: "API-ключи",
+        more: 'Ещё',
         menu: "Меню навигации",
         figure: 'Фигурки',
         discussions: 'Обсуждения',

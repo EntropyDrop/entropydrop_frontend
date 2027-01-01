@@ -613,6 +613,7 @@ export default {
         space: 'Space',
         spaceIntro: "소개",
         apiKeys: "API 키",
+        more: '더보기',
         menu: "내비게이션 메뉴",
         figure: '피규어',
         discussions: '토론',

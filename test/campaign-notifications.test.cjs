@@ -5,17 +5,19 @@ const vm = require('node:vm');
 const { build } = require('esbuild');
 const { JSDOM } = require('jsdom');
 const React = require('react');
+const { createPath } = require('react-router-dom');
 
 const compiled = build({
     stdin: {
         contents: `export { MonitorPage } from './src/pages/MonitorPage';
             export { UserMenu } from './src/components/UserMenu';
+            export { MobileNavigation } from './src/components/MobileNavigation';
             export { CreditsPage } from './src/pages/CreditsPage';
             export { default as current } from './src/constants/locales/en';`,
         resolveDir: path.resolve(__dirname, '..'), loader: 'tsx',
     },
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
-    define: { 'import.meta.env': JSON.stringify({ DEV: false }) },
+    define: { 'import.meta.env': JSON.stringify({ DEV: false, VITE_PET_PHOTO_ENABLED: 'true' }) },
     external: ['react', 'react-dom', 'react/jsx-runtime', 'react-router-dom', '@react-oauth/google', '@iconify/react', 'recharts', 'framer-motion'],
     plugins: [{ name: 'campaign-boundaries', setup(build) {
         build.onResolve({ filter: /^\.\/api$|\/utils\/(api|httpClient|authClient|creatorReferral|skinPreview)$|\/hooks\/(useCurrentUser|useAuthSession|usePaymentStatus)$|\/(GoogleSignInButton|ProfileSkinPreview)$/ }, args => ({ path: args.path, external: true }));
@@ -77,7 +79,9 @@ async function fixture(check, notifications = [], history = [], options = {}) {
                 useLocation: () => window.location,
                 useNavigate: () => navigate,
                 useSearchParams: () => [new URLSearchParams(), () => {}],
-                Link: ({ to, children, ...props }) => React.createElement('a', { href: to, ...props }, children),
+                Link: ({ to, children, ...props }) => React.createElement('a', {
+                    href: typeof to === 'string' ? to : createPath(to), ...props,
+                }, children),
             };
             if (name === 'framer-motion') return {
                 AnimatePresence: ({ children }) => children,
@@ -106,8 +110,8 @@ async function fixture(check, notifications = [], history = [], options = {}) {
         Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(input, value);
         input.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
-    const render = component => React.act(() => root.render(React.createElement(module.exports[component], {
-        current, lang: 'en', setLang: () => {}, isAuto: false, setIsAuto: () => {},
+    const render = (component, props) => React.act(() => root.render(React.createElement(module.exports[component], {
+        current, lang: 'en', setLang: () => {}, isAuto: false, setIsAuto: () => {}, ...props,
     })));
     try { await check({ render, click, button, change, requests, navigations, revokes: () => revokes }); }
     finally {
@@ -259,58 +263,82 @@ test('credit direction filters before pagination and resets the page', async () 
     }, [], history);
 });
 
-test('mobile navigation starts collapsed, allows manual toggling and resets on reopen', async () => {
+function linkTargets(selector) {
+    return [...document.querySelectorAll(selector)].map(link => link.getAttribute('href'));
+}
+
+test('mobile navigation is separate from the account menu and gives visitors direct access to each section', async () => {
     await fixture(async ({ render, click }) => {
         await render('UserMenu');
-        const trigger = document.querySelector('button[aria-label="CampaignUser"]');
-        await click(trigger);
-        assert.equal(document.querySelector('nav details[open]'), null);
-        assert.ok(document.querySelector('nav > a[href="/"][aria-current="page"]'));
-        const groups = [...document.querySelectorAll('nav details')];
-        assert.ok(groups[0].getAttribute('name'));
-        assert.equal(new Set(groups.map(group => group.getAttribute('name'))).size, 1);
+        await click(document.querySelector('button[aria-label="CampaignUser"]'));
+        assert.ok(document.querySelector('a[href="/profile"]'));
+        assert.equal(document.querySelector('nav'), null);
 
-        const skins = document.querySelector('nav a[href="/skin/generate"]').closest('details');
-        const summary = skins.querySelector('summary');
-        await click(summary);
-        assert.ok(skins.open);
-        await click(summary);
-        assert.ok(!skins.open);
-        await click(summary);
-        await click(trigger);
-        await click(trigger);
-        assert.equal(document.querySelector('nav details[open]'), null);
+        await render('MobileNavigation');
+        assert.deepEqual(linkTargets('.mobile-primary a'), ['/', '/skin/', '/pet/discover', '/space/intro', '/figure/3dprint']);
+        assert.deepEqual(linkTargets('.mobile-primary a[aria-current="location"]'), ['/']);
+        assert.equal(document.querySelector('.mobile-secondary'), null);
+        const more = document.querySelector('.mobile-primary button');
+        const panel = document.getElementById(more.getAttribute('aria-controls'));
+        assert.equal(more.getAttribute('aria-expanded'), 'false');
+        assert.ok(panel.hidden);
+        await click(more);
+        assert.equal(more.getAttribute('aria-expanded'), 'true');
+        assert.ok(!panel.hidden);
+        assert.deepEqual(linkTargets('.mobile-more a'), ['/pro', '/public/about', '/public/blog']);
+        await click(more);
+        assert.equal(more.getAttribute('aria-expanded'), 'false');
+
+        window.history.replaceState(null, '', '/pet/discover');
+        await render('MobileNavigation', { key: '/pet/discover' });
+        assert.ok(document.querySelector('.mobile-secondary a[href="/pet/mine"]'));
+        const petMore = document.querySelector('.mobile-primary button');
+        await click(petMore);
+        assert.ok(document.querySelector('.mobile-secondary[inert]'));
+        const pro = document.querySelector('.mobile-more a[href="/pro"]');
+        await React.act(() => {
+            pro.focus();
+            pro.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        });
+        assert.equal(petMore.getAttribute('aria-expanded'), 'false');
+        assert.ok(document.activeElement === petMore);
+        assert.ok(document.querySelector('.mobile-secondary:not([inert])'));
+
+        window.history.replaceState(null, '', '/public/blog/article');
+        await render('MobileNavigation', { key: '/public/blog/article' });
+        const toggle = document.querySelector('.mobile-primary button');
+        assert.equal(toggle.getAttribute('aria-current'), 'location');
+        await click(toggle);
+        const blog = document.querySelector('.mobile-more a[aria-current="page"]');
+        assert.equal(blog.getAttribute('href'), '/public/blog');
+        blog.addEventListener('click', event => event.preventDefault());
+        await click(blog);
+        assert.equal(toggle.getAttribute('aria-expanded'), 'false');
     });
 });
 
-test('mobile navigation expands only a matching subpage, including nested and personal routes', async () => {
-    await fixture(async ({ render, click }) => {
-        await render('UserMenu');
-        const trigger = document.querySelector('button[aria-label="CampaignUser"]');
-        await click(trigger);
-        for (const [url, label] of [
-            ['/skin', 'Discover'], ['/skin/generate/', 'Generate'],
-            ['/skin/collection/owner/42?view=grid', 'Collections'], ['/skin/orders', null],
-            ['/pet/user-1', 'My pets'], ['/pet/User-1', null], ['/pet/apps', 'Apps'],
-            ['/space/intro', 'Introduction'], ['/figure/discussions?postId=2', 'Discussions'],
-            ['/figure/manage', null], ['/public/blog/article', 'Blog'],
+test('mobile navigation marks the active section and subpage, preserving nested, personal and pet editor routes', async () => {
+    await fixture(async ({ render }) => {
+        for (const [url, section, target] of [
+            ['/skin', '/skin/', '/skin/'],
+            ['/skin/generate/', '/skin/', '/skin/generate'],
+            ['/skin/collection/owner/42?view=grid', '/skin/', '/skin/collection'],
+            ['/skin/orders', '/skin/', null],
+            ['/pet/user-1', '/pet/discover', '/pet/user-1'],
+            ['/pet/User-1', '/pet/discover', null],
+            ['/pet/apps', '/pet/discover', '/pet/apps'],
+            ['/pet/generate', '/pet/discover', '/pet/generate'],
+            ['/pet/cat?edit=abc#coat', '/pet/discover', '/pet/cat?edit=abc#coat'],
+            ['/space/intro', '/space/intro', null],
+            ['/figure/discussions?postId=2', '/figure/3dprint', '/figure/discussions'],
+            ['/figure/manage', '/figure/3dprint', null],
         ]) {
             window.history.replaceState(null, '', url);
-            await render('UserMenu');
-            const open = document.querySelectorAll('nav details[open]');
-            assert.equal(open.length, label ? 1 : 0, url);
-            const current = document.querySelector('nav a[aria-current="page"]');
-            assert.equal(current?.textContent ?? null, label, url);
-            if (label) assert.ok(open[0].contains(current), url);
+            await render('MobileNavigation', { key: url, userId: 'user-1' });
+            assert.deepEqual(linkTargets('.mobile-primary a[aria-current="location"]'), [section], url);
+            assert.deepEqual(linkTargets('.mobile-secondary a[aria-current="page"]'), target ? [target] : [], url);
+            assert.equal(!!document.querySelector('.mobile-secondary'), section !== '/space/intro', url);
         }
-        await click(document.querySelector('nav details[open] summary'));
-        assert.equal(document.querySelector('nav details[open]'), null);
-        await click(trigger);
-        await click(trigger);
-        const blog = document.querySelector('nav details[open] a[href="/public/blog"]');
-        blog.addEventListener('click', event => event.preventDefault());
-        await click(blog);
-        assert.equal(trigger.getAttribute('aria-expanded'), 'false');
     });
 });
 

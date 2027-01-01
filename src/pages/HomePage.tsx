@@ -11,17 +11,7 @@ import { SpaceShowcaseCarousel } from '../components/SpaceShowcaseCarousel'
 import { FigureShowcaseCarousel } from '../components/FigureShowcaseCarousel'
 import { Footer } from '../components/Footer'
 import type { LangData } from '../constants/lang'
-import { TOP_NAV_ITEMS } from '../constants/nav'
 import { PET_PHOTO_ENABLED } from '../constants/petPhoto'
-
-const productLinks = TOP_NAV_ITEMS.filter(item =>
-    item.key === 'skin' || item.key === 'pet' || item.key === 'space' || item.key === 'figure')
-const productIcons = {
-    skin: 'text-[#a6df7a]',
-    pet: 'text-orange-300',
-    space: 'text-sky-300',
-    figure: 'text-amber-300',
-}
 
 interface HomePageProps {
     current: LangData
@@ -122,7 +112,7 @@ export function HomePage({ current }: HomePageProps) {
     const fontClass = current.fontClass || 'font-pixel-hans'
 
     return (
-        <div ref={root} className={`relative w-full min-h-screen bg-transparent text-white selection:bg-emerald-500/30 selection:text-white overflow-x-hidden ${fontClass}`}>
+        <div ref={root} className={`max-lg:absolute max-lg:inset-0 lg:relative w-full lg:min-h-screen bg-transparent text-white selection:bg-emerald-500/30 selection:text-white overflow-x-hidden ${fontClass}`}>
             <SEO
                 title={data.seo.title}
                 description={data.seo.description}
@@ -173,16 +163,6 @@ export function HomePage({ current }: HomePageProps) {
                             {data.hero.headlineMain}{' '}<br className={current.lang.startsWith('zh') ? '' : 'hidden sm:inline'} />{data.hero.headlineSub}
                         </h1>
                     </ScrollReveal>
-
-                    <nav aria-label={data.hero.exploreCta} className="grid w-full max-w-md grid-cols-4 divide-x divide-white/15 border border-white/20 bg-black/70 backdrop-blur-md lg:hidden">
-                        {productLinks.map(({ key, path, icon }) => (
-                            <Link key={key} to={path}
-                                className="flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-xs text-white no-underline hover:bg-white/10 active:bg-white/15 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#a6df7a] [overflow-wrap:anywhere]">
-                                <Icon icon={icon} aria-hidden="true" className={`text-2xl ${productIcons[key]}`} />
-                                {current.nav[key]}
-                            </Link>
-                        ))}
-                    </nav>
 
                     {/* Hero Product Carousel */}
                     <ScrollReveal delay={120} y={12} className="w-full lg:mt-3">

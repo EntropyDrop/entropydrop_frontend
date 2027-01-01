@@ -2,7 +2,6 @@ import './pet/petWorkshop.css'
 import { PET_SHORT_NAME } from '../constants/petBrand'
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { createPortal } from 'react-dom'
 import { Icon } from '@iconify/react'
 import {
     ANIMATION_OPTIONS as DOG_ANIMATION_OPTIONS,
@@ -625,7 +624,7 @@ export function PetWorkshop({ current, host, onInteraction, seo, footer, initial
         </div>
     )
 
-    return (
+    return (<>
         <PageContainer
             outerSpacing={host ? "pet-native" : undefined}
             innerPadding="p-2 sm:p-4"
@@ -764,18 +763,17 @@ export function PetWorkshop({ current, host, onInteraction, seo, footer, initial
 
                 {footer && <div className="shrink-0 mt-auto">{footer}</div>}
             </div>
-
-            {/* Always-mounted live region for status toast notifications */}
-            {typeof document !== 'undefined' && createPortal(<div
-                role="status"
-                aria-live="polite"
-                aria-atomic="true"
-                className={`${current.fontClass} pointer-events-none fixed bottom-4 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 border border-[#84c96b]/55 bg-[#0d0d0f]/95 px-4 py-2 text-center text-xs text-[#d7ffca] shadow-2xl transition-opacity ${
-                    toastMessage ? 'opacity-100' : 'opacity-0'
-                }`}
-            >
-                {toastMessage}
-            </div>, document.body)}
         </PageContainer>
-    )
+        {/* Keep the live region above the workshop's scroll area and inside the site viewport. */}
+        <div
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+            className={`${current.fontClass} pointer-events-none absolute bottom-4 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 border border-[#84c96b]/55 bg-[#0d0d0f]/95 px-4 py-2 text-center text-xs text-[#d7ffca] shadow-2xl transition-opacity ${
+                toastMessage ? 'opacity-100' : 'opacity-0'
+            }`}
+        >
+            {toastMessage}
+        </div>
+    </>)
 }

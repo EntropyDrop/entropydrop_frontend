@@ -1,0 +1,174 @@
+/* A separate grid row keeps the nav stationary even on pages with nested scrollers. */
+@media (width < 64rem) {
+  .mobile-navigation {
+    position: relative;
+    z-index: 40;
+    display: flex;
+    flex-direction: column-reverse;
+    min-inline-size: 0;
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    padding-block-end: env(safe-area-inset-bottom, 0px);
+    background: #111212;
+    border-block-start: 1px solid #ffffff24;
+    box-shadow: 0 -4px 16px #0003;
+    color: #bcbebc;
+    --nav-green: #a6df7a;
+  }
+
+  .mobile-navigation :is(a, button) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    gap: .375rem;
+    padding: .25rem .125rem;
+    color: inherit;
+    line-height: 1.25;
+    text-decoration: none;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .mobile-navigation :is(a, button):focus-visible {
+    outline: 2px solid var(--nav-green);
+    outline-offset: -3px;
+  }
+
+  .mobile-navigation :is(a, button):active {
+    background: #ffffff14;
+  }
+
+  .mobile-primary {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(min-content, 1fr));
+    font-size: .75rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .mobile-primary :is(a, button) {
+    position: relative;
+    flex-direction: column;
+    min-block-size: 3.75rem;
+    gap: .1875rem;
+    white-space: nowrap;
+  }
+
+  .mobile-primary svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .mobile-primary :is([aria-current], [aria-expanded="true"]) {
+    color: var(--nav-green);
+    background: linear-gradient(#83d85c1c, transparent);
+  }
+
+  .mobile-primary :is([aria-current], [aria-expanded="true"])::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 0;
+    inline-size: 1.5rem;
+    border-block-start: 3px solid currentColor;
+  }
+
+  .mobile-secondary,
+  .mobile-more:not([hidden]) {
+    display: flex;
+    background: #1a1b1b;
+    border-block-end: 1px solid #ffffff12;
+    font-size: .8125rem;
+    color: #dedede;
+  }
+
+  .mobile-secondary {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
+  .mobile-secondary a,
+  .mobile-more a {
+    flex: 1 1 auto;
+    padding-inline: clamp(.1875rem, 2vw - .25rem, .5rem);
+  }
+
+  .mobile-secondary span {
+    min-inline-size: min-content;
+    text-wrap: balance;
+  }
+
+  .mobile-secondary svg,
+  .mobile-more svg {
+    flex: none;
+    font-size: 1.125rem;
+  }
+
+  .mobile-secondary [aria-current],
+  .mobile-more [aria-current] {
+    color: var(--nav-green);
+    text-decoration: underline;
+    text-underline-offset: .25rem;
+    text-decoration-thickness: 2px;
+  }
+
+  .mobile-more {
+    position: absolute;
+    z-index: 1;
+    inset-inline: 0;
+    inset-block-end: 100%;
+    padding: .375rem env(safe-area-inset-right, 0px) .375rem env(safe-area-inset-left, 0px);
+    border-block-start: 1px solid #ffffff24;
+    box-shadow: 0 -10px 24px #0005;
+  }
+
+  .mobile-more a {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-secondary[inert] { display: none; }
+  .mobile-more:has(~ .mobile-secondary) {
+    position: static;
+    padding: 0;
+    border-block-start: none;
+    box-shadow: none;
+  }
+
+  @media (width < 36rem) {
+    .mobile-secondary svg { display: none; }
+  }
+
+  @media (width < 24rem) {
+    .mobile-secondary { font-size: .75rem; }
+    .mobile-secondary:lang(ja) {
+      font-size: clamp(.6875rem, 3.35vw, .75rem);
+      word-break: keep-all;
+    }
+  }
+
+  /* Use a single row on landscape phones to keep room for the workshop. */
+  @media (width >= 36rem) and (height < 30rem) {
+    .mobile-navigation {
+      flex-direction: row;
+    }
+    .mobile-primary {
+      flex: 1;
+      min-inline-size: 16.5rem;
+    }
+    .mobile-primary :is(a, button) { min-block-size: 3rem; }
+    .mobile-primary:has(~ .mobile-secondary) span,
+    .mobile-secondary svg {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+    .mobile-secondary, .mobile-more:has(~ .mobile-secondary) { flex: 1.25; }
+  }
+
+  @media (forced-colors: active) {
+    .mobile-navigation { border-color: CanvasText; }
+    .mobile-navigation [aria-current] { color: LinkText; }
+  }
+}

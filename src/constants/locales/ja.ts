@@ -613,6 +613,7 @@ export default {
         space: 'Space',
         spaceIntro: "紹介",
         apiKeys: "API キー",
+        more: 'その他',
         menu: "ナビゲーションメニュー",
         figure: 'フィギュア',
         discussions: 'ディスカッション',

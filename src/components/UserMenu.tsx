@@ -9,11 +9,10 @@ import { useSkinAvatar } from '../hooks/useSkinAvatar'
 import { Icon } from '@iconify/react'
 import { useState, useRef, useId, useEffect, lazy, Suspense, useTransition } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { getGoogleSignInLocale, getIntlLocale, type LangData, type LangKey } from '../constants/lang'
 import { apiFetch, apiResponseJson } from '../utils/api'
 import { revokeAuthSession } from '../utils/authClient'
-import { TOP_NAV_ITEMS, resolveSubNavLink } from '../constants/nav'
 import { SkinAvatarDisplay, SkinAvatarImage } from './SkinAvatarImage'
 
 const GoogleSignInButton = lazy(() => import('./GoogleSignInButton').then(m => ({ default: m.GoogleSignInButton })))
@@ -495,19 +494,12 @@ export function UserMenu({ current, compactSignIn }: UserMenuProps) {
                 <Suspense fallback={<UserMenuPlaceholder current={current} />}>
                     <Link
                         to="/credits"
-                        className={`hidden lg:inline-flex items-center gap-1.5 h-10 px-2.5 xl:px-3 bg-black/40 border border-white/10 hover:border-[#3c8527]/70 hover:bg-white/5 text-xs text-[#a6df7a] hover:text-white transition-colors no-underline whitespace-nowrap shrink-0 ${current.fontClass}`}
+                        aria-label={current.user.credits}
+                        className={`inline-flex justify-center items-center gap-1.5 h-10 w-10 lg:w-auto lg:px-2.5 xl:px-3 bg-black/40 border border-white/10 hover:border-[#3c8527]/70 hover:bg-white/5 text-xs text-[#a6df7a] hover:text-white transition-colors no-underline whitespace-nowrap shrink-0 ${current.fontClass}`}
                     >
-                        <Icon icon="pixelarticons:zap" className="text-[#a6df7a] text-sm shrink-0" />
-                        <span>{current.user.credits}</span>
+                        <Icon icon="pixelarticons:zap" aria-hidden="true" className="text-[#a6df7a] text-xl lg:text-sm shrink-0" />
+                        <span className="hidden lg:inline-flex">{current.user.credits}</span>
                     </Link>
-                    {/* Mobile Nav Toggle when not logged in */}
-                    <button ref={trigger} aria-label={current.nav.menu} aria-expanded={isOpen}
-                        aria-controls={isOpen ? menuId : undefined}
-                        onClick={() => setIsOpen(!isOpen)}
-                        className="lg:hidden flex items-center justify-center bg-black/40 border border-white/10 w-10 h-10 transition-all cursor-pointer"
-                    >
-                        <Icon icon={isOpen ? "pixelarticons:close" : "pixelarticons:menu"} className="text-white text-xl" />
-                    </button>
                     <GoogleSignInButton
                         iconLabel={compactSignIn ? current.user.login : undefined}
                         onSuccess={handleGoogleSuccess}
@@ -539,7 +531,6 @@ export function UserMenu({ current, compactSignIn }: UserMenuProps) {
                             </div>
                         )}
                     </div>
-                    <MobileNavigation current={current} userId={user?.id} onNavigate={() => setIsOpen(false)} />
 
                     {user && (
                         <>
@@ -633,60 +624,6 @@ export function UserMenu({ current, compactSignIn }: UserMenuProps) {
             )}
 
         </div>
-    )
-}
-
-function MobileNavigation({ current, userId, onNavigate }: { current: LangData, userId?: string, onNavigate: () => void }) {
-    const location = useLocation()
-    const groupName = useId()
-    const rowClass = 'flex min-h-11 items-center gap-2.5 px-4 py-2 text-sm hover:bg-white/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#a6df7a]'
-    const linkClass = `${rowClass} no-underline aria-[current=page]:bg-[#3c8527]/25 aria-[current=page]:text-[#a6df7a] aria-[current=page]:font-bold`
-
-    // Seed the native disclosures on each menu open or route change, then let the user toggle them.
-    return (
-        <nav key={location.pathname} aria-label={current.nav.menu} className="lg:hidden border-b border-white/10 py-1 text-white/90">
-            {TOP_NAV_ITEMS.map(item => {
-                if (item.key === 'pro') return null // Already in the account links.
-                const label = current.nav[item.key]
-                if (!('children' in item)) {
-                    return (
-                        <Link key={item.key} to={item.path} onClick={onNavigate}
-                            aria-current={location.pathname === item.path ? 'page' : undefined}
-                            className={linkClass}>
-                            <Icon icon={item.icon} aria-hidden="true" className="text-base shrink-0" />
-                            {label}
-                        </Link>
-                    )
-                }
-                const links = item.children.map(child => ({
-                    ...child, ...resolveSubNavLink(child.path, location, userId),
-                }))
-                const isCurrent = links.some(link => link.isActive)
-                return (
-                    <details key={item.key} name={groupName} open={isCurrent} className="group"
-                        onToggle={({ currentTarget }) => {
-                            if (currentTarget.open) currentTarget.scrollIntoView?.({ block: 'nearest' })
-                        }}>
-                        <summary className={`${rowClass} cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden group-open:bg-white/5 ${isCurrent ? 'text-[#a6df7a]' : ''}`}>
-                            <Icon icon={item.icon} aria-hidden="true" className="text-base shrink-0" />
-                            <span className="flex-1">{label}</span>
-                            <Icon icon="pixelarticons:chevron-right" aria-hidden="true"
-                                className="text-base shrink-0 text-white/60 group-open:rotate-90 motion-safe:transition-transform" />
-                        </summary>
-                        <ul className="ml-6 border-l border-white/15">
-                            {links.map(link => (
-                                <li key={link.key}>
-                                    <Link to={link.target} onClick={onNavigate} aria-current={link.isActive ? 'page' : undefined} className={linkClass}>
-                                        <Icon icon={link.icon} aria-hidden="true" className="text-sm shrink-0" />
-                                        {current.nav[link.key]}
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
-                    </details>
-                )
-            })}
-        </nav>
     )
 }
 

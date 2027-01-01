@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./styles/fonts.css";
+@import "./styles/mobile-navigation.css";
 
 @theme {
   --font-pixel-hans: "Fusion-Pixel-Zh-Hans", sans-serif;

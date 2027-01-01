@@ -613,6 +613,7 @@ export default {
         space: 'Space',
         spaceIntro: "Space 介绍",
         apiKeys: "API Keys",
+        more: '更多',
         menu: "导航菜单",
         figure: '手办',
         discussions: '讨论',

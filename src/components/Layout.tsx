@@ -5,6 +5,7 @@ import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useCurrentUser } from '../hooks/useCurrentUser'
 import { UserMenu } from './UserMenu'
+import { MobileNavigation } from './MobileNavigation'
 import { ErrorModal } from './ErrorModal'
 import { ProfileSetup } from './ProfileSetup'
 
@@ -120,8 +121,8 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
         }
     }
 
-    return (
-        <div className="relative w-screen h-screen bg-[#111] overflow-x-hidden overflow-y-auto overscroll-y-none">
+    const viewport = (
+        <div className="relative min-h-0 min-w-0 bg-[#111] overflow-x-hidden overflow-y-auto overscroll-y-none">
             {/* Top Navigation: intentionally no z-index here so UserMenu can stack above MCModal while navbar elements stay below it */}
             <header className="absolute top-0 left-0 right-0 py-3 sm:py-5 pointer-events-none">
                 <div className="max-w-7xl mx-auto px-2 min-[360px]:px-4 sm:px-6 lg:px-5 xl:px-8 flex flex-row justify-between items-center gap-2 lg:gap-3 xl:gap-4">
@@ -219,10 +220,17 @@ export function Layout({ children, lang, setLang, isAuto, setIsAuto, current }: 
                 onClose={() => setErrorModal({ ...errorModal, isOpen: false })}
                 current={current}
             />
-
-
         </div>
+    )
 
+    // Absolute page panels and their independent scrollers end above the navigation.
+    return (
+        <div className="grid h-screen max-lg:h-dvh grid-rows-[minmax(0,1fr)_auto]">
+            {viewport}
+            {!pageOwnsGoogleSignIn && (
+                <MobileNavigation key={location.key} current={current} userId={user?.id} />
+            )}
+        </div>
     )
 }
 
