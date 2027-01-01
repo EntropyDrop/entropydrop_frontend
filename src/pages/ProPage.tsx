@@ -348,7 +348,6 @@ export function ProPage({ current }: ProPageProps) {
                     })) : []
                     const selection = options.find(opt => opt.days === tierDuration)
                     const periodLabel = selection?.label ?? current.pro.duration1m
-                    const savings = selection?.savings
 
                     const displayPrice =
                         tier.key === 'free'
@@ -436,7 +435,7 @@ export function ProPage({ current }: ProPageProps) {
 
                             {paidTierKey && !isProratedUpgrade && (
                                 <div role="group" aria-label={tier.perks.title}
-                                    aria-describedby={savings ? `plan-savings-${paidTierKey} pro-savings-note` : undefined}
+                                    aria-describedby={options.some(opt => opt.savings) ? 'pro-savings-note' : undefined}
                                     className="grid grid-cols-3 gap-1.5 mb-3 lg:mb-5">
                                     {options.map((opt) => {
                                         const active = tierDuration === opt.days
@@ -473,12 +472,6 @@ export function ProPage({ current }: ProPageProps) {
                                             </button>
                                         )
                                     })}
-                                    {savings && (
-                                        <output id={`plan-savings-${paidTierKey}`} aria-live="polite" aria-atomic="true"
-                                            className="col-span-full text-xs leading-relaxed text-white/85 tabular-nums">
-                                            {savings.summary}
-                                        </output>
-                                    )}
                                 </div>
                             )}
 
@@ -525,9 +518,6 @@ export function ProPage({ current }: ProPageProps) {
 
                             {tier.key !== 'free' && (
                                 <div className="flex flex-col gap-2 mt-auto">
-                                    {!isProratedUpgrade && !isLowerTier && !needsQuote && (
-                                        <p className="m-0 text-xs leading-relaxed text-white/75">{current.pro.billingFootnote}</p>
-                                    )}
                                     {needsQuote && quoteFailed && (
                                         <div role="alert" className="text-xs text-amber-200">
                                             {current.checkout.quoteFailed}{' '}

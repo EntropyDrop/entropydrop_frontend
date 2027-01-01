@@ -50,6 +50,7 @@ interface NotificationsResponse {
     notifications: NotificationInfo[]
     unread_count: number
     total: number
+    page: number
 }
 
 function formatLocaleText(template: string, values: Record<string, string | number>) {
@@ -119,6 +120,7 @@ export function UserMenu({ current, compactSignIn }: UserMenuProps) {
     }, [navigate, setUser])
 
     const notificationRequests = useLatestRequest()
+    const lastInbox = useRef<NotificationsResponse | null>(null)
     const markingRead = useRef(new Set<NotificationInfo['id']>())
     const fetchNotifications = async () => {
         const ticket = notificationRequests.begin()
@@ -129,9 +131,19 @@ export function UserMenu({ current, compactSignIn }: UserMenuProps) {
             if (res.ok) {
                 const data = await apiResponseJson(res) as NotificationsResponse
                 if (!ticket.isCurrent()) return
+                // Counts cover all pages. On page one a new message can also replace
+                // an old one without changing either count.
+                const previous = lastInbox.current
+                const newest = data.notifications[0]
+                const receivedMail = data.unread_count > (previous?.unread_count ?? 0)
+                    || (previous && data.total > previous.total)
+                    || (data.page === 1 && previous?.page === 1 && newest && !newest.isRead
+                        && !previous.notifications.some(item => item.id === newest.id))
+                lastInbox.current = data
                 setNotifications(data.notifications)
                 setUnreadCount(data.unread_count)
                 setTotalNotifs(data.total)
+                if (receivedMail) window.dispatchEvent(new Event('user-updated'))
             }
         } catch (e) {
             if (ticket.isCurrent()) console.error('Failed to fetch notifications', e)
@@ -183,6 +195,7 @@ export function UserMenu({ current, compactSignIn }: UserMenuProps) {
 
     useEffect(() => {
         notificationRequests.cancel()
+        lastInbox.current = null
         setNotifications([])
         setUnreadCount(0)
         setTotalNotifs(0)

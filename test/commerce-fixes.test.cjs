@@ -388,7 +388,8 @@ test('mobile Pro comparison keeps terms per plan and only starts checkout on exp
         assert.equal(panel().querySelector('button'), null);
         await click(plans[1]);
         assert.equal(term(env.en.pro.duration3m).getAttribute('aria-pressed'), 'true');
-        assert.ok(panel().textContent.includes(env.en.pro.billingFootnote));
+        assert.ok(!env.node.textContent.includes(env.en.pro.billingFootnote));
+        assert.doesNotMatch(env.node.textContent, /more than Free|at pack rates|Save \$/);
         assert.ok(env.node.querySelector('a[href="/credits?tab=topup"]'));
         assert.equal(env.apiCalls.length, 0);
         await click([...panel().querySelectorAll('button')].find(button => button.textContent.includes('Buy 3 Months · $21.00 USD')));
@@ -402,7 +403,7 @@ test('mobile Pro comparison keeps terms per plan and only starts checkout on exp
     }
 });
 
-test('Pro savings compare only the extra Credits over Free, even while checkout is paused', async () => {
+test('Pro shows prices and percentage savings without comparison text for every term while checkout is paused', async () => {
     const env = await runEnv({
         paymentStatus: { status: 'maintenance', isPaymentEnabled: false, isPaymentUnderMaintenance: true },
     });
@@ -418,26 +419,25 @@ test('Pro savings compare only the extra Credits over Free, even while checkout 
         assert.match(note, /exclude other Pro benefits/);
         assert.match(note, /10 Credits.*Free.*31 days/);
         assert.match(note, /fixed-size packs/);
-        assert.equal(env.node.querySelector('#plan-details-free output'), null);
+        assert.doesNotMatch(env.node.querySelector('#plan-details-free').textContent, /Save /);
         for (const [tier, values] of [
-            ['pro_plus', [['11.1%', '90', 9, 1], ['22.2%', '270', 27, 6], ['29.6%', '1,080', 108, 32]]],
-            ['pro_max', [['31%', '290', 29, 9], ['37.9%', '870', 87, 33], ['44.8%', '3,480', 348, 156]]],
+            ['pro_plus', [[8, '11.1%'], [21, '22.2%'], [76, '29.6%']]],
+            ['pro_max', [[20, '31%'], [54, '37.9%'], [192, '44.8%']]],
         ]) {
             await React.act(async () => env.node.querySelector(`input[value="${tier}"]`).click());
             const panel = env.node.querySelector('#plan-details-' + tier);
             const choices = [...panel.querySelectorAll('button[aria-pressed]')];
             assert.equal(choices.length, 3);
             const group = panel.querySelector('[role="group"]');
-            const summary = panel.querySelector('output');
-            assert.equal(group.getAttribute('aria-describedby'), summary.id + ' pro-savings-note');
-            assert.equal(summary.getAttribute('aria-live'), 'polite');
-            for (const [index, [percent, extra, packCost, saved]] of values.entries()) {
+            assert.equal(group.getAttribute('aria-describedby'), 'pro-savings-note');
+            for (const [index, [price, percent]] of values.entries()) {
+                assert.ok(choices[index].textContent.includes('$' + price + ' USD'));
                 assert.ok(choices[index].textContent.includes('Save ' + percent));
                 await React.act(async () => choices[index].click());
                 assert.equal(choices[index].getAttribute('aria-pressed'), 'true');
-                assert.ok(summary.textContent.includes(extra + ' Credits'));
-                assert.ok(summary.textContent.includes('$' + packCost + ' at pack rates'));
-                assert.ok(summary.textContent.includes('Save $' + saved));
+                assert.ok(panel.textContent.includes('$' + price.toFixed(2)));
+                assert.doesNotMatch(panel.textContent, /more than Free|at pack rates|Save \$/);
+                assert.ok(!panel.textContent.includes(env.en.pro.billingFootnote));
             }
         }
         assert.equal(env.apiCalls.length, 0);
@@ -457,8 +457,8 @@ test('Pro-Max opens its own renewal and switching plans preserves the downgrade 
         await React.act(async () => env.node.querySelector('input[value="pro_plus"]').click());
         const plus = env.node.querySelector('#plan-details-pro_plus');
         assert.ok(plus.textContent.includes(env.en.pro.cannotDowngradeNote));
-        assert.equal(plus.querySelector('output'), null);
-        assert.ok(env.node.querySelector('#plan-details-pro_max output'));
+        assert.doesNotMatch(plus.textContent, /Save /);
+        assert.match(env.node.querySelector('#plan-details-pro_max').textContent, /Save 31%/);
         assert.ok([...plus.querySelectorAll('button')].find(button => button.textContent.includes('Buy 1 Month')).disabled);
         assert.equal(env.apiCalls.length, 0);
     } finally {
@@ -506,7 +506,7 @@ test('CONTRACT-2: ProPage sends expected_amount_cents & expected_credits on upgr
         const upgrade = env.node.querySelector('#plan-details-pro_max').textContent;
         assert.ok(upgrade.includes(env.en.pro.upgradeSummaryNote.replace('{days}', '31').replace('{credits}', '200')));
         assert.doesNotMatch(upgrade, /Save |at pack rates/);
-        assert.equal(env.node.querySelector('#plan-details-pro_max output'), null);
+        assert.ok(!upgrade.includes(env.en.pro.billingFootnote));
         assert.ok(!upgrade.includes(env.en.pro.perks.pro_max.totalCreditsLabel));
         const upgradeBtn = [...env.node.querySelectorAll('button')].find(b => b.textContent.includes('Upgrade Remaining 31 Days'));
         assert.ok(upgradeBtn);

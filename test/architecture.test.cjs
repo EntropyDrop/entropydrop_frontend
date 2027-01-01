@@ -25,6 +25,8 @@ const compiled = build({
         export { DiscoveryPage } from './src/pages/DiscoveryPage';
         export { FigurePage } from './src/pages/FigurePage';
         export { Layout } from './src/components/Layout';
+        // Load the real menu directly while Layout keeps its visual stub.
+        export { UserMenu } from './src/components/UserMenu.tsx';
         export { default as current } from './src/constants/locales/en';
     `, resolveDir: projectRoot, loader: 'tsx' },
     bundle: true, write: false, platform: 'node', format: 'cjs', jsx: 'automatic',
@@ -214,6 +216,57 @@ test('mounted current-user hooks reuse profile data and clear it on account chan
         assert.equal(reads, 3); assert.equal(first.user.id, 'other-user');
         await React.act(() => { env.window.localStorage.removeItem('token'); env.window.dispatchEvent(new env.window.Event('logout')); });
         assert.equal(first.user, null); assert.equal(second.user, null); assert.equal(env.node.textContent, 'anonymousanonymous');
+    } finally { await env.close(); }
+});
+
+test('new mail refreshes cached credits once for the closed menu and other profile consumers', async () => {
+    let reads = 0, credits = 10;
+    const notifications = [];
+    const env = await setup(async url => {
+        const { pathname } = new URL(url);
+        if (pathname === '/api/auth/refresh') return json({ access_token: 'user' });
+        if (pathname === '/api/users/me') {
+            reads++;
+            return json({ id: 'user', username: 'Maker', credits });
+        }
+        assert.equal(pathname, '/api/forum/notifications');
+        return json({ page: 1, notifications, unread_count: notifications.filter(n => !n.isRead).length, total: notifications.length });
+    });
+    function Balance() {
+        return React.createElement('output', null, env.useCurrentUser().user?.credits);
+    }
+    const poll = () => React.act(async () => env.window.document.dispatchEvent(new env.window.Event('visibilitychange')));
+    const balance = () => env.node.querySelector('a[href="/credits"]').textContent;
+    try {
+        await env.bootstrapAuthSession();
+        await env.render(React.createElement(MemoryRouter, null,
+            React.createElement(env.UserMenu, { current: env.current }), React.createElement(Balance)));
+        assert.equal(balance(), '10');
+        assert.equal(reads, 1);
+
+        credits = 17;
+        notifications.unshift({ id: 'gift', type: 'system_gift', postTitle: '10|Gift', isRead: false });
+        await poll();
+        assert.equal(balance(), '17');
+        assert.equal(env.node.querySelector('output').textContent, '17');
+        assert.equal(reads, 2);
+        await poll();
+        const mail = env.node.querySelector('[data-icon="pixelarticons:mail"]').closest('button');
+        await React.act(async () => mail.click());
+        assert.equal(reads, 2, 'repeated polls and opening old mail do not reload the profile');
+
+        notifications[0].isRead = true;
+        notifications.unshift({ id: 'grant', type: 'subscription_grant', postTitle: '100', isRead: false });
+        credits = 117;
+        await poll();
+        assert.equal(balance(), '117', 'a new message can arrive without increasing the unread count');
+        assert.equal(reads, 3);
+        notifications[0] = { id: 'reply', type: 'reply', senderName: 'Maker', isRead: false };
+        await poll();
+        assert.equal(reads, 4, 'new mail can replace an old notification with both counts unchanged');
+        notifications[0].isRead = true;
+        await poll();
+        assert.equal(reads, 4, 'marking mail read is not a new delivery');
     } finally { await env.close(); }
 });
 
