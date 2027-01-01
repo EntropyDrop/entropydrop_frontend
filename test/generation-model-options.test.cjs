@@ -30,18 +30,22 @@ const compiled = build({
     } }],
 }).then(result => result.outputFiles[0].text);
 
-async function mount(isPro, { imageOptions = options, maintenance = [], userStatusReady, enableText = false, queued = 0,
+async function mount(isPro, { imageOptions = options, imageSize = [256, 256], maintenance = [], userStatusReady, enableText = false, queued = 0,
     textOptions = enableText ? [textPair] : undefined, editOptions, userFlags, modelPolicies = {}, delayedSource, parentPrivate = true, parentForbidden, failFirstPrice, fixedRandom, trackPages } = {}) {
     const dom = new JSDOM('<div id="root"></div>', { url: 'https://site.example.test/skin/generate' });
     const { window } = dom;
-    window.HTMLCanvasElement.prototype.getContext = () => ({ fillRect() {}, drawImage() {} });
-    window.HTMLCanvasElement.prototype.toBlob = callback => callback(new Blob(['reference image'], { type: 'image/jpeg' }));
-    window.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/jpeg;base64,cmVmZXJlbmNl';
+    // Carry the drawn view through both encodings so the test can check the preview and the upload.
+    window.HTMLCanvasElement.prototype.getContext = function () {
+        return { fillRect() {}, drawImage: source => { this.view = source.view ?? 'original'; } };
+    };
+    window.HTMLCanvasElement.prototype.toBlob = function (callback) { callback(new Blob([this.view], { type: 'image/jpeg' })); };
+    window.HTMLCanvasElement.prototype.toDataURL = function () { return 'data:image/jpeg;base64,' + btoa(this.view); };
     window.localStorage.setItem('token', 'test-session');
     const requests = [];
     const writes = [];
     const timers = new Set();
     const visuals = {
+        Skin2D: async (_, { view = 'isometric' } = {}) => ({ width: 320, height: 320, view }),
         Icon: ({ icon }) => React.createElement('svg', { 'data-icon': icon }),
         AnimatePresence: ({ children }) => children,
         motion: { div: ({ children }) => React.createElement('div', null, children) },
@@ -54,7 +58,7 @@ async function mount(isPro, { imageOptions = options, maintenance = [], userStat
         File, Blob,
         ...(fixedRandom == null ? {} : { Math: Object.assign(Object.create(Math), { random: () => fixedRandom }) }),
         FileReader: class { readAsDataURL() { this.onload({ target: { result: 'data:image/jpeg;base64,cmVmZXJlbmNl' } }); } },
-        Image: class { width = 256; height = 256; set src(value) { this.onload(); } },
+        Image: class { width = imageSize[0]; height = imageSize[1]; set src(value) { this.onload(); } },
         CustomEvent: window.CustomEvent,
         Event: window.Event, setTimeout, clearTimeout, console,
         setInterval(fn, ms) { if (ms === 30000) timers.add(fn); return fn; },
@@ -496,6 +500,22 @@ test('a free user can replace a reference and publish in one click', async () =>
         assert.equal(env.writes[0].get('public_license_consent'), 'true');
     } finally { await env.close(); }
 });
+
+for (const [width, height, view] of [[64, 64, 'front-back'], [64, 32, 'isometric'], [256, 256, 'original']]) {
+    test(`image editing previews and submits the ${view} view for ${width}×${height} uploads`, async () => {
+        const env = await mount(true, { imageSize: [width, height], editOptions: [editPair] });
+        try {
+            await env.click(modeButtons(env)[1]);
+            const input = env.node.querySelector('input[type="file"]');
+            Object.defineProperty(input, 'files', { value: [new File(['skin'], 'skin.png', { type: 'image/png' })] });
+            await React.act(() => input.dispatchEvent(new env.window.Event('change', { bubbles: true })));
+            assert.equal(env.node.querySelector('img[alt="preview"]').src, 'data:image/jpeg;base64,' + btoa(view));
+            const body = await submitGeneration(env);
+            assert.equal(body.get('mode'), 'aigc_image_edit_to_skin');
+            assert.equal(await body.get('file').text(), view);
+        } finally { await env.close(); }
+    });
+}
 
 for (const parentPrivate of [true, false]) {
     test(`image edits inherit the server's ${parentPrivate ? 'private' : 'public'} visibility, even with a private route hint`, async () => {

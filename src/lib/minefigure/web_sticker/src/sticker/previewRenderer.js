@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { DEFAULT_HEAD_OUTER_SCALE } from '../../../shared/characterProportions.js';
 import { createCanvas } from './skinHelper.js';
 import { createSkinFaceCanvas, getCutePartPose, taperCuteTorso } from './characterShape.js';
 import { createSkinVoxelGeometry } from './voxelPreview.js';
@@ -238,6 +239,7 @@ export function renderSkinPreview({
   unlit = false,
   cuteMode = false,
   voxelMode = false,
+  headOuterScale = DEFAULT_HEAD_OUTER_SCALE,
 }) {
   const [targetW, targetH] = outputSize;
   if (typeof document === 'undefined') {
@@ -347,7 +349,8 @@ export function renderSkinPreview({
 
     // Decor Layers
     const decorExtra = 0.5;
-    addBox('head', [9, 9, 9], [0, 28, 0], 'hat', true);
+    const outer = 8 * headOuterScale;
+    addBox('head', [outer, outer, outer], [0, 28, 0], 'hat', true);
     addBox('body', [8 + decorExtra, 12 + decorExtra, 4 + decorExtra], [0, 18, 0], 'jacket', true);
     addBox('right_arm', [armW + decorExtra, 12 + decorExtra, 4 + decorExtra], [-armOffset, 17, 0], 'rightSleeve', true);
     addBox('left_arm', [armW + decorExtra, 12 + decorExtra, 4 + decorExtra], [armOffset, 17, 0], 'leftSleeve', true);

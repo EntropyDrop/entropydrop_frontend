@@ -164,6 +164,30 @@ test('XYZ drags move only the selected part in world space and leave STL data in
     }
 });
 
+test('only the head shell, sticker edges and socket datum change with the outer scale', () => {
+    assert.equal(engine.normalizeAssemblySettings().headOuterScale, 8.5 / 8);
+    for (const headOuterScale of [8 / 8, 9.1 / 8, Infinity, NaN, '8.5', null]) {
+        assert.throws(() => engine.normalizeAssemblySettings({ headOuterScale }));
+    }
+    for (const width of [8.1, 8.5, 9]) {
+        const headOuterScale = width / 8;
+        const settings = engine.normalizeAssemblySettings({ headOuterScale }, true, 1.5);
+        const layout = engine.computeMergedSheetLayout({ assemblySettings: settings });
+        const headPixels = Math.floor(Math.floor(width * 50) * 1.5);
+        const printPixels = Math.floor(headPixels * 542 / 450);
+        assert.equal(layout.faceMap.get('0/2').width, printPixels);
+        const reference = engine.computeMergedSheetLayout();
+        for (const face of layout.faces.filter(face => face.partIndex !== 0)) {
+            const other = reference.faceMap.get(`${face.partIndex}/${face.faceIndex}`);
+            assert.equal(face.width, other.width);
+            assert.equal(face.height, other.height);
+        }
+        const socket = engine.assemblySockets(0, settings, false, true, 1.5)[0];
+        const surface = socket.center[2] - (10.2 / engine.MODEL_MM_PER_UNIT - socket.length / 2);
+        assert.ok(Math.abs(surface + width / 2 * 1.5) < 1e-9);
+    }
+});
+
 test('Cute defaults validate for both arm types and keep all six limbs whole', () => {
     for (const slim of [false, true]) {
         const settings = engine.validateStickerAssemblySettings(engine.normalizeAssemblySettings({}, true), slim, true);
@@ -446,7 +470,9 @@ test('private sticker links keep their marker in previews and exports without ch
 test('tiered loading creates fast preview sticker first and generates full 4200x5940 assets on demand', async () => {
     const controller = new AbortController();
     const info = { name: 'Tiered Hero', publisher: 'Tester', publisherId: '1', sourceId: 'skin1', sourceUrl: 'http://localhost/skin1', labels: { publisher: 'Maker', userId: 'ID', source: 'Skin' } };
-    const output = await engine.generateFigure(skinCanvas(), controller.signal, () => {}, info);
+    const source = skinCanvas();
+    source.getContext('2d').fillRect(32, 0, 32, 16);
+    const output = await engine.generateFigure(source, controller.signal, () => {}, info, { headOuterScale: 9 / 8 });
     try {
         assert.equal(output.isPreviewSticker, true);
         assert.ok(output.stickerUrl);
@@ -455,6 +481,14 @@ test('tiered loading creates fast preview sticker first and generates full 4200x
         assert.equal(output.fullCutterUrl, undefined);
         assert.equal(output.parts.length, 8);
         assert.equal(output.modelType, 'cute10');
+        assert.equal(output.headOuterScale, 9 / 8);
+        const assembly = engine.createAssemblyPreview(output.parts, output.isSlim, output.modelType, output.headOuterScale);
+        try {
+            assert.equal(assembly.stickerSheetLayout.faceMap.get('0/2').width, 813);
+            const head = output.parts.find(part => part.id === 'head').exportGeometry;
+            head.computeBoundingBox();
+            assert.ok(Math.abs(head.boundingBox.getSize(new THREE.Vector3()).x - 9 * 1.5) < 1e-4);
+        } finally { assembly.dispose(); }
         const previewUrl = output.previewStickerUrl;
         assert.equal(previewUrl, output.stickerUrl);
 
@@ -465,6 +499,12 @@ test('tiered loading creates fast preview sticker first and generates full 4200x
         const svg = await (await fetch(full.cutterUrl)).text();
         assert.match(svg, /width="210mm"/);
         assert.match(svg, /height="297mm"/);
+        const cuttingWidths = [...svg.matchAll(/M([^Z]+) Z/g)].map(([, path]) => {
+            const xs = path.split(' L').map(point => Number(point.split(',')[0]));
+            return Math.max(...xs) - Math.min(...xs);
+        });
+        // The six solid head faces use the legacy width plus 1px of cut compensation on either side.
+        assert.equal(cuttingWidths.filter(width => width === 815).length, 6);
         assert.equal(output.isPreviewSticker, false);
         assert.equal(output.fullStickerUrl, full.stickerUrl);
         assert.equal(output.fullCutterUrl, full.cutterUrl);
@@ -615,7 +655,7 @@ for (const slim of [false, true]) test(`cute10 preview groups all six faces per 
             assert.ok(image.y + image.height <= Math.floor(274.9 * 4));
         }
         const headFaces = drawing.images.filter(image => contains(head, image));
-        assert.ok(headFaces.every(image => image.width === 162 && image.height === 162), '40.65 mm head faces retain their preview scale');
+        assert.ok(headFaces.every(image => image.width === 153 && image.height === 153), '8.5-unit head faces retain their preview scale');
     });
 });
 
@@ -638,7 +678,7 @@ test('cute10 export keeps grouped print faces and cutter geometry aligned at ful
         drawing.borders.forEach(region => {
             assert.equal(faces.filter(face => contains(region, face.x, face.y) && contains(region, face.x + face.width, face.y + face.height)).length, 6);
         });
-        assert.ok(faces.slice(0, 6).every(face => face.width === 813 && face.height === 813), 'head faces remain 40.65 mm at 20 pixels/mm');
+        assert.ok(faces.slice(0, 6).every(face => face.width === 767 && face.height === 767), '8.5-unit heads match the export raster after Cute scaling');
         // 0.1 mm width/height cut size compensation expands each side by 0.05 mm (1 px at 20 px/mm).
         const inFace = (x, y) => faces.some(face => contains(face, x, y, 1.05));
         let vectorPoints = 0;
@@ -744,9 +784,9 @@ test('final CSG preview preserves skin caps and base while exposing white step w
         const mesh = new THREE.Mesh(geometry, material);
         const samples = [
             { label: 'outer sticker cap', origin: [10, -0.5, 14.5], direction: [-1, 0, 0], color: [1, 0, 0] },
-            { label: 'exposed voxel side', origin: [4.25, 2, 14.5], direction: [0, -1, 0], color: [1, 1, 1], voxelColor: [1, 0, 0] },
-            { label: 'exposed voxel top', origin: [4.25, -0.5, 20], direction: [0, 0, -1], color: [1, 1, 1], voxelColor: [1, 0, 0] },
-            { label: 'exposed voxel bottom', origin: [4.25, -0.5, 8], direction: [0, 0, 1], color: [1, 1, 1], voxelColor: [1, 0, 0] },
+            { label: 'exposed voxel side', origin: [4.125, 2, 14.5], direction: [0, -1, 0], color: [1, 1, 1], voxelColor: [1, 0, 0] },
+            { label: 'exposed voxel top', origin: [4.125, -0.5, 20], direction: [0, 0, -1], color: [1, 1, 1], voxelColor: [1, 0, 0] },
+            { label: 'exposed voxel bottom', origin: [4.125, -0.5, 8], direction: [0, 0, 1], color: [1, 1, 1], voxelColor: [1, 0, 0] },
             { label: 'base sticker', origin: [10, 1.5, 14.5], direction: [-1, 0, 0], color: [0, 0, 1] },
             { label: 'neck socket wall', origin: [0, 0, 11], direction: [1, 0, 0], color: [1, 1, 1] },
         ];
@@ -1215,7 +1255,7 @@ for (const modelType of ['cute7', ...engine.FIGURE_MODELS.map(model => model.id)
         try {
             const unit = engine.MODEL_MM_PER_UNIT * modelScale;
             for (const [id, edge, sign, nominal, layer] of [
-                ['head', 'min', 1, 10.2, 0.5],
+                ['head', 'min', 1, 10.2, 0.25],
                 ['torso', 'max', -1, 9.3, 0.25 * (cuteMode ? 0.85 : 1)],
             ]) {
                 const part = results.find(entry => entry.id === id);
@@ -1270,7 +1310,7 @@ for (const slim of [false, true]) test(`STD-13cm STL preserves physical bores an
             geometry.computeBoundingBox();
             meshes.set(part.id, new THREE.Mesh(geometry, material));
         }
-        near(bounds('head').max.x - bounds('head').min.x, 27.1 * 1.3, 'head with decor');
+        near(bounds('head').max.x - bounds('head').min.x, 8.5 * 1.3 * mm, 'head with decor');
         const torso = bounds('torso');
         near(torso.max.z - torso.min.z, 12.5 * 1.3 * mm, 'torso');
         bore('head', center('head', 'min'), [0, 0, 1], 10.2);
@@ -1459,7 +1499,7 @@ test('STD-13cm keeps all 52 print pieces and ten 8.8 mm cutter holes aligned on 
                 assert.deepEqual(image, { x: piece.x - 4, y: piece.y - 4, width: piece.width + 8, height: piece.height + 8 });
             }
         }
-        assert.equal(layout.faceMap.get('0/2').width, Math.floor(542 * 1.3));
+        assert.equal(layout.faceMap.get('0/2').width, Math.floor(Math.floor(8.5 * 1.3 * 50) * 542 / 450));
         const paths = page.vectorCutterPaths;
         const holes = paths.filter(path => path.points.length > 10);
         assert.equal(holes.length, 10);

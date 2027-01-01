@@ -5,6 +5,7 @@ import { PageContainer } from '../components/PageContainer'
 import { Footer } from '../components/Footer'
 import { SEO } from '../components/SEO'
 import type { LangData } from '../constants/lang'
+import { DEFAULT_HEAD_OUTER_SCALE, HEAD_OUTER_SCALES } from '../lib/minefigure/shared/characterProportions.js'
 import { request } from '../utils/httpClient'
 import { track } from '../utils/analytics'
 import { usePaymentStatus } from '../hooks/usePaymentStatus'
@@ -34,6 +35,7 @@ interface PrintSource { textureUrl?: string; name?: string; source?: unknown; lo
 interface LocalSkinFallback { search: string; state: unknown; nextState: PrintSource }
 type DownloadTarget = { kind: 'part'; id: string } | { kind: 'sticker' | 'cutter' }
 type Failure = 'loadFailed' | 'invalidSkin' | 'buildFailed' | 'exportFailed'
+const selectClass = 'figure-header-select h-9 inline-flex items-center appearance-none rounded-none border border-white/15 bg-white/5 pl-3 pr-8 py-2 text-xs leading-4 text-white/80 cursor-pointer hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] focus:border-[#84c96b]'
 const buttonClass = 'inline-flex items-center justify-center gap-2 border border-white/15 bg-white/5 px-3 py-2 text-xs text-white/80 hover:bg-white/10 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors'
 
 function loadImage(url: string): Promise<HTMLImageElement> {
@@ -87,6 +89,11 @@ export function FigurePrintPage({ current }: { current: LangData }) {
     const isLocalFallbackActive = !production.active && localSkin !== null && currentSearch === localSkin.search && location.state === localSkin.state
     const linkedSource = useFigureSourceById(production.active || isLocalFallbackActive ? '' : location.search || '')
     const savedSticker = production.data?.sticker_snapshot
+    const scaleInputId = useId()
+    const [selectedHeadScale, setSelectedHeadScale] = useState(DEFAULT_HEAD_OUTER_SCALE)
+    // The made-to-order kit has one production specification.
+    const headOuterScale = production.active ? DEFAULT_HEAD_OUTER_SCALE : selectedHeadScale
+    const usesKitScale = headOuterScale === DEFAULT_HEAD_OUTER_SCALE
     const printModelType = production.active ? getOrderPrintModel(savedSticker?.model_name) : model.id
     const state = isLocalFallbackActive ? localSkin.nextState : (location.state as PrintSource | null)
     const isLocalImport = !production.active && !linkedSource.active && state?.localImport === true
@@ -167,7 +174,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
 
     const hasVerifiedSource = production.active || Boolean(source)
     const canDownload = !!output && !busy && hasVerifiedSource
-    const showCommission = canCommission && !!commissionSource && commissionSource === source && canDownload
+    const showCommission = canCommission && usesKitScale && !!commissionSource && commissionSource === source && canDownload
     const closeDownload = useCallback(() => setPendingDownload(null), [])
     const onPreviewError = useCallback(() => setPreviewFailed(true), [])
     const closeCommission = useCallback(() => setCommissionSource(null), [])
@@ -218,7 +225,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                     }
                 }
                 stage = 'buildFailed'
-                result = await generateFigure(source, controller.signal, setProgress, stickerInfo, { modelType: printModelType })
+                result = await generateFigure(source, controller.signal, setProgress, stickerInfo, { modelType: printModelType, headOuterScale })
                 if (controller.signal.aborted) { disposeFigure(result); result = null; return }
                 setOutput(result)
                 if (!production.active) track('skin_figure_ready', { kind: 'print', source: isLocalImport ? 'local' : 'linked' })
@@ -240,7 +247,13 @@ export function FigurePrintPage({ current }: { current: LangData }) {
             downloadAbortRef.current?.abort()
             if (result) disposeFigure(result)
         }
-    }, [textureUrl, retry, stickerInfo, printModelType, production.active, isLocalImport])
+    }, [textureUrl, retry, stickerInfo, printModelType, headOuterScale, production.active, isLocalImport])
+
+    function changeHeadScale(scale: number) {
+        setCommissionSource(null)
+        setPendingDownload(null)
+        setSelectedHeadScale(scale)
+    }
 
     function requestDownload(target: DownloadTarget) {
         if (hasVerifiedSource && output && !busy) setPendingDownload({ output, target })
@@ -360,7 +373,21 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                                         navigate({ search: `?${params.toString()}` }, { replace: true, state: state ?? location.state })
                                     }
                                 }
-                            }} className="figure-header-select h-9 inline-flex items-center appearance-none rounded-none border border-white/15 bg-white/5 pl-3 pr-8 py-2 text-xs leading-4 text-white/80 cursor-pointer hover:bg-white/10 hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a6df7a] focus:border-[#84c96b]">{production.active && printModelType === 'cute7' && <option value="cute7" className="bg-[#182018]">CUTE-7cm</option>}{FIGURE_MODELS.map(item => <option key={item.id} value={item.id} className="bg-[#182018]">{item.name}</option>)}</select><Icon icon="pixelarticons:chevron-down" aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" /></span></label>
+                            }} className={selectClass}>{production.active && printModelType === 'cute7' && <option value="cute7" className="bg-[#182018]">CUTE-7cm</option>}{FIGURE_MODELS.map(item => <option key={item.id} value={item.id} className="bg-[#182018]">{item.name}</option>)}</select><Icon icon="pixelarticons:chevron-down" aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" /></span></label>
+                            {!production.active && (
+                                <div className="flex items-center gap-2 text-xs text-white/60">
+                                    <label htmlFor={scaleInputId}>{t.headOuterScale}</label>
+                                    <span className="relative inline-flex">
+                                        <select id={scaleInputId} name="headOuterScale" className={selectClass}
+                                            value={headOuterScale * 8} onChange={event => changeHeadScale(Number(event.target.value) / 8)}>
+                                            {HEAD_OUTER_SCALES.map(scale => (
+                                                <option key={scale} value={scale * 8} className="bg-[#182018]">{scale * 8} / 8</option>
+                                            ))}
+                                        </select>
+                                        <Icon icon="pixelarticons:chevron-down" aria-hidden="true" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs" />
+                                    </span>
+                                </div>
+                            )}
                             {!production.active && (
                                 <SkinPngImportControl
                                     label={t.importSkinPng}
@@ -378,7 +405,12 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                 </div>
                 <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-2">
                     {!production.active && (
-                        canCommission ? <>
+                        canCommission && !usesKitScale ? (
+                            <button type="button" className={buttonClass} onClick={() => changeHeadScale(DEFAULT_HEAD_OUTER_SCALE)}>
+                                <Icon icon="pixelarticons:undo" aria-hidden="true" />
+                                {t.restoreKitScale.replace('{scale}', `${DEFAULT_HEAD_OUTER_SCALE * 8} / 8`)}
+                            </button>
+                        ) : canCommission ? <>
                             <span className="text-xs leading-relaxed text-white/50">{t.commissionIntro}</span>
                             <button
                                 type="button"
@@ -490,7 +522,7 @@ export function FigurePrintPage({ current }: { current: LangData }) {
                         </div>
                     </div>
                     <div className="relative flex-1 min-h-[320px] lg:min-h-[240px] bg-[radial-gradient(ellipse_at_center,#263323_0%,#111711_75%)]">
-                        {output ? <><FigurePreview covered={showCommission} modelType={output.modelType} parts={output.parts} isSlim={output.isSlim} assemblyLabels={t.assembly} partLabels={t.parts} onError={onPreviewError} />{previewFailed && <p className="absolute inset-x-4 bottom-3 text-xs bg-black/70 p-3">{hasVerifiedSource ? t.previewFailed : t.previewFailedNoDownload}</p>}</> : <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center text-white/35"><Icon icon="pixelarticons:box" className={`text-5xl ${busy ? 'animate-pulse' : ''}`} /><p className="text-sm m-0">{busy ? t.generating : t.empty}</p></div>}
+                        {output ? <><FigurePreview covered={showCommission} headOuterScale={output.headOuterScale} modelType={output.modelType} parts={output.parts} isSlim={output.isSlim} assemblyLabels={t.assembly} partLabels={t.parts} onError={onPreviewError} />{previewFailed && <p className="absolute inset-x-4 bottom-3 text-xs bg-black/70 p-3">{hasVerifiedSource ? t.previewFailed : t.previewFailedNoDownload}</p>}</> : <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center text-white/35"><Icon icon="pixelarticons:box" className={`text-5xl ${busy ? 'animate-pulse' : ''}`} /><p className="text-sm m-0">{busy ? t.generating : t.empty}</p></div>}
                         {!production.active && <Link to="/skin/edit" state={{ textureUrl, name, passedLogId: source?.id, isPublic: source?.isPublic }} className={`${buttonClass} absolute left-3 top-3 z-10 !py-1.5 !bg-black/50`}><Icon icon="pixelarticons:edit" />{current.nav.edit}</Link>}
                     </div>
                     {output && <div className="p-3 border-t border-white/10"><div className="grid grid-cols-2 sm:grid-cols-4 gap-2">{output.parts.map(part => <button type="button" key={part.id} disabled={!canDownload} aria-describedby={!hasVerifiedSource ? downloadLicenseNoticeId : undefined} title={!hasVerifiedSource ? t.localPreviewDownloadNotice : undefined} onClick={() => requestDownload({ kind: 'part', id: part.id })} className={`${buttonClass} !px-2`} aria-label={`${partLabel(part.id)} STL`}><Icon icon="pixelarticons:download" className="shrink-0" /><span>{partLabel(part.id)}<span className="block text-[9px] text-white/35 mt-0.5">STL</span></span></button>)}</div></div>}

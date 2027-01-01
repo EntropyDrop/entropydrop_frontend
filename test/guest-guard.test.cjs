@@ -246,6 +246,44 @@ test('useForumActions blocks all write API requests when currentUser is null and
     }
 });
 
+for (const category of ['showcase', 'discussions', 'videos']) {
+    test(`mobile ${category} content scrolls with the forum footer`, async () => {
+        const route = `/figure/${category}`;
+        const post = { id: 'p1', title: 'Print', category, author: 'maker', likes: 5 };
+        const env = await setupEnv({
+            url: `https://app.example.test${route}`,
+            fetchImpl: async url => url.pathname === '/api/forum/videos'
+                ? json([{ id: 'v1', youtubeId: 'example' }])
+                : json({ posts: [post], total: 11 }),
+        });
+        try {
+            await env.render(React.createElement(MemoryRouter, { initialEntries: [route] },
+                React.createElement(Routes, null, React.createElement(Route, {
+                    path: '/figure/:category', element: React.createElement(env.FigurePage, { current: env.en }),
+                }))));
+            await React.act(async () => { await new Promise(resolve => setTimeout(resolve, 350)); });
+
+            const scroller = env.node.querySelector('footer').closest('.overflow-y-auto');
+            const item = env.node.querySelector(category === 'videos' ? 'iframe' : 'h3');
+            assert.ok(scroller && item);
+            assert.equal(item.closest('.overflow-y-auto'), scroller);
+            if (category === 'videos') return;
+
+            scroller.scrollTop = 1200;
+            const like = item.closest('.group').querySelector('[data-icon="pixelarticons:heart"]');
+            await React.act(() => like.parentElement.click());
+            const toast = env.window.document.querySelector('[role="status"]');
+            assert.equal(toast.textContent, env.en.common.authRequired);
+            assert.ok(!scroller.contains(toast));
+            assert.equal(scroller.scrollTop, 1200);
+
+            const next = [...scroller.querySelectorAll('button')].find(button => button.textContent === '>>');
+            await React.act(() => next.click());
+            assert.equal(scroller.scrollTop, 0);
+        } finally { await env.close(); }
+    });
+}
+
 test('FigurePage pre-intercepts guest Publish Post without loading editor and transitions into CreatePostForm after Google sign-in', async () => {
     const samplePost = {
         id: 'p1', title: 'Printed Creeper', content: 'Looks crisp!', category: 'discussions',

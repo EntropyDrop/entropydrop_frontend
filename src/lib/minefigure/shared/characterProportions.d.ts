@@ -1,3 +1,6 @@
+export const DEFAULT_HEAD_OUTER_SCALE: number;
+export const HEAD_OUTER_SCALES: readonly number[];
+export function normalizeHeadOuterScale(scale?: number): number;
 export const CUTE_HEIGHT: number;
 export const CUTE_SCALE: number;
 export const CUTE_TAPER: number;

@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from 'react'
+import { type ReactNode, useLayoutEffect, useRef } from 'react'
 
 interface PageContainerProps {
     children: ReactNode
@@ -8,6 +8,7 @@ interface PageContainerProps {
     bg?: string // e.g., 'bg-black/40 backdrop-blur-md', 'bg-black/60 backdrop-blur-xl'
     gap?: string // e.g., 'gap-6', 'gap-4'
     overflow?: string // e.g., 'overflow-y-auto custom-scrollbar'
+    scrollKey?: string // Reset the card's scroll position when switching views.
     animate?: string // e.g., 'animate-in fade-in duration-300'
     innerPadding?: string // overrides the default inner card padding
     className?: string // extra class names for the inner card container
@@ -24,6 +25,7 @@ export function PageContainer({
     bg = 'bg-black/40 backdrop-blur-md',
     gap = 'gap-6',
     overflow = 'overflow-y-auto custom-scrollbar',
+    scrollKey,
     animate = 'animate-in fade-in duration-300',
     innerPadding = 'p-3 sm:p-6',
     className = '',
@@ -32,6 +34,10 @@ export function PageContainer({
     outerSpacing = 'p-1 sm:p-2 lg:p-3 pt-20 sm:pt-28 lg:pt-32'
 }: PageContainerProps) {
     const innerRef = useRef<HTMLDivElement>(null)
+
+    useLayoutEffect(() => {
+        if (scrollKey !== undefined && innerRef.current) innerRef.current.scrollTop = 0
+    }, [scrollKey])
 
     const handleOuterWheel = (e: React.WheelEvent<HTMLDivElement>) => {
         const inner = innerRef.current

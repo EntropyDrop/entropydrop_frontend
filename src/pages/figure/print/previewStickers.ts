@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { AssemblySettings } from '../../../lib/minefigure/shared/assemblySettings.js'
 import { CUTE_HEIGHT, CUTE_SCALE, CUTE_TAPER, cuteTorsoSideNormal } from '../../../lib/minefigure/shared/characterProportions.js'
 import { cuteModelPose } from '../../../lib/minefigure/web_model/src/mcModel/cute'
 import { standardPartOrigin } from '../../../lib/minefigure/web_model/src/mcModel/standard'
@@ -312,12 +313,13 @@ export function createFigureStickerSheet(
     sourceParts: StickerSourcePart[],
     isSlim: boolean,
     modelType: PrintModelType = DEFAULT_PRINT_MODEL,
+    assemblySettings?: AssemblySettings,
 ): FigureStickerSheetAnimator {
     const { cuteMode, modelScale, name: modelName } = getPrintModelProfile(modelType)
     const group = new THREE.Group()
     group.visible = false
 
-    const sheetLayout = computeMergedSheetLayout({ isSlim, cuteMode, modelScale })
+    const sheetLayout = computeMergedSheetLayout({ isSlim, cuteMode, modelScale, assemblySettings })
 
     // Measure assembled footprint of the body parts in `world` local coordinates
     const bodyLocalBounds = new THREE.Box3()
@@ -409,7 +411,6 @@ export function createFigureStickerSheet(
     const offsetFromFaceOrigin = new THREE.Vector3()
 
     const planeTol = 0.03 * modelScale
-    const minDecorGap = 0.12 * modelScale
     const maxDecorGap = 0.95 * modelScale
 
     const orderedParts = [...sourceParts].sort(
@@ -418,6 +419,8 @@ export function createFigureStickerSheet(
 
     for (const part of orderedParts) {
         const { index: partIndex, half } = STICKER_PART_META[part.partId]
+        // The thinnest head setting leaves only 0.05 model units per side.
+        const minDecorGap = (partIndex === 0 ? 0.04 : 0.12) * modelScale
         const { normals: faceNormals, partRot, posePosition, expectedSamplePoint } = buildPartFaceNormals(
             part.partId,
             isSlim,

@@ -1,6 +1,7 @@
 export type HoleId = 'headBottom' | 'torsoTop' | 'torsoLeftArm' | 'torsoRightArm' | 'torsoLeftLeg' | 'torsoRightLeg' | 'leftArm' | 'rightArm' | 'leftLeg' | 'rightLeg';
 export type JointId = 'leftArmJoint' | 'rightArmJoint' | 'leftLegJoint' | 'rightLegJoint';
 export interface AssemblySettings {
+  headOuterScale: number;
   holeDiameters: Record<HoleId, number>;
   holeDepths: Record<HoleId | JointId, number>;
   wideArmHoleDepthMm: number;
@@ -13,6 +14,7 @@ export interface AssemblySettings {
   splitLegs: boolean;
 }
 export interface AssemblyInput {
+  headOuterScale?: number;
   holeDiameters?: Partial<Record<HoleId, number>>;
   holeDepths?: Partial<Record<HoleId | JointId, number>>;
   wideArmHoleDepthMm?: number;
@@ -36,7 +38,7 @@ export const ASSEMBLY_HOLES: AssemblyHole[];
 export const ASSEMBLY_JOINTS: AssemblyJoint[];
 export function normalizeAssemblySettings(settings?: AssemblyInput, cuteMode?: boolean, modelScale?: number): AssemblySettings;
 export function shouldSplitLimb(partIndex: number, settings: AssemblySettings): boolean;
-export function assemblyFaceSize(partIndex: number, faceIndex: number, isSlim?: boolean, cuteMode?: boolean, modelScale?: number): { width: number; height: number };
+export function assemblyFaceSize(partIndex: number, faceIndex: number, isSlim?: boolean, cuteMode?: boolean, modelScale?: number, headOuterScale?: number): { width: number; height: number };
 export function assemblyHoleCircle(hole: AssemblyHole, width: number, height: number, settings: AssemblySettings): { cx: number; cy: number; radius: number };
 export function stickerHoleCircle(hole: AssemblyHole, width: number, height: number, settings: AssemblySettings): { cx: number; cy: number; radius: number };
 export function validateAssemblySettings(settings?: AssemblyInput, isSlim?: boolean, cuteMode?: boolean, modelScale?: number): AssemblySettings;

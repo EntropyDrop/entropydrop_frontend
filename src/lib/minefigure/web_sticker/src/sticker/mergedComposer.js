@@ -295,7 +295,7 @@ function drawGroup(ctx, group, parts, vectorPaths, layoutConfig, preview) {
 }
 
 // Character guides are printed only on the full-resolution sheet.
-function drawCharacterGuides(ctx, skin, groupsBottom, cuteMode, { rowGap, faceGap }) {
+function drawCharacterGuides(ctx, skin, groupsBottom, cuteMode, { rowGap, faceGap }, headOuterScale) {
   const height = Math.min(1000, PAGE_HEIGHT - PADDING - groupsBottom - rowGap - GUIDE_LABEL_HEIGHT);
   if (height < MIN_GUIDE_HEIGHT) throw new Error('A4 下方没有足够空间放置完整角色参考图');
   const width = Math.round(height * 0.56);
@@ -307,7 +307,7 @@ function drawCharacterGuides(ctx, skin, groupsBottom, cuteMode, { rowGap, faceGa
   for (const [index, view] of views.entries()) {
     const x = PADDING + index * (width + faceGap);
     const image = renderSkinPreview({
-      skin, outputSize: [width, height], camFront: view.direction,
+      skin, headOuterScale, outputSize: [width, height], camFront: view.direction,
       coreOpacity: 1, decorOpacity: 1, fitToBounds: true, unlit: true, cuteMode, voxelMode: true,
     });
     ctx.drawImage(image, x, y);
@@ -347,7 +347,7 @@ function layoutSheet(isSlim, cuteMode, modelScale, assemblySettings, layoutConfi
   const groups = PARTS.map(part => {
     const split = shouldSplitLimb(part.index, assemblySettings);
     const faceSize = faceIndex => {
-      const raw = assemblyFaceSize(part.index, faceIndex, isSlim, cuteMode, modelScale);
+      const raw = assemblyFaceSize(part.index, faceIndex, isSlim, cuteMode, modelScale, assemblySettings.headOuterScale);
       const width = Math.max(1, Math.floor(raw.width * PRINT_SCALE));
       const fullHeight = Math.max(1, Math.floor(raw.height * PRINT_SCALE));
       if (!split || faceIndex < 2) {
@@ -575,7 +575,7 @@ export async function composeMergedPages(skin, {
         x: Math.round(layout.infoArea.x * rasterScale), y: Math.round(layout.infoArea.y * rasterScale),
         width: Math.round(layout.infoArea.width * rasterScale), height: Math.floor(layout.infoArea.height * rasterScale),
       }
-      : drawCharacterGuides(printCtx, skin, layout.groupsBottom, cuteMode, layoutConfig);
+      : drawCharacterGuides(printCtx, skin, layout.groupsBottom, cuteMode, layoutConfig, assemblySettings.headOuterScale);
     onProgress?.(100, preview ? '预览贴纸已生成' : '合并完成：全部部件已排入 1 张 A4！');
     signal?.throwIfAborted();
     complete = true;

@@ -1,4 +1,4 @@
-import { CUTE_HEIGHT, CUTE_SCALE, CUTE_TAPER, cuteTorsoWidthFactor, cuteTorsoSideNormal } from './characterProportions.js';
+import { normalizeHeadOuterScale, CUTE_HEIGHT, CUTE_SCALE, CUTE_TAPER, cuteTorsoWidthFactor, cuteTorsoSideNormal } from './characterProportions.js';
 
 export const ASSEMBLY_STORAGE_KEY = 'minefigure-sticker-assembly-settings';
 export const DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM = 7.8;
@@ -29,6 +29,7 @@ export const ASSEMBLY_JOINTS = [
 
 export function normalizeAssemblySettings(settings = {}, cuteMode = false, modelScale = 1) {
   if (!settings || typeof settings !== 'object') throw new Error('装配设置格式无效');
+  const headOuterScale = normalizeHeadOuterScale(settings.headOuterScale);
   const cute10 = cuteMode && modelScale === 1.5;
   const holeDiameters = {};
   for (const hole of ASSEMBLY_HOLES) {
@@ -74,7 +75,7 @@ export function normalizeAssemblySettings(settings = {}, cuteMode = false, model
   if (typeof torsoBottomHoleEdgeDistanceMm !== 'number' || !Number.isFinite(torsoBottomHoleEdgeDistanceMm) || torsoBottomHoleEdgeDistanceMm < 0 || torsoBottomHoleEdgeDistanceMm > 50) {
     throw new Error('躯干底孔圆心距左右边缘必须为 0–50 mm 的数字');
   }
-  const result = { holeDiameters, holeDepths, wideArmHoleDepthMm, stickerHoleAllowanceMm, stickerAssemblyClearanceMm, torsoSideHoleTopDistanceMm, armHoleTopDistanceMm, torsoBottomHoleEdgeDistanceMm };
+  const result = { headOuterScale, holeDiameters, holeDepths, wideArmHoleDepthMm, stickerHoleAllowanceMm, stickerAssemblyClearanceMm, torsoSideHoleTopDistanceMm, armHoleTopDistanceMm, torsoBottomHoleEdgeDistanceMm };
   for (const key of ['splitArms', 'splitLegs']) {
     const value = settings[key] ?? !cuteMode;
     if (typeof value !== 'boolean') throw new Error('肢体分切设置无效');
@@ -88,19 +89,25 @@ export function shouldSplitLimb(partIndex, settings) {
     : partIndex === 4 || partIndex === 5 ? settings.splitLegs : false;
 }
 
-function partDimensions(partIndex, isSlim, cuteMode, modelScale = 1) {
+function partDimensions(partIndex, isSlim, cuteMode, modelScale = 1, headOuterScale) {
   const head = partIndex === 0;
   return {
     width: head || partIndex === 1 ? 8 : isSlim && (partIndex === 2 || partIndex === 3) ? 3 : 4,
     depth: head ? 8 : 4,
     height: head ? 8 : cuteMode ? CUTE_HEIGHT : 12,
-    extra: head ? 1 : 0.5,
+    extra: head ? 8 * (normalizeHeadOuterScale(headOuterScale) - 1) : 0.5,
     scale: (!head && cuteMode ? CUTE_SCALE : 1) * modelScale,
   };
 }
 
 /** Same rounded output dimensions used by generateParts/transformCuteSticker. */
-export function assemblyFaceSize(partIndex, faceIndex, isSlim = false, cuteMode = false, modelScale = 1) {
+export function assemblyFaceSize(partIndex, faceIndex, isSlim = false, cuteMode = false, modelScale = 1, headOuterScale) {
+  // All profiles use a square head. Match the sticker's raster rounding before Cute resizing.
+  if (partIndex === 0) {
+    const pixels = 8 * normalizeHeadOuterScale(headOuterScale) * PART_PIXELS_PER_UNIT;
+    const side = Math.floor((cuteMode ? Math.floor(pixels + 1e-8) : pixels) * modelScale + 1e-8);
+    return { width: side, height: side };
+  }
   const p = partDimensions(partIndex, isSlim, cuteMode);
   let width = Math.floor(((faceIndex >= 4 ? p.depth : p.width) + p.extra) * PART_PIXELS_PER_UNIT);
   let height = Math.floor(((faceIndex >= 2 ? p.height : p.depth) + p.extra) * PART_PIXELS_PER_UNIT);
@@ -164,7 +171,7 @@ export function validateAssemblySettings(settings, isSlim = false, cuteMode = fa
   const result = normalizeAssemblySettings(settings, cuteMode, modelScale);
   for (const hole of ASSEMBLY_HOLES) {
     const [part, face] = hole.face.split('/').map(Number);
-    const size = assemblyFaceSize(part, face, isSlim, cuteMode, modelScale);
+    const size = assemblyFaceSize(part, face, isSlim, cuteMode, modelScale, result.headOuterScale);
     assemblyHoleCircle(hole, size.width, size.height, result);
   }
   return result;
@@ -174,7 +181,7 @@ export function validateStickerAssemblySettings(settings, isSlim = false, cuteMo
   const result = normalizeAssemblySettings(settings, cuteMode, modelScale);
   for (const hole of ASSEMBLY_HOLES) {
     const [part, face] = hole.face.split('/').map(Number);
-    const size = assemblyFaceSize(part, face, isSlim, cuteMode, modelScale);
+    const size = assemblyFaceSize(part, face, isSlim, cuteMode, modelScale, result.headOuterScale);
     stickerHoleCircle(hole, size.width, size.height, result);
   }
   return result;
@@ -184,12 +191,12 @@ export function validateStickerAssemblySettings(settings, isSlim = false, cuteMo
  * Model coordinates: X = depth, Y = width, Z = height; centers are part-local.
  */
 export function assemblySockets(partIndex, settings, isSlim = false, cuteMode = false, modelScale = 1) {
-  const p = partDimensions(partIndex, isSlim, cuteMode, modelScale);
+  const p = partDimensions(partIndex, isSlim, cuteMode, modelScale, settings.headOuterScale);
   const w = (p.width + p.extra) * p.scale;
   const h = (p.height + p.extra) * p.scale;
   return ASSEMBLY_HOLES.filter(hole => Number(hole.face.split('/')[0]) === partIndex).flatMap(hole => {
     const face = Number(hole.face.split('/')[1]);
-    const size = assemblyFaceSize(partIndex, face, isSlim, cuteMode, modelScale);
+    const size = assemblyFaceSize(partIndex, face, isSlim, cuteMode, modelScale, settings.headOuterScale);
     const circle = assemblyHoleCircle(hole, size.width, size.height, settings);
     if (!circle.radius) return [];
     const radius = settings.holeDiameters[hole.id] / MODEL_MM_PER_UNIT / 2;

@@ -65,7 +65,7 @@ function socketPosition(socket: Socket, exploded: boolean) {
 }
 
 /** Separate preview instances own their poses/materials, never the exported STL geometry. */
-export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, modelType: PrintModelType = DEFAULT_PRINT_MODEL) {
+export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, modelType: PrintModelType = DEFAULT_PRINT_MODEL, headOuterScale?: number) {
     const { cuteMode, modelScale } = getPrintModelProfile(modelType)
     const previews: ReturnType<typeof createPreviewPart>[] = []
     const stickerSources: StickerSourcePart[] = []
@@ -85,9 +85,9 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
             assembled: preview.initialPosition, exploded: preview.initialPosition.clone(),
             explodedRotation: new THREE.Quaternion(), explodedOnly: false }
     })
-    const stickerSheet = createFigureStickerSheet(stickerSources, isSlim, modelType)
+    const settings = normalizeAssemblySettings({ headOuterScale }, cuteMode, modelScale)
+    const stickerSheet = createFigureStickerSheet(stickerSources, isSlim, modelType, settings)
     const byId = new Map(items.map(item => [item.key, item]))
-    const settings = normalizeAssemblySettings({}, cuteMode, modelScale)
     const hasSplitArms = byId.has('leftArmUpper') || byId.has('rightArmUpper')
     const hasSplitLegs = byId.has('leftLegUpper') || byId.has('rightLegUpper')
     const hasSplitLimbs = hasSplitArms || hasSplitLegs

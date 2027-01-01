@@ -324,12 +324,12 @@ export function generateParts(skin, alphaThreshold = 0.5, { cuteMode = false, mo
     // Extract slice layers for each face
     for (let faceIdx = 0; faceIdx < part.faces.length; faceIdx++) {
       const { size, offset } = part.faces[faceIdx];
-      const decorScaleW = (size[0] + (partIdx === 0 ? 1 : 0.5)) / size[0];
-      const decorScaleH = (size[1] + (partIdx === 0 ? 1 : 0.5)) / size[1];
+      const decorScaleW = partIdx === 0 ? assemblySettings.headOuterScale : (size[0] + 0.5) / size[0];
+      const decorScaleH = partIdx === 0 ? assemblySettings.headOuterScale : (size[1] + 0.5) / size[1];
 
       const maxDz = size[2] - (isSlim && (faceIdx === 4 || faceIdx === 5) && (partIdx === 2 || partIdx === 3) ? 1 : 0);
-      const outW = Math.max(1, Math.floor(size[0] * decorScaleW * outputScale));
-      const outH = Math.max(1, Math.floor(size[1] * decorScaleH * outputScale));
+      const outW = Math.max(1, Math.floor(size[0] * decorScaleW * outputScale + 1e-8));
+      const outH = Math.max(1, Math.floor(size[1] * decorScaleH * outputScale + 1e-8));
 
       // Merged sheets use only the outer face and its complementary core.
       // Keep deeper slices available for callers that explicitly need them.
@@ -505,7 +505,7 @@ export function generateParts(skin, alphaThreshold = 0.5, { cuteMode = false, mo
       const [partIndex, faceIndex] = key.split('/').map(Number);
       // Round the physical export size first so the lightweight version keeps
       // the same Cute proportions instead of accumulating scaling roundoff.
-      const size = rasterScale === 1 ? undefined : assemblyFaceSize(partIndex, faceIndex, isSlim, cuteMode, modelScale);
+      const size = rasterScale === 1 ? undefined : assemblyFaceSize(partIndex, faceIndex, isSlim, cuteMode, modelScale, assemblySettings.headOuterScale);
       const transformed = transformCuteSticker(canvas, partIndex, faceIndex, modelScale, {
         targetSize: size && { width: Math.max(1, Math.floor(size.width * rasterScale)), height: Math.max(1, Math.floor(size.height * rasterScale)) },
         retainCutterSource: rasterScale === 1,

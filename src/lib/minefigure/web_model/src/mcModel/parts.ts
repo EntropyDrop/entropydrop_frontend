@@ -6,7 +6,7 @@ import { createSolidBlock, createDecorCubes } from './skinBlocks.js';
 import { buildPartGeometry, type CutterWithToken } from './csg.js';
 import { yieldToEventLoop } from './manifoldCsg.js';
 import { bodyScale, standardPartOrigin, STANDARD_SPLIT_GAP } from './standard.js';
-import { CUTE_HEIGHT } from '../../../shared/characterProportions.js';
+import { CUTE_HEIGHT, normalizeHeadOuterScale } from '../../../shared/characterProportions.js';
 import { shapeCuteGeometry } from './cute.js';
 import { ASSEMBLY_JOINTS, DEFAULT_ASSEMBLY_HOLE_DIAMETER_MM, MODEL_MM_PER_UNIT, normalizeAssemblySettings } from '../../../shared/assemblySettings.js';
 import { assemblyCutters } from './assembly.js';
@@ -40,6 +40,7 @@ export function buildHead(
   opts: BuildOptions
 ): HeadBuildResult {
   const position = standardPartOrigin(0);
+  const headOuterScale = normalizeHeadOuterScale(opts.assemblySettings?.headOuterScale);
   const includeDecor = opts.decor !== false;
 
   const block = createSolidBlock(
@@ -72,7 +73,7 @@ export function buildHead(
           [16, 0],
           [24, 8],
         ],
-        [9 / 8, 9 / 8, 9 / 8],
+        [headOuterScale, headOuterScale, headOuterScale],
         [32, 0],
         pixels,
         width,

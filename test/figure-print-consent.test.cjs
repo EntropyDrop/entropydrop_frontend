@@ -51,7 +51,7 @@ async function withPage(options, check) {
     global.window = dom.window; global.document = dom.window.document; global.IS_REACT_ACT_ENVIRONMENT = true;
     dom.window.HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', ''); };
     dom.window.HTMLDialogElement.prototype.close = function () { this.removeAttribute('open'); };
-    const downloads = [], requests = [], stored = [], generatedInfo = [], imageRequests = [], navigations = [];
+    const downloads = [], requests = [], stored = [], generatedInfo = [], generatedScales = [], imageRequests = [], navigations = [];
     const originalSetItem = dom.window.Storage.prototype.setItem;
     dom.window.Storage.prototype.setItem = function (...args) {
         stored.push(args);
@@ -155,7 +155,7 @@ async function withPage(options, check) {
             if (name.endsWith('/print/FigurePreview')) return { FigurePreview: () => React.createElement('div', null, 'preview') };
             if (name.endsWith('/print/FigureCommissionDialog')) return { FigureCommissionDialog: ({ source, model }) => React.createElement('aside', { 'data-source-id': source.id, 'data-model-id': model.id }, 'commission') };
             if (name.endsWith('/print/figureEngine')) return {
-                generateFigure: (_image, _signal, _progress, info, options) => { generatedInfo.push({ ...info, generatedModelType: options?.modelType }); return generation.promise.then(() => ({ parts: ids.map(id => ({ id })), stickerUrl: 'blob:sticker', cutterUrl: 'blob:cutter' })); },
+                generateFigure: (_image, _signal, _progress, info, options) => { generatedScales.push(options?.headOuterScale); generatedInfo.push({ ...info, generatedModelType: options?.modelType }); return generation.promise.then(() => ({ parts: ids.map(id => ({ id })), stickerUrl: 'blob:sticker', cutterUrl: 'blob:cutter' })); },
                 generateFullFigureAssets: async output => ({ stickerUrl: output.fullStickerUrl || output.stickerUrl, cutterUrl: output.fullCutterUrl || output.cutterUrl }),
                 disposeFigure() {}, exportPartStl: part => part,
             };
@@ -181,7 +181,7 @@ async function withPage(options, check) {
     const click = element => { assert.ok(element, 'expected a clickable element'); return React.act(async () => element.click()); };
     try {
         await render();
-        await check({ node, downloads, requests, imageRequests, stored, generatedInfo, navigations, server, current, createdBlobs,
+        await check({ node, downloads, requests, imageRequests, stored, generatedInfo, generatedScales, navigations, server, current, createdBlobs,
             terms: FIGURE_PRINT_TERMS, noticeDismissedKey: FIGURE_DOWNLOAD_NOTICE_DISMISSED_KEY, button, click,
             modal: () => document.querySelector('dialog'),
             finish: () => React.act(async () => generation.resolve()), resolve: pending => React.act(async () => pending.resolve()),
@@ -791,6 +791,28 @@ for (const visibility of [true, false, null]) test(`production stickers preserve
     });
 });
 
+test('head width changes rebuild downloadable assets while the physical kit keeps its standard scale', async () => {
+    const server = { payment: { payment_enabled: true, figure_orders_enabled: true }, skins: { 'shared-skin': { data: publicSkin } } };
+    await withPage({ empty: true, search: '?id=shared-skin', server }, async env => {
+        await env.finish();
+        const select = env.node.querySelector('select[name=headOuterScale]');
+        assert.equal(select.labels[0].textContent, env.current.figurePrint.headOuterScale);
+        assert.equal(select.value, '8.5');
+        assert.equal(env.generatedScales.at(-1), 8.5 / 8);
+        await React.act(async () => {
+            select.value = '9';
+            select.dispatchEvent(new window.Event('change', { bubbles: true }));
+        });
+        assert.equal(env.generatedScales.at(-1), 9 / 8);
+        assert.ok(downloadButtons(env.node).every(button => !button.disabled));
+        assert.equal(env.button(env.current.figurePrint.commission), undefined);
+        await env.click(env.button(env.current.figurePrint.restoreKitScale.replace('{scale}', '8.5 / 8')));
+        assert.equal(select.value, '8.5');
+        assert.equal(env.generatedScales.at(-1), 8.5 / 8);
+        assert.ok(env.button(env.current.figurePrint.commission));
+    });
+});
+
 test('production reloads the saved order image and exact sticker text even with a different UI language', async () => {
     await withPage({ search: '?order=order-a&item=kit-a', lang: 'zh', server: { production: productionSource } }, async env => {
         await env.finish();
@@ -802,6 +824,8 @@ test('production reloads the saved order image and exact sticker text even with 
             labels: { publisher: 'Published by', userId: 'User ID', source: 'Skin' },
         });
         assert.equal(env.node.querySelector('select').disabled, true);
+        assert.equal(env.node.querySelector('select[name=headOuterScale]'), null);
+        assert.equal(env.generatedScales.at(-1), 8.5 / 8);
         assert.equal(env.node.querySelector('input[type="file"]'), null, 'production orders never expose local PNG import');
         assert.equal(env.node.querySelector('a[href="/skin/edit"]'), null);
         assert.equal(env.button(env.current.figurePrint.commission), undefined);

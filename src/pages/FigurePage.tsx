@@ -6,6 +6,7 @@ import { PageContainer } from '../components/PageContainer';
 import { Footer } from '../components/Footer';
 import { Icon } from '@iconify/react'
 import { useState, lazy, Suspense } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams, useParams, useNavigate } from 'react-router-dom'
 import type { LangData } from '../constants/lang'
 import { GenerationSignIn } from './GenerationSignIn'
@@ -96,14 +97,23 @@ export function FigurePage({ current }: FigurePageProps) {
         handleLikePost, handleAddComment, handleCommentReply, handleCreatePost,
     } = useForumActions({ data, current, currentUser, activeCategory, navigate })
 
+    const forumView = selectedPost
+        ? `post-${selectedPost.id}`
+        : isCreateFormOpen || isAddVideoFormOpen ? 'create' : `page-${postPage}`
+
     return (
-        <PageContainer className="relative">
+        <PageContainer
+            // On mobile, the header, forum content, pagination and footer share the card's scroll area.
+            className="relative max-lg:*:flex-none"
+            scrollKey={`${activeCategory}-${forumView}`}
+        >
             <title>{`${activeCategory === 'showcase' ? current.nav.showcase : activeCategory === 'videos' ? current.nav.videos : current.nav.discussions} | ${current.title}`}</title>
-            {/* Toast Notification */}
-            {toastMessage && (
-                <div role="status" aria-live="polite" className={`fixed top-24 left-1/2 transform -translate-x-1/2 bg-[#3c8527] border border-white/20 px-4 py-2 text-xs shadow-2xl z-[100] animate-in fade-in slide-in-from-top-4 duration-300 ${current.fontClass}`}>
+            {/* The card's backdrop filter would make fixed notifications scroll with the posts. */}
+            {toastMessage && createPortal(
+                <div role="status" aria-live="polite" className={`fixed top-44 sm:top-52 lg:top-56 left-1/2 transform -translate-x-1/2 bg-[#3c8527] border border-white/20 px-4 py-2 text-xs text-white shadow-2xl z-[100] animate-in fade-in slide-in-from-top-4 duration-300 ${current.fontClass}`}>
                     {toastMessage}
-                </div>
+                </div>,
+                document.body
             )}
 
             {/* Forum Header Banner */}
@@ -240,7 +250,7 @@ export function FigurePage({ current }: FigurePageProps) {
             ) : (
                 <>
                     {/* Main Content View Switcher */}
-                    <div className="flex-1 overflow-y-auto custom-scrollbar pr-2 min-h-0">
+                    <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:pr-2 custom-scrollbar">
                         {/* Category 1: Discussions */}
                         {activeCategory === 'discussions' && (
                             <div className="flex flex-col gap-4 animate-in fade-in duration-300">

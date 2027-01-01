@@ -412,6 +412,16 @@ test('all locales state in checkout, ToS §5, and Refund Policy §3 that unused 
     }
 });
 
+test('all locales show 50–200 Credits for verified bugs and adopted feedback', async () => {
+    const m = await compiled;
+    for (const lang of EXPECTED_LANGS) {
+        const { credits } = await m.loadLangData(lang);
+        for (const field of ['earnBugReward', 'earnBugDesc', 'earnFeedbackReward', 'earnFeedbackDesc']) {
+            assert.deepEqual(credits[field].match(/\d+/g), ['50', '200'], `${lang} ${field}`);
+        }
+    }
+});
+
 test('all locales show Free sign-in credits and automatic Pro grants with fixed terms', async () => {
     const m = await compiled;
     for (const lang of EXPECTED_LANGS) {

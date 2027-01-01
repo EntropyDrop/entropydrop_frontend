@@ -75,7 +75,9 @@ async function prepareReference(blob: Blob, filename: string, signal: AbortSigna
         })
         signal.throwIfAborted()
         const skin = img.width === 64 && (img.height === 64 || img.height === 32)
-        const source = skin ? await Skin2D(url, { cuteMode: false }) : img
+        const source = skin
+            ? await Skin2D(url, { view: img.height === 64 ? 'front-back' : 'isometric' })
+            : img
         signal.throwIfAborted()
         const name = filename.replace(/\.[^/.]+$/, '') + (skin ? '_rendered.jpg' : '.jpg')
         const { file, canvas, quality } = await encodeGenerationImage(source, name)

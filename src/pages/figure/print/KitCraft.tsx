@@ -8,7 +8,7 @@ import { createAssemblyPreview } from './explodedView'
 // renderer. The sticker image comes from the same build as both models.
 function renderKit(output: FigureOutput, blank: HTMLCanvasElement, finished: HTMLCanvasElement) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
-    const assembly = createAssemblyPreview(output.parts, output.isSlim, output.modelType)
+    const assembly = createAssemblyPreview(output.parts, output.isSlim, output.modelType, output.headOuterScale)
     try {
         renderer.setSize(blank.width, blank.height, false)
         const scene = new THREE.Scene()

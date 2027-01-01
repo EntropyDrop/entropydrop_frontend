@@ -20,7 +20,7 @@ export function punchAssemblyHoles(parts, settings, { rasterScale = 1, cuteMode 
       // lightweight preview. Socket diameters and offsets must not grow when
       // the face bitmap gets smaller.
       const [partIndex, faceIndex] = hole.face.split('/').map(Number);
-      const size = rasterScale === 1 ? canvas : assemblyFaceSize(partIndex, faceIndex, isSlim, cuteMode, modelScale);
+      const size = rasterScale === 1 ? canvas : assemblyFaceSize(partIndex, faceIndex, isSlim, cuteMode, modelScale, settings.headOuterScale);
       const circle = stickerHoleCircle(hole, size.width, size.height, settings);
       const cx = rasterScale === 1 ? circle.cx : circle.cx * canvas.width / size.width;
       const cy = rasterScale === 1 ? circle.cy : circle.cy * canvas.height / size.height;

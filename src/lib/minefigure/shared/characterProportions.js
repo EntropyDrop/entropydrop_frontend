@@ -1,4 +1,14 @@
 /** Shared proportions and skin sampling for printable models and stickers. */
+export const DEFAULT_HEAD_OUTER_SCALE = 8.5 / 8;
+export const HEAD_OUTER_SCALES = Object.freeze(Array.from({ length: 10 }, (_, i) => (81 + i) / 80));
+
+export function normalizeHeadOuterScale(scale = DEFAULT_HEAD_OUTER_SCALE) {
+  if (!Number.isFinite(scale) || scale < 8.1 / 8 || scale > 9 / 8) {
+    throw new Error('头部外层比例须在 8.1 / 8 到 9 / 8 之间');
+  }
+  return scale;
+}
+
 export const CUTE_HEIGHT = 8;
 export const CUTE_SCALE = 0.85;
 export const CUTE_TAPER = 0.3;

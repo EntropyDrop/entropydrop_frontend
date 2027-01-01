@@ -17,10 +17,11 @@ function isReducedMotionPreferred(): boolean {
         && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, partLabels, assemblyLabels, onError, covered = false }: {
+export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, headOuterScale, partLabels, assemblyLabels, onError, covered = false }: {
     parts: FigurePart[]
     isSlim: boolean
     modelType?: PrintModelType
+    headOuterScale?: number
     partLabels: Record<PrintPartId, string>
     assemblyLabels: LangData['figurePrint']['assembly']
     onError: () => void
@@ -63,7 +64,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
         world.rotation.x = -Math.PI / 2
         scene.add(world)
 
-        const assembly = createAssemblyPreview(parts, isSlim, modelType)
+        const assembly = createAssemblyPreview(parts, isSlim, modelType, headOuterScale)
         assembly.setVoxelMode(false)
         const previews = assembly.items
         const selectable = previews.flatMap(preview => preview.meshes)
@@ -479,7 +480,7 @@ export function FigurePreview({ parts, isSlim, modelType = DEFAULT_PRINT_MODEL, 
             renderer.domElement.remove()
             rulerElement.style.visibility = 'hidden'
         }
-    }, [parts, isSlim, modelType, heightCm, onError])
+    }, [parts, isSlim, modelType, headOuterScale, heightCm, onError])
 
     const selectedLabel = selectedItem ? (selectedItem.label in partLabels
         ? partLabels[selectedItem.label as PrintPartId]

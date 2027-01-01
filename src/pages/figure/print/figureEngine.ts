@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { STLExporter } from 'three/examples/jsm/exporters/STLExporter.js'
 import { buildFigure } from '../../../lib/minefigure/web_model/src/mcModel/figure'
 import type { FigurePart } from '../../../lib/minefigure/web_model/src/types'
-import { MODEL_MM_PER_UNIT, normalizeAssemblySettings, validateStickerAssemblySettings } from '../../../lib/minefigure/shared/assemblySettings.js'
+import { MODEL_MM_PER_UNIT, validateStickerAssemblySettings } from '../../../lib/minefigure/shared/assemblySettings.js'
 import { processSkin, resolveVoxelConsistency } from '../../../lib/minefigure/web_sticker/src/sticker/skinHelper.js'
 import { composeMergedPages } from '../../../lib/minefigure/web_sticker/src/sticker/mergedComposer.js'
 import { generatePageCutterSVG } from '../../../lib/minefigure/web_sticker/src/sticker/vectorTracer.js'
@@ -21,6 +21,7 @@ export type PrintPartId =
 export interface FigureOutput {
     parts: FigurePart[]
     modelType?: PrintModelType
+    headOuterScale: number
     isSlim: boolean
     stickerUrl: string
     cutterUrl: string
@@ -76,7 +77,7 @@ async function yieldToPage(signal?: AbortSignal): Promise<void> {
 
 // Serialize builds across route changes as both WASM and the guide renderer are shared.
 let queue: Promise<unknown> = Promise.resolve()
-export function generateFigure(source: HTMLImageElement, signal: AbortSignal, onProgress: (progress: number) => void, info?: StickerInfo, options?: { fullRes?: boolean; modelType?: PrintModelType; generateStickers?: boolean }): Promise<FigureOutput> {
+export function generateFigure(source: HTMLImageElement, signal: AbortSignal, onProgress: (progress: number) => void, info?: StickerInfo, options?: { fullRes?: boolean; modelType?: PrintModelType; headOuterScale?: number; generateStickers?: boolean }): Promise<FigureOutput> {
     const job = queue.catch(() => {}).then(async () => {
         signal.throwIfAborted()
         if (options?.generateStickers !== false) await loadStickerFont(info)
@@ -85,7 +86,8 @@ export function generateFigure(source: HTMLImageElement, signal: AbortSignal, on
         resolveVoxelConsistency(skin)
         const modelType = options?.modelType ?? DEFAULT_PRINT_MODEL
         const { cuteMode, modelScale } = getPrintModelProfile(modelType)
-        const assemblySettings = validateStickerAssemblySettings(normalizeAssemblySettings({}, cuteMode, modelScale), skin.isSlim, cuteMode, modelScale)
+        const assemblySettings = validateStickerAssemblySettings({ headOuterScale: options?.headOuterScale }, skin.isSlim, cuteMode, modelScale)
+        const { headOuterScale } = assemblySettings
         let parts: FigurePart[] = []
         const urls: string[] = []
         try {
@@ -100,7 +102,7 @@ export function generateFigure(source: HTMLImageElement, signal: AbortSignal, on
             if (options?.generateStickers === false) {
                 onProgress(100)
                 signal.throwIfAborted()
-                return { parts, modelType, isSlim: skin.isSlim, stickerUrl: '', cutterUrl: '', source, info }
+                return { parts, modelType, headOuterScale, isSlim: skin.isSlim, stickerUrl: '', cutterUrl: '', source, info }
             }
 
             const pages = await composeMergedPages(skin, { alphaThreshold: 0.5, cuteMode, modelScale, assemblySettings, preview: !isFull, signal }, percent => {
@@ -125,6 +127,7 @@ export function generateFigure(source: HTMLImageElement, signal: AbortSignal, on
                 return {
                     parts,
                     modelType,
+                    headOuterScale,
                     isSlim: skin.isSlim,
                     stickerUrl,
                     cutterUrl,
@@ -167,7 +170,7 @@ export function generateFullFigureAssets(output: FigureOutput, signal: AbortSign
         const skin = processSkin(source, 0.5)
         resolveVoxelConsistency(skin)
         const { cuteMode, modelScale } = getPrintModelProfile(output.modelType)
-        const assemblySettings = validateStickerAssemblySettings(normalizeAssemblySettings({}, cuteMode, modelScale), skin.isSlim, cuteMode, modelScale)
+        const assemblySettings = validateStickerAssemblySettings({ headOuterScale: output.headOuterScale }, skin.isSlim, cuteMode, modelScale)
         const urls: string[] = []
         try {
             onProgress(10)

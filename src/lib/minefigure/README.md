@@ -33,6 +33,14 @@ are 4.90 mm and 9.75 mm respectively. A 0.60 mm trim on one ball leaves two
 coplanar printing pads separated by the spring slot. The 145° ball axes,
 socket diameters and sticker cutouts are unchanged.
 
+The 3D Printing page uses `headOuterScale` from the Minefigure assembly
+settings. The outer layer defaults to `8.5 / 8`. Select 8.1 to 9 in tenths
+to change the outer width for preview and download. The 8-unit core and
+`27.1 / 9` mm per model unit stay fixed. Setting 9 restores the prior shell.
+The assembled model, STL, sticker layout, cutter paths, preview animation
+and delayed exports use the same setting. Kit orders and production views
+use the default scale.
+
 The neck keeps the long connector and Ø7.8 mm bores. All presets use a
 10.2 mm head socket and a 9.3 mm torso socket, measured from the nominal
 outer-layer planes. Where the skin has no outer layer, the usable depth
@@ -75,7 +83,7 @@ Local adaptations:
   guides, bleed and cutting geometry.
 - Both preview and export use the six-face grouping, while keeping EntropyDrop's
   brand, skin name and source information in reserved whitespace. The storefront
-  uses fixed model presets and one A4 sheet; unsupported layouts fail rather
+  uses fixed body presets and one A4 sheet; unsupported layouts fail rather
   than scattering or silently omitting faces. Minefigure's device settings and
   custom multi-page controls are not included.
 
