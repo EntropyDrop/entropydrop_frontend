@@ -100,6 +100,7 @@ test('all 24 dog scratches touch and release the ear, both baked and live', () =
 test('ear tips stay outside the skull without losing the outward shake, baked and live', () => {
   const cases = [
     presetDog('beagle'), presetDog('bloodhound'), presetDog('poodle'),
+    presetDog('retriever'), { ...presetDog('retriever'), ears:'long-floppy' },
     { ...presetDog('dachshund'), ears:'long-floppy', fur:'plush', head:'wide', legScale:55 },
     presetDog('husky'), presetDog('shiba'), presetDog('borderCollie'), presetDog('chihuahua'),
   ];

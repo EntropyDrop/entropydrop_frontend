@@ -1123,6 +1123,30 @@ export function buildDog(dog, { paintOn } = {}) {
         fittedBox(`Ear fringe ${i} ${suffix}`, [.83, height, .71],
           [side*x, bottom, -.32], earFur, earPose);
       }
+    } else if (dropEars && id === 'retriever' && feathered) {
+      // A retriever's ear fans out level with the eyes, then folds forward
+      // against the cheek. Even the longer style ends above the jaw.
+      const earAnim = joint(`Ear${suffix}`, [side * 2.79, headRelTop - .9, headRelFront - 2.68], headRig);
+      const earPose = joint(`EarPose${suffix}`, [0, 0, 0], earAnim);
+      earPose.rotation.set(-.13, -side * .095, side * .025, 'YXZ');
+      const feather = (face, x, y, w, h) => pattern === 'solid'
+        ? furShade(coat, x, y, w, h, face, 68 + side, face === FACE_BACK ? 2 : 1)
+        : earFur(face, x, y, w, h);
+      const drop = dog.ears === 'long-floppy' ? 3.55 : 3.08;
+      const flap = fittedBox(`Ear flap ${suffix}`, [2.06, 2.06, 3.35],
+        [side * .86, -1.62, -1.73], feather, earPose);
+      taperVerticalEar(flap, true, .59, .76, -side * .39);
+      const fringe = fittedBox(`Ear fringe ${suffix}`, [1.97, .76, 3.49],
+        [side * .98, -2.26, -1.82], feather, earPose);
+      taperVerticalEar(fringe, false, .89, .92, -side * .10);
+      // The upper flap narrows inside its contact box. Scratch the wide edge.
+      fringe.userData.scratchTarget = true;
+      const lobe = fittedBox(`Ear lobe ${suffix}`, [1.71, drop - 2.22, 3.08],
+        [side * .92, -drop + .11, -1.44], feather, earPose);
+      taperVerticalEar(lobe, false, .50, .61, -side * .27);
+      const fold = fittedBox(`Ear fold ${suffix}`, [1.27, drop - .07, 1.79],
+        [side * .97, -drop - .11, .16], earFur, earPose);
+      taperVerticalEar(fold, false, .65, .71, -side * .13);
     } else if (dropEars) {
       const long = dog.ears === 'long-floppy';
       const narrowCurly = curly && dog.head === 'narrow';

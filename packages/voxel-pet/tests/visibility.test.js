@@ -40,6 +40,48 @@ function visibility(model, target, yaw = 0, elevation = 0) {
   return visible / total;
 }
 
+test('retriever ears widen by the eyes and tuck back against the lower cheeks', () => {
+  for (const head of options('head')) {
+    const shortTips = {};
+    for (const ears of ['floppy', 'long-floppy']) {
+      const model = buildDog({ ...presetDog('retriever'), head, ears });
+      try {
+        model.updateMatrixWorld(true);
+        const skull = model.getObjectByName('Head');
+        const { width, height } = skull.geometry.parameters;
+        for (const side of ['L', 'R']) {
+          const ear = model.getObjectByName('Ear' + side);
+          assert.ok(visibility(model, ear) > .6);
+          const near = side === 'R' ? INITIAL_AZIMUTH : -INITIAL_AZIMUTH;
+          assert.ok(visibility(model, ear, near, INITIAL_ELEVATION) > .48);
+          const points = [];
+          ear.traverse(mesh => {
+            if (!mesh.isMesh) return;
+            const toHead = skull.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+            const vertices = mesh.geometry.attributes.position;
+            for (let i = 0; i < vertices.count; i++) {
+              const p = new Vector3().fromBufferAttribute(vertices, i).applyMatrix4(toHead);
+              points.push({ x: Math.abs(p.x) - width / 2, y: p.y });
+            }
+          });
+          const top = Math.max(...points.map(p => p.y));
+          const bottom = Math.min(...points.map(p => p.y));
+          const widest = points.reduce((a,b) => a.x > b.x ? a : b);
+          assert.ok(top < height / 2 && points.some(p => p.y > top - .3 && p.x < 0));
+          assert.ok(Math.abs(widest.y) < .65 && widest.x > 1.5);
+          assert.ok(bottom > -height / 2 && bottom < -1.3);
+          const tip = points.filter(p => p.y < bottom + .4);
+          assert.ok(tip.some(p => p.x > .5) && tip.every(p => p.x < widest.x - .4));
+          if (ears === 'floppy') shortTips[side] = bottom;
+          else assert.ok(bottom < shortTips[side] - .25);
+        }
+      } finally {
+        disposeDog(model);
+      }
+    }
+  }
+});
+
 test('ear roots stay seated and curly crowns and plush cheeks leave each ear readable', () => {
   for (const preset of ['poodle', 'pomeranian', 'borderCollie', 'sighthound']) {
     for (const head of options('head')) for (const ears of options('ears')) {

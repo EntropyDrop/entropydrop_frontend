@@ -3,6 +3,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { COAT_OPTIONS, PRESETS, SHAPE_OPTIONS, loadDog, presetDog, saveDog, selectOption } from '../src/config.js';
 import { CM_PER_UNIT, buildDog, disposeDog } from '../src/model.js';
+import { repaint } from '../src/voxel.js';
 import { ANIMATION_OPTIONS, buildDogAnimations } from '../src/animations.js';
 import { icon } from '../src/icons.js';
 import { createDogPhysicsRig } from '../src/physics_rig.js';
@@ -422,6 +423,22 @@ test('desktop pet keeps the unfurled plume inside a square window while turning'
       }
     }
   });
+});
+
+test('retriever folds respect ear paint, custom ear styles and coat choices', () => {
+  const dog = { ...presetDog('retriever'), ears: 'long-floppy' };
+  withDog(dog, m => {
+    const colors = side => m.getObjectByName('EarPose' + side).children.map(mesh =>
+      JSON.stringify(mesh.material.map.image.pixels));
+    const left = colors('L'), right = colors('R');
+    assert.ok(repaint(m, { ...dog, marks: { earL: '#f40e19' } }, buildDog));
+    assert.ok(colors('L').every((color, i) => color !== left[i]));
+    assert.deepEqual(colors('R'), right);
+  });
+  withDog({ ...dog, earStyle: 'drop' }, m => assert.equal(m.getObjectByName('Ear fringe L'), undefined));
+  for (const other of [{ ...dog, fur: 'smooth' }, presetDog('bloodhound')]) {
+    withDog(other, m => assert.ok(bounds(m, 'Ear lobe L').min.y < bounds(m, 'Head').min.y));
+  }
 });
 
 test('shoulders stay flush with the rear torso and only plush fur adds an outer neck ruff', () => {

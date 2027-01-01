@@ -16,8 +16,8 @@ export function createScratch(model) {
   const width = paw.geometry.parameters.width*paw.scale.x;
   const ear = [];
   model.getObjectByName('EarL').traverse(mesh => { if (mesh.isMesh) ear.push(bodyBox(mesh)); });
-  const root = ear[0];
-  const drop = root.mesh.name.startsWith('Ear flap');
+  const target = ear.find(part => part.mesh.userData.scratchTarget) ?? ear[0];
+  const drop = ear[0].mesh.name.startsWith('Ear flap');
   const span = frontLegZ-backLegZ;
   const point = v(), delta = v(), knee = v(), axis = v(), reach = v();
   const foot = [v(),v(),v()];
@@ -44,10 +44,10 @@ export function createScratch(model) {
     head.position.z -= tuck*w;
     skull.update();
     for (const part of ear) part.update();
-    point.copy(root.center)
-      .addScaledVector(root.axes[0],.81)
-      .addScaledVector(root.axes[1],(drop ? .15 : -.42)+stroke*(drop ? .31 : .33))
-      .addScaledVector(root.axes[2],-.55);
+    point.copy(target.center)
+      .addScaledVector(target.axes[0],.81)
+      .addScaledVector(target.axes[1],(drop ? .15 : -.42)+stroke*(drop ? .31 : .33))
+      .addScaledVector(target.axes[2],-.55);
     // The last cell of the lower leg is the scratching surface. Its distal
     // half never scales independently of the rest of the leg.
     const length = clamp(point.distanceTo(hip.position)*.52,legHeight*.62,legHeight*1.48);
