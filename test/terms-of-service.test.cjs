@@ -62,7 +62,7 @@ for (const [lang, pick] of [['en', m => m.en], ['zh', m => m.zh]]) {
                 assert.match(scope, lang === 'en' ? /Only you can view your generation history/ : /生成历史仅您可见/);
                 assert.match(section.content, lang === 'en' ? /Exports exclude reference photos/ : /导出内容不含参考照片/);
                 assert.match(section.content, lang === 'en' ? /Unclaimed copies expire after 15 minutes/ : /未领取的副本会在 15 分钟后过期/);
-                assert.match(section.content, lang === 'en' ? /does not erase the separate generation record/ : /不会一并删除独立的生成记录/);
+                assert.match(section.content, lang === 'en' ? /remove the result from your generation history.*prevent duplicate charges/ : /从生成历史中移除对应结果.*避免重复扣费/);
             }
             assert.doesNotMatch(section.content, /earlier preview-only|regardless of when the pet was created|旧版预览|无论宠物何时生成/);
         }

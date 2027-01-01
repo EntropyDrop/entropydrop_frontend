@@ -1755,7 +1755,7 @@ When you request a pet from a photo, your browser resizes and re-encodes the ima
 
 During generation, we temporarily keep a separate copy of the processed image in memory. When the pet is saved, we store that image without metadata as its reference image. We do not retain it if generation or saving fails. Deleting the pet or your account removes the reference image from the active database. Section 9 covers backups.
 
-We keep the job ID, status, generated design settings, save preference, license, and credit records for your private history, recovery, and billing. Deleting a saved pet removes it from your library along with its likes. It does not erase the separate generation record, local drafts, or other people’s copies. See Sections 9 and 11 for retention and deletion requests.
+We keep the job ID, status, generated design settings, save preference, license, and credit records for your private history, recovery, and billing. Deleting a saved pet removes it from your library along with its likes. If you delete the original pet automatically saved after generation, we also remove the result from your generation history and clear its design settings from the job record. We retain job, license and credit records for billing and to prevent duplicate charges. Local drafts and separately saved copies remain. See Sections 9 and 11 for retention and deletion requests.
 
 We associate saved designs, likes, and your primary pet selection with your account. Anyone can view a public pet’s name, editable settings, any saved reference image, creator ID and public name, source and available parent link, license, dates, and like count. Your primary pet appears on your profile. In Space, only you see it following you.
 

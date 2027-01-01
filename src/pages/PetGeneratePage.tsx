@@ -15,7 +15,7 @@ import { useAuthSession } from '../hooks/useAuthSession'
 import { formatDate } from '../utils/date'
 import { petLibraryPath, speciesPath } from '../utils/petRoute'
 import { GenerationSignIn } from './GenerationSignIn'
-import { petRequest, usePetResource, type CloudPet } from './petLibrary/api'
+import { petRequest, usePetResource } from './petLibrary/api'
 import { Dialog } from './petLibrary/Dialog'
 import { PetDetail, PetId } from './petLibrary/PetDetail'
 import type { PetMode, PhotoRecord } from './petLibrary/photoReceipt'
@@ -39,7 +39,7 @@ function workshopLink(pet: GeneratedPet, savedPetId?: string | null) {
         } } }
 }
 
-// An old preview or a deleted pet has only a private receipt, with no live pet to manage.
+// Older photo jobs could produce a private preview without saving a pet.
 function ReceiptPreview({ current, item, close }: { current: LangData, item: RecentPet, close: () => void }) {
     const name = current.pet.species[item.species]
     return <Dialog current={current} title={name} close={close}
@@ -94,8 +94,13 @@ function Generator({ current, session }: { current: LangData, session: string | 
     const navigate = useNavigate()
     useAnalyticsExposure(session ? undefined : 'guest', () => trackOnce('pet_login_gate', 'generation'))
     const [shown, setShown] = useState<string>()
-    const [result, setResult] = useState<GeneratedPet>()
+    const [completed, setCompleted] = useState<GeneratedPet>()
     const [selected, setSelected] = useState<RecentPet>()
+    // Photos keep their inline result. A text receipt opens its own saved pet
+    // once, waiting for any history dialog already in use to close.
+    const result = completed?.mode === 'photo' ? completed : undefined
+    const textDetail = !selected && completed?.mode === 'text' ? completed : undefined
+    const detailId = selected?.savedPetId ?? textDetail?.savedPetId
     const description = useRef<HTMLTextAreaElement>(null)
     const [dragging, setDragging] = useState(false)
     const resultHeading = useRef<HTMLHeadingElement>(null)
@@ -106,20 +111,20 @@ function Generator({ current, session }: { current: LangData, session: string | 
         return pet ? [{ ...pet, date: item.created_at }] : []
     }) ?? [], [history.data])
     const thumbs = useThumbnails(recent)
-    // A resumed receipt can predate the link returned by the refreshed history.
-    // An explicit null in the newer record means the pet has been removed.
+    // A resumed photo receipt can predate the link returned by the refreshed history.
     const currentRecord = recent.find(item => item.id === result?.id)
     const savedPetId = currentRecord?.savedPetId === undefined ? result?.savedPetId : currentRecord.savedPetId
 
-    useAnalyticsExposure(selected || shown !== result?.id ? undefined : shown, () => {
-        if (!result) return
-        trackOnce('pet_result_view', result.id, {
-            species: result.species, breed: result.config.preset, mode: result.mode,
-            ...(result.wait ? { wait: result.wait } : {}),
+    useAnalyticsExposure(selected || shown !== completed?.id ? undefined : shown, () => {
+        if (!completed) return
+        trackOnce('pet_result_view', completed.id, {
+            species: completed.species, breed: completed.config.preset, mode: completed.mode,
+            ...(completed.wait ? { wait: completed.wait } : {}),
         })
-    }, resultHeading)
+    }, textDetail ? undefined : resultHeading)
 
-    function closeDetail(refresh = false) {
+    function closeDetail(refresh = false, removedId?: string) {
+        if (textDetail || (removedId && removedId === savedPetId)) setCompleted(undefined)
         setSelected(undefined)
         if (refresh) history.reload()
     }
@@ -127,9 +132,9 @@ function Generator({ current, session }: { current: LangData, session: string | 
     const job = usePetPhoto({
         current, session, textEnabled,
         apply(pet) {
-            setResult(pet)
+            setCompleted(pet)
             history.reload()
-            if (!selected) requestAnimationFrame(() => {
+            if (pet.mode === 'photo' && !selected) requestAnimationFrame(() => {
                 resultHeading.current?.focus({ preventScroll: true })
                 resultHeading.current?.closest('section')?.scrollIntoView({ block: 'nearest' })
             })
@@ -143,22 +148,16 @@ function Generator({ current, session }: { current: LangData, session: string | 
         ? !job.text && isPrivate ? 'pet-photo-private' : 'pet-photo-scope' : undefined
     const intro = job.text ? tx : t
     const textNotice = isPrivate ? tx.privateDetails : `${tx.publicDetails} ${tx.training}`
-    // A refresh during generation loses the in-memory draft. Read the saved
-    // owner's prompt only for that result, without putting it in the receipt.
-    const { data: restored } = usePetResource<CloudPet>(
-        result?.mode === 'text' && !job.prompt && savedPetId && session ? '/' + savedPetId : null,
-    )
-    const prompt = restored?.is_mine && restored.id === savedPetId ? restored.prompt ?? '' : job.prompt
 
     function describe(value: string) {
         if (busy) return
-        setResult(undefined)
+        setCompleted(undefined)
         job.describe(value)
     }
 
     function select(file?: File) {
         if (!session || busy || !file) return
-        setResult(undefined)
+        setCompleted(undefined)
         void job.select(file)
     }
 
@@ -174,7 +173,7 @@ function Generator({ current, session }: { current: LangData, session: string | 
                     ]}
                     onChange={mode => {
                         if (job.mode === mode) return
-                        setResult(undefined)
+                        setCompleted(undefined)
                         setDragging(false)
                         job.changeMode(mode)
                     }} />
@@ -193,7 +192,7 @@ function Generator({ current, session }: { current: LangData, session: string | 
                                 aria-pressed={job.species === species} disabled={busy}
                                 onClick={() => {
                                     if (job.species === species) return
-                                    setResult(undefined)
+                                    setCompleted(undefined)
                                     job.chooseSpecies(species)
                                 }}>
                                 <Icon icon={'pixelarticons:pet-' + species} aria-hidden="true" />
@@ -203,10 +202,10 @@ function Generator({ current, session }: { current: LangData, session: string | 
                         <div className="pg-description">
                             <textarea ref={description} id="pg-prompt" required dir="auto"
                                 aria-describedby={showVisibility ? 'pg-count pet-photo-scope' : 'pg-count'}
-                                value={prompt} maxLength={PET_PROMPT_LIMIT} rows={5}
-                                placeholder={busy || result ? undefined : tx[job.species]} autoComplete="off" disabled={busy}
+                                value={job.prompt} maxLength={PET_PROMPT_LIMIT} rows={5}
+                                placeholder={busy ? undefined : tx[job.species]} autoComplete="off" disabled={busy}
                                 onChange={event => describe(event.target.value)} />
-                            <small id="pg-count">{prompt.length} / {PET_PROMPT_LIMIT}</small>
+                            <small id="pg-count">{job.prompt.length} / {PET_PROMPT_LIMIT}</small>
                         </div>
                     </> : session ? <label className="pg-drop" htmlFor="pg-file" data-dragging={dragging}
                         onDragOver={event => {
@@ -267,12 +266,6 @@ function Generator({ current, session }: { current: LangData, session: string | 
                             <h2 id="pg-preview-title" tabIndex={-1} ref={resultHeading}>
                                 {result ? t.result : current.nav.generate}
                             </h2>
-                            {result?.mode === 'text' && savedPetId && currentRecord &&
-                                <button type="button" className="pg-link pg-view-details" aria-haspopup="dialog"
-                                    onClick={() => setSelected(currentRecord)}>
-                                    <Icon icon="pixelarticons:notes" aria-hidden="true" />
-                                    {tx.details}
-                                </button>}
                             {savedPetId && <div className="ml-auto flex flex-col items-end gap-1 text-xs text-white/70">
                                 <span className="pg-saved" role="status">
                                     <Icon icon="pixelarticons:check" aria-hidden="true" />{current.petLibrary.total}
@@ -336,9 +329,9 @@ function Generator({ current, session }: { current: LangData, session: string | 
                 <FirstPets current={current} />
             </aside>
         </div>
-        {selected && (selected.savedPetId
-            ? <PetDetail current={current} id={selected.savedPetId} session={session} ownerId={job.userId}
-                close={closeDetail} unavailable={<ReceiptPreview current={current} item={selected} close={() => closeDetail(true)} />} />
-            : <ReceiptPreview current={current} item={selected} close={() => closeDetail()} />)}
+        {detailId
+            ? <PetDetail current={current} id={detailId} session={session} ownerId={job.userId}
+                close={closeDetail} onReady={textDetail ? () => setShown(textDetail.id) : undefined} />
+            : selected && <ReceiptPreview current={current} item={selected} close={() => closeDetail()} />}
     </PageContainer>
 }

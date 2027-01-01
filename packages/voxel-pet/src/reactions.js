@@ -40,6 +40,7 @@ export function createReactions(kind, random = Math.random) {
   let motion = baseline;
   let previous;
   let pawSide;
+  let tailSpin = false;
   let remaining = 0;
   let cooldown = 0;
   let quietTime = 0;
@@ -70,6 +71,7 @@ export function createReactions(kind, random = Math.random) {
         (pawSide === side || (motion !== 'shake' && motion !== 'bat'))) return false;
     const pool = choices.length > 1 ? choices.filter(name => name !== previous) : choices;
     motion = pool[Math.floor(random() * pool.length)];
+    tailSpin = zone === 'tail' && motion === 'spin';
     previous = motion;
     pawSide = side;
     player.play(motion, { shakeSide: side });
@@ -117,7 +119,9 @@ export function createReactions(kind, random = Math.random) {
     update(dt, player, face, allowStart) {
       if (remaining) {
         remaining -= dt;
-        if (remaining <= 0) {
+        // Release before the first wrap so the exit spring lands facing
+        // forward, even when the dog had to finish rolling before turning.
+        if (remaining <= 0 || (tailSpin && player.spinSecondsLeft <= dt)) {
           rest();
           cooldown = 3;
           player.play(baseline);

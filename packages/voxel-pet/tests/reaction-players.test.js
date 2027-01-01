@@ -9,6 +9,7 @@ import { PRESETS, presetDog } from '../src/config.js';
 import { ANIMATION_OPTIONS } from '../src/animations.js';
 import { buildDog, disposeDog } from '../src/model.js';
 import { createPlayer as dogPlayer } from '../src/viewport.js';
+import { createReactions } from '../src/reactions.js';
 
 globalThis.document = { createElement:() => ({ getContext:() => ({ fillRect() {} }) }) };
 const disabled = { managed:true, enabled:false };
@@ -67,6 +68,47 @@ test('dog reaction times cover every breed without stopping selected loops', () 
     player.play('hug');
     for (let i=0; i<110; i++) player.update(.05,disabled);
     assert.equal(player.snapshot().targetState,'hug');
+    disposeDog(model);
+  }
+});
+
+test('a dog tail tap turns once, including after a roll and at uneven frame rates', () => {
+  for (const steps of [[1/60], [1/20], [1/120, .04, .018, .05]]) {
+    const model = buildDog(presetDog('corgi'));
+    const player = dogPlayer(model,'idle');
+    const reactions = createReactions('dog');
+    const body = model.getObjectByName('BodyRig');
+    const forward = new Vector3();
+    function yaw() {
+      forward.set(0,0,1).applyQuaternion(body.quaternion);
+      return Math.atan2(forward.x,forward.z);
+    }
+    for (const [roll,taps] of [[false,1],[true,1],[false,4]]) {
+      if (roll) {
+        player.play('roll');
+        for (let i=0; i<24; i++) player.update(1/60,disabled);
+      }
+      let prev = yaw(), total = 0, travel = 0, tapped = 0;
+      for (let t=0, i=0; t<taps+2; i++) {
+        if (tapped < taps && reactions.resting) {
+          assert.equal(reactions.interact(player,'auto','tail','tap'),true);
+          assert.equal(reactions.motion,'spin');
+          tapped++;
+        }
+        const dt = steps[i % steps.length];
+        reactions.update(dt,player,'auto',true);
+        player.update(dt,disabled);
+        t += dt;
+        const next = yaw(), delta = next-prev;
+        const step = Math.atan2(Math.sin(delta),Math.cos(delta));
+        total += step;
+        travel += Math.abs(step);
+        prev = next;
+        if (t > taps + (roll ? 1 : .1)) assert.equal(reactions.motion,'idle');
+      }
+      assert.ok(Math.abs(total + taps*2*Math.PI) < .01, 'net yaw '+total);
+      assert.ok(Math.abs(travel - taps*2*Math.PI) < .02, 'angular travel '+travel);
+    }
     disposeDog(model);
   }
 });

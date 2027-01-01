@@ -1,5 +1,5 @@
 import { track } from '../../utils/analytics'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { DetailsGhost, PreviewGhost } from '../../components/DetailSkeleton'
@@ -23,8 +23,8 @@ interface Props {
     id: string
     ownerId?: string
     session: string | null
-    close: (refresh?: boolean) => void
-    unavailable?: ReactNode
+    close: (refresh?: boolean, removedId?: string) => void
+    onReady?: () => void
 }
 
 export function PetDetail(props: Props) {
@@ -89,7 +89,7 @@ function ReferenceImage({ id, current, title }: Pick<Props, 'id' | 'current'> & 
 }
 
 type Action = 'rename' | 'delete' | 'codex' | 'report'
-function Details({ current, id, ownerId, close, session, unavailable }: Props) {
+function Details({ current, id, ownerId, close, session, onReady }: Props) {
     const valid = /^[A-Za-z0-9]{16}$/.test(id)
     const { data: initial, error: requestError, reload } = usePetResource<CloudPet>(valid ? '/' + id : null)
     const t = current.petLibrary
@@ -120,18 +120,18 @@ function Details({ current, id, ownerId, close, session, unavailable }: Props) {
         })
     }, [initial, ownerId, id])
 
-    // The owner may have deleted a pet in another tab since history loaded.
-    if (unavailable && requestError?.message === 'pet_unavailable') return unavailable
     const pet = changedPet ?? initial
     if (!pet || pet.id !== id || (ownerId && pet.creator_id !== ownerId)) {
+        // A pet deleted in another tab must not reopen as a draft from a stale receipt.
+        const unavailable = requestError?.message === 'pet_unavailable'
         const failure = requestError ? explain(requestError, current) : !valid || pet ? t.unavailable : ''
         // Keep the same native dialog (including focus and light dismissal) through retry and success.
         return <>
-            <Dialog current={current} title={failure || current.mcmodal.loading} close={() => close()}
+            <Dialog current={current} title={failure || current.mcmodal.loading} close={() => unavailable ? close(true, id) : close()}
                 preview={failure ? <div className="vp-stage skin-preview-background items-center justify-items-center col-span-full row-span-full">
                     <div className="p-6 text-center">
                         <p role="alert">{failure}</p>
-                        {requestError && <button type="button" className="vp-btn" onClick={reload}>{c.retry}</button>}
+                        {requestError && !unavailable && <button type="button" className="vp-btn" onClick={reload}>{c.retry}</button>}
                     </div>
                 </div> : <PreviewGhost pet />}>
                 {!failure && <div className="vp-detail-info overflow-hidden"><DetailsGhost label={current.mcmodal.loading} /></div>}
@@ -165,7 +165,7 @@ function Details({ current, id, ownerId, close, session, unavailable }: Props) {
         try {
             if (action === 'delete') {
                 await petRequest(path + '?revision=' + revision, 'DELETE')
-                close(true)
+                close(true, pet.id)
             } else if (action === 'primary') {
                 const result = await choosePrimary(pet)
                 if (result.is_primary && !pet.is_primary) {
@@ -203,7 +203,7 @@ function Details({ current, id, ownerId, close, session, unavailable }: Props) {
 
     return <>
         <Dialog current={current} title={pet.name} close={done} busy={busy} preview={
-            <LivePet design={pet} current={current}
+            <LivePet design={pet} current={current} onReady={onReady}
                 topLeftTool={
                     <button type="button" className="vp-report-trigger" aria-haspopup="dialog"
                         title={current.mcmodal.report} disabled={busy} onClick={() => choose('report')}>

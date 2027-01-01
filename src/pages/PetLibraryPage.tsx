@@ -12,7 +12,7 @@ import { useCurrentUser, type CurrentUser } from '../hooks/useCurrentUser'
 import { readLocal } from '../utils/browserStorage'
 import { petLibraryPath, speciesPath } from '../utils/petRoute'
 import { explain, petRequest, usePetResource, type CloudPet, type PetList } from './petLibrary/api'
-import { clearPendingPhoto, pendingPhotoKey, watchPhotoReceipt } from './petLibrary/photoReceipt'
+import { clearPendingPhoto, pendingPhotoKey, removedGeneration, watchPhotoReceipt } from './petLibrary/photoReceipt'
 import { FirstPets, Thumbnail } from './petLibrary/Preview'
 import { useThumbnails } from './petLibrary/useThumbnails'
 import { CreatorLink, PetDetail, LikeButton } from './petLibrary/PetDetail'
@@ -31,7 +31,7 @@ function useGeneratedPetRefresh(session: string | null, reload: () => void) {
         const requestId = readLocal(key)
         const stop = requestId ? watchPhotoReceipt(requestId, job => {
             // Leave failures and legacy previews available for recovery on the generator.
-            if (job.status !== 'completed' || !job.saved_pet_id) return
+            if (job.status !== 'completed' || (!job.saved_pet_id && !removedGeneration(job))) return
             clearPendingPhoto(key, requestId)
             refresh()
         }) : undefined

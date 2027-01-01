@@ -14,7 +14,13 @@ export interface PhotoRecord {
     license: { code: string }
     is_public?: boolean | null
     saved_pet_id?: string | null
-    result?: { species: string, config: object }
+    deleted?: boolean
+    result?: { species: string, config: object } | null
+}
+
+// Text jobs always auto-save. Only older photo jobs support an unlinked preview.
+export function removedGeneration(record: PhotoRecord) {
+    return record.deleted === true || (record.mode === 'text' && !record.saved_pet_id)
 }
 
 interface Receipt extends PhotoRecord {

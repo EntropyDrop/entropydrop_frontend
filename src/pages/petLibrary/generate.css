@@ -31,7 +31,6 @@
 }
 .pg-row { justify-content: space-between; }
 .pg-link { color: #def9ce; font-size: .84rem; text-decoration: none; gap: .4rem; padding: .4rem 0; cursor: pointer; }
-.pg-view-details { min-block-size: 2.75rem; }
 .pg-link:hover { color: white; text-decoration: underline; }
 .pg-upload, .pg-preview, .pg-history {
   display: flex;
@@ -189,7 +188,7 @@
 .pg-species button { flex: 1 1 50%; }
 .pg-species button[aria-pressed=true] svg { color: var(--pg-accent); }
 .pet-generator .pg-upload h2 { color: #ffffffbf; font-size: .875rem; }
-.pg-example-action:focus-visible, .pg-view-details:focus-visible, .pg-species button:focus-visible {
+.pg-example-action:focus-visible, .pg-species button:focus-visible {
   outline: 2px solid var(--pg-accent);
   outline-offset: 2px;
 }

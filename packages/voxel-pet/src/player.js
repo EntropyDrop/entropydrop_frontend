@@ -121,6 +121,7 @@ export function createPlayer(model, initial, previous) {
       timeline = { motion:saved.motion, duration:saved.duration, frames };
     },
     get reactionDuration() { return reactionSeconds(requested,model.userData.rigMeta); },
+    get spinSecondsLeft() { return rig.spinSecondsLeft; },
     get framing() {
       if (!rig.hugWeight) return null;
       jump ??= jumpBounds(model);

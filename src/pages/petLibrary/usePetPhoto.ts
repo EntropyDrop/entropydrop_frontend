@@ -10,11 +10,12 @@ import { parsePetProject } from '../pet/petProject'
 import type { PetSpecies } from '../../utils/petRoute'
 import type { Design } from './useThumbnails'
 import { PET_PROMPT_LIMIT, petSubmission } from './petSubmission'
-import { clearPendingPhoto, pendingPhotoKey, petPhotoError, photoEndpoint, textEndpoint, watchPhotoReceipt, type PetMode, type PhotoRecord } from './photoReceipt'
+import { clearPendingPhoto, pendingPhotoKey, petPhotoError, photoEndpoint, removedGeneration, textEndpoint, watchPhotoReceipt, type PetMode, type PhotoRecord } from './photoReceipt'
 
 export type GeneratedPet = Design & { mode: PetMode, code: string, wait?: string, isPublic?: boolean | null, savedPetId?: string | null }
 
 export function readGeneratedPet(job: PhotoRecord): GeneratedPet | null {
+    if (removedGeneration(job)) return null
     const project = parsePetProject(JSON.stringify(job.result?.config))
     if (!project || project.species !== job.result?.species) return null
     // The receipt identifies the original design. Only the separate pet ID can be opened for edits.
@@ -183,11 +184,17 @@ export function usePetPhoto({ current, session, textEnabled, apply }: {
                 const reason = petPhotoError(current, job.error)
                 setError(job.credits_refunded ? reason + ' ' + t.refunded : reason)
             } else if (job.status === 'completed') {
+                if (removedGeneration(job)) {
+                    finish()
+                    setError(current.petLibrary.unavailable)
+                    return
+                }
                 const pet = readGeneratedPet(job)
                 if (!pet) {
                     trackOnce('pet_generate_failed', requestId, { mode: receiptMode, reason: 'invalid_result' })
                     throw Error()
                 }
+                if (pet.mode === 'text') setDrafts(previous => ({ ...previous, [pet.species]: '' }))
                 applyRef.current({ ...pet, ...petWait(attempt?.start) })
                 finish()
             } else {

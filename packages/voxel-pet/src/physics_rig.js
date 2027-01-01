@@ -30,6 +30,7 @@ function lerpPhase(a, b, t) {
 const PHASE_WALK = [0.0, 0.24, 0.5, 0.74];
 const PHASE_TROT = [0.0, 0.52, 0.5, 0.02];
 const PHASE_GALLOP = [0.0, 0.5, 0.14, 0.64];
+const SPIN_SPEED = Math.PI * 2 / .88;
 
 function applyJointPose(bone, dx, dy, dz, rx, ry, rz) {
   if (!bone) return;
@@ -585,17 +586,17 @@ export function createDogPhysicsRig(model) {
     if (effectiveSpin) {
       if (!spinActive) {
         spinActive = true;
-        spinYaw = Math.abs(spAbortSpin.x) > 1e-5
-          ? ((spAbortSpin.x % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)
-          : 0;
+        // Keep any small settling angle from the previous turn in addition
+        // to the new full turn, so a quick second tap also spins once.
+        spinYaw = Math.PI * 2 + spAbortSpin.x;
         spAbortSpin.x = 0;
         spAbortSpin.v = 0;
       }
-      const spinOmega = (Math.PI * 2 / 0.88) * THREE.MathUtils.clamp(wSpin, 0.25, 1) * groundRollMask;
+      const spinOmega = SPIN_SPEED * THREE.MathUtils.clamp(wSpin, 0.25, 1) * groundRollMask;
       if (spinOmega > 1e-4) {
-        spinYaw = (spinYaw - spinOmega * dt) % (Math.PI * 2);
+        spinYaw -= spinOmega * dt;
         if (spinYaw < 0) spinYaw += Math.PI * 2;
-        spinGaitPhase = (spinGaitPhase + (2.0 / 0.88) * THREE.MathUtils.clamp(wSpin, 0.25, 1) * groundRollMask * dt) % 1;
+        spinGaitPhase = (spinGaitPhase + spinOmega * dt / Math.PI) % 1;
       }
     } else if (spinActive) {
       spAbortSpin.x = wrapAnglePi(spinYaw);
@@ -1766,6 +1767,8 @@ export function createDogPhysicsRig(model) {
     setState,
     getState: () => targetState,
     get time() { return time; },
+    // Yaw counts down to zero. An ongoing roll may delay the first step.
+    get spinSecondsLeft() { return spinActive && spinYaw > 0 ? spinYaw / SPIN_SPEED : Infinity; },
     get hugWeight() { return THREE.MathUtils.smoothstep(hugBlend,0,1); },
     getRollCycles: () => rollCyclesCompleted,
     setKinematics,

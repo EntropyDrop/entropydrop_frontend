@@ -1,7 +1,6 @@
 // Run with node scripts/check-pet-generation-hints.mjs. All API replies are local fixtures.
 import assert from 'node:assert/strict'
 import { presetCat } from '@entropydrop/voxel-pet/cat'
-import { presetDog } from '@entropydrop/voxel-pet/dog'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 
@@ -37,8 +36,8 @@ try {
             result: { species: 'cat', config: presetCat('ragdoll') },
         }
         const saved = { ...record, id: 'recentReceipt123', saved_pet_id: 'savedPet12345678' }
-        const deleted = { ...record, id: 'deletedReceipt12', saved_pet_id: null,
-            result: { species: 'dog', config: presetDog('shiba') } }
+        const deleted = { ...record, id: 'deletedReceipt12', mode: 'text', saved_pet_id: null }
+        let savedRemoved = false
         const removedPetId = 'removedPet123456'
         const stale = { ...record, id: 'expiredReceipt12', saved_pet_id: removedPetId }
         let completedReceipt = saved
@@ -70,7 +69,13 @@ try {
             if (path === '/api/pets' && url.searchParams.get('scope') === 'discover') {
                 return route.fulfill({ json: { items: [legacyPet], total: 1, page: 1, page_size: 12 } })
             }
-            if (path === '/api/pets/' + libraryPet.id) return route.fulfill({ json: libraryPet })
+            if (path === '/api/pets/' + libraryPet.id) {
+                if (req.method() === 'DELETE') {
+                    savedRemoved = true
+                    return route.fulfill({ status: 204 })
+                }
+                return route.fulfill({ json: libraryPet })
+            }
             if (path === legacyPath) {
                 assert.equal(req.method(), 'GET')
                 return route.fulfill({ json: legacyPet })
@@ -86,7 +91,7 @@ try {
             if (path === jobs + '/queue-status' && req.method() === 'GET') return route.fulfill(
                 count === null ? { status: 503, json: {} } : { json: { queued_count: count, estimated_minutes: count === 6 ? 9 : null } })
             if (path === jobs && req.method() === 'GET') {
-                const items = completed ? [saved, record, deleted, stale] : [record]
+                const items = completed ? [savedRemoved ? null : saved, record, deleted, stale.saved_pet_id ? stale : null].filter(Boolean) : [record]
                 return route.fulfill({ json: { items } })
             }
             if (path === jobs && req.method() === 'POST') {
@@ -268,7 +273,8 @@ try {
             await checkCurrentResult()
             // Opening history must not replace the current generation or navigate to the library.
             const draft = details.getByRole('link', { name: 'Open in workshop', exact: true })
-            for (const [index, species] of [[0, 'cat'], [2, 'dog'], [3, 'cat'], [1, 'cat']]) {
+            assert.equal(await history.count(), 3, 'an unlinked text result cannot be a legacy preview')
+            for (const [index, species] of [[0, 'cat'], [1, 'cat']]) {
                 assert.equal(await history.nth(index).getAttribute('aria-haspopup'), 'dialog')
                 await history.nth(index).click()
                 await details.locator('.vp-stage.vp-' + species).waitFor()
@@ -290,9 +296,29 @@ try {
                 assert.equal(page.url(), origin + '/pet/generate')
                 await checkCurrentResult()
             }
-            assert.equal(stale.saved_pet_id, null)
+            await history.nth(2).click()
+            await details.getByRole('alert').filter({ hasText: /no longer available/ }).waitFor()
+            assert.equal(await draft.count(), 0, 'an unavailable pet cannot be restored from stale history')
+            await details.locator('.vp-close').click()
+            await history.nth(1).waitFor()
+            assert.equal(await history.count(), 2)
+            await checkCurrentResult()
+            await history.first().click()
+            await details.locator('.vp-delete').click()
+            await page.locator('dialog[open] .vp-danger').click()
+            await details.waitFor({ state: 'hidden' })
+            await history.first().waitFor()
+            assert.equal(savedRemoved, true)
+            assert.equal(await history.count(), 1)
+            assert.equal(await preview.locator('.pg-actions').count(), 0, 'the deleted result is no longer editable')
+            completedReceipt = { ...saved, result: null, saved_pet_id: null, deleted: true }
+            await page.evaluate(value => localStorage.setItem('pet.photo.pending.TestPro', value), requestId)
+            await page.reload()
+            await generator.getByRole('alert').filter({ hasText: /no longer available/ }).waitFor()
+            assert.equal(await page.evaluate(() => localStorage.getItem('pet.photo.pending.TestPro')), null)
+            assert.equal(await generator.locator('.pg-actions').count(), 0)
             assert.equal(referenceRequests, 0)
-            await history.nth(1).click()
+            await history.first().click()
             await draft.click()
             await page.waitForURL(origin + '/pet/cat')
             await page.waitForFunction(jobId =>

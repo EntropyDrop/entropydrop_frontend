@@ -208,8 +208,11 @@ to rename the pet or **Open in workshop** to edit it in place.
 Select a pet under **Recent generations** to open its details without leaving the
 generator or clearing an upload. The 12 most recent successful generations are
 private to your account. **Edit** opens the linked pet in the workshop.
-If an older preview has no linked pet or you deleted the pet, the dialog shows
-the original design. **Open in workshop** opens that design as a local draft.
+When a text generation finishes, the prompt field clears and the saved pet’s
+details open automatically. The prompt remains available in the pet’s details.
+Deleting a generated pet also removes its entry from **Recent generations**.
+Older photo previews created without saving a pet can still open as local drafts
+with **Open in workshop**.
 **Pets → Edit** opens the manual workshop, where you can switch species.
 Photo to Pet uses the skin generator’s image processing.
 The browser fits the whole photo on a white 768 × 768 canvas and encodes a JPEG
