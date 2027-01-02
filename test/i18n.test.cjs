@@ -428,10 +428,17 @@ test('all locales advertise the Android pet beta with 100 Credits and Discord or
     }
 });
 
-test('all locales show 50–200 Credits for verified bugs and adopted feedback', async () => {
+test('all locales show 50–200 Credits for verified bugs and adopted suggestions', async () => {
     const m = await compiled;
+    assert.equal(m.en.credits.earnFeedbackTitle, 'Suggestions');
+    const adoption = {
+        'zh-hans': /采纳/, 'zh-hant': /採納/, ja: /採用/, ko: /채택/,
+        en: /adopt/i, es: /acepta/i, ru: /принят|примет/i, fr: /retenue|retient/i, de: /Annahme|annimmt/i,
+    };
     for (const lang of EXPECTED_LANGS) {
         const { credits } = await m.loadLangData(lang);
+        assert.match(credits.earnFeedbackReward, adoption[lang], lang);
+        assert.match(credits.earnFeedbackDesc, adoption[lang], lang);
         for (const field of ['earnBugReward', 'earnBugDesc', 'earnFeedbackReward', 'earnFeedbackDesc']) {
             assert.deepEqual(credits[field].match(/\d+/g), ['50', '200'], `${lang} ${field}`);
         }

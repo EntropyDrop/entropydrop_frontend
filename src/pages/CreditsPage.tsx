@@ -642,7 +642,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                             </div>
                         </div>
 
-                        {/* Feedback & suggestions */}
+                        {/* Suggestions */}
                         <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
                             <div className="space-y-2">
                                 <div className="flex flex-wrap gap-2 items-center justify-between">
@@ -658,7 +658,7 @@ export function CreditsPage({ current }: CreditsPageProps) {
                             </div>
                             <div className="pt-3 flex items-center gap-2 flex-wrap">
                                 <a
-                                    href="mailto:support@entropydrop.com?subject=EntropyDrop%20Feedback%20Suggestion"
+                                    href="mailto:support@entropydrop.com?subject=EntropyDrop%20Suggestion"
                                     className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-white/15 bg-white/5 hover:bg-white/10 text-white/80 text-xs transition-colors cursor-pointer"
                                 >
                                     <Icon icon="pixelarticons:mail" className="text-xs" />
