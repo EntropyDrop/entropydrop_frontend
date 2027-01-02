@@ -1373,6 +1373,8 @@ Pro 商用ライセンスは第 6 条に定めるデジタル商用ライセン�
         earnAndroidBetaReward: '+100 クレジット',
         earnAndroidBetaDesc: 'Android 版 EntropyDrop Pets のベータテストを完了し、率直な感想をお送りいただくと、100 クレジットを進呈します。購入やレビューの公開は不要です。',
         earnAndroidBetaBtn: 'Discord で申し込む',
+        earnAndroidBetaEmailBtn: 'メールで申し込む',
+        earnAndroidBetaEmailSubject: 'EntropyDrop Pets Android 版ベータテスト参加申し込み',
         earnBugTitle: 'バグ報告',
         earnBugReward: '+50 〜 200 クレジット',
         earnBugDesc: 'システムの不具合、表示崩れ、または脆弱性を見つけましたか？再現手順を添えてメールでお知らせください。確認された報告には 50 〜 200 クレジットを進呈します。',

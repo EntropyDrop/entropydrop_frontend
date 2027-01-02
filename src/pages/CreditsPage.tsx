@@ -22,6 +22,7 @@ import { NotificationActionLink } from '../components/NotificationActionLink'
 
 type CreditPackDollars = (typeof CREDIT_PACKS)[number]
 const DEFAULT_PACK_AMOUNT: CreditPackDollars = CREDIT_PACKS[0]
+const BETA_SIGNUP_LINK = 'inline-flex max-w-full items-center gap-1.5 border px-3 py-1.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white pointer-coarse:min-h-11'
 
 interface CreditsPageProps {
     current: LangData
@@ -595,16 +596,23 @@ export function CreditsPage({ current }: CreditsPageProps) {
                                 </span>
                             </header>
                             <p className="text-xs leading-relaxed text-white/60">{c.earnAndroidBetaDesc}</p>
-                            <footer className="mt-auto pt-1">
+                            <footer className="mt-auto flex flex-wrap gap-2 pt-1">
                                 <a
                                     href={DISCORD_INVITE_URL}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     aria-label={`${c.earnAndroidBetaBtn} (${current.user.notifications.opensInNewTab})`}
-                                    className="inline-flex max-w-full items-center gap-1.5 border border-[#5865F2]/50 bg-[#5865F2]/10 px-3 py-1.5 text-xs text-[#b5bbff] transition-colors hover:bg-[#5865F2]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white pointer-coarse:min-h-11"
+                                    className={`${BETA_SIGNUP_LINK} border-[#5865F2]/50 bg-[#5865F2]/10 text-[#b5bbff] hover:bg-[#5865F2]/20`}
                                 >
                                     {c.earnAndroidBetaBtn}
                                     <Icon icon="pixelarticons:external-link" className="shrink-0 text-sm" aria-hidden="true" />
+                                </a>
+                                <a
+                                    href={`mailto:${current.home.footer.contact.emailAddress}?subject=${encodeURIComponent(c.earnAndroidBetaEmailSubject)}`}
+                                    className={`${BETA_SIGNUP_LINK} border-white/15 bg-white/5 text-white/80 hover:bg-white/10`}
+                                >
+                                    <Icon icon="pixelarticons:mail" className="shrink-0 text-sm" aria-hidden="true" />
+                                    {c.earnAndroidBetaEmailBtn}
                                 </a>
                             </footer>
                         </article>

@@ -1373,6 +1373,8 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         earnAndroidBetaReward: '+100 积分',
         earnAndroidBetaDesc: '体验 EntropyDrop Pets 安卓版，完成内测并提交真实反馈，即可获得 100 积分。无需购买或公开评价。',
         earnAndroidBetaBtn: '通过 Discord 报名',
+        earnAndroidBetaEmailBtn: '邮件报名',
+        earnAndroidBetaEmailSubject: 'EntropyDrop Pets Android 版内测报名',
         earnBugTitle: 'Bug Report 漏洞反馈',
         earnBugReward: '+50 ~ 200 积分',
         earnBugDesc: '在探索与使用过程中如发现系统 Bug、显示异常或安全漏洞，欢迎通过邮件联系我们（附复现步骤与截图）。经核实确认后将发放 50 ~ 200 积分。',

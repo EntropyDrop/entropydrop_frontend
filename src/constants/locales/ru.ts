@@ -1373,6 +1373,8 @@ export default {
         earnAndroidBetaReward: '+100 кредитов',
         earnAndroidBetaDesc: 'Завершите тестирование EntropyDrop Pets на Android и поделитесь с нами впечатлениями, чтобы получить 100 кредитов. Покупать что-либо или публиковать отзыв не нужно.',
         earnAndroidBetaBtn: 'Подать заявку в Discord',
+        earnAndroidBetaEmailBtn: 'Заявка по эл. почте',
+        earnAndroidBetaEmailSubject: 'EntropyDrop Pets – Заявка на бета-тест для Android',
         earnBugTitle: 'Сообщить об ошибке',
         earnBugReward: '+50 ~ 200 кредитов',
         earnBugDesc: 'Нашли системный баг, ошибку отображения или уязвимость? Напишите нам на почту с шагами воспроизведения. Подтверждённые отчёты вознаграждаются от 50 до 200 кредитов.',

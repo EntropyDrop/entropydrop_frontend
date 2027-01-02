@@ -266,7 +266,7 @@ test('changing Credit Packs updates the price without fetching a generation esti
     });
 });
 
-test('How to Earn offers the Android beta via Discord to guests, Free and Pro users', async () => {
+test('How to Earn offers the Android beta via Discord and email to guests, Free and Pro users', async () => {
     for (const options of [{ guest: true }, {}, { profile: { is_pro: true, pro_level: 'pro-plus' } }]) {
         await fixture({ creditsPage: true, query: '?tab=earn', ...options }, async e => {
             const c = e.en.credits;
@@ -275,6 +275,9 @@ test('How to Earn offers the Android beta via Discord to guests, Free and Pro us
             assert.equal(link.target, '_blank');
             assert.ok(link.relList.contains('noopener') && link.relList.contains('noreferrer'));
             const card = link.closest('article');
+            const email = card.querySelector('a[href^="mailto:"]');
+            assert.equal(email.textContent, c.earnAndroidBetaEmailBtn);
+            assert.equal(email.getAttribute('href'), 'mailto:support@entropydrop.com?subject=' + encodeURIComponent(c.earnAndroidBetaEmailSubject));
             assert.equal(card.querySelector('h3').textContent, c.earnAndroidBetaTitle);
             assert.ok(card.textContent.includes('+100 Credits'));
             assert.equal(card.querySelector('p').textContent, c.earnAndroidBetaDesc);

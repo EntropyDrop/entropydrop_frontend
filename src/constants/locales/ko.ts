@@ -1373,6 +1373,8 @@ Pro 상업적 라이선스는 제6조에 따른 디지털 상업적 라이선스
         earnAndroidBetaReward: '+100 크레딧',
         earnAndroidBetaDesc: 'Android용 EntropyDrop Pets 베타 테스트를 완료하고 솔직한 피드백을 보내 주시면 크레딧 100개를 드립니다. 구매하거나 공개 리뷰를 남길 필요는 없습니다.',
         earnAndroidBetaBtn: 'Discord에서 신청하기',
+        earnAndroidBetaEmailBtn: '이메일로 신청하기',
+        earnAndroidBetaEmailSubject: 'EntropyDrop Pets Android 베타 테스트 참여 신청',
         earnBugTitle: '버그 제보',
         earnBugReward: '+50 ~ 200 크레딧',
         earnBugDesc: '시스템 버그, 화면 오류 또는 보안 취약점을 발견하셨나요? 재현 단계와 함께 이메일로 제보해 주세요. 확인된 제보에는 50 ~ 200 크레딧을 지급합니다.',

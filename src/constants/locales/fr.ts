@@ -1373,6 +1373,8 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
         earnAndroidBetaReward: '+100 crédits',
         earnAndroidBetaDesc: 'Terminez le test d’EntropyDrop Pets sur Android et envoyez-nous vos impressions pour recevoir 100 crédits. Aucun achat ni avis public requis.',
         earnAndroidBetaBtn: 'S’inscrire sur Discord',
+        earnAndroidBetaEmailBtn: 'S’inscrire par e-mail',
+        earnAndroidBetaEmailSubject: 'EntropyDrop Pets – Inscription au test bêta sur Android',
         earnBugTitle: 'Signalement de bug',
         earnBugReward: '+50 ~ 200 crédits',
         earnBugDesc: 'Vous avez trouvé un bug système, un défaut d’affichage ou une vulnérabilité ? Contactez-nous par e-mail avec les étapes de reproduction. Les signalements vérifiés sont récompensés de 50 à 200 crédits.',

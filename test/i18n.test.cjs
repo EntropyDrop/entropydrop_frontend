@@ -412,13 +412,16 @@ test('all locales state in checkout, ToS §5, and Refund Policy §3 that unused 
     }
 });
 
-test('all locales advertise the Android pet beta with 100 Credits and Discord signup', async () => {
+test('all locales advertise the Android pet beta with 100 Credits and Discord or email signup', async () => {
     const m = await compiled;
     for (const lang of EXPECTED_LANGS) {
         const { credits } = await m.loadLangData(lang);
         assert.match(credits.earnAndroidBetaTitle, /Android/, lang);
         assert.match(credits.earnAndroidBetaDesc, /EntropyDrop Pets/, lang);
         assert.match(credits.earnAndroidBetaBtn, /Discord/, lang);
+        assert.match(credits.earnAndroidBetaEmailSubject, /EntropyDrop Pets.*Android/, lang);
+        assert.doesNotMatch(credits.earnAndroidBetaEmailSubject, /[\r\n]/, lang);
+        assert.notEqual(credits.earnAndroidBetaEmailBtn, credits.earnAndroidBetaBtn, lang);
         for (const field of ['earnAndroidBetaReward', 'earnAndroidBetaDesc']) {
             assert.deepEqual(credits[field].match(/\d+/g), ['100'], `${lang} ${field}`);
         }
