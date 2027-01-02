@@ -535,144 +535,137 @@ export function CreditsPage({ current }: CreditsPageProps) {
             )}
 
             {activeTab === 'earn' && (
-                <div className="shrink-0 space-y-3">
-                    <div className="flex items-center gap-2 border-b border-white/10 pb-3">
-                        <Icon icon="pixelarticons:lightbulb" className="text-lg text-[#a6df7a]" />
-                        <h2 className="m-0 text-sm font-bold text-white/80">{c.tabEarn}</h2>
+                <div className="grid shrink-0 grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {showFreeReward && (
+                        <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
+                            <div className="space-y-2">
+                                <div className="flex flex-wrap gap-2 items-center justify-between">
+                                    <div className="flex items-center gap-2 text-[#a6df7a]">
+                                        <Icon icon="pixelarticons:calendar-month" className="text-xl" />
+                                        <h2 className="text-base font-bold text-white">{c.earnMonthlyTitle}</h2>
+                                    </div>
+                                    <span className="border border-[#a6df7a]/30 bg-[#a6df7a]/10 text-[#a6df7a] px-2 py-0.5 text-[10px] font-bold">
+                                        {c.earnMonthlyReward}
+                                    </span>
+                                </div>
+                                <p className="text-xs text-white/60 leading-relaxed">{c.earnMonthlyDesc}</p>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Pro membership */}
+                    <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
+                        <div className="space-y-2">
+                            <div className="flex flex-wrap gap-2 items-center justify-between">
+                                <div className="flex items-center gap-2 text-[#a6df7a]">
+                                    <Icon icon="pixelarticons:crown" className="text-xl" />
+                                    <h2 className="text-base font-bold text-white">{c.earnProTitle}</h2>
+                                </div>
+                                <span className="border border-purple-400/30 bg-purple-400/10 text-purple-300 px-2 py-0.5 text-[10px] font-bold">
+                                    {c.earnProReward}
+                                </span>
+                            </div>
+                            <p className="text-xs text-white/60 leading-relaxed">{c.earnProDesc}</p>
+                        </div>
+                        <div className="pt-3">
+                            <Link
+                                to="/pro"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-white/15 bg-white/5 hover:bg-white/10 text-white/80 text-xs transition-colors cursor-pointer"
+                            >
+                                <span>{c.earnProBtn}</span>
+                                <Icon icon="pixelarticons:arrow-right" />
+                            </Link>
+                        </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {showFreeReward && (
-                            <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
-                                <div className="space-y-2">
-                                    <div className="flex flex-wrap gap-2 items-center justify-between">
-                                        <div className="flex items-center gap-2 text-[#a6df7a]">
-                                            <Icon icon="pixelarticons:calendar-month" className="text-xl" />
-                                            <h3 className="text-base font-bold text-white">{c.earnMonthlyTitle}</h3>
-                                        </div>
-                                        <span className="border border-[#a6df7a]/30 bg-[#a6df7a]/10 text-[#a6df7a] px-2 py-0.5 text-[10px] font-bold">
-                                            {c.earnMonthlyReward}
-                                        </span>
-                                    </div>
-                                    <p className="text-xs text-white/60 leading-relaxed">{c.earnMonthlyDesc}</p>
-                                </div>
-                            </div>
-                        )}
+                    <article className="flex min-w-0 flex-col gap-2 border border-white/10 bg-white/5 p-4 transition-colors hover:border-white/20 [overflow-wrap:anywhere]">
+                        <header className="flex flex-wrap items-center justify-between gap-2">
+                            <h2 className="flex items-center gap-2 text-base font-bold text-white">
+                                <Icon icon="pixelarticons:device-phone" className="shrink-0 text-xl text-[#a6df7a]" aria-hidden="true" />
+                                {c.earnAndroidBetaTitle}
+                            </h2>
+                            <span className="border border-[#a6df7a]/30 bg-[#a6df7a]/10 px-2 py-0.5 text-[10px] font-bold text-[#a6df7a]">
+                                {c.earnAndroidBetaReward}
+                            </span>
+                        </header>
+                        <p className="text-xs leading-relaxed text-white/60">{c.earnAndroidBetaDesc}</p>
+                        <footer className="mt-auto flex flex-wrap gap-2 pt-1">
+                            <a
+                                href={DISCORD_INVITE_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`${c.earnAndroidBetaBtn} (${current.user.notifications.opensInNewTab})`}
+                                className={`${BETA_SIGNUP_LINK} border-[#5865F2]/50 bg-[#5865F2]/10 text-[#b5bbff] hover:bg-[#5865F2]/20`}
+                            >
+                                {c.earnAndroidBetaBtn}
+                                <Icon icon="pixelarticons:external-link" className="shrink-0 text-sm" aria-hidden="true" />
+                            </a>
+                            <a
+                                href={`mailto:${current.home.footer.contact.emailAddress}?subject=${encodeURIComponent(c.earnAndroidBetaEmailSubject)}`}
+                                className={`${BETA_SIGNUP_LINK} border-white/15 bg-white/5 text-white/80 hover:bg-white/10`}
+                            >
+                                <Icon icon="pixelarticons:mail" className="shrink-0 text-sm" aria-hidden="true" />
+                                {c.earnAndroidBetaEmailBtn}
+                            </a>
+                        </footer>
+                    </article>
 
-                        {/* Pro membership */}
-                        <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
-                            <div className="space-y-2">
-                                <div className="flex flex-wrap gap-2 items-center justify-between">
-                                    <div className="flex items-center gap-2 text-[#a6df7a]">
-                                        <Icon icon="pixelarticons:crown" className="text-xl" />
-                                        <h3 className="text-base font-bold text-white">{c.earnProTitle}</h3>
-                                    </div>
-                                    <span className="border border-purple-400/30 bg-purple-400/10 text-purple-300 px-2 py-0.5 text-[10px] font-bold">
-                                        {c.earnProReward}
-                                    </span>
+                    {/* Bug report */}
+                    <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
+                        <div className="space-y-2">
+                            <div className="flex flex-wrap gap-2 items-center justify-between">
+                                <div className="flex items-center gap-2 text-[#a6df7a]">
+                                    <Icon icon="pixelarticons:bug" className="text-xl" />
+                                    <h2 className="text-base font-bold text-white">{c.earnBugTitle}</h2>
                                 </div>
-                                <p className="text-xs text-white/60 leading-relaxed">{c.earnProDesc}</p>
-                            </div>
-                            <div className="pt-3">
-                                <Link
-                                    to="/pro"
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-white/15 bg-white/5 hover:bg-white/10 text-white/80 text-xs transition-colors cursor-pointer"
-                                >
-                                    <span>{c.earnProBtn}</span>
-                                    <Icon icon="pixelarticons:arrow-right" />
-                                </Link>
-                            </div>
-                        </div>
-
-                        <article className="flex min-w-0 flex-col gap-2 border border-white/10 bg-white/5 p-4 transition-colors hover:border-white/20 [overflow-wrap:anywhere]">
-                            <header className="flex flex-wrap items-center justify-between gap-2">
-                                <h3 className="flex items-center gap-2 text-base font-bold text-white">
-                                    <Icon icon="pixelarticons:device-phone" className="shrink-0 text-xl text-[#a6df7a]" aria-hidden="true" />
-                                    {c.earnAndroidBetaTitle}
-                                </h3>
-                                <span className="border border-[#a6df7a]/30 bg-[#a6df7a]/10 px-2 py-0.5 text-[10px] font-bold text-[#a6df7a]">
-                                    {c.earnAndroidBetaReward}
+                                <span className="border border-[#a6df7a]/30 bg-[#a6df7a]/10 text-[#a6df7a] px-2 py-0.5 text-[10px] font-bold">
+                                    {c.earnBugReward}
                                 </span>
-                            </header>
-                            <p className="text-xs leading-relaxed text-white/60">{c.earnAndroidBetaDesc}</p>
-                            <footer className="mt-auto flex flex-wrap gap-2 pt-1">
-                                <a
-                                    href={DISCORD_INVITE_URL}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    aria-label={`${c.earnAndroidBetaBtn} (${current.user.notifications.opensInNewTab})`}
-                                    className={`${BETA_SIGNUP_LINK} border-[#5865F2]/50 bg-[#5865F2]/10 text-[#b5bbff] hover:bg-[#5865F2]/20`}
-                                >
-                                    {c.earnAndroidBetaBtn}
-                                    <Icon icon="pixelarticons:external-link" className="shrink-0 text-sm" aria-hidden="true" />
-                                </a>
-                                <a
-                                    href={`mailto:${current.home.footer.contact.emailAddress}?subject=${encodeURIComponent(c.earnAndroidBetaEmailSubject)}`}
-                                    className={`${BETA_SIGNUP_LINK} border-white/15 bg-white/5 text-white/80 hover:bg-white/10`}
-                                >
-                                    <Icon icon="pixelarticons:mail" className="shrink-0 text-sm" aria-hidden="true" />
-                                    {c.earnAndroidBetaEmailBtn}
-                                </a>
-                            </footer>
-                        </article>
-
-                        {/* Bug report */}
-                        <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
-                            <div className="space-y-2">
-                                <div className="flex flex-wrap gap-2 items-center justify-between">
-                                    <div className="flex items-center gap-2 text-[#a6df7a]">
-                                        <Icon icon="pixelarticons:bug" className="text-xl" />
-                                        <h3 className="text-base font-bold text-white">{c.earnBugTitle}</h3>
-                                    </div>
-                                    <span className="border border-[#a6df7a]/30 bg-[#a6df7a]/10 text-[#a6df7a] px-2 py-0.5 text-[10px] font-bold">
-                                        {c.earnBugReward}
-                                    </span>
-                                </div>
-                                <p className="text-xs text-white/60 leading-relaxed">{c.earnBugDesc}</p>
                             </div>
-                            <div className="pt-3">
-                                <a
-                                    href="mailto:support@entropydrop.com?subject=EntropyDrop%20Bug%20Report"
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-white/15 bg-white/5 hover:bg-white/10 text-white/80 text-xs transition-colors cursor-pointer"
-                                >
-                                    <Icon icon="pixelarticons:mail" className="text-xs" />
-                                    <span>{c.earnBugBtn}</span>
-                                </a>
-                            </div>
+                            <p className="text-xs text-white/60 leading-relaxed">{c.earnBugDesc}</p>
                         </div>
+                        <div className="pt-3">
+                            <a
+                                href="mailto:support@entropydrop.com?subject=EntropyDrop%20Bug%20Report"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-white/15 bg-white/5 hover:bg-white/10 text-white/80 text-xs transition-colors cursor-pointer"
+                            >
+                                <Icon icon="pixelarticons:mail" className="text-xs" />
+                                <span>{c.earnBugBtn}</span>
+                            </a>
+                        </div>
+                    </div>
 
-                        {/* Suggestions */}
-                        <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
-                            <div className="space-y-2">
-                                <div className="flex flex-wrap gap-2 items-center justify-between">
-                                    <div className="flex items-center gap-2 text-[#a6df7a]">
-                                        <Icon icon="pixelarticons:message-text" className="text-xl" />
-                                        <h3 className="text-base font-bold text-white">{c.earnFeedbackTitle}</h3>
-                                    </div>
-                                    <span className="border border-[#a6df7a]/30 bg-[#a6df7a]/10 text-[#a6df7a] px-2 py-0.5 text-[10px] font-bold">
-                                        {c.earnFeedbackReward}
-                                    </span>
+                    {/* Suggestions */}
+                    <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
+                        <div className="space-y-2">
+                            <div className="flex flex-wrap gap-2 items-center justify-between">
+                                <div className="flex items-center gap-2 text-[#a6df7a]">
+                                    <Icon icon="pixelarticons:message-text" className="text-xl" />
+                                    <h2 className="text-base font-bold text-white">{c.earnFeedbackTitle}</h2>
                                 </div>
-                                <p className="text-xs text-white/60 leading-relaxed">{c.earnFeedbackDesc}</p>
+                                <span className="border border-[#a6df7a]/30 bg-[#a6df7a]/10 text-[#a6df7a] px-2 py-0.5 text-[10px] font-bold">
+                                    {c.earnFeedbackReward}
+                                </span>
                             </div>
-                            <div className="pt-3 flex items-center gap-2 flex-wrap">
-                                <a
-                                    href="mailto:support@entropydrop.com?subject=EntropyDrop%20Suggestion"
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-white/15 bg-white/5 hover:bg-white/10 text-white/80 text-xs transition-colors cursor-pointer"
-                                >
-                                    <Icon icon="pixelarticons:mail" className="text-xs" />
-                                    <span>{c.earnFeedbackBtn}</span>
-                                </a>
-                                <a
-                                    href={DISCORD_INVITE_URL}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#5865F2]/40 bg-[#5865F2]/10 hover:bg-[#5865F2]/20 text-[#7983f5] hover:text-[#9ba2ff] text-xs transition-colors cursor-pointer"
-                                >
-                                    <Icon icon="ic:baseline-discord" className="text-sm" />
-                                    <span>{c.earnFeedbackDiscordBtn}</span>
-                                </a>
-                            </div>
+                            <p className="text-xs text-white/60 leading-relaxed">{c.earnFeedbackDesc}</p>
+                        </div>
+                        <div className="pt-3 flex items-center gap-2 flex-wrap">
+                            <a
+                                href="mailto:support@entropydrop.com?subject=EntropyDrop%20Suggestion"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-white/15 bg-white/5 hover:bg-white/10 text-white/80 text-xs transition-colors cursor-pointer"
+                            >
+                                <Icon icon="pixelarticons:mail" className="text-xs" />
+                                <span>{c.earnFeedbackBtn}</span>
+                            </a>
+                            <a
+                                href={DISCORD_INVITE_URL}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#5865F2]/40 bg-[#5865F2]/10 hover:bg-[#5865F2]/20 text-[#7983f5] hover:text-[#9ba2ff] text-xs transition-colors cursor-pointer"
+                            >
+                                <Icon icon="ic:baseline-discord" className="text-sm" />
+                                <span>{c.earnFeedbackDiscordBtn}</span>
+                            </a>
                         </div>
                     </div>
                 </div>
