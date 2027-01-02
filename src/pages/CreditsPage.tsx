@@ -584,6 +584,31 @@ export function CreditsPage({ current }: CreditsPageProps) {
                             </div>
                         </div>
 
+                        <article className="flex min-w-0 flex-col gap-2 border border-white/10 bg-white/5 p-4 transition-colors hover:border-white/20 [overflow-wrap:anywhere]">
+                            <header className="flex flex-wrap items-center justify-between gap-2">
+                                <h3 className="flex items-center gap-2 text-base font-bold text-white">
+                                    <Icon icon="pixelarticons:device-phone" className="shrink-0 text-xl text-[#a6df7a]" aria-hidden="true" />
+                                    {c.earnAndroidBetaTitle}
+                                </h3>
+                                <span className="border border-[#a6df7a]/30 bg-[#a6df7a]/10 px-2 py-0.5 text-[10px] font-bold text-[#a6df7a]">
+                                    {c.earnAndroidBetaReward}
+                                </span>
+                            </header>
+                            <p className="text-xs leading-relaxed text-white/60">{c.earnAndroidBetaDesc}</p>
+                            <footer className="mt-auto pt-1">
+                                <a
+                                    href={DISCORD_INVITE_URL}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label={`${c.earnAndroidBetaBtn} (${current.user.notifications.opensInNewTab})`}
+                                    className="inline-flex max-w-full items-center gap-1.5 border border-[#5865F2]/50 bg-[#5865F2]/10 px-3 py-1.5 text-xs text-[#b5bbff] transition-colors hover:bg-[#5865F2]/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white pointer-coarse:min-h-11"
+                                >
+                                    {c.earnAndroidBetaBtn}
+                                    <Icon icon="pixelarticons:external-link" className="shrink-0 text-sm" aria-hidden="true" />
+                                </a>
+                            </footer>
+                        </article>
+
                         {/* Bug report */}
                         <div className="border border-white/10 bg-white/5 p-4 flex flex-col justify-between hover:border-white/20 transition-colors">
                             <div className="space-y-2">

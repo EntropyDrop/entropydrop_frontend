@@ -14,6 +14,7 @@ const compiled = build({
                    export * from './src/hooks/usePaymentStatus';
                    export * from './src/components/CheckoutNotice';
                    export { CreditsPage } from './src/pages/CreditsPage';
+                   export { DISCORD_INVITE_URL } from './src/constants/community';
                    export { default as en } from './src/constants/locales/en';`,
         resolveDir: path.resolve(__dirname, '..'), loader: 'tsx',
     },
@@ -96,7 +97,7 @@ async function fixture(options, check) {
     try {
         await React.act(async () => render());
         await check({
-            en, redirects, posts, calls, successes, current: () => latest, updates: () => updates,
+            en, discordInvite: module.exports.DISCORD_INVITE_URL, redirects, posts, calls, successes, current: () => latest, updates: () => updates,
             text: () => document.body.textContent,
             session: next => React.act(async () => { auth = next; render(); }),
         });
@@ -263,6 +264,25 @@ test('changing Credit Packs updates the price without fetching a generation esti
         assert.ok(!e.calls.some(call => call.path === '/api/credits/usage-example'));
         assert.equal(e.posts().length, 0);
     });
+});
+
+test('How to Earn offers the Android beta via Discord to guests, Free and Pro users', async () => {
+    for (const options of [{ guest: true }, {}, { profile: { is_pro: true, pro_level: 'pro-plus' } }]) {
+        await fixture({ creditsPage: true, query: '?tab=earn', ...options }, async e => {
+            const c = e.en.credits;
+            const link = [...document.links].find(a => a.textContent === c.earnAndroidBetaBtn);
+            assert.equal(link.href, e.discordInvite);
+            assert.equal(link.target, '_blank');
+            assert.ok(link.relList.contains('noopener') && link.relList.contains('noreferrer'));
+            const card = link.closest('article');
+            assert.equal(card.querySelector('h3').textContent, c.earnAndroidBetaTitle);
+            assert.ok(card.textContent.includes('+100 Credits'));
+            assert.equal(card.querySelector('p').textContent, c.earnAndroidBetaDesc);
+            await openSection('topup');
+            assert.ok(!e.text().includes(c.earnAndroidBetaTitle));
+            assert.equal(e.posts().length, 0);
+        });
+    }
 });
 
 test('Free accounts keep the rolling sign-in reward after Pro expires', async () => {

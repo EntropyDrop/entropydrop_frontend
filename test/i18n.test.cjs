@@ -412,6 +412,19 @@ test('all locales state in checkout, ToS §5, and Refund Policy §3 that unused 
     }
 });
 
+test('all locales advertise the Android pet beta with 100 Credits and Discord signup', async () => {
+    const m = await compiled;
+    for (const lang of EXPECTED_LANGS) {
+        const { credits } = await m.loadLangData(lang);
+        assert.match(credits.earnAndroidBetaTitle, /Android/, lang);
+        assert.match(credits.earnAndroidBetaDesc, /EntropyDrop Pets/, lang);
+        assert.match(credits.earnAndroidBetaBtn, /Discord/, lang);
+        for (const field of ['earnAndroidBetaReward', 'earnAndroidBetaDesc']) {
+            assert.deepEqual(credits[field].match(/\d+/g), ['100'], `${lang} ${field}`);
+        }
+    }
+});
+
 test('all locales show 50–200 Credits for verified bugs and adopted feedback', async () => {
     const m = await compiled;
     for (const lang of EXPECTED_LANGS) {
