@@ -539,7 +539,6 @@ export function CreditsPage({ current }: CreditsPageProps) {
                     <div className="flex items-center gap-2 border-b border-white/10 pb-3">
                         <Icon icon="pixelarticons:lightbulb" className="text-lg text-[#a6df7a]" />
                         <h2 className="m-0 text-sm font-bold text-white/80">{c.tabEarn}</h2>
-                        <span className="text-xs text-white/40 hidden sm:inline">— {c.earnSubtitle}</span>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

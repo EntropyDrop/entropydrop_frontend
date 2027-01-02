@@ -1360,7 +1360,6 @@ Dieser Abschnitt regelt Ihre Nutzung des Dienstes dieser Website. Er ersetzt kei
         tabHistory: 'Nutzungsverlauf',
         quickTopUpBtn: 'Paket kaufen',
         minAmountNotice: 'Pakete starten ab $5.00 USD (50 Credits)',
-        earnSubtitle: 'So erhalten Sie Credits für Funktionen von EntropyDrop.',
         earnMonthlyTitle: 'Anmeldebonus im kostenlosen Tarif',
         earnMonthlyReward: '+10 Credits / 31 Tage',
         earnMonthlyDesc: 'Bei deiner ersten Anmeldung im kostenlosen Tarif erhältst du 10 Credits. 31 Tage nach jedem Bonus bekommst du beim nächsten Anmelden wieder 10 Credits. Sobald Pro abläuft, beginnen die 31 Tage von vorn.',

@@ -1360,7 +1360,6 @@ Pro 商用授權為第 6 條所述的數位商用授權，不包含透過本下�
         tabHistory: '使用紀錄',
         quickTopUpBtn: '購買積分包',
         minAmountNotice: '積分包起售價為 $5.00 USD（50 積分）',
-        earnSubtitle: '瞭解取得積分的方式，以及如何在 EntropyDrop 中使用積分。',
         earnMonthlyTitle: '免費版登入獎勵',
         earnMonthlyReward: '+10 積分 / 每 31 天',
         earnMonthlyDesc: '免費版使用者首次登入可領取 10 積分，之後每滿 31 天登入可再領取。Pro 到期後，須等滿 31 天才能再次領取。',

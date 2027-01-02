@@ -1360,7 +1360,6 @@ Pro 상업적 라이선스는 제6조에 따른 디지털 상업적 라이선스
         tabHistory: '사용 내역',
         quickTopUpBtn: '팩 구매',
         minAmountNotice: '팩은 $5.00 USD (50 크레딧)부터 시작합니다',
-        earnSubtitle: 'EntropyDrop 기능에 사용할 크레딧을 받는 방법을 알아보세요.',
         earnMonthlyTitle: '무료 요금제 로그인 보상',
         earnMonthlyReward: '+10 크레딧 / 31일',
         earnMonthlyDesc: '무료 플랜에서 처음 로그인하면 크레딧 10개를 받습니다. 이후에는 마지막 보상을 받은 뒤 31일이 지나면 로그인해서 다시 받을 수 있습니다. Pro가 만료되면 만료 시점부터 31일을 새로 계산합니다.',

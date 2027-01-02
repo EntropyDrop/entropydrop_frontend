@@ -1360,7 +1360,6 @@ Pro 商用许可为第 6 条所述的数字商用许可，不包含通过本下�
         tabHistory: '使用记录',
         quickTopUpBtn: '购买积分包',
         minAmountNotice: '积分包起售价为 $5.00 USD（50 积分）',
-        earnSubtitle: '了解获取积分的方式，以及如何在 EntropyDrop 中使用积分。',
         earnMonthlyTitle: '免费版登录奖励',
         earnMonthlyReward: '+10 积分 / 每 31 天',
         earnMonthlyDesc: '免费用户首次登录可领 10 积分，此后每满 31 天登录可再领。Pro 到期后，需等满 31 天才能再次领取。',

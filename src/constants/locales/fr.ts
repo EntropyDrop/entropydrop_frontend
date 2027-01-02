@@ -1360,7 +1360,6 @@ La présente section régit votre utilisation du service de ce site web. Elle ne
         tabHistory: 'Historique d’utilisation',
         quickTopUpBtn: 'Acheter un pack',
         minAmountNotice: 'Packs à partir de $5.00 USD (50 crédits)',
-        earnSubtitle: 'Découvrez comment obtenir des crédits pour utiliser les fonctionnalités d’EntropyDrop.',
         earnMonthlyTitle: 'Bonus de connexion de l’offre gratuite',
         earnMonthlyReward: '+10 crédits / 31 jours',
         earnMonthlyDesc: 'Recevez 10 crédits à votre première connexion avec la formule gratuite. Reconnectez-vous 31 jours après chaque bonus pour le recevoir à nouveau. À l’expiration de Pro, le délai de 31 jours repart de zéro.',

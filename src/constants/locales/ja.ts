@@ -1360,7 +1360,6 @@ Pro 商用ライセンスは第 6 条に定めるデジタル商用ライセン�
         tabHistory: '利用履歴',
         quickTopUpBtn: 'パックを購入',
         minAmountNotice: 'パックは $5.00 USD（50 クレジット）からご購入いただけます',
-        earnSubtitle: 'EntropyDrop の機能に使えるクレジットの獲得方法を紹介します。',
         earnMonthlyTitle: '無料プランのログインボーナス',
         earnMonthlyReward: '+10 クレジット / 31 日',
         earnMonthlyDesc: '無料プランの初回ログインで 10 クレジットを獲得できます。次回からは前回の受け取りから 31 日経過後にログインすると再び受け取れます。Pro 終了後は終了時点から 31 日間お待ちください。',

@@ -1360,7 +1360,6 @@ Esta sección rige su uso del servicio de este sitio web. No sustituye las licen
         tabHistory: 'Historial de uso',
         quickTopUpBtn: 'Comprar paquete',
         minAmountNotice: 'Los paquetes comienzan en $5.00 USD (50 créditos)',
-        earnSubtitle: 'Descubre cómo obtener créditos para usar las funciones de EntropyDrop.',
         earnMonthlyTitle: 'Bono de inicio de sesión del plan gratuito',
         earnMonthlyReward: '+10 créditos / 31 días',
         earnMonthlyDesc: 'Recibes 10 créditos al iniciar sesión por primera vez en el plan gratuito. Vuelve a iniciar sesión cuando hayan pasado 31 días desde el último bono. Al vencer Pro, los 31 días empiezan a contar de nuevo.',

@@ -1360,7 +1360,6 @@ This section governs your use of this website’s service. It does not replace s
         tabHistory: 'Usage History',
         quickTopUpBtn: 'Buy Pack',
         minAmountNotice: 'Packs start at $5.00 USD (50 Credits)',
-        earnSubtitle: 'Learn how to earn Credits for EntropyDrop features.',
         earnMonthlyTitle: 'Free plan sign-in bonus',
         earnMonthlyReward: '+10 Credits / 31 days',
         earnMonthlyDesc: 'Earn 10 Credits the first time you sign in on Free. Sign in again at least 31 days after each bonus to earn another. The 31-day wait restarts when Pro expires.',
