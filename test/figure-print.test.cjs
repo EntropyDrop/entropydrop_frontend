@@ -4,6 +4,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { buildSync } = require('esbuild');
 const THREE = require('three');
+const blank = Math.fround(new THREE.Color(0xe8e8e8).r);
+const blankRgb = [blank, blank, blank];
 
 const code = buildSync({
     stdin: { contents: `
@@ -165,7 +167,7 @@ test('XYZ drags move only the selected part in world space and leave STL data in
 });
 
 test('only the head shell, sticker edges and socket datum change with the outer scale', () => {
-    assert.equal(engine.normalizeAssemblySettings().headOuterScale, 8.5 / 8);
+    assert.equal(engine.normalizeAssemblySettings().headOuterScale, 9 / 8);
     for (const headOuterScale of [8 / 8, 9.1 / 8, Infinity, NaN, '8.5', null]) {
         assert.throws(() => engine.normalizeAssemblySettings({ headOuterScale }));
     }
@@ -472,7 +474,7 @@ test('tiered loading creates fast preview sticker first and generates full 4200x
     const info = { name: 'Tiered Hero', publisher: 'Tester', publisherId: '1', sourceId: 'skin1', sourceUrl: 'http://localhost/skin1', labels: { publisher: 'Maker', userId: 'ID', source: 'Skin' } };
     const source = skinCanvas();
     source.getContext('2d').fillRect(32, 0, 32, 16);
-    const output = await engine.generateFigure(source, controller.signal, () => {}, info, { headOuterScale: 9 / 8 });
+    const output = await engine.generateFigure(source, controller.signal, () => {}, info, { headOuterScale: 8.5 / 8 });
     try {
         assert.equal(output.isPreviewSticker, true);
         assert.ok(output.stickerUrl);
@@ -481,13 +483,13 @@ test('tiered loading creates fast preview sticker first and generates full 4200x
         assert.equal(output.fullCutterUrl, undefined);
         assert.equal(output.parts.length, 8);
         assert.equal(output.modelType, 'cute10');
-        assert.equal(output.headOuterScale, 9 / 8);
+        assert.equal(output.headOuterScale, 8.5 / 8);
         const assembly = engine.createAssemblyPreview(output.parts, output.isSlim, output.modelType, output.headOuterScale);
         try {
-            assert.equal(assembly.stickerSheetLayout.faceMap.get('0/2').width, 813);
+            assert.equal(assembly.stickerSheetLayout.faceMap.get('0/2').width, 767);
             const head = output.parts.find(part => part.id === 'head').exportGeometry;
             head.computeBoundingBox();
-            assert.ok(Math.abs(head.boundingBox.getSize(new THREE.Vector3()).x - 9 * 1.5) < 1e-4);
+            assert.ok(Math.abs(head.boundingBox.getSize(new THREE.Vector3()).x - 8.5 * 1.5) < 1e-4);
         } finally { assembly.dispose(); }
         const previewUrl = output.previewStickerUrl;
         assert.equal(previewUrl, output.stickerUrl);
@@ -503,8 +505,8 @@ test('tiered loading creates fast preview sticker first and generates full 4200x
             const xs = path.split(' L').map(point => Number(point.split(',')[0]));
             return Math.max(...xs) - Math.min(...xs);
         });
-        // The six solid head faces use the legacy width plus 1px of cut compensation on either side.
-        assert.equal(cuttingWidths.filter(width => width === 815).length, 6);
+        // The six solid head faces use the selected 8.5-unit width plus 1px of cut compensation on either side.
+        assert.equal(cuttingWidths.filter(width => width === 769).length, 6);
         assert.equal(output.isPreviewSticker, false);
         assert.equal(output.fullStickerUrl, full.stickerUrl);
         assert.equal(output.fullCutterUrl, full.cutterUrl);
@@ -655,7 +657,7 @@ for (const slim of [false, true]) test(`cute10 preview groups all six faces per 
             assert.ok(image.y + image.height <= Math.floor(274.9 * 4));
         }
         const headFaces = drawing.images.filter(image => contains(head, image));
-        assert.ok(headFaces.every(image => image.width === 153 && image.height === 153), '8.5-unit head faces retain their preview scale');
+        assert.ok(headFaces.every(image => image.width === 162 && image.height === 162), '9-unit head faces retain their preview scale');
     });
 });
 
@@ -678,7 +680,7 @@ test('cute10 export keeps grouped print faces and cutter geometry aligned at ful
         drawing.borders.forEach(region => {
             assert.equal(faces.filter(face => contains(region, face.x, face.y) && contains(region, face.x + face.width, face.y + face.height)).length, 6);
         });
-        assert.ok(faces.slice(0, 6).every(face => face.width === 767 && face.height === 767), '8.5-unit heads match the export raster after Cute scaling');
+        assert.ok(faces.slice(0, 6).every(face => face.width === 813 && face.height === 813), '9-unit heads match the export raster after Cute scaling');
         // 0.1 mm width/height cut size compensation expands each side by 0.05 mm (1 px at 20 px/mm).
         const inFace = (x, y) => faces.some(face => contains(face, x, y, 1.05));
         let vectorPoints = 0;
@@ -771,7 +773,21 @@ test('all six sticker directions leave unsupported voxel faces white, including 
     } finally { cubes.forEach(cube => cube.dispose()); }
 });
 
-test('final CSG preview preserves skin caps and base while exposing white step walls and socket walls', async () => {
+test('preview distinguishes white stickers from bare plastic without changing the export', () => {
+    const geometry = new THREE.BoxGeometry();
+    const count = geometry.getAttribute('position').count;
+    geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3).fill(1), 3));
+    geometry.setAttribute('stickerCoverage', new THREE.BufferAttribute(new Float32Array(count).fill(1, 0, 4), 1));
+    const preview = engine.createPreviewPart({ id: 'head', meshes: [{ geometry }], position: [0, 0, 0] });
+    try {
+        const colors = preview.meshes[0].geometry.getAttribute('color');
+        assertRgb([colors.getX(0), colors.getY(0), colors.getZ(0)], [1, 1, 1], 'white sticker');
+        assertRgb([colors.getX(4), colors.getY(4), colors.getZ(4)], blankRgb, 'bare plastic');
+        assert.ok(geometry.getAttribute('color').array.every(channel => channel === 1));
+    } finally { preview.dispose(); geometry.dispose(); }
+});
+
+test('final CSG preview preserves skin caps and base while shading step walls and socket walls', async () => {
     const skin = engine.processSkin(skinCanvas(), 0.5);
     const pixels = Float32Array.from(skin.data, (channel, index) => index % 4 === 3 ? channel / 255 : (index % 4 === 2 ? 1 : 0));
     setSkinPixel(pixels, 43, 11, [1, 0, 0, 1]);
@@ -784,15 +800,16 @@ test('final CSG preview preserves skin caps and base while exposing white step w
         const mesh = new THREE.Mesh(geometry, material);
         const samples = [
             { label: 'outer sticker cap', origin: [10, -0.5, 14.5], direction: [-1, 0, 0], color: [1, 0, 0] },
-            { label: 'exposed voxel side', origin: [4.125, 2, 14.5], direction: [0, -1, 0], color: [1, 1, 1], voxelColor: [1, 0, 0] },
-            { label: 'exposed voxel top', origin: [4.125, -0.5, 20], direction: [0, 0, -1], color: [1, 1, 1], voxelColor: [1, 0, 0] },
-            { label: 'exposed voxel bottom', origin: [4.125, -0.5, 8], direction: [0, 0, 1], color: [1, 1, 1], voxelColor: [1, 0, 0] },
+            { label: 'exposed voxel side', origin: [4.125, 2, 14.5], direction: [0, -1, 0], color: [1, 1, 1], preview: blankRgb, voxelColor: [1, 0, 0] },
+            { label: 'exposed voxel top', origin: [4.125, -0.5, 20], direction: [0, 0, -1], color: [1, 1, 1], preview: blankRgb, voxelColor: [1, 0, 0] },
+            { label: 'exposed voxel bottom', origin: [4.125, -0.5, 8], direction: [0, 0, 1], color: [1, 1, 1], preview: blankRgb, voxelColor: [1, 0, 0] },
             { label: 'base sticker', origin: [10, 1.5, 14.5], direction: [-1, 0, 0], color: [0, 0, 1] },
-            { label: 'neck socket wall', origin: [0, 0, 11], direction: [1, 0, 0], color: [1, 1, 1] },
+            { label: 'neck socket wall', origin: [0, 0, 11], direction: [1, 0, 0], color: [1, 1, 1], preview: blankRgb },
         ];
         const part = { id: 'head', position: [0, 0, 0], meshes: [{ geometry }], cutters: [], exportGeometry: geometry };
         const preview = engine.createPreviewPart(part);
         const secondPreview = engine.createPreviewPart(part);
+        const otherColors = secondPreview.meshes[0].geometry.getAttribute('color').array.slice();
         const stlBefore = Buffer.from(await engine.exportPartStl(part).arrayBuffer());
         try {
             preview.pivot.updateMatrixWorld(true);
@@ -803,10 +820,10 @@ test('final CSG preview preserves skin caps and base while exposing white step w
                     const hit = ray.intersectObject(preview.meshes[0])[0];
                     assert.ok(hit, sample.label);
                     const colors = preview.meshes[0].geometry.getAttribute('color');
-                    for (const index of [hit.face.a, hit.face.b, hit.face.c]) assertRgb([colors.getX(index), colors.getY(index), colors.getZ(index)], voxelMode ? sample.voxelColor ?? sample.color : sample.color, `voxel=${voxelMode}: ${sample.label}`);
+                    for (const index of [hit.face.a, hit.face.b, hit.face.c]) assertRgb([colors.getX(index), colors.getY(index), colors.getZ(index)], voxelMode ? sample.voxelColor ?? sample.color : sample.preview ?? sample.color, `voxel=${voxelMode}: ${sample.label}`);
                 }
             }
-            assert.deepEqual(Array.from(secondPreview.meshes[0].geometry.getAttribute('color').array), Array.from(geometry.getAttribute('color').array), 'a separate preview retains its own mode');
+            assert.deepEqual(Array.from(secondPreview.meshes[0].geometry.getAttribute('color').array), Array.from(otherColors), 'a separate preview retains its own mode');
             assert.deepEqual(Buffer.from(await engine.exportPartStl(part).arrayBuffer()), stlBefore, 'voxel mode never changes STL output');
         } finally { preview.dispose(); secondPreview.dispose(); }
         for (const sample of samples) {
@@ -956,7 +973,7 @@ test('saved order models preserve cute7, keep cute10 default, and register both 
     assert.deepEqual({ ...engine.getPrintModelProfile('standard') }, { cuteMode: false, modelScale: 1, name: 'STD-10cm', heightCm: 10 });
 });
 
-for (const modelType of ['cute10', 'cute7']) test(`3D print assembly animation (${modelType}) applies stickers to white blanks before assembling and keeps feet & stickers above floor`, async () => {
+for (const modelType of ['cute10', 'cute7']) test(`3D print assembly animation (${modelType}) applies stickers to light gray blanks before assembling and keeps feet & stickers above floor`, async () => {
     const modelScale = modelType === 'cute10' ? 1.5 : 1;
     const settings = engine.normalizeAssemblySettings({}, true, modelScale);
     // Construct a colorful dual-layer skin (base + partial outer-layer decor across all 6 parts)
@@ -1000,7 +1017,7 @@ for (const modelType of ['cute10', 'cute7']) test(`3D print assembly animation (
         const headAssembledBounds = new THREE.Box3().setFromObject(head.pivot);
         const figureFrontX = headAssembledBounds.max.x;
 
-        // Act 0 (p = 0): pure white blank parts + coplanar non-overlapping flat sticker sheet in front; connectors & parts stationary
+        // Act 0 (p = 0): light gray blank parts + coplanar non-overlapping flat sticker sheet in front; connectors & parts stationary
         const stage0 = assembly.setAnimationProgress(0);
         world.updateMatrixWorld(true);
         assert.equal(stage0.stickerPhase, 0);
@@ -1010,15 +1027,14 @@ for (const modelType of ['cute10', 'cute7']) test(`3D print assembly animation (
         assert.equal(assembly.stickerSheet.visible, true, 'flat sticker sheet is visible at p=0');
         assert.equal(assembly.stickerPatches.length, 72, 'all 6 parts x 6 faces x 2 layers extracted onto flat sheet');
 
-        // Verify all 6 body parts start pure white blank (every vertex color is white)
+        for (const { item } of assembly.connections) {
+            if (item.tubeLengthMm) continue;
+            assert.equal(item.meshes[0].material.color.getHex(), 0xe8e8e8, 'connector uses the same plastic shade');
+        }
         for (const key of ['head', 'torso', 'leftArm', 'rightArm', 'leftLeg', 'rightLeg']) {
             const item = assembly.items.find(entry => entry.key === key);
             const colAttr = item.meshes[0].geometry.getAttribute('color');
-            let nonWhiteVerts = 0;
-            for (let i = 0; i < colAttr.count; i++) {
-                if (colAttr.getX(i) < 0.99 || colAttr.getY(i) < 0.99 || colAttr.getZ(i) < 0.99) nonWhiteVerts++;
-            }
-            assert.equal(nonWhiteVerts, 0, `${key} starts as pure white 3D-printed blank at p=0`);
+            assert.ok(colAttr.array.every(value => value === blank), `${key} starts as light gray plastic at p=0`);
         }
 
         // Verify every sticker sits flat in its exact mergedComposer A4 slot (layer 0 + layer 1 share the face slot,
@@ -1041,7 +1057,7 @@ for (const modelType of ['cute10', 'cute7']) test(`3D print assembly animation (
             assert.ok(Math.abs(patch.holder.position.z - expectedZ) < 1e-5, 'sticker rests coplanar on A4 sheet plane');
             const box = new THREE.Box3().setFromObject(patch.holder);
             assert.ok(box.max.y - box.min.y < 1e-3, 'sticker lies completely flat on horizontal A4 plane');
-            assert.ok(box.min.x > figureFrontX, 'A4 sticker sheet sits cleanly in front of white blank figure');
+            assert.ok(box.min.x > figureFrontX, 'A4 sticker sheet sits cleanly in front of light gray blank figure');
             assert.ok(box.min.y >= floorY, 'sticker sits above build plate floor');
 
             // Verify every vertex of the patch fits inside its exact mergedComposer A4 face slot
@@ -1078,7 +1094,7 @@ for (const modelType of ['cute10', 'cute7']) test(`3D print assembly animation (
         assert.ok(head.pivot.position.z > torso.pivot.position.z, 'head hovers above torso at p=0');
         const neckStartDist = neckConn.pivot.position.distanceTo(torso.pivot.position);
 
-        // Act 1 (p = 0.25): stickers actively peel up & fly from the flat sheet onto the white blanks while connectors & assembly wait
+        // Act 1 (p = 0.25): stickers actively peel up & fly from the flat sheet onto the light gray blanks while connectors & assembly wait
         const stageSticker = assembly.setAnimationProgress(0.25);
         world.updateMatrixWorld(true);
         assert.ok(stageSticker.stickerPhase > 0.3 && stageSticker.stickerPhase < 0.8);
@@ -1090,7 +1106,7 @@ for (const modelType of ['cute10', 'cute7']) test(`3D print assembly animation (
         assert.equal(stageSticker.headSeat, 0);
         const flyingPatches = assembly.stickerPatches.filter(p => p.holder.visible && p.holder.position.z > assembly.stickerSheetZ + 0.5);
         assert.ok(flyingPatches.length > 0, 'stickers visibly lift up off the flat sheet in mid-flight during Act 1');
-        assert.ok(flyingPatches.some(p => p.holder.position.x < p.sheetPos.x - 0.5), 'flying stickers travel from sheet toward white blank parts');
+        assert.ok(flyingPatches.some(p => p.holder.position.x < p.sheetPos.x - 0.5), 'flying stickers travel from sheet toward light gray blank parts');
         for (const p of assembly.stickerPatches) {
             if (!p.holder.visible) continue;
             const b = new THREE.Box3().setFromObject(p.holder);
@@ -1124,7 +1140,7 @@ for (const modelType of ['cute10', 'cute7']) test(`3D print assembly animation (
             const colAttr = item.meshes[0].geometry.getAttribute('color');
             let coloredVerts = 0;
             for (let i = 0; i < colAttr.count; i++) {
-                if (colAttr.getX(i) < 0.99 || colAttr.getY(i) < 0.99 || colAttr.getZ(i) < 0.99) coloredVerts++;
+                if (colAttr.getX(i) !== blank || colAttr.getY(i) !== blank || colAttr.getZ(i) !== blank) coloredVerts++;
             }
             assert.ok(coloredVerts > 0, `${key} displays full printed sticker colors at p=1`);
         }
@@ -1255,7 +1271,7 @@ for (const modelType of ['cute7', ...engine.FIGURE_MODELS.map(model => model.id)
         try {
             const unit = engine.MODEL_MM_PER_UNIT * modelScale;
             for (const [id, edge, sign, nominal, layer] of [
-                ['head', 'min', 1, 10.2, 0.25],
+                ['head', 'min', 1, 10.2, 0.5],
                 ['torso', 'max', -1, 9.3, 0.25 * (cuteMode ? 0.85 : 1)],
             ]) {
                 const part = results.find(entry => entry.id === id);
@@ -1310,7 +1326,7 @@ for (const slim of [false, true]) test(`STD-13cm STL preserves physical bores an
             geometry.computeBoundingBox();
             meshes.set(part.id, new THREE.Mesh(geometry, material));
         }
-        near(bounds('head').max.x - bounds('head').min.x, 8.5 * 1.3 * mm, 'head with decor');
+        near(bounds('head').max.x - bounds('head').min.x, 9 * 1.3 * mm, 'head with decor');
         const torso = bounds('torso');
         near(torso.max.z - torso.min.z, 12.5 * 1.3 * mm, 'torso');
         bore('head', center('head', 'min'), [0, 0, 1], 10.2);
@@ -1405,11 +1421,7 @@ for (const modelType of ['standard', 'std13cm']) test(`${modelType} 3D assembly 
         for (const key of bodyKeys) {
             const item = assembly.items.find(entry => entry.key === key);
             const colAttr = item.meshes[0].geometry.getAttribute('color');
-            let nonWhite = 0;
-            for (let i = 0; i < colAttr.count; i++) {
-                if (colAttr.getX(i) < 0.99 || colAttr.getY(i) < 0.99 || colAttr.getZ(i) < 0.99) nonWhite++;
-            }
-            assert.equal(nonWhite, 0, `${key} starts pure white blank at p=0`);
+            assert.ok(colAttr.array.every(value => value === blank), `${key} starts as light gray plastic at p=0`);
         }
 
         const slotUnionBoxes = new Map();
@@ -1499,7 +1511,7 @@ test('STD-13cm keeps all 52 print pieces and ten 8.8 mm cutter holes aligned on 
                 assert.deepEqual(image, { x: piece.x - 4, y: piece.y - 4, width: piece.width + 8, height: piece.height + 8 });
             }
         }
-        assert.equal(layout.faceMap.get('0/2').width, Math.floor(Math.floor(8.5 * 1.3 * 50) * 542 / 450));
+        assert.equal(layout.faceMap.get('0/2').width, Math.floor(542 * 1.3));
         const paths = page.vectorCutterPaths;
         const holes = paths.filter(path => path.points.length > 10);
         assert.equal(holes.length, 10);

@@ -14,7 +14,7 @@ const code = buildSync({
     external: ['react', 'react/jsx-runtime', 'three', 'three/*'],
 }).outputFiles[0].text;
 
-test('assembly animation checkbox defaults on, applies stickers before assembling, omits voxel switch with white step edges', async () => {
+test('assembly animation checkbox defaults on, applies stickers before assembling, omits voxel switch with light gray step edges', async () => {
     const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/' });
     const previous = { window: global.window, document: global.document, act: global.IS_REACT_ACT_ENVIRONMENT };
     global.window = dom.window; global.document = dom.window.document; global.IS_REACT_ACT_ENVIRONMENT = true;
@@ -61,6 +61,8 @@ test('assembly animation checkbox defaults on, applies stickers before assemblin
     const count = geometry.getAttribute('position').count;
     // First 6 vertices (+X face): colored sticker face (matching voxelColor).
     // Remaining vertices: bare white step wall (white printed color, red voxelColor).
+    const blank = Math.fround(new THREE.Color(0xe8e8e8).r);
+    geometry.setAttribute('stickerCoverage', new THREE.BufferAttribute(new Float32Array(count).fill(1, 0, 6), 1));
     const printedColors = new Float32Array(count * 3);
     const voxelColors = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
@@ -108,13 +110,13 @@ test('assembly animation checkbox defaults on, applies stickers before assemblin
         const stickerSheet = world.children[world.children.length - 1];
         mesh.geometry.addEventListener('dispose', () => { previewDisposed = true; });
 
-        // At p = 0: body starts pure white blank, flat sticker sheet rests visibly in front with die-cut sticker
-        assert.equal(mesh.geometry.getAttribute('color').getX(0), 1, 'stickered face starts pure white blank at p=0');
-        assert.equal(mesh.geometry.getAttribute('color').getY(6), 1, 'step wall stays white (voxel mode off)');
+        // At p = 0: body starts light gray blank, flat sticker sheet rests visibly in front with die-cut sticker
+        assert.equal(mesh.geometry.getAttribute('color').getX(0), blank, 'stickered face starts light gray blank at p=0');
+        assert.equal(mesh.geometry.getAttribute('color').getY(6), blank, 'step wall stays light gray (voxel mode off)');
         assert.equal(stickerSheet.visible, true, 'flat sticker sheet is visible at p=0');
         const stickerPatchHolder = stickerSheet.children[1];
         assert.ok(stickerPatchHolder && stickerPatchHolder.visible, 'die-cut sticker sits visibly on flat sheet at p=0');
-        assert.ok(stickerPatchHolder.position.x > 4, 'flat sticker sheet rests in front of white blank part');
+        assert.ok(stickerPatchHolder.position.x > 4, 'flat sticker sheet rests in front of light gray blank part');
         // Source geometry must never be mutated
         assert.ok(Math.abs(geometry.getAttribute('color').getX(0) - 0.2) < 1e-6);
 
@@ -137,16 +139,16 @@ test('assembly animation checkbox defaults on, applies stickers before assemblin
         assert.equal(rafCallbacks.size, 0, 'unchecking cancels active RAF loop');
         assert.equal(stickerSheet.visible, false, 'flat sticker sheet hidden when unchecked');
         assert.ok(Math.abs(mesh.geometry.getAttribute('color').getX(0) - 0.2) < 1e-6);
-        assert.equal(mesh.geometry.getAttribute('color').getY(6), 1, 'white step edge preserved when unchecked');
+        assert.equal(mesh.geometry.getAttribute('color').getY(6), blank, 'light gray step edge preserved when unchecked');
         const assembledPos = pivot.position.clone();
 
-        // Re-check assembly animation -> restarts RAF loop from white blank + flat sticker sheet pose
+        // Re-check assembly animation -> restarts RAF loop from light gray blank + flat sticker sheet pose
         await React.act(async () => checkbox.click());
         assert.equal(checkbox.checked, true);
         assert.ok(rafCallbacks.size > 0, 're-checking resumes RAF loop');
         assert.ok(pivot.position.z > assembledPos.z + 1, 're-checking starts from separated pose');
         assert.equal(stickerSheet.visible, true, 're-checking shows flat sticker sheet again');
-        assert.equal(mesh.geometry.getAttribute('color').getX(0), 1, 're-checking returns body to white blank before stickers apply');
+        assert.equal(mesh.geometry.getAttribute('color').getX(0), blank, 're-checking returns body to light gray blank before stickers apply');
         assert.equal(renderers.length, 1);
 
         // FE-STU-14: webglcontextlost stops the rAF loop and ignores restarts until webglcontextrestored

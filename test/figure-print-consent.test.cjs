@@ -797,18 +797,18 @@ test('head width changes rebuild downloadable assets while the physical kit keep
         await env.finish();
         const select = env.node.querySelector('select[name=headOuterScale]');
         assert.equal(select.labels[0].textContent, env.current.figurePrint.headOuterScale);
-        assert.equal(select.value, '8.5');
-        assert.equal(env.generatedScales.at(-1), 8.5 / 8);
+        assert.equal(select.value, '9');
+        assert.equal(env.generatedScales.at(-1), 9 / 8);
         await React.act(async () => {
-            select.value = '9';
+            select.value = '8.5';
             select.dispatchEvent(new window.Event('change', { bubbles: true }));
         });
-        assert.equal(env.generatedScales.at(-1), 9 / 8);
+        assert.equal(env.generatedScales.at(-1), 8.5 / 8);
         assert.ok(downloadButtons(env.node).every(button => !button.disabled));
         assert.equal(env.button(env.current.figurePrint.commission), undefined);
-        await env.click(env.button(env.current.figurePrint.restoreKitScale.replace('{scale}', '8.5 / 8')));
-        assert.equal(select.value, '8.5');
-        assert.equal(env.generatedScales.at(-1), 8.5 / 8);
+        await env.click(env.button(env.current.figurePrint.restoreKitScale.replace('{scale}', '9 / 8')));
+        assert.equal(select.value, '9');
+        assert.equal(env.generatedScales.at(-1), 9 / 8);
         assert.ok(env.button(env.current.figurePrint.commission));
     });
 });
@@ -825,7 +825,7 @@ test('production reloads the saved order image and exact sticker text even with 
         });
         assert.equal(env.node.querySelector('select').disabled, true);
         assert.equal(env.node.querySelector('select[name=headOuterScale]'), null);
-        assert.equal(env.generatedScales.at(-1), 8.5 / 8);
+        assert.equal(env.generatedScales.at(-1), 9 / 8);
         assert.equal(env.node.querySelector('input[type="file"]'), null, 'production orders never expose local PNG import');
         assert.equal(env.node.querySelector('a[href="/skin/edit"]'), null);
         assert.equal(env.button(env.current.figurePrint.commission), undefined);

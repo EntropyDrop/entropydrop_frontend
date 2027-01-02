@@ -504,7 +504,7 @@ export interface Std10ShowcaseTimelineSample {
 
 /**
  * Maps elapsed showcase wall time (ms) onto the 19.0s Standard loop:
- * - `0..20`    : Pure-white blanks + flat A4 sheet hold (`p = 0`)
+ * - `0..20`    : Light gray blanks + flat A4 sheet hold (`p = 0`)
  * - `20..140`  : Forward stickers & coaxial assembly (`p: 0 -> 1` in 120 frames = 5.00s)
  * - `140..314` : Grounded 9-joint action-figure articulation showcase (`7.25s`)
  * - `314..336` : Smooth glide back to standing pose + brief ruler reveal (`0.92s`)

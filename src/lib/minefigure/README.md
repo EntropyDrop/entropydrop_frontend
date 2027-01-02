@@ -34,9 +34,9 @@ coplanar printing pads separated by the spring slot. The 145° ball axes,
 socket diameters and sticker cutouts are unchanged.
 
 The 3D Printing page uses `headOuterScale` from the Minefigure assembly
-settings. The outer layer defaults to `8.5 / 8`. Select 8.1 to 9 in tenths
+settings. The outer layer defaults to `9 / 8`. Select 8.1 to 9 in tenths
 to change the outer width for preview and download. The 8-unit core and
-`27.1 / 9` mm per model unit stay fixed. Setting 9 restores the prior shell.
+`27.1 / 9` mm per model unit stay fixed. Select 8.5 for a thinner shell.
 The assembled model, STL, sticker layout, cutter paths, preview animation
 and delayed exports use the same setting. Kit orders and production views
 use the default scale.

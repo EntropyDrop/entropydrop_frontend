@@ -523,7 +523,7 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
         // Update flat sticker sheet & flying patches AFTER body pivots move (accounts for winged arm tilt!)
         stickerSheet.update(stickerProgress)
 
-        // Position all 9 pure-white PLA connectors using non-crossing internal ball centers (ZERO 180° flips!)
+        // Position all 9 PLA connectors using non-crossing internal ball centers (ZERO 180° flips!)
         for (const { from, to, item, group, seatedOffsetFromAnchor, boreDirAsm, fromBallLocal, toBallLocal, artBaseQuat, line } of lines) {
             const insertT = group === 'limb'
                 ? stage.limbJointConnectorInsert
@@ -605,7 +605,7 @@ export function createAssemblyPreview(parts: FigurePart[], isSlim: boolean, mode
         // Ensure native printed skin textures stay active & A4 backing remains hidden
         stickerSheet.update(1)
 
-        // Position all 9 pure-white 145° clips using non-crossing internal socket ball centers + smooth swing
+        // Position all 9 145° clips using non-crossing internal socket ball centers + smooth swing
         // relative to parent bore -> ZERO 180° spin flips, ZERO wall pokes!
         for (const { from, to, item, boreDirAsm, fromBallLocal, toBallLocal, artBaseQuat, line } of lines) {
             scratchBallA.copy(fromBallLocal).applyQuaternion(from.item.pivot.quaternion).add(from.item.pivot.position)

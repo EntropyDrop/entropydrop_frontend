@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { BLANK_COLOR } from './previewParts'
 import type { AssemblySettings } from '../../../lib/minefigure/shared/assemblySettings.js'
 import { CUTE_HEIGHT, CUTE_SCALE, CUTE_TAPER, cuteTorsoSideNormal } from '../../../lib/minefigure/shared/characterProportions.js'
 import { cuteModelPose } from '../../../lib/minefigure/web_model/src/mcModel/cute'
@@ -210,9 +211,9 @@ function writeTriangleColor(track: MeshColorTrack, triIndex: number, usePrinted:
             working[off + 1] = printed[off + 1]
             working[off + 2] = printed[off + 2]
         } else {
-            working[off] = 1
-            working[off + 1] = 1
-            working[off + 2] = 1
+            working[off] = BLANK_COLOR.r
+            working[off + 1] = BLANK_COLOR.g
+            working[off + 2] = BLANK_COLOR.b
         }
     }
 }
@@ -307,7 +308,7 @@ function createA4BackingTexture(layout: MergedSheetLayout, modelName: string): T
  * Extracts exact die-cut stickers for every body part (including split Standard limbs),
  * lays them out flat onto a white A4 sticker sheet matching the right-side `mergedComposer`
  * preview layout identically, and animates each sticker peeling up from its exact labeled A4 slot
- * onto the pure-white 3D blanks.
+ * onto the light gray 3D blanks.
  */
 export function createFigureStickerSheet(
     sourceParts: StickerSourcePart[],

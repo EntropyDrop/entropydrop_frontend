@@ -1,5 +1,5 @@
 /** Shared proportions and skin sampling for printable models and stickers. */
-export const DEFAULT_HEAD_OUTER_SCALE = 8.5 / 8;
+export const DEFAULT_HEAD_OUTER_SCALE = 9 / 8;
 export const HEAD_OUTER_SCALES = Object.freeze(Array.from({ length: 10 }, (_, i) => (81 + i) / 80));
 
 export function normalizeHeadOuterScale(scale = DEFAULT_HEAD_OUTER_SCALE) {
